@@ -2,7 +2,7 @@
 // user's reference (a bright shape under a glass card). Sets show their tracklist: tap a line to jump.
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Heart, Pause, Play, Trash2 } from 'lucide-react-native';
+import { ChevronDown, Heart, ListPlus, Pause, Play, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -134,6 +134,16 @@ export default function PostScreen() {
                 fill={post.liked ? stem.vocals : 'transparent'}
               />
               <Text style={[type.num, { color: studio.textSecondary }]}>{post.likeCount}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Добавить в плейлист"
+              onPress={() => router.push({ pathname: '/collect/[postId]', params: { postId: post.id } })}
+              hitSlop={8}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <ListPlus size={21} color={studio.textSecondary} />
+              <Text style={[type.caption, { fontSize: 13 }]}>В плейлист</Text>
             </Pressable>
             {myId === post.author.id ? (
               <Pressable
