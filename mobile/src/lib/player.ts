@@ -8,6 +8,7 @@ import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
 import { stemUrl } from './api';
+import { anchorBeat } from './beat';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import type { Mix } from './presets';
@@ -125,6 +126,7 @@ export function seek(seconds: number) {
   all().forEach((p) => p.seekTo(t));
   if (demoClock) demoClock = { startedAt: Date.now(), offset: t };
   usePlayer.setState({ position: t });
+  anchorBeat(t);
   if (!playing) stopTicker();
 }
 
@@ -162,6 +164,8 @@ function startTicker() {
       return;
     }
     usePlayer.setState({ position, duration });
+    const cur = useStore.getState().tracks.find((x) => x.id === s.trackId);
+    anchorBeat(position, cur ? toolsOf(cur).tempo : 1);
   }, 250);
 }
 

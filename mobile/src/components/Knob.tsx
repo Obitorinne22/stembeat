@@ -1,19 +1,26 @@
 // Hardware-style rotary knob from the console mockup: 270° arc ring, dark cap, white pointer.
 // Drag up/down to turn; bipolar knobs light the arc from the centre (EQ, pan, filter).
 import { Text, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedProps } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { studio, type } from '@/theme';
-import { useDragValue } from './useDragValue';
+import { useSlider } from './useSlider';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedLine = Animated.createAnimatedComponent(Line);
 
 const START = 135; // degrees, measured clockwise from 3 o'clock: arc runs 135° → 405°
 
 function polar(c: number, r: number, deg: number) {
+  'worklet';
   const a = (deg * Math.PI) / 180;
   return { x: c + r * Math.cos(a), y: c + r * Math.sin(a) };
 }
 
 function arcPath(c: number, r: number, from: number, to: number) {
+  'worklet';
   if (to - from < 0.5) return '';
   const a = polar(c, r, from);
   const b = polar(c, r, to);
@@ -42,13 +49,23 @@ export function Knob({
   const r = ring / 2 - 2;
   const gid = `k${label.replace(/[^a-zA-Zа-яА-Я0-9]/g, '')}${size}`;
 
-  const { shown, handlers } = useDragValue({ value, onChange, fromDrag: (start, g) => start - g.dy / 160 });
-  const at = START + 270 * shown;
-  const from = bipolar ? Math.min(START + 135, at) : START;
-  const to = bipolar ? Math.max(START + 135, at) : at;
+  const { v, gesture } = useSlider({ value, onChange, axis: 'y', length: 160, invert: true });
+  const arcProps = useAnimatedProps(() => {
+    const at = START + 270 * v.value;
+    const from = bipolar ? Math.min(START + 135, at) : START;
+    const to = bipolar ? Math.max(START + 135, at) : at;
+    return { d: arcPath(c, r, from, to) };
+  });
+  const pointerProps = useAnimatedProps(() => {
+    const at = START + 270 * v.value;
+    const a = polar(c, size * 0.14, at);
+    const b = polar(c, size / 2 - 3, at);
+    return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+  });
 
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
+      <GestureDetector gesture={gesture}>
       <View
         accessible
         accessibilityRole="adjustable"
@@ -58,7 +75,6 @@ export function Knob({
         onAccessibilityAction={(e) =>
           onChange(Math.max(0, Math.min(1, value + (e.nativeEvent.actionName === 'increment' ? 0.05 : -0.05))))
         }
-        {...handlers}
       >
         <Svg width={ring} height={ring}>
           <Defs>
@@ -69,19 +85,17 @@ export function Knob({
             </RadialGradient>
           </Defs>
           <Path d={arcPath(c, r, START, START + 270)} stroke="#FFFFFF1A" strokeWidth={3} fill="none" strokeLinecap="round" />
-          <Path d={arcPath(c, r, from, to)} stroke={color} strokeWidth={3} fill="none" strokeLinecap="round" />
+          <AnimatedPath animatedProps={arcProps} stroke={color} strokeWidth={3} fill="none" strokeLinecap="round" />
           <Circle cx={c} cy={c} r={size / 2} fill={`url(#${gid})`} stroke="#0B0B0E" strokeWidth={2} />
-          <Line
-            x1={polar(c, size * 0.14, at).x}
-            y1={polar(c, size * 0.14, at).y}
-            x2={polar(c, size / 2 - 3, at).x}
-            y2={polar(c, size / 2 - 3, at).y}
+          <AnimatedLine
+            animatedProps={pointerProps}
             stroke={studio.textPrimary}
             strokeWidth={2}
             strokeLinecap="round"
           />
         </Svg>
       </View>
+      </GestureDetector>
       <Text style={[type.label, { fontSize: size > 30 ? 10 : 8, letterSpacing: 1, fontFamily: 'Manrope_700Bold' }]}>{label}</Text>
       {valueText !== undefined && <Text style={[type.mono, { fontSize: 11, color: studio.textPrimary }]}>{valueText}</Text>}
     </View>

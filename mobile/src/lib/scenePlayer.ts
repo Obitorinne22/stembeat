@@ -3,6 +3,7 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { create } from 'zustand';
 
+import { anchorBeat } from './beat';
 import { claimAudio, registerStop } from './focus';
 import type { Post } from './scene';
 
@@ -73,6 +74,7 @@ async function resume() {
       return;
     }
     useScenePlayer.setState({ position, duration });
+    anchorBeat(position);
   }, 250);
 }
 

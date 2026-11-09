@@ -9,7 +9,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { timeAgo } from '@/lib/format';
 import { clock, setLiked, type Author, type Post } from '@/lib/scene';
 import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
-import { stem, studio, type } from '@/theme';
+import { GUTTER, stem, studio, type } from '@/theme';
 import { Glass, glass } from './Glass';
 import { Avatar } from './ui';
 import { Vinyl } from './Vinyl';
@@ -34,7 +34,13 @@ export function Chips<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    // Bleeds to the screen edges so chips scroll out at the phone's edge, not at the page margin.
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ marginHorizontal: -GUTTER }}
+      contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}
+    >
       {options.map((o) => {
         const on = o.id === value;
         return (
