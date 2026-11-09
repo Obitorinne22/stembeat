@@ -55,7 +55,7 @@ export default function SearchScreen() {
         contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE, gap: 14 }}
       >
         <AppHeader title="Поиск" />
-        <Glass strong style={styles.field}>
+        <Glass strong glow style={styles.field}>
           <SearchIcon size={18} color={studio.textSecondary} />
           <TextInput
             accessibilityLabel="Поиск"
