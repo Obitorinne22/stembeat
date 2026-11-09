@@ -88,6 +88,8 @@ export function load(track: Track) {
   useStore.getState().setNowPlaying(track.id);
   applyMix(effectiveMix(track));
   applyTempo(toolsOf(track));
+  lastMix = '';
+  lastTempo = '';
 }
 
 /**
@@ -289,8 +291,9 @@ function startTicker() {
     }
     usePlayer.setState({ position, duration });
     const cur = useStore.getState().tracks.find((x) => x.id === s.trackId);
-    anchorBeat(position, cur ? playbackRate(toolsOf(cur)) : 1);
-    practice(position);
+    const curTools = cur ? toolsOf(cur) : null;
+    anchorBeat(position, curTools ? playbackRate(curTools) : 1);
+    if (curTools && (curTools.loop || curTools.metro)) practice(position);
   }, 250);
 }
 
@@ -308,13 +311,26 @@ function stopTicker() {
 
 // Keep volumes, tempo, loop and metronome in sync with the store while a track is loaded.
 let lastTools = '';
+let lastMix = '';
+let lastTempo = '';
 useStore.subscribe((state) => {
   const id = usePlayer.getState().trackId;
   const t = id ? state.tracks.find((x) => x.id === id) : null;
   if (!t) return;
-  applyMix(effectiveMix(t));
+  // Only touch the native players when something they use changed: the store changes on every
+  // slider frame, and re-setting the rate on all four players each time made the app stutter.
+  const mix = effectiveMix(t);
+  const mixKey = STEM_ORDER.map((s) => mix[s].toFixed(3)).join('|');
+  if (mixKey !== lastMix) {
+    lastMix = mixKey;
+    applyMix(mix);
+  }
   const tools = toolsOf(t);
-  applyTempo(tools);
+  const tempoKey = `${playbackRate(tools)}|${correctsPitch(tools)}`;
+  if (tempoKey !== lastTempo) {
+    lastTempo = tempoKey;
+    applyTempo(tools);
+  }
   recolor(t);
   const key = `${playbackRate(tools)}|${tools.loop}|${tools.smoothLoop}|${tools.metro}|${tools.accent}`;
   if (key !== lastTools) {
