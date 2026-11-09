@@ -1,0 +1,211 @@
+// A published track or DJ set. The cover sits behind a frosted glass panel that overlaps it, like the
+// user's reference (a bright shape under a glass card). Sets show their tracklist: tap a line to jump.
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ChevronDown, Heart, Pause, Play, Trash2 } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { Glass } from '@/components/Glass';
+import { AuthorRow, Tag, toggleLike } from '@/components/Scene';
+import { useTopInset } from '@/components/useTopInset';
+import { IconButton } from '@/components/ui';
+import { Vinyl } from '@/components/Vinyl';
+import { Waveform } from '@/components/Waveform';
+import { useAuth } from '@/lib/auth';
+import { clock, deletePost, fetchPost, type Post } from '@/lib/scene';
+import { pauseScene, playPost, seekScene, useScenePlayer } from '@/lib/scenePlayer';
+import { GUTTER, spacing, stem, studio, type } from '@/theme';
+
+const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
+
+export default function PostScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const top = useTopInset();
+  const [post, setPost] = useState<Post | null>(() => {
+    const s = useScenePlayer.getState();
+    return s.post?.id === id ? s.post : (s.queue.find((p) => p.id === id) ?? null);
+  });
+  const [missing, setMissing] = useState(false);
+  const myId = useAuth((s) => s.user?.id);
+  const isCurrent = useScenePlayer((s) => s.post?.id === id);
+  const playing = useScenePlayer((s) => s.post?.id === id && s.playing);
+  const position = useScenePlayer((s) => (s.post?.id === id ? s.position : 0));
+  const duration = useScenePlayer((s) => (s.post?.id === id ? s.duration : 0));
+
+  useEffect(() => {
+    let live = true;
+    fetchPost(id)
+      .then((p) => {
+        if (!live) return;
+        if (p) setPost(p);
+        else setMissing(true);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  if (!post) {
+    return (
+      <View style={[styles.center, { paddingTop: top }]}>
+        <Text style={type.caption}>{missing ? 'Трек удалён или недоступен.' : 'Загружаю…'}</Text>
+      </View>
+    );
+  }
+
+  const total = duration || post.duration || 0;
+  const nowIndex = post.tracklist.reduce((acc, t, i) => (position >= t.at ? i : acc), -1);
+
+  const remove = () =>
+    Alert.alert('Удалить со Сцены?', 'Трек пропадёт из ленты и профиля. В твоей Студии он останется.', [
+      { text: 'Отмена', style: 'cancel' },
+      {
+        text: 'Удалить',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            if (isCurrent) pauseScene();
+            await deletePost(post);
+            router.back();
+          } catch (e) {
+            Alert.alert('Не удалось удалить', (e as Error).message);
+          }
+        },
+      },
+    ]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: studio.backgroundBody }}>
+      <ScrollView contentContainerStyle={{ paddingTop: top + 64, paddingBottom: 48 }}>
+        <View style={styles.art}>
+          {post.coverUrl ? (
+            <>
+              <Image source={{ uri: post.coverUrl }} style={styles.halo} contentFit="cover" blurRadius={60} />
+              <Image source={{ uri: post.coverUrl }} style={styles.cover} contentFit="cover" />
+            </>
+          ) : (
+            <Vinyl size={240} mix={FULL} playing={playing} bpm={post.bpm} />
+          )}
+        </View>
+
+        {/* The glass panel overlaps the bottom of the cover, so the cover frosts through it. */}
+        <Glass strong glow={playing} intensity={60} style={styles.panel}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {post.kind === 'set' ? <Tag label="диджей-сет" color={stem.bass} /> : null}
+            {post.openStems ? <Tag label="открытые стемы" color="#5BE49B" /> : null}
+            {post.genre ? <Tag label={post.genre} /> : null}
+          </View>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{post.title}</Text>
+          <Text style={type.mono}>
+            {[post.bpm ? `${post.bpm} BPM` : null, clock(post.duration)].filter(Boolean).join(' · ')}
+          </Text>
+
+          <View style={styles.transport}>
+            <IconButton label={playing ? 'Пауза' : 'Играть'} filled diameter={52} onPress={() => playPost(post)}>
+              {playing ? (
+                <Pause size={20} color={studio.onPrimary} fill={studio.onPrimary} />
+              ) : (
+                <Play size={20} color={studio.onPrimary} fill={studio.onPrimary} />
+              )}
+            </IconButton>
+            <Waveform
+              seed={post.id}
+              position={position}
+              duration={total}
+              onSeek={(s) => {
+                if (isCurrent) seekScene(s);
+              }}
+            />
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={post.liked ? 'Убрать лайк' : 'Нравится'}
+              onPress={() => toggleLike(post, setPost)}
+              hitSlop={8}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <Heart
+                size={22}
+                color={post.liked ? stem.vocals : studio.textSecondary}
+                fill={post.liked ? stem.vocals : 'transparent'}
+              />
+              <Text style={[type.num, { color: studio.textSecondary }]}>{post.likeCount}</Text>
+            </Pressable>
+            {myId === post.author.id ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Удалить со Сцены"
+                onPress={remove}
+                hitSlop={8}
+                style={{ marginLeft: 'auto' }}
+              >
+                <Trash2 size={20} color={studio.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+        </Glass>
+
+        <View style={{ paddingHorizontal: GUTTER, marginTop: spacing[4] }}>
+          <AuthorRow author={post.author} />
+        </View>
+
+        {post.kind === 'set' && post.tracklist.length > 0 && (
+          <View style={{ paddingHorizontal: GUTTER, marginTop: spacing[4], gap: 4 }}>
+            <Text style={type.label}>Треклист · {post.tracklist.length}</Text>
+            {post.tracklist.map((t, i) => {
+              const now = isCurrent && i === nowIndex;
+              return (
+                <Pressable
+                  key={`${t.at}-${i}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${clock(t.at)} ${t.artist} ${t.title}`}
+                  onPress={async () => {
+                    if (!isCurrent) await playPost(post);
+                    seekScene(t.at);
+                  }}
+                  style={[styles.tlRow, now && styles.tlNow]}
+                >
+                  <Text style={[type.num, { width: 64, fontSize: 13, color: now ? stem.bass : studio.textSecondary }]}>
+                    {clock(t.at)}
+                  </Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
+                      {t.title}
+                    </Text>
+                    {t.artist ? (
+                      <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+                        {t.artist}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+
+      <View style={[styles.top, { top: top + spacing[2] }]} pointerEvents="box-none">
+        <IconButton label="Назад" onPress={() => router.back()}>
+          <ChevronDown size={18} color={studio.textPrimary} />
+        </IconButton>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: studio.backgroundBody },
+  top: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row' },
+  art: { alignItems: 'center', justifyContent: 'center', height: 280 },
+  halo: { position: 'absolute', width: 320, height: 320, borderRadius: 160, opacity: 0.45 },
+  cover: { width: 260, height: 260, borderRadius: 24 },
+  panel: { marginHorizontal: GUTTER, marginTop: -72, borderRadius: 28, padding: 18, gap: 10 },
+  transport: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: 4 },
+  tlRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 14 },
+  tlNow: { backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+});

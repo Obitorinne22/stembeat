@@ -2,11 +2,12 @@
 // with icon tabs (a highlight glides between them) plus a separate white «+» on the right edge.
 // Profile lives in the top-right avatar.
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { House, LibraryBig, Plus } from 'lucide-react-native';
+import { Disc3, House, LibraryBig, Plus, Search } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { pickAndProcess } from '@/lib/upload';
 import { spacing, studio } from '@/theme';
@@ -14,9 +15,27 @@ import { Glass } from './Glass';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
 
 const ISLAND_H = 64;
+
+/** House icon. Active: filled roof and walls, the door stays an empty cut-out (user asked, 2026-11-09). */
+function HomeIcon({ focused }: { focused: boolean }) {
+  const color = focused ? studio.textStrong : studio.textSecondary;
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24">
+      <Path
+        d="M3.5 10.2 12 3.2l8.5 7V19.5a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.6a1 1 0 0 0-1-1h-3.6a1 1 0 0 0-1 1V21H5a1.5 1.5 0 0 1-1.5-1.5z"
+        fill={focused ? color : 'none'}
+        stroke={color}
+        strokeWidth={focused ? 1.4 : 1.8}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
 const PAD = 6;
 const ICONS: Record<string, { Icon: typeof House; label: string }> = {
-  index: { Icon: House, label: 'Главная' },
+  index: { Icon: House, label: 'Студия' },
+  scene: { Icon: Disc3, label: 'Сцена' },
+  search: { Icon: Search, label: 'Поиск' },
   library: { Icon: LibraryBig, label: 'Медиатека' },
 };
 
@@ -40,7 +59,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
     <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 6, spacing[3]) }]}>
       <MiniPlayer />
       <View style={styles.row}>
-        <Glass strong style={styles.island}>
+        <Glass strong glow style={styles.island}>
           <View style={styles.tabs} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
             {slot > 0 && <Animated.View style={[styles.highlight, { width: slot }, highlight]} />}
             {state.routes.map((route, i) => {
@@ -57,12 +76,15 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
                   }}
                   style={styles.tab}
                 >
-                  <meta.Icon
-                    size={24}
-                    strokeWidth={focused ? 2.2 : 1.8}
-                    color={focused ? studio.textStrong : studio.textSecondary}
-                    fill={focused && route.name === 'index' ? studio.textStrong : 'transparent'}
-                  />
+                  {route.name === 'index' ? (
+                    <HomeIcon focused={focused} />
+                  ) : (
+                    <meta.Icon
+                      size={24}
+                      strokeWidth={focused ? 2.2 : 1.8}
+                      color={focused ? studio.textStrong : studio.textSecondary}
+                    />
+                  )}
                 </Pressable>
               );
             })}

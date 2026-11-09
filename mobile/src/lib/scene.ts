@@ -1,0 +1,319 @@
+// «Сцена»: published tracks and DJ sets in Supabase (tables posts, likes, follows; buckets tracks,
+// covers). Reading is open to everyone, guests included; publishing, likes and follows need sign-in.
+// Only the author's own music goes public (rights_confirmed), remixes of others' songs stay private.
+import { useAuth } from './auth';
+import { coverUri, exportUri, renderMix } from './files';
+import { supabase } from './supabase';
+import type { Track } from './store';
+
+export type TracklistItem = { at: number; title: string; artist: string };
+
+export type Author = { id: string; username: string; firstName: string; avatarUrl: string | null };
+
+export type Post = {
+  id: string;
+  kind: 'track' | 'set';
+  title: string;
+  genre: string | null;
+  bpm: number | null;
+  duration: number | null;
+  audioUrl: string;
+  coverUrl: string | null;
+  openStems: boolean;
+  tracklist: TracklistItem[];
+  likeCount: number;
+  createdAt: string;
+  author: Author;
+  liked: boolean;
+};
+
+export type FeedTab = 'new' | 'following' | 'sets' | 'stems';
+
+export class SceneError extends Error {}
+
+const POST_COLS =
+  'id,kind,title,genre,bpm,duration,audio_path,cover_path,open_stems,tracklist,like_count,created_at,author:profiles!posts_user_id_fkey(id,username,first_name,avatar_url)';
+
+type Row = {
+  id: string;
+  kind: 'track' | 'set';
+  title: string;
+  genre: string | null;
+  bpm: number | null;
+  duration: number | null;
+  audio_path: string;
+  cover_path: string | null;
+  open_stems: boolean;
+  tracklist: TracklistItem[] | null;
+  like_count: number;
+  created_at: string;
+  author: { id: string; username: string; first_name: string; avatar_url: string | null } | null;
+};
+
+function db() {
+  if (!supabase) throw new SceneError('Сцена работает, когда приложение подключено к серверу');
+  return supabase;
+}
+
+export const sceneAvailable = () => !!supabase;
+
+function me(): string | null {
+  const u = useAuth.getState().user;
+  return u && u.provider !== 'demo' ? u.id : null;
+}
+
+function publicUrl(bucket: 'tracks' | 'covers', path: string | null) {
+  if (!path) return null;
+  return db().storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
+async function toPosts(rows: Row[]): Promise<Post[]> {
+  const uid = me();
+  let liked = new Set<string>();
+  if (uid && rows.length) {
+    const { data } = await db()
+      .from('likes')
+      .select('post_id')
+      .eq('user_id', uid)
+      .in(
+        'post_id',
+        rows.map((r) => r.id),
+      );
+    liked = new Set((data ?? []).map((l: { post_id: string }) => l.post_id));
+  }
+  return rows
+    .filter((r) => r.author)
+    .map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      title: r.title,
+      genre: r.genre,
+      bpm: r.bpm,
+      duration: r.duration,
+      audioUrl: publicUrl('tracks', r.audio_path)!,
+      coverUrl: publicUrl('covers', r.cover_path),
+      openStems: r.open_stems,
+      tracklist: Array.isArray(r.tracklist) ? r.tracklist : [],
+      likeCount: r.like_count,
+      createdAt: r.created_at,
+      author: {
+        id: r.author!.id,
+        username: r.author!.username,
+        firstName: r.author!.first_name,
+        avatarUrl: r.author!.avatar_url,
+      },
+      liked: liked.has(r.id),
+    }));
+}
+
+export async function fetchFeed(tab: FeedTab): Promise<Post[]> {
+  let q = db().from('posts').select(POST_COLS).order('created_at', { ascending: false }).limit(40);
+  if (tab === 'sets') q = q.eq('kind', 'set');
+  if (tab === 'stems') q = q.eq('open_stems', true);
+  if (tab === 'following') {
+    const uid = me();
+    if (!uid) return [];
+    const { data: f } = await db().from('follows').select('followee_id').eq('follower_id', uid);
+    const ids = (f ?? []).map((x: { followee_id: string }) => x.followee_id);
+    if (!ids.length) return [];
+    q = q.in('user_id', ids);
+  }
+  const { data, error } = await q;
+  if (error) throw new SceneError('Не удалось загрузить ленту');
+  return toPosts((data ?? []) as unknown as Row[]);
+}
+
+export async function fetchPost(id: string): Promise<Post | null> {
+  const { data, error } = await db().from('posts').select(POST_COLS).eq('id', id).maybeSingle();
+  if (error) throw new SceneError('Не удалось загрузить трек');
+  if (!data) return null;
+  return (await toPosts([data as unknown as Row]))[0] ?? null;
+}
+
+const like = (s: string) => `%${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+
+export async function search(query: string): Promise<{ people: Author[]; posts: Post[] }> {
+  const q = query.trim();
+  if (q.length < 2) return { people: [], posts: [] };
+  const [people, posts] = await Promise.all([
+    db()
+      .from('profiles')
+      .select('id,username,first_name,avatar_url')
+      .or(`username.ilike.${like(q)},first_name.ilike.${like(q)}`)
+      .limit(10),
+    db().from('posts').select(POST_COLS).ilike('title', like(q)).order('like_count', { ascending: false }).limit(20),
+  ]);
+  if (people.error || posts.error) throw new SceneError('Поиск не сработал, попробуй ещё раз');
+  return {
+    people: (people.data ?? []).map(
+      (p: { id: string; username: string; first_name: string; avatar_url: string | null }) => ({
+        id: p.id,
+        username: p.username,
+        firstName: p.first_name,
+        avatarUrl: p.avatar_url,
+      }),
+    ),
+    posts: await toPosts((posts.data ?? []) as unknown as Row[]),
+  };
+}
+
+export type ArtistPage = {
+  author: Author & { bio: string | null };
+  posts: Post[];
+  followers: number;
+  following: boolean;
+  isMe: boolean;
+};
+
+export async function fetchArtist(username: string): Promise<ArtistPage | null> {
+  const { data: p, error } = await db()
+    .from('profiles')
+    .select('id,username,first_name,avatar_url,bio')
+    .eq('username', username)
+    .maybeSingle();
+  if (error) throw new SceneError('Не удалось загрузить профиль');
+  if (!p) return null;
+  const uid = me();
+  const [posts, followers, mine] = await Promise.all([
+    db().from('posts').select(POST_COLS).eq('user_id', p.id).order('created_at', { ascending: false }).limit(50),
+    db().from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', p.id),
+    uid
+      ? db().from('follows').select('follower_id').eq('follower_id', uid).eq('followee_id', p.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  return {
+    author: { id: p.id, username: p.username, firstName: p.first_name, avatarUrl: p.avatar_url, bio: p.bio },
+    posts: await toPosts((posts.data ?? []) as unknown as Row[]),
+    followers: followers.count ?? 0,
+    following: !!mine.data,
+    isMe: uid === p.id,
+  };
+}
+
+function requireUser(): string {
+  const uid = me();
+  if (!supabase || !uid) throw new SceneError('Войди в аккаунт, чтобы лайкать, подписываться и публиковать');
+  return uid;
+}
+
+export async function setLiked(postId: string, liked: boolean) {
+  const uid = requireUser();
+  const res = liked
+    ? await db().from('likes').upsert({ user_id: uid, post_id: postId }, { ignoreDuplicates: true })
+    : await db().from('likes').delete().eq('user_id', uid).eq('post_id', postId);
+  if (res.error) throw new SceneError('Не получилось, попробуй ещё раз');
+}
+
+export async function setFollowing(authorId: string, follow: boolean) {
+  const uid = requireUser();
+  const res = follow
+    ? await db().from('follows').upsert({ follower_id: uid, followee_id: authorId }, { ignoreDuplicates: true })
+    : await db().from('follows').delete().eq('follower_id', uid).eq('followee_id', authorId);
+  if (res.error) throw new SceneError('Не получилось, попробуй ещё раз');
+}
+
+export type PublishInput = {
+  track: Track;
+  title: string;
+  kind: 'track' | 'set';
+  genre: string;
+  openStems: boolean;
+  tracklist: TracklistItem[];
+};
+
+/**
+ * Render the current mix to MP3, upload it with the cover and create the post.
+ * The audio is the same file «Сохранить» makes, so what you hear is what gets published.
+ */
+export async function publish(input: PublishInput, onStage?: (s: string) => void): Promise<string> {
+  const uid = requireUser();
+  const { track } = input;
+  onStage?.('Собираю микс');
+  const e = await renderMix(track, 'mp3');
+  const local = exportUri(e);
+  if (!local) throw new SceneError('Файл микса не найден');
+  const ext = e.format === 'wav' ? 'wav' : 'mp3';
+  const stamp = Date.now().toString(36);
+  const audioPath = `${uid}/${stamp}.${ext}`;
+
+  onStage?.('Загружаю трек');
+  const audio = await (await fetch(local)).arrayBuffer();
+  const up = await db()
+    .storage.from('tracks')
+    .upload(audioPath, audio, { contentType: ext === 'wav' ? 'audio/wav' : 'audio/mpeg' });
+  if (up.error) throw new SceneError(up.error.message.includes('size') ? 'Файл слишком большой (до 50 МБ)' : 'Не удалось загрузить трек');
+
+  let coverPath: string | null = null;
+  const cover = coverUri(track);
+  if (cover) {
+    onStage?.('Загружаю обложку');
+    coverPath = `${uid}/${stamp}.jpg`;
+    const img = await (await fetch(cover)).arrayBuffer();
+    const c = await db().storage.from('covers').upload(coverPath, img, { contentType: 'image/jpeg' });
+    if (c.error) coverPath = null;
+  }
+
+  onStage?.('Публикую');
+  const { data, error } = await db()
+    .from('posts')
+    .insert({
+      user_id: uid,
+      kind: input.kind,
+      title: input.title.trim().slice(0, 80),
+      genre: input.genre.trim() ? input.genre.trim().slice(0, 30) : null,
+      bpm: track.bpm ? Math.round(track.bpm) : null,
+      duration: track.duration,
+      audio_path: audioPath,
+      cover_path: coverPath,
+      open_stems: input.kind === 'track' && input.openStems,
+      tracklist: input.kind === 'set' ? input.tracklist : [],
+      rights_confirmed: true,
+    })
+    .select('id')
+    .single();
+  if (error || !data) {
+    await db().storage.from('tracks').remove([audioPath]);
+    if (coverPath) await db().storage.from('covers').remove([coverPath]);
+    throw new SceneError('Не удалось опубликовать, попробуй ещё раз');
+  }
+  return data.id as string;
+}
+
+export async function deletePost(post: Post) {
+  requireUser();
+  const { data } = await db().from('posts').select('audio_path,cover_path').eq('id', post.id).maybeSingle();
+  const { error } = await db().from('posts').delete().eq('id', post.id);
+  if (error) throw new SceneError('Не удалось удалить');
+  if (data?.audio_path) await db().storage.from('tracks').remove([data.audio_path]);
+  if (data?.cover_path) await db().storage.from('covers').remove([data.cover_path]);
+}
+
+/** «0:48», «1:12:40». */
+export function clock(sec: number | null | undefined) {
+  const s = Math.max(0, Math.floor(sec ?? 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** Parse a pasted tracklist: one line per track, «12:30 Artist - Title» (also «1:02:10», «[12:30]»). */
+export function parseTracklist(text: string): TracklistItem[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => {
+      const m = /^\s*\[?((?:\d{1,2}:)?\d{1,2}:\d{2})\]?\s*[-–.)]?\s*(.+)$/.exec(line);
+      if (!m) return null;
+      const at = m[1].split(':').reduce((acc, v) => acc * 60 + Number(v), 0);
+      const rest = m[2].trim();
+      const [artist, ...title] = rest.split(/\s+[-–—]\s+/);
+      return title.length ? { at, artist: artist.trim(), title: title.join(' - ').trim() } : { at, artist: '', title: rest };
+    })
+    .filter((x): x is TracklistItem => !!x && !!x.title)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 200);
+}
+
+export function tracklistText(items: TracklistItem[]) {
+  return items.map((t) => `${clock(t.at)} ${t.artist ? `${t.artist} - ` : ''}${t.title}`).join('\n');
+}

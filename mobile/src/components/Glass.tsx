@@ -1,47 +1,150 @@
-// Frosted-glass surface for buttons, the bottom island and the mini-player: blur of what is behind,
-// a faint white tint, a hairline light border and a soft top highlight.
+// Frosted-glass surface for buttons, islands, the mini-player and cards: blur of what is behind, a faint
+// tint, a light top sheen and an edge that is brighter on top (light catching the rim).
+// `glow` adds a very soft halo in the stem colors around the outline, like the record's glow
+// (user asked, 2026-11-09: «небольшое свечение по контуру, совсем небольшое, как от винила»).
 import { BlurView } from 'expo-blur';
-import type { ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
+
+import { stem } from '@/theme';
 
 export const glass = {
   fill: 'rgba(255,255,255,0.07)',
-  fillStrong: 'rgba(255,255,255,0.14)',
+  fillStrong: 'rgba(255,255,255,0.12)',
   fillDark: 'rgba(10,10,14,0.55)',
   border: 'rgba(255,255,255,0.16)',
   borderStrong: 'rgba(255,255,255,0.28)',
 } as const;
+
+// Style keys that shape the content inside the glass; everything else (size, margins, flex) stays on
+// the outer view so the glow is not clipped.
+const INNER_KEYS = new Set([
+  'padding',
+  'paddingHorizontal',
+  'paddingVertical',
+  'paddingTop',
+  'paddingBottom',
+  'paddingLeft',
+  'paddingRight',
+  'flexDirection',
+  'alignItems',
+  'justifyContent',
+  'flexWrap',
+  'gap',
+  'rowGap',
+  'columnGap',
+]);
 
 export function Glass({
   children,
   style,
   strong,
   dark,
-  intensity = 28,
+  glow,
+  intensity = 30,
 }: {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   strong?: boolean;
   dark?: boolean;
+  glow?: boolean;
   intensity?: number;
 }) {
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const gid = `g${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
+  const radius = typeof flat.borderRadius === 'number' ? flat.borderRadius : 0;
+  const outer: Record<string, unknown> = {};
+  const inner: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(flat)) (INNER_KEYS.has(k) ? inner : outer)[k] = v;
+
+  const edge = 1;
+  const r = Math.max(0, Math.min(radius, box.h / 2, box.w / 2) - edge / 2);
+
   return (
     <View
       style={[
-        {
-          overflow: 'hidden',
-          borderWidth: StyleSheet.hairlineWidth * 2,
-          borderColor: strong ? glass.borderStrong : glass.border,
+        outer as ViewStyle,
+        glow && {
+          shadowColor: stem.bass,
+          shadowOpacity: 0.32,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 0 },
+          backgroundColor: 'rgba(12,12,16,0.35)',
         },
-        style,
       ]}
     >
-      <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
       <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: dark ? glass.fillDark : strong ? glass.fillStrong : glass.fill }]}
-      />
-      {children}
+        onLayout={(e) =>
+          setBox({
+            w: e.nativeEvent.layout.width,
+            h: e.nativeEvent.layout.height,
+          })
+        }
+        style={[{ flexGrow: 1, overflow: 'hidden', borderRadius: radius }, inner as ViewStyle]}
+      >
+        <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: dark ? glass.fillDark : strong ? glass.fillStrong : glass.fill,
+            },
+          ]}
+        />
+        {/* Sheen: light falls on the top half of the glass. */}
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0.10)', 'rgba(255,255,255,0)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 0.6 }}
+          style={StyleSheet.absoluteFill}
+        />
+        {box.w > 0 && (
+          <Svg pointerEvents="none" width={box.w} height={box.h} style={StyleSheet.absoluteFill}>
+            <Defs>
+              <SvgGradient id={`${gid}e`} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={strong ? 0.5 : 0.36} />
+                <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.1} />
+                <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.2} />
+              </SvgGradient>
+              <SvgGradient id={`${gid}c`} x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor={stem.vocals} />
+                <Stop offset="0.35" stopColor={stem.drums} />
+                <Stop offset="0.7" stopColor={stem.bass} />
+                <Stop offset="1" stopColor={stem.other} />
+              </SvgGradient>
+            </Defs>
+            {glow && (
+              <Rect
+                x={edge / 2}
+                y={edge / 2}
+                width={box.w - edge}
+                height={box.h - edge}
+                rx={r}
+                fill="none"
+                stroke={`url(#${gid}c)`}
+                strokeOpacity={0.42}
+                strokeWidth={edge * 2}
+              />
+            )}
+            <Rect
+              x={edge / 2}
+              y={edge / 2}
+              width={box.w - edge}
+              height={box.h - edge}
+              rx={r}
+              fill="none"
+              stroke={`url(#${gid}e)`}
+              strokeWidth={edge}
+            />
+          </Svg>
+        )}
+        {children}
+      </View>
     </View>
   );
 }

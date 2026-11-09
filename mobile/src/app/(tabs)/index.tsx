@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/AppHeader';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
-import { Glass } from '@/components/Glass';
+import { Glass, glass } from '@/components/Glass';
 import { SectionLabel } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
 import { coverUri } from '@/lib/files';
@@ -30,8 +30,8 @@ export default function Home() {
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push({ pathname: '/track/[id]', params: { id: last.id } })}
-            style={styles.continue}
           >
+            <Glass style={styles.continue}>
             <Vinyl size={112} mix={effectiveMix(last)} cover={coverUri(last)} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={type.label}>Продолжить</Text>
@@ -41,20 +41,23 @@ export default function Home() {
               <Text style={[type.caption, { fontSize: 12 }]}>
                 {last.preset ? presetById(last.preset).label : 'Свой микс'} · {timeAgo(last.updatedAt)}
               </Text>
-              <Glass strong style={styles.openPill}>
+              <View style={styles.openPill}>
                 <Play size={12} color={studio.textPrimary} fill={studio.textPrimary} />
                 <Text style={[type.button, { color: studio.textPrimary }]}>Открыть</Text>
-              </Glass>
+              </View>
             </View>
+            </Glass>
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => pickAndProcess()} style={styles.continue}>
+          <Pressable accessibilityRole="button" onPress={() => pickAndProcess()}>
+            <Glass style={styles.continue}>
             <Vinyl size={112} mix={{ vocals: 1, drums: 1, bass: 1, other: 1 }} />
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={type.label}>Начни здесь</Text>
               <Text style={[type.title, { fontSize: 24, lineHeight: 28 }]}>Загрузи свой трек</Text>
               <Text style={[type.caption, { fontSize: 12 }]}>Через минуту разложим его на вокал, ударные, бас и остальное.</Text>
             </View>
+            </Glass>
           </Pressable>
         )}
 
@@ -72,7 +75,7 @@ export default function Home() {
                 style={({ pressed }) => [styles.goalWrap, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
               >
                 <Glass style={styles.goal}>
-                  <Vinyl size={64} mix={g.mix} glow={false} />
+                  <Vinyl size={64} mix={g.mix} />
                   <View style={{ gap: 2 }}>
                     <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>{g.title}</Text>
                     <Text style={[type.caption, { fontSize: 12 }]}>{g.sub}</Text>
@@ -108,14 +111,11 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE },
   continue: {
     marginTop: 18,
-    borderWidth: 1,
-    borderColor: studio.hairline,
     borderRadius: 22,
     padding: spacing[4],
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[4],
-    overflow: 'hidden',
   },
   openPill: {
     alignSelf: 'flex-start',
@@ -127,6 +127,10 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 16,
     borderRadius: 999,
+    // Already on a glass card, so a tinted pill instead of a second blur layer.
+    backgroundColor: glass.fillStrong,
+    borderWidth: 1,
+    borderColor: glass.borderStrong,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   goalWrap: { flexBasis: '48%', flexGrow: 1 },

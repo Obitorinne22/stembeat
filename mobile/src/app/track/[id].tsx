@@ -1,7 +1,7 @@
 // One track screen, fitted to the phone with no scrolling (user asked, 2026-11-09): the record takes
 // whatever height is left after title, presets, transport, stems and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Heart, Pause, Pencil, Play, SlidersVertical } from 'lucide-react-native';
+import { ChevronDown, Heart, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -207,11 +207,21 @@ export default function TrackScreen() {
         <IconButton label="Свернуть в мини-плеер" onPress={() => router.back()}>
           <ChevronDown size={18} color={studio.textPrimary} />
         </IconButton>
-        <SaveButton track={track} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+          <IconButton
+            label="Выложить на Сцену"
+            disabled={track.status !== 'done'}
+            onPress={() => router.push({ pathname: '/publish/[id]', params: { id: track.id } })}
+          >
+            <Send size={17} color={studio.textPrimary} />
+          </IconButton>
+          <SaveButton track={track} />
+        </View>
       </View>
 
-      <Glass strong style={styles.tools}>
-        <View accessibilityRole="toolbar" style={{ flexDirection: 'row', flex: 1 }}>
+      <Glass strong glow style={styles.tools}>
+        {/* No flex: 1 here: inside an auto-height island it collapsed the row to zero height (v0.7 bug). */}
+        <View accessibilityRole="toolbar" style={{ flexDirection: 'row' }}>
           {/* «Пульт» leads the island, filled white so it reads as the main tool. */}
           <Pressable
             accessibilityRole="button"
@@ -305,6 +315,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tools: {
+    flexShrink: 0,
     marginHorizontal: spacing[4],
     marginBottom: spacing[2],
     borderRadius: 36,

@@ -1,0 +1,100 @@
+// Plays published tracks from Сцена: one stream at a time, a queue from the list it was started in
+// (feed, search, profile), auto-advance to the next one like the studio player.
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { create } from 'zustand';
+
+import { claimAudio, registerStop } from './focus';
+import type { Post } from './scene';
+
+type State = {
+  post: Post | null;
+  queue: Post[];
+  playing: boolean;
+  position: number;
+  duration: number;
+};
+
+export const useScenePlayer = create<State>(() => ({ post: null, queue: [], playing: false, position: 0, duration: 0 }));
+
+let player: AudioPlayer | null = null;
+let ticker: ReturnType<typeof setInterval> | null = null;
+
+function stopTicker() {
+  if (ticker) clearInterval(ticker);
+  ticker = null;
+}
+
+export function pauseScene() {
+  player?.pause();
+  stopTicker();
+  useScenePlayer.setState({ playing: false });
+}
+registerStop('scene', pauseScene);
+
+/** Start a post; `queue` is the list it was tapped in, so playback continues down that list. */
+export async function playPost(post: Post, queue?: Post[]) {
+  const s = useScenePlayer.getState();
+  if (s.post?.id === post.id && player) {
+    if (s.playing) return pauseScene();
+    return resume();
+  }
+  stopTicker();
+  player?.remove();
+  player = createAudioPlayer(post.audioUrl, { updateInterval: 250 });
+  useScenePlayer.setState({
+    post,
+    queue: queue ?? s.queue,
+    playing: false,
+    position: 0,
+    duration: post.duration ?? 0,
+  });
+  await resume();
+}
+
+async function resume() {
+  if (!player) return;
+  claimAudio('scene');
+  await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
+  player.play();
+  useScenePlayer.setState({ playing: true });
+  stopTicker();
+  ticker = setInterval(() => {
+    if (!player) return;
+    const duration = player.duration || useScenePlayer.getState().duration;
+    const position = player.currentTime;
+    if (duration && position >= duration - 0.3) {
+      const { post, queue } = useScenePlayer.getState();
+      const i = queue.findIndex((p) => p.id === post?.id);
+      const next = i >= 0 ? queue[i + 1] : undefined;
+      pauseScene();
+      player.seekTo(0);
+      useScenePlayer.setState({ position: 0 });
+      if (next) void playPost(next);
+      return;
+    }
+    useScenePlayer.setState({ position, duration });
+  }, 250);
+}
+
+export function toggleScene() {
+  const s = useScenePlayer.getState();
+  if (!s.post) return;
+  if (s.playing) pauseScene();
+  else void resume();
+}
+
+export function seekScene(seconds: number) {
+  const { duration } = useScenePlayer.getState();
+  const t = Math.max(0, Math.min(seconds, duration || seconds));
+  player?.seekTo(t);
+  useScenePlayer.setState({ position: t });
+}
+
+/** Keep a post's like state in sync when it changes elsewhere (feed ↔ player screen). */
+export function patchScenePost(id: string, patch: Partial<Post>) {
+  const s = useScenePlayer.getState();
+  useScenePlayer.setState({
+    post: s.post?.id === id ? { ...s.post, ...patch } : s.post,
+    queue: s.queue.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+  });
+}
