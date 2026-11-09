@@ -1,6 +1,6 @@
 // One track screen: record, presets, transport, stems (volume, mute, solo) and tools.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, ChevronUp, Pause, Play } from 'lucide-react-native';
+import { ChevronDown, Pause, Play, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -115,22 +115,7 @@ export default function TrackScreen() {
         </View>
 
         <View style={{ marginTop: spacing[4] }} {...pultSwipe.panHandlers}>
-          <SectionLabel
-            right={
-              <Pressable
-                accessibilityRole="button"
-                accessibilityHint="Или смахни дорожки вверх"
-                onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
-                hitSlop={10}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-              >
-                <Text style={[type.tab, { fontSize: 12, color: studio.textPrimary }]}>Пульт</Text>
-                <ChevronUp size={14} color={studio.textPrimary} />
-              </Pressable>
-            }
-          >
-            Дорожки
-          </SectionLabel>
+          <SectionLabel>Дорожки</SectionLabel>
           {STEM_ORDER.map((s) => {
             const muted = track.muted.includes(s);
             const soloed = track.solo.includes(s);
@@ -175,6 +160,19 @@ export default function TrackScreen() {
       </View>
 
       <View accessibilityRole="toolbar" style={styles.tools}>
+        {/* «Пульт» leads the toolbar, filled white so it reads as the main tool. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Пульт"
+          accessibilityHint="Открывает микшерный пульт: фейдеры, эквалайзер, панорама"
+          onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
+          style={styles.tool}
+        >
+          <View style={[styles.toolIcon, { backgroundColor: studio.primary, borderColor: studio.primary }]}>
+            <SlidersVertical size={18} color={studio.onPrimary} />
+          </View>
+          <Text style={[type.caption, { fontSize: 11, color: studio.textPrimary }]}>Пульт</Text>
+        </Pressable>
         {(
           [
             { id: 'tempo', glyph: `${tools.tempo}×`, cap: 'Темп', on: tools.tempo !== 1 },
@@ -195,7 +193,13 @@ export default function TrackScreen() {
             <View style={[styles.toolIcon, t.on && { backgroundColor: '#FFFFFF14', borderColor: studio.textPrimary }]}>
               <Text style={[type.mono, { fontSize: 12, color: studio.textPrimary }]}>{t.glyph}</Text>
             </View>
-            <Text style={[type.caption, { fontSize: 11, color: t.on ? studio.textPrimary : studio.textSecondary }]}>{t.cap}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[type.caption, { fontSize: 11, color: t.on ? studio.textPrimary : studio.textSecondary }]}
+            >
+              {t.cap}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -250,7 +254,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: studio.hairline,
     paddingTop: 10,
-    paddingHorizontal: GUTTER,
+    paddingHorizontal: spacing[3],
   },
   tool: { flex: 1, alignItems: 'center', gap: 5, paddingVertical: 6 },
   toolIcon: {
