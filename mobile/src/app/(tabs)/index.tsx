@@ -31,7 +31,7 @@ export default function Home() {
             accessibilityRole="button"
             onPress={() => router.push({ pathname: '/track/[id]', params: { id: last.id } })}
           >
-            <Glass strong glow style={styles.continue}>
+            <Glass style={styles.continue}>
             <Vinyl size={112} mix={effectiveMix(last)} cover={coverUri(last)} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={type.label}>Продолжить</Text>
@@ -50,7 +50,7 @@ export default function Home() {
           </Pressable>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => pickAndProcess()}>
-            <Glass strong glow style={styles.continue}>
+            <Glass style={styles.continue}>
             <Vinyl size={112} mix={{ vocals: 1, drums: 1, bass: 1, other: 1 }} />
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={type.label}>Начни здесь</Text>
@@ -74,7 +74,7 @@ export default function Home() {
                 onPress={() => pickAndProcess(g.preset === 'nodrums' ? null : g.preset)}
                 style={({ pressed }) => [styles.goalWrap, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
               >
-                <Glass strong glow style={styles.goal}>
+                <Glass style={styles.goal}>
                   <Vinyl size={64} mix={g.mix} />
                   <View style={{ gap: 2 }}>
                     <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>{g.title}</Text>

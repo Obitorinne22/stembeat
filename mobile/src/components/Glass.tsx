@@ -11,7 +11,7 @@ import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-nati
 import { stem } from '@/theme';
 
 export const glass = {
-  fill: 'rgba(18,18,26,0.55)',
+  fill: 'rgba(255,255,255,0.07)',
   // Islands and pills: a dark smoky tint, not grey (user, 2026-11-09: «цвет островков серый»).
   fillStrong: 'rgba(14,14,20,0.58)',
   fillDark: 'rgba(10,10,14,0.55)',
