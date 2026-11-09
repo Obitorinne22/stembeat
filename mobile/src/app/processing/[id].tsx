@@ -64,7 +64,7 @@ export default function Processing() {
         <Text style={[type.tab, { fontSize: 18, letterSpacing: 2, color: studio.textPrimary }]}>
           {failed ? 'Не получилось' : track.stage}
         </Text>
-        {!failed && <Text style={[type.mono, { fontSize: 13, marginTop: 4, color: studio.textPrimary }]}>{pct}%</Text>}
+        {!failed && <Text style={[type.num, { fontSize: 22, marginTop: 4 }]}>{pct}%</Text>}
         <Text numberOfLines={2} style={[type.mono, { marginTop: spacing[2], textAlign: 'center' }]}>
           {failed ? track.error ?? 'Попробуй другой файл' : track.title}
         </Text>

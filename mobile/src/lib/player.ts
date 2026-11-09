@@ -17,9 +17,17 @@ type PlayerState = {
   playing: boolean;
   position: number; // seconds
   duration: number; // seconds
+  /** Set when playback moved on to this track by itself, so an open track screen follows. */
+  advancedTo: string | null;
 };
 
-export const usePlayer = create<PlayerState>(() => ({ trackId: null, playing: false, position: 0, duration: 0 }));
+export const usePlayer = create<PlayerState>(() => ({
+  trackId: null,
+  playing: false,
+  position: 0,
+  duration: 0,
+  advancedTo: null,
+}));
 
 let players: Partial<Record<StemId, AudioPlayer>> = {};
 /** Demo: the original file, used when there are no stems. */
@@ -56,7 +64,7 @@ export function load(track: Track) {
     const uri = sourceUri(track);
     if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
   }
-  usePlayer.setState({ trackId: track.id, playing: false, position: 0, duration: track.duration ?? 0 });
+  usePlayer.setState({ trackId: track.id, playing: false, position: 0, duration: track.duration ?? 0, advancedTo: null });
   useStore.getState().setNowPlaying(track.id);
   applyMix(effectiveMix(track));
   const tools = toolsOf(track);
@@ -129,20 +137,35 @@ function startTicker() {
       // Demo tracks get their real length from the file.
       if (original && lead.duration && s.trackId) {
         const t = useStore.getState().tracks.find((x) => x.id === s.trackId);
-        if (t && Math.abs((t.duration ?? 0) - lead.duration) > 1) useStore.getState().updateTrack(t.id, { duration: lead.duration });
+        if (t && Math.abs((t.duration ?? 0) - lead.duration) > 1)
+          useStore.getState().updateTrack(t.id, { duration: lead.duration });
       }
     } else if (demoClock) {
       const t = useStore.getState().tracks.find((x) => x.id === s.trackId);
       const rate = t ? toolsOf(t).tempo : 1;
       position = demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * rate;
     }
-    if (duration && position >= duration) {
-      position = 0;
+    if (duration && position >= duration - 0.25) {
+      // Finished: go on to the next ready track in the list, like a queue (user asked, 2026-11-09).
+      const next = nextTrack(s.trackId);
       seek(0);
       pause();
+      if (next) {
+        load(next);
+        usePlayer.setState({ advancedTo: next.id });
+        void play();
+      }
+      return;
     }
     usePlayer.setState({ position, duration });
   }, 250);
+}
+
+/** The next ready track after this one in the library order (wraps to none at the end). */
+function nextTrack(id: string | null): Track | null {
+  const list = useStore.getState().tracks.filter((t) => t.status === 'done');
+  const i = list.findIndex((t) => t.id === id);
+  return i >= 0 && i + 1 < list.length ? list[i + 1] : null;
 }
 
 function stopTicker() {

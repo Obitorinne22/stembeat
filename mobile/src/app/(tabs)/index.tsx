@@ -4,9 +4,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/AppHeader';
+import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
-import { SectionLabel, StemDots } from '@/components/ui';
+import { Glass } from '@/components/Glass';
+import { SectionLabel } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
+import { coverUri } from '@/lib/files';
 import { GOALS, presetById } from '@/lib/presets';
 import { effectiveMix, useStore } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
@@ -29,7 +32,7 @@ export default function Home() {
             onPress={() => router.push({ pathname: '/track/[id]', params: { id: last.id } })}
             style={styles.continue}
           >
-            <Vinyl size={112} mix={effectiveMix(last)} />
+            <Vinyl size={112} mix={effectiveMix(last)} cover={coverUri(last)} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={type.label}>Продолжить</Text>
               <Text numberOfLines={2} style={[type.title, { fontSize: 24, lineHeight: 28 }]}>
@@ -38,10 +41,10 @@ export default function Home() {
               <Text style={[type.caption, { fontSize: 12 }]}>
                 {last.preset ? presetById(last.preset).label : 'Свой микс'} · {timeAgo(last.updatedAt)}
               </Text>
-              <View style={styles.openPill}>
-                <Play size={12} color={studio.onPrimary} fill={studio.onPrimary} />
-                <Text style={[type.button, { color: studio.onPrimary }]}>Открыть</Text>
-              </View>
+              <Glass strong style={styles.openPill}>
+                <Play size={12} color={studio.textPrimary} fill={studio.textPrimary} />
+                <Text style={[type.button, { color: studio.textPrimary }]}>Открыть</Text>
+              </Glass>
             </View>
           </Pressable>
         ) : (
@@ -55,22 +58,26 @@ export default function Home() {
           </Pressable>
         )}
 
+        {/* Each card shows its result as a small record: the label keeps only the stems that stay. */}
         <View style={{ marginTop: spacing[6], gap: 10 }}>
-          <SectionLabel>Что делаем из нового трека?</SectionLabel>
+          <SectionLabel>Что сделать с треком</SectionLabel>
           <View style={styles.grid}>
             {GOALS.map((g) => (
               <Pressable
                 key={g.title}
                 accessibilityRole="button"
+                accessibilityLabel={`${g.title}: ${g.sub}`}
                 accessibilityHint="Выбрать файл"
                 onPress={() => pickAndProcess(g.preset === 'nodrums' ? null : g.preset)}
-                style={({ pressed }) => [styles.goal, pressed && { backgroundColor: studio.hairline }]}
+                style={({ pressed }) => [styles.goalWrap, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
               >
-                <StemDots mix={g.mix} />
-                <View style={{ gap: 2 }}>
-                  <Text style={[type.tab, { fontSize: 17, letterSpacing: 1, color: studio.textPrimary }]}>{g.title}</Text>
-                  <Text style={[type.caption, { fontSize: 12 }]}>{g.sub}</Text>
-                </View>
+                <Glass style={styles.goal}>
+                  <Vinyl size={64} mix={g.mix} glow={false} />
+                  <View style={{ gap: 2 }}>
+                    <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>{g.title}</Text>
+                    <Text style={[type.caption, { fontSize: 12 }]}>{g.sub}</Text>
+                  </View>
+                </Glass>
               </Pressable>
             ))}
           </View>
@@ -98,7 +105,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: spacing[8] },
+  content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE },
   continue: {
     marginTop: 18,
     borderWidth: 1,
@@ -116,20 +123,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[2],
-    backgroundColor: studio.primary,
     paddingVertical: 9,
     paddingLeft: 12,
     paddingRight: 16,
     borderRadius: 999,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
-  goal: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    borderWidth: 1,
-    borderColor: '#FFFFFF1F',
-    borderRadius: 18,
-    padding: 14,
-    gap: 10,
-  },
+  goalWrap: { flexBasis: '48%', flexGrow: 1 },
+  goal: { borderRadius: 22, padding: 14, gap: 12 },
 });

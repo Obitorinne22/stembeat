@@ -1,19 +1,28 @@
-// Row above the tab bar: shows the track in progress (with a progress line) or the one loaded in the player.
+// Glass pill that floats right above the bottom island (decided 2026-11-09: player and menu stack as
+// one bottom block, like Apple Music). Processing: neon ring + big percent + stage. Playing: record,
+// title, play/pause and a thin progress line along the bottom edge.
 import { router } from 'expo-router';
 import { Pause, Play } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { coverUri } from '@/lib/files';
 import { toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, useStore } from '@/lib/store';
-import { GUTTER, spacing, studio, type } from '@/theme';
-import { IconButton } from './ui';
+import { spacing, studio, type } from '@/theme';
+import { Glass } from './Glass';
+import { ProgressRing } from './ProgressRing';
 import { Vinyl } from './Vinyl';
+
+export const MINI_H = 64;
 
 export function MiniPlayer() {
   const tracks = useStore((s) => s.tracks);
   const nowPlayingId = useStore((s) => s.nowPlayingId);
   const playing = usePlayer((s) => s.playing);
+  const position = usePlayer((s) => s.position);
+  const duration = usePlayer((s) => s.duration);
+  const loadedId = usePlayer((s) => s.trackId);
 
   const processing = tracks.find((t) => t.status === 'queued' || t.status === 'running');
   const current = tracks.find((t) => t.id === nowPlayingId);
@@ -21,62 +30,68 @@ export function MiniPlayer() {
   if (!t) return null;
 
   const isProcessing = t === processing;
-  const subtitle = isProcessing
-    ? `Обработка · ${t.stage.toLowerCase()}`
-    : `${playing ? 'Играет' : 'Пауза'}: ${t.preset ? presetById(t.preset).label : 'свой микс'}`;
+  const pct = Math.round(t.progress * 100);
+  const played = !isProcessing && loadedId === t.id && duration > 0 ? Math.min(1, position / duration) : 0;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Открыть ${t.title}`}
-      onPress={() =>
-        router.push({ pathname: isProcessing ? '/processing/[id]' : '/track/[id]', params: { id: t.id } })
-      }
-      style={styles.row}
+      onPress={() => router.push({ pathname: isProcessing ? '/processing/[id]' : '/track/[id]', params: { id: t.id } })}
     >
-      {isProcessing && <View style={[styles.progress, { width: `${Math.round(t.progress * 100)}%` }]} />}
-      <Vinyl size={40} mix={effectiveMix(t)} glow={false} playing={!isProcessing && playing} />
-      <View style={{ flex: 1, gap: 1 }}>
-        <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
-          {t.title}
-        </Text>
-        <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-          {subtitle}
-        </Text>
-      </View>
-      {isProcessing ? (
-        <Text style={[type.mono, { fontSize: 13, color: studio.textPrimary }]}>{Math.round(t.progress * 100)}%</Text>
-      ) : (
-        <IconButton label={playing ? 'Пауза' : 'Играть'} filled onPress={toggle}>
-          {playing ? (
-            <Pause size={16} color={studio.onPrimary} fill={studio.onPrimary} />
-          ) : (
-            <Play size={16} color={studio.onPrimary} fill={studio.onPrimary} />
-          )}
-        </IconButton>
-      )}
+      <Glass strong style={styles.pill}>
+        {isProcessing ? (
+          <>
+            <ProgressRing size={46} progress={t.progress} stroke={3} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[type.num, { fontSize: 20, lineHeight: 24 }]}>{pct}%</Text>
+              <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+                {t.stage} · {t.title}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <>
+            <Vinyl size={44} mix={effectiveMix(t)} glow={false} playing={playing} cover={coverUri(t)} />
+            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+              <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
+                {t.title}
+              </Text>
+              <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+                {t.preset ? presetById(t.preset).label : 'Свой микс'}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={playing ? 'Пауза' : 'Играть'}
+              onPress={toggle}
+              hitSlop={8}
+              style={styles.play}
+            >
+              {playing ? (
+                <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+              ) : (
+                <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+              )}
+            </Pressable>
+            <View style={[styles.line, { width: `${played * 100}%` }]} />
+          </>
+        )}
+      </Glass>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
+  pill: {
+    height: MINI_H,
+    borderRadius: MINI_H / 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
-    paddingHorizontal: GUTTER,
-    paddingVertical: spacing[2] + 2,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: studio.hairline,
+    paddingLeft: 10,
+    paddingRight: spacing[3],
   },
-  progress: {
-    position: 'absolute',
-    left: 0,
-    top: -1,
-    height: 2,
-    backgroundColor: studio.primary,
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.5,
-    shadowRadius: 6,
-  },
+  play: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  line: { position: 'absolute', left: 0, bottom: 0, height: 2, backgroundColor: studio.textPrimary, opacity: 0.8 },
 });

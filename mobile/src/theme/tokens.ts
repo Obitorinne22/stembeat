@@ -274,7 +274,8 @@ export const brandFont = {
   display: 'Oswald_500Medium',     // headings, tabs, buttons: UPPERCASE, letterSpacing 1.5-2
   regular: 'Manrope_500Medium',
   semibold: 'Manrope_600SemiBold',
-  mono: 'JetBrainsMono_400Regular', // BPM, key, time, prices, file names
+  mono: 'Manrope_600SemiBold', // BPM, key, time: clean sans with tabular digits (user asked, 2026-11-09)
+  numeric: 'Manrope_700Bold', // big times and values
 } as const;
 
 export const brandRadius = { icon: 9999, sheet: 28, full: 9999 } as const;
