@@ -210,8 +210,9 @@ export default function TrackScreen() {
         <SaveButton track={track} />
       </View>
 
-      <Glass strong style={styles.tools}>
-        <View accessibilityRole="toolbar" style={{ flexDirection: 'row', flex: 1 }}>
+      <Glass strong glow style={styles.tools}>
+        {/* No flex: 1 here: inside an auto-height island it collapsed the row to zero height (v0.7 bug). */}
+        <View accessibilityRole="toolbar" style={{ flexDirection: 'row' }}>
           {/* «Пульт» leads the island, filled white so it reads as the main tool. */}
           <Pressable
             accessibilityRole="button"
@@ -305,6 +306,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tools: {
+    flexShrink: 0,
     marginHorizontal: spacing[4],
     marginBottom: spacing[2],
     borderRadius: 36,

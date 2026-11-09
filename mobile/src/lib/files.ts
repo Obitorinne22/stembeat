@@ -45,6 +45,17 @@ export function keepCover(uri: string): string | undefined {
   }
 }
 
+/** Delete a stored cover file (a replaced cover, or a picked one the user did not keep). */
+export function dropCover(name: string | undefined) {
+  if (!name) return;
+  try {
+    const f = new File(Paths.document, 'covers', name);
+    if (f.exists) f.delete();
+  } catch {
+    // Already gone.
+  }
+}
+
 export function coverUri(t: Pick<Track, 'cover'>): string | null {
   if (!t.cover) return null;
   try {

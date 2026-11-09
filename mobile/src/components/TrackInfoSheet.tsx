@@ -1,6 +1,7 @@
 // «О треке»: cover, title and author before saving or publishing. The author is the user's nickname
 // (without «@»); it changes in the profile. The cover shows as a square «box» in the library and
-// as a circle in the middle of the record.
+// as a circle in the middle of the record. Nothing is kept until «Готово»; closing with changes asks
+// «Сохранить изменения?» (user asked, 2026-11-09).
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { ImagePlus } from 'lucide-react-native';
@@ -9,7 +10,7 @@ import { Alert, Animated, KeyboardAvoidingView, Modal, Platform, Pressable, Styl
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/lib/auth';
-import { coverUri, keepCover } from '@/lib/files';
+import { coverUri, dropCover, keepCover } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
 import { Field } from './Form';
@@ -27,7 +28,11 @@ export function TrackInfoSheet({ track, visible, onClose }: { track: Track; visi
   const author = useAuth((s) => s.profile?.username ?? null);
   const [title, setTitle] = useState(track.title);
   const [cover, setCover] = useState<string | undefined>(track.cover);
-  const drag = useDragToClose(onClose);
+  const dirty = title.trim() !== track.title || cover !== track.cover;
+  // A cover picked in this sheet and not saved is a stray file: remove it.
+  const dropPicked = (name: string | undefined) => {
+    if (name && name !== track.cover) dropCover(name);
+  };
   const preview = coverUri({ cover });
 
   const pick = async () => {
@@ -44,20 +49,39 @@ export function TrackInfoSheet({ track, visible, onClose }: { track: Track; visi
     });
     if (res.canceled || !res.assets[0]) return;
     const name = keepCover(res.assets[0].uri);
-    if (name) setCover(name);
+    if (name) {
+      dropPicked(cover);
+      setCover(name);
+    }
   };
 
   const save = () => {
     const clean = title.trim();
     if (!clean) return Alert.alert('Название пустое', 'Придумай название треку.');
+    if (track.cover && track.cover !== cover) dropCover(track.cover);
     updateTrack(track.id, { title: clean.slice(0, 80), cover });
     onClose();
   };
 
+  const discard = () => {
+    dropPicked(cover);
+    onClose();
+  };
+
+  const dismiss = () => {
+    if (!dirty) return onClose();
+    Alert.alert('Сохранить изменения?', 'Ты поменял название или обложку трека.', [
+      { text: 'Не сохранять', style: 'destructive', onPress: discard },
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Сохранить', onPress: save },
+    ]);
+  };
+  const drag = useDragToClose(dismiss);
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={dismiss}>
       <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable accessibilityLabel="Закрыть" style={{ flex: 1 }} onPress={onClose} />
+        <Pressable accessibilityLabel="Закрыть" style={{ flex: 1 }} onPress={dismiss} />
         <Animated.View
           accessibilityViewIsModal
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing[6]) }, drag.style]}
@@ -104,7 +128,10 @@ export function TrackInfoSheet({ track, visible, onClose }: { track: Track; visi
 
           <View style={{ flexDirection: 'row', gap: spacing[2], marginTop: 18 }}>
             {cover ? (
-              <PillButton label="Убрать обложку" variant="outline" onPress={() => setCover(undefined)} style={{ flex: 1 }} />
+              <PillButton label="Убрать обложку" variant="outline" onPress={() => {
+                  dropPicked(cover);
+                  setCover(undefined);
+                }} style={{ flex: 1 }} />
             ) : null}
             <PillButton label="Готово" onPress={save} style={{ flex: 1 }} />
           </View>
