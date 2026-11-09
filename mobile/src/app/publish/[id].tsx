@@ -124,7 +124,7 @@ export default function Publish() {
         <Field label="Жанр" optional value={genre} onChangeText={setGenre} maxLength={30} placeholder="Trap, techno, lo-fi…" />
 
         {kind === 'track' && (
-          <Glass style={styles.toggle}>
+          <Glass strong glow style={styles.toggle}>
             <View style={{ flex: 1 }}>
               <Text style={[type.bodyStrong, { fontSize: 15 }]}>Открытые стемы</Text>
               <Text style={[type.caption, { fontSize: 12 }]}>Другие смогут взять дорожки для своей версии</Text>
