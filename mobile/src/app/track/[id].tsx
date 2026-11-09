@@ -3,11 +3,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp, Pause, Play } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
 import { SaveButton } from '@/components/SaveButton';
 import { ToolSheet, type ToolId } from '@/components/ToolSheet';
+import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton, Segmented, SectionLabel } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
 import { Waveform } from '@/components/Waveform';
@@ -35,7 +36,7 @@ export default function TrackScreen() {
   const toggleSolo = useStore((s) => s.toggleSolo);
   const { playing, position, duration, trackId } = usePlayer();
   const [sheet, setSheet] = useState<ToolId | null>(null);
-  const insets = useSafeAreaInsets();
+  const topInset = useTopInset();
   const [pultSwipe] = useState(() => swipeUp(() => router.push({ pathname: '/mixer/[id]', params: { id } })));
 
   useEffect(() => {
@@ -66,7 +67,7 @@ export default function TrackScreen() {
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1 }}>
       {/* The record's glow runs under the top buttons, which float over it with no bar behind. */}
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 72 }]} bounces={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topInset + 72 }]} bounces={false}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
@@ -166,7 +167,7 @@ export default function TrackScreen() {
         </View>
       </ScrollView>
 
-      <View style={[styles.top, { top: insets.top + spacing[2] }]} pointerEvents="box-none">
+      <View style={[styles.top, { top: topInset + spacing[2] }]} pointerEvents="box-none">
         <IconButton label="Свернуть в мини-плеер" onPress={() => router.back()}>
           <ChevronDown size={18} color={studio.textPrimary} />
         </IconButton>

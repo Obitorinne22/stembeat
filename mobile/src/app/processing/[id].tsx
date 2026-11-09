@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProgressRing } from '@/components/ProgressRing';
+import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
 import { cancelJob } from '@/lib/api';
@@ -17,6 +18,7 @@ export default function Processing() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const removeTrack = useStore((s) => s.removeTrack);
+  const topInset = useTopInset();
 
   // Done: go straight to the track screen.
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function Processing() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, paddingHorizontal: GUTTER }}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: GUTTER, paddingTop: topInset }}>
       <View style={styles.top}>
         <IconButton label="Свернуть, обработка продолжится" onPress={() => router.back()}>
           <ChevronDown size={18} color={studio.textPrimary} />
