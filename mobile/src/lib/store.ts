@@ -22,8 +22,12 @@ export type Track = {
   key: string | null;
   duration: number | null;
   error: string | null;
-  /** Demo tracks are processed locally with fake progress and have no audio. */
+  /** Demo tracks are processed locally with fake progress; they play the original file. */
   demo: boolean;
+  /** File name of the user's original, kept in the app's documents (see lib/files). */
+  sourceFile?: string;
+  /** Saved mixes (MP3/WAV), newest first. Shown in Медиатека → Готовые. */
+  exports?: TrackExport[];
   preset: PresetId | null;
   mix: Mix;
   muted: StemId[];
@@ -33,6 +37,7 @@ export type Track = {
   strips?: StripMap;
 };
 
+export type TrackExport = { file: string; format: 'mp3' | 'wav'; at: number; label: string };
 
 type State = {
   tracks: Track[];
@@ -40,7 +45,7 @@ type State = {
   plan: 'free' | 'pro';
   /** Track currently loaded in the player (mini-player shows it). */
   nowPlayingId: string | null;
-  addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo'> & { preset?: PresetId | null }) => Track;
+  addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo' | 'sourceFile'> & { preset?: PresetId | null }) => Track;
   updateTrack: (id: string, patch: Partial<Track>) => void;
   removeTrack: (id: string) => void;
   setPreset: (id: string, preset: PresetId) => void;
@@ -51,6 +56,22 @@ type State = {
   setTools: (id: string, patch: Partial<Tools>) => void;
   setStrip: (id: string, stemId: StemId, patch: Partial<StripMap[StemId]>) => void;
   resetConsole: (id: string) => void;
+  addExport: (id: string, e: TrackExport) => void;
+};
+
+let pending: { key: string; value: string } | null = null;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const debouncedStorage = {
+  getItem: (key: string) => AsyncStorage.getItem(key),
+  setItem: (key: string, value: string) => {
+    pending = { key, value };
+    if (flushTimer) clearTimeout(flushTimer);
+    flushTimer = setTimeout(() => {
+      if (pending) void AsyncStorage.setItem(pending.key, pending.value);
+      pending = null;
+    }, 400);
+  },
+  removeItem: (key: string) => AsyncStorage.removeItem(key),
 };
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -64,7 +85,7 @@ export const useStore = create<State>()(
       plan: 'free',
       nowPlayingId: null,
 
-      addTrack: ({ title, sourceName, demo, preset }) => {
+      addTrack: ({ title, sourceName, demo, preset, sourceFile }) => {
         const p = preset ?? 'beat';
         const now = Date.now();
         const track: Track = {
@@ -83,6 +104,7 @@ export const useStore = create<State>()(
           duration: null,
           error: null,
           demo,
+          sourceFile,
           preset: p,
           mix: { ...presetById(p).mix },
           muted: [],
@@ -141,10 +163,15 @@ export const useStore = create<State>()(
         get().updateTrack(id, { mix: { ...presetById(p).mix }, preset: p, muted: [], solo: [], strips: undefined });
       },
 
+      addExport: (id, e) => {
+        const t = get().tracks.find((x) => x.id === id);
+        if (t) get().updateTrack(id, { exports: [e, ...(t.exports ?? [])] });
+      },
     }),
     {
       name: 'stembeat-store-v1',
-      storage: createJSONStorage(() => AsyncStorage),
+      // Faders write many times a second; batch the disk writes so dragging stays smooth.
+      storage: createJSONStorage(() => debouncedStorage),
       partialize: (s) => ({ tracks: s.tracks, plan: s.plan, nowPlayingId: s.nowPlayingId }),
     },
   ),

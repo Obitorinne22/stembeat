@@ -41,6 +41,22 @@ def to_mp3(src: Path, dst: Path, bitrate: str) -> Path:
     return dst
 
 
+def mix(stems: dict[str, tuple[Path, float]], dst: Path, bitrate: str) -> Path:
+    """Sum the stems at the given volumes (0..1) into one MP3 or WAV, chosen by dst's suffix."""
+    live = [(p, v) for p, v in stems.values() if v > 0]
+    if not live:
+        raise UserError("Все дорожки выключены")
+    args: list[str] = []
+    for p, _ in live:
+        args += ["-i", str(p)]
+    chains = [f"[{i}:a]volume={v:.3f}[a{i}]" for i, (_, v) in enumerate(live)]
+    labels = "".join(f"[a{i}]" for i in range(len(live)))
+    chains.append(f"{labels}amix=inputs={len(live)}:normalize=0:dropout_transition=0,alimiter=limit=0.98[out]")
+    codec = ["-codec:a", "pcm_s16le"] if dst.suffix == ".wav" else ["-codec:a", "libmp3lame", "-b:a", bitrate]
+    _ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[out]", "-ar", "44100", *codec, str(dst))
+    return dst
+
+
 def duration(wav: Path) -> float:
     import soundfile as sf
 
@@ -88,7 +104,6 @@ def separate(
     """Run Demucs and return {stem: wav path}. Progress is reported 0..1."""
     import torch
     from demucs.apply import apply_model
-    from demucs.audio import save_audio
     from demucs.pretrained import get_model
     import soundfile as sf
 
@@ -131,7 +146,8 @@ def separate(
     paths: dict[str, Path] = {}
     for name, src in zip(net.sources, sources):
         p = out_dir / f"{name}.wav"
-        save_audio(src.cpu(), str(p), samplerate=net.samplerate)
+        # soundfile instead of torchaudio.save: works the same on Windows, Linux and macOS.
+        sf.write(str(p), src.cpu().numpy().T.clip(-1, 1), net.samplerate, subtype="PCM_16")
         paths[name] = p
     on_progress(1.0)
     return paths

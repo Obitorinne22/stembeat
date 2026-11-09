@@ -1,12 +1,14 @@
 // «Пульт»: the hardware-style console. Opens by swiping up on the track's stems, closes by swiping down.
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Pause, Play } from 'lucide-react-native';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Knob } from '@/components/Knob';
 import { IconButton, PillButton } from '@/components/ui';
-import { FADER_H, MARKS, VerticalFader } from '@/components/VerticalFader';
+import { SaveButton } from '@/components/SaveButton';
+import { CAP, MARKS, VerticalFader } from '@/components/VerticalFader';
 import { Vinyl } from '@/components/Vinyl';
 import { toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
@@ -31,6 +33,8 @@ export default function Mixer() {
   const setStrip = useStore((s) => s.setStrip);
   const resetConsole = useStore((s) => s.resetConsole);
   const { playing, position, duration, trackId } = usePlayer();
+  // The faders take whatever height is left, so the whole console fits on screen without scrolling.
+  const [fader, setFader] = useState({ y: 0, h: 0 });
 
   if (!track) return null;
   const loaded = trackId === track.id;
@@ -46,7 +50,7 @@ export default function Mixer() {
           <ChevronDown size={18} color={studio.textPrimary} />
         </IconButton>
         <Text style={[type.tab, { fontSize: 20, letterSpacing: 2, color: studio.textPrimary }]}>Пульт</Text>
-        <PillButton label="Сохранить" onPress={() => Alert.alert('Экспорт', 'Сохранение в MP3 и WAV появится в следующей сборке.')} />
+        <SaveButton track={track} />
       </View>
       <Text style={[type.caption, { fontSize: 11, textAlign: 'center', marginTop: 6, color: studio.textMuted }]}>
         Смахни вниз, чтобы вернуться к пластинке
@@ -64,7 +68,8 @@ export default function Mixer() {
         <View style={{ flex: 1 }}>
           <Text style={styles.clock}>{clock(loaded ? position : 0)}</Text>
           <Text style={[type.mono, { fontSize: 10 }]}>
-            ИЗ {clock(track.duration ?? duration).slice(0, 5)} · {(track.preset ? presetById(track.preset).label : 'свой микс').toUpperCase()}
+            ИЗ {clock(track.duration ?? duration).slice(0, 5)} ·{' '}
+            {(track.preset ? presetById(track.preset).label : 'свой микс').toUpperCase()}
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -75,51 +80,85 @@ export default function Mixer() {
         </View>
       </View>
 
-      <ScrollView horizontal={false} contentContainerStyle={{ paddingBottom: spacing[4] }}>
-        <View style={[styles.panel, styles.console]}>
-          <View style={styles.scale}>
-            {MARKS.map(([m, p]) => (
-              <Text key={m} style={[styles.scaleText, { top: 200 + 17 + p * (FADER_H - 34) - 5 }]}>
+      <View style={[styles.panel, styles.console]}>
+        <View style={styles.scale}>
+          {fader.h > 0 &&
+            MARKS.map(([m, p]) => (
+              <Text key={m} style={[styles.scaleText, { top: fader.y + CAP / 2 + p * (fader.h - CAP) - 5 }]}>
                 {m}
               </Text>
             ))}
-          </View>
-          {STEM_ORDER.map((s, i) => {
-            const muted = track.muted.includes(s);
-            const soloed = track.solo.includes(s);
-            const active = mix[s] > 0;
-            const st = strips[s];
-            return (
-              <View key={s} style={[styles.strip, i > 0 && styles.stripBorder]}>
-                <Knob size={24} label="ВЫС" bipolar color={stem[s]} value={st.high} onChange={(v) => setStrip(track.id, s, { high: v })} />
-                <Knob size={24} label="НИЗ" bipolar color={stem[s]} value={st.low} onChange={(v) => setStrip(track.id, s, { low: v })} />
-                <Knob size={24} label="ПАН" bipolar value={st.pan} onChange={(v) => setStrip(track.id, s, { pan: v })} />
-                <View style={{ flexDirection: 'row', gap: 4, marginTop: 2 }}>
-                  <MS text="M" on={muted} color={studio.primary} label={`Выключить: ${SHORT[s]}`} onPress={() => toggleMute(track.id, s)} />
-                  <MS text="S" on={soloed} color={stem[s]} label={`Соло: ${SHORT[s]}`} onPress={() => toggleSolo(track.id, s)} />
-                </View>
-                <VerticalFader
-                  label={`Громкость: ${SHORT[s]}`}
-                  value={track.mix[s]}
-                  color={stem[s]}
-                  level={isPlaying && active ? 0.55 + 0.3 * mix[s] : 0}
-                  disabled={!active}
-                  onChange={(v) => setStemVolume(track.id, s, v)}
-                />
-                <Text
-                  style={[
-                    styles.plate,
-                    { borderTopColor: active ? stem[s] : '#3A3A44', color: active ? studio.textPrimary : studio.textMuted },
-                  ]}
-                >
-                  {SHORT[s]}
-                </Text>
-                <Text style={[type.mono, { fontSize: 9 }]}>{muted ? 'MUTE' : `${volumeDb(track.mix[s])} dB`}</Text>
-              </View>
-            );
-          })}
         </View>
-      </ScrollView>
+        {STEM_ORDER.map((s, i) => {
+          const muted = track.muted.includes(s);
+          const soloed = track.solo.includes(s);
+          const active = mix[s] > 0;
+          const st = strips[s];
+          return (
+            <View key={s} style={[styles.strip, i > 0 && styles.stripBorder]}>
+              <Knob
+                size={24}
+                label="ВЫС"
+                bipolar
+                color={stem[s]}
+                value={st.high}
+                onChange={(v) => setStrip(track.id, s, { high: v })}
+              />
+              <Knob
+                size={24}
+                label="НИЗ"
+                bipolar
+                color={stem[s]}
+                value={st.low}
+                onChange={(v) => setStrip(track.id, s, { low: v })}
+              />
+              <Knob size={24} label="ПАН" bipolar value={st.pan} onChange={(v) => setStrip(track.id, s, { pan: v })} />
+              <View style={{ flexDirection: 'row', gap: 4, marginTop: 2 }}>
+                <MS
+                  text="M"
+                  on={muted}
+                  color={studio.primary}
+                  label={`Выключить: ${SHORT[s]}`}
+                  onPress={() => toggleMute(track.id, s)}
+                />
+                <MS text="S" on={soloed} color={stem[s]} label={`Соло: ${SHORT[s]}`} onPress={() => toggleSolo(track.id, s)} />
+              </View>
+              <View
+                style={{ flex: 1, alignSelf: 'stretch', alignItems: 'center' }}
+                onLayout={
+                  i === 0
+                    ? (e) => {
+                        const { y, height } = e.nativeEvent.layout;
+                        if (Math.abs(height - fader.h) > 1 || Math.abs(y - fader.y) > 1) setFader({ y, h: height });
+                      }
+                    : undefined
+                }
+              >
+                {fader.h > 0 && (
+                  <VerticalFader
+                    label={`Громкость: ${SHORT[s]}`}
+                    value={track.mix[s]}
+                    color={stem[s]}
+                    height={fader.h}
+                    level={isPlaying && active ? 0.55 + 0.3 * mix[s] : 0}
+                    disabled={!active}
+                    onChange={(v) => setStemVolume(track.id, s, v)}
+                  />
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.plate,
+                  { borderTopColor: active ? stem[s] : '#3A3A44', color: active ? studio.textPrimary : studio.textMuted },
+                ]}
+              >
+                {SHORT[s]}
+              </Text>
+              <Text style={[type.mono, { fontSize: 9 }]}>{muted ? 'MUTE' : `${volumeDb(track.mix[s])} dB`}</Text>
+            </View>
+          );
+        })}
+      </View>
 
       <View style={styles.actions}>
         <PillButton label="Сбросить" variant="outline" onPress={() => resetConsole(track.id)} style={{ flex: 1 }} />
@@ -129,7 +168,19 @@ export default function Mixer() {
   );
 }
 
-function MS({ text, on, color, label, onPress }: { text: string; on: boolean; color: string; label: string; onPress: () => void }) {
+function MS({
+  text,
+  on,
+  color,
+  label,
+  onPress,
+}: {
+  text: string;
+  on: boolean;
+  color: string;
+  label: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="switch"
@@ -154,11 +205,17 @@ function MS({ text, on, color, label, onPress }: { text: string; on: boolean; co
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing[2], paddingHorizontal: spacing[2] },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: spacing[2],
+    paddingHorizontal: spacing[2],
+  },
   panel: { backgroundColor: '#0B0B0E', borderWidth: 1, borderColor: '#FFFFFF14', borderRadius: 16 },
   transport: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   clock: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 22, letterSpacing: 1, color: studio.textPrimary },
-  console: { marginTop: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 18 },
+  console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 18 },
   scale: { width: 22, borderRightWidth: 1, borderRightColor: '#FFFFFF0F' },
   scaleText: { position: 'absolute', right: 3, fontFamily: 'JetBrainsMono_400Regular', fontSize: 8, color: studio.textMuted },
   strip: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 10 },

@@ -1,11 +1,10 @@
 // Starts processing for a picked file and keeps the track's progress in the store up to date.
-// Without a backend (EXPO_PUBLIC_API_URL not set) it runs a local demo so the UI can be tried in Expo Go.
+// Without a reachable server it runs a local demo (fake progress, the original plays) so the UI still works.
 import { STEM_ORDER, type StemId } from '@/theme';
-import { createJob, getJob, type UploadFile } from './api';
+import { createJob, getJob, serverAvailable, type UploadFile } from './api';
+import { keepSource } from './files';
 import type { PresetId } from './presets';
 import { useStore } from './store';
-
-export const DEMO_MODE = !process.env.EXPO_PUBLIC_API_URL;
 
 const POLL_MS = 1500;
 const timers = new Map<string, ReturnType<typeof setInterval>>();
@@ -14,9 +13,11 @@ const titleFromFile = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[_
 
 export async function startProcessing(file: UploadFile, preset: PresetId | null): Promise<string> {
   const { addTrack, updateTrack } = useStore.getState();
-  const track = addTrack({ title: titleFromFile(file.name), sourceName: file.name, demo: DEMO_MODE, preset });
+  const sourceFile = keepSource(file.uri, file.name);
+  const demo = !(await serverAvailable());
+  const track = addTrack({ title: titleFromFile(file.name), sourceName: file.name, demo, preset, sourceFile });
 
-  if (DEMO_MODE) {
+  if (demo) {
     runDemo(track.id);
     return track.id;
   }

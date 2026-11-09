@@ -1,8 +1,10 @@
-// Thin horizontal fader for a stem: hairline track, stem-colored fill, white thumb. Drag or tap anywhere.
-import { useLayoutEffect, useRef, useState } from 'react';
-import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
+// Thin horizontal fader for a stem: hairline track, stem-colored fill, white thumb.
+// Grab and slide (moves with the finger, not jumps), or tap a point to jump there.
+import { useRef, useState } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 
 import { studio } from '@/theme';
+import { useDragValue } from './useDragValue';
 
 export function Fader({
   value,
@@ -19,34 +21,20 @@ export function Fader({
 }) {
   const [width, setWidth] = useState(1);
   const widthRef = useRef(1);
-  const onChangeRef = useRef(onChange);
-  useLayoutEffect(() => {
-    onChangeRef.current = onChange;
-  }, [onChange]);
-
-  const set = (x: number) => {
-    const v = Math.max(0, Math.min(1, x / widthRef.current));
-    onChangeRef.current(Math.round(v * 100) / 100);
-  };
-
-  // Refs are read only inside the gesture callbacks, never during render.
-  // eslint-disable-next-line react-hooks/refs
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => set(e.nativeEvent.locationX),
-      onPanResponderMove: (e) => set(e.nativeEvent.locationX),
-    }),
-  );
+  const { shown, dragging, handlers } = useDragValue({
+    value,
+    onChange,
+    fromDrag: (start, g) => start + g.dx / widthRef.current,
+    fromTap: (e) => e.nativeEvent.locationX / widthRef.current,
+  });
 
   const onLayout = (e: LayoutChangeEvent) => {
     widthRef.current = e.nativeEvent.layout.width || 1;
     setWidth(widthRef.current);
   };
 
-  const x = value * width;
+  const x = shown * width;
+  const size = dragging ? 24 : 18;
   return (
     <View
       accessible
@@ -58,7 +46,7 @@ export function Fader({
         onChange(Math.max(0, Math.min(1, value + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))))
       }
       onLayout={onLayout}
-      {...pan.panHandlers}
+      {...handlers}
       style={{ flex: 1, height: 40, justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}
     >
       <View pointerEvents="none" style={{ height: 2, borderRadius: 1, backgroundColor: '#FFFFFF1F' }}>
@@ -68,12 +56,12 @@ export function Fader({
         pointerEvents="none"
         style={{
           position: 'absolute',
-          left: Math.max(0, Math.min(width - 18, x - 9)),
-          width: 18,
-          height: 18,
-          borderRadius: 9,
-          backgroundColor: value > 0 && !disabled ? studio.primary : studio.vinylOff,
-          borderWidth: value > 0 && !disabled ? 0 : 1,
+          left: Math.max(0, Math.min(width - size, x - size / 2)),
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: shown > 0 && !disabled ? studio.primary : studio.vinylOff,
+          borderWidth: shown > 0 && !disabled ? 0 : 1,
           borderColor: studio.outline,
         }}
       />

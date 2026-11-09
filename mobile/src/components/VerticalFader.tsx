@@ -1,9 +1,10 @@
 // Console fader from the «Пульт» mockup: slot, dB ticks, LED meter and a metal cap with a stem-colored line.
-import { useLayoutEffect, useRef, useState } from 'react';
-import { PanResponder, View } from 'react-native';
+import { View } from 'react-native';
+
+import { useDragValue } from './useDragValue';
 
 export const FADER_H = 220;
-const CAP = 34;
+export const CAP = 34;
 const SEG = 15;
 /** Fader travel: top = +0 dB (1.0), bottom = -∞ (0). Ticks match the mockup scale. */
 export const MARKS: [string, number][] = [
@@ -21,6 +22,7 @@ export function VerticalFader({
   level,
   label,
   disabled,
+  height = FADER_H,
 }: {
   value: number;
   onChange: (v: number) => void;
@@ -29,29 +31,17 @@ export function VerticalFader({
   level: number;
   label: string;
   disabled?: boolean;
+  /** Fader length; the console fits it to the screen. */
+  height?: number;
 }) {
-  const latest = useRef({ value, onChange });
-  const start = useRef(value);
-  useLayoutEffect(() => {
-    latest.current = { value, onChange };
-  }, [value, onChange]);
+  const travel = Math.max(1, height - CAP);
+  const { shown, handlers } = useDragValue({
+    value,
+    onChange,
+    fromDrag: (start, g) => start - g.dy / travel,
+  });
 
-  // eslint-disable-next-line react-hooks/refs -- refs are read only inside gesture callbacks
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        start.current = latest.current.value;
-      },
-      onPanResponderMove: (_, g) => {
-        const v = Math.max(0, Math.min(1, start.current - g.dy / (FADER_H - CAP)));
-        latest.current.onChange(Math.round(v * 100) / 100);
-      },
-    }),
-  );
-
-  const capTop = (1 - value) * (FADER_H - CAP);
+  const capTop = (1 - shown) * travel;
   const lit = Math.round(level * SEG);
 
   return (
@@ -64,16 +54,16 @@ export function VerticalFader({
       onAccessibilityAction={(e) =>
         onChange(Math.max(0, Math.min(1, value + (e.nativeEvent.actionName === 'increment' ? 0.05 : -0.05))))
       }
-      {...pan.panHandlers}
-      style={{ width: 58, height: FADER_H, opacity: disabled ? 0.5 : 1 }}
+      {...handlers}
+      style={{ width: 58, height, opacity: disabled ? 0.5 : 1 }}
     >
       {MARKS.map(([m, p]) => (
         <View
           key={m}
-          style={{ position: 'absolute', left: 10, width: 24, height: 1, top: CAP / 2 + p * (FADER_H - CAP), backgroundColor: '#FFFFFF1F' }}
+          style={{ position: 'absolute', left: 10, width: 24, height: 1, top: CAP / 2 + p * travel, backgroundColor: '#FFFFFF1F' }}
         />
       ))}
-      <View style={{ position: 'absolute', left: 19, top: 0, width: 6, height: FADER_H, borderRadius: 3, backgroundColor: '#000' }} />
+      <View style={{ position: 'absolute', left: 19, top: 0, width: 6, height, borderRadius: 3, backgroundColor: '#000' }} />
       {Array.from({ length: SEG }, (_, j) => {
         const on = SEG - j <= lit;
         const c = on ? (j < 2 ? '#FFFFFF' : color) : '#18181D';
@@ -83,9 +73,9 @@ export function VerticalFader({
             style={{
               position: 'absolute',
               left: 46,
-              top: j * (FADER_H / SEG),
+              top: j * (height / SEG),
               width: 5,
-              height: FADER_H / SEG - 3,
+              height: height / SEG - 3,
               borderRadius: 1,
               backgroundColor: c,
               shadowColor: c,

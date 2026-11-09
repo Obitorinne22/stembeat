@@ -108,3 +108,51 @@ def test_estimate_key_finds_a_minor():
     # A minor profile = minor profile rotated to A (index 9).
     assert estimate_key(np.roll(MINOR, 9).tolist()) == "A minor"
     assert estimate_key([0.0] * 12) is None
+
+
+def test_mix_export(client, monkeypatch):
+    from app import audio
+
+    calls = {}
+
+    def fake_mix(stems, dst, bitrate):
+        calls["stems"] = {k: v for k, (_, v) in stems.items()}
+        dst.write_bytes(b"MIX")
+        return dst
+
+    monkeypatch.setattr(audio, "mix", fake_mix)
+    job_id = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}).json()["id"]
+    wait_done(client, job_id)
+
+    res = client.post(f"/jobs/{job_id}/mix", json={"volumes": {"vocals": 0, "drums": 0.5}, "format": "wav"})
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "audio/wav"
+    assert res.content == b"MIX"
+    assert calls["stems"] == {"vocals": 0.0, "drums": 0.5, "bass": 1.0, "other": 1.0}
+
+    assert client.post(f"/jobs/{job_id}/mix", json={"format": "flac"}).status_code == 400
+    assert client.post("/jobs/nope/mix", json={}).status_code == 404
+
+
+def test_real_ffmpeg_mix(tmp_path):
+    """Runs the real ffmpeg filter graph on generated tones."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    from app import audio
+
+    stems = {}
+    for i, name in enumerate(("vocals", "drums", "bass", "other")):
+        p = tmp_path / f"{name}.mp3"
+        subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency={220 * (i + 1)}:duration=1", str(p)],
+            check=True,
+        )
+        stems[name] = (p, 0.0 if name == "vocals" else 0.8)
+    for ext in ("mp3", "wav"):
+        out = audio.mix(stems, tmp_path / f"out.{ext}", "192k")
+        assert out.stat().st_size > 1000
+    with pytest.raises(audio.UserError):
+        audio.mix({k: (p, 0.0) for k, (p, _) in stems.items()}, tmp_path / "x.mp3", "192k")

@@ -5,6 +5,7 @@ Endpoints
   GET    /jobs/{id}                  -> JobInfo (poll every ~1.5 s)
   DELETE /jobs/{id}                  cancel + delete files
   GET    /jobs/{id}/stems/{stem}.mp3 -> audio/mpeg
+  POST   /jobs/{id}/mix              {"volumes": {...}, "format": "mp3"|"wav"} -> the mixed file
   GET    /health
 """
 
@@ -19,6 +20,9 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from pydantic import BaseModel, Field
+
+from . import audio
 from .config import settings
 from .jobs import STEMS, JobInfo, store
 from .worker import worker
@@ -97,3 +101,30 @@ def get_stem(job_id: str, stem_file: str) -> FileResponse:
         raise HTTPException(404, "Дорожка ещё не готова")
     path = settings.data_dir / job_id / "stems" / f"{name}.mp3"
     return FileResponse(path, media_type="audio/mpeg", filename=f"{name}.mp3")
+
+
+class MixRequest(BaseModel):
+    volumes: dict[str, float] = Field(default_factory=dict)
+    format: str = "mp3"
+
+
+@app.post("/jobs/{job_id}/mix")
+def mix_job(job_id: str, req: MixRequest) -> FileResponse:
+    """Export: the user's mix (after mute/solo) as one file to save or share."""
+    if req.format not in ("mp3", "wav"):
+        raise HTTPException(400, "Формат: mp3 или wav")
+    job = store.get(job_id)
+    if not job or job.status != "done":
+        raise HTTPException(404, "Трек ещё не готов")
+    stems_dir = settings.data_dir / job_id / "stems"
+    stems = {
+        s: (stems_dir / f"{s}.mp3", max(0.0, min(1.5, float(req.volumes.get(s, 1.0)))))
+        for s in STEMS
+    }
+    out = settings.data_dir / job_id / f"mix-{uuid.uuid4().hex[:8]}.{req.format}"
+    try:
+        audio.mix(stems, out, settings.mp3_bitrate)
+    except audio.UserError as e:
+        raise HTTPException(400, str(e)) from e
+    media = "audio/wav" if req.format == "wav" else "audio/mpeg"
+    return FileResponse(out, media_type=media, filename=f"stembeat.{req.format}")

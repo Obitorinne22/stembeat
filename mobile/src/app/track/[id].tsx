@@ -2,15 +2,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp, Pause, Play } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
+import { SaveButton } from '@/components/SaveButton';
 import { ToolSheet, type ToolId } from '@/components/ToolSheet';
 import { IconButton, PillButton, Segmented, SectionLabel } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
 import { Waveform } from '@/components/Waveform';
-import { DEMO_MODE } from '@/lib/jobs';
 import { formatTime, load, seek, toggle, usePlayer } from '@/lib/player';
 import { PRESETS } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
@@ -35,6 +35,7 @@ export default function TrackScreen() {
   const toggleSolo = useStore((s) => s.toggleSolo);
   const { playing, position, duration, trackId } = usePlayer();
   const [sheet, setSheet] = useState<ToolId | null>(null);
+  const insets = useSafeAreaInsets();
   const [pultSwipe] = useState(() => swipeUp(() => router.push({ pathname: '/mixer/[id]', params: { id } })));
 
   useEffect(() => {
@@ -63,18 +64,9 @@ export default function TrackScreen() {
     .join(' · ');
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <View style={styles.top}>
-        <IconButton label="Свернуть в мини-плеер" onPress={() => router.back()}>
-          <ChevronDown size={18} color={studio.textPrimary} />
-        </IconButton>
-        <PillButton
-          label="Сохранить"
-          onPress={() => Alert.alert('Экспорт', 'Сохранение в MP3 и WAV появится в следующей сборке.')}
-        />
-      </View>
-
-      <ScrollView contentContainerStyle={styles.content} bounces={false}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1 }}>
+      {/* The record's glow runs under the top buttons, which float over it with no bar behind. */}
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 72 }]} bounces={false}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
@@ -89,7 +81,11 @@ export default function TrackScreen() {
             {track.title}
           </Text>
           <Text style={type.mono}>{meta}</Text>
-          {track.demo && DEMO_MODE && <Text style={[type.caption, { fontSize: 11 }]}>Демо без звука: бэкенд ещё не подключён</Text>}
+          {track.demo && (
+            <Text style={[type.caption, { fontSize: 11, textAlign: 'center' }]}>
+              Без сервера играет оригинал. Дорожки разделятся, когда подключим сервер.
+            </Text>
+          )}
         </View>
 
         <View style={{ marginTop: 14 }}>
@@ -170,6 +166,13 @@ export default function TrackScreen() {
         </View>
       </ScrollView>
 
+      <View style={[styles.top, { top: insets.top + spacing[2] }]} pointerEvents="box-none">
+        <IconButton label="Свернуть в мини-плеер" onPress={() => router.back()}>
+          <ChevronDown size={18} color={studio.textPrimary} />
+        </IconButton>
+        <SaveButton track={track} />
+      </View>
+
       <View accessibilityRole="toolbar" style={styles.tools}>
         {(
           [
@@ -220,14 +223,15 @@ function MS({ label, on, a11y, onPress }: { label: string; on: boolean; a11y: st
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
   top: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: GUTTER,
-    paddingTop: spacing[2],
   },
-  // Top padding leaves room for the record's glow, which a ScrollView would clip.
-  content: { paddingHorizontal: GUTTER, paddingTop: spacing[6], paddingBottom: spacing[6] },
+  content: { paddingHorizontal: GUTTER, paddingBottom: spacing[6] },
   transport: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: spacing[4] },
   stemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44 },
   dot: { width: 8, height: 8, borderRadius: 4 },

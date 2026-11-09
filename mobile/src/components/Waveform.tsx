@@ -1,9 +1,11 @@
-// Waveform with playhead. Tap to seek. Bars are a stand-in until the backend returns real peaks.
-import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+// Waveform with a playhead you can grab and drag (or tap to jump). Seeks when the finger lifts.
+// Bars are a stand-in until the backend returns real peaks.
+import { useMemo, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
 
 import { formatTime } from '@/lib/player';
 import { studio, type } from '@/theme';
+import { useDragValue } from './useDragValue';
 
 const BARS = 48;
 
@@ -29,6 +31,7 @@ export function Waveform({
   onSeek: (sec: number) => void;
 }) {
   const [width, setWidth] = useState(1);
+  const widthRef = useRef(1);
   const bars = useMemo(() => {
     const rnd = seeded(seed);
     return Array.from({ length: BARS }, (_, i) => {
@@ -36,17 +39,30 @@ export function Waveform({
       return Math.max(0.12, env * (0.35 + 0.65 * rnd()));
     });
   }, [seed]);
-  const ratio = duration > 0 ? Math.min(1, position / duration) : 0;
+  const { shown: ratio, dragging, handlers } = useDragValue({
+    value: duration > 0 ? Math.min(1, position / duration) : 0,
+    onChange: (v) => duration > 0 && onSeek(v * duration),
+    fromDrag: (start, g) => start + g.dx / widthRef.current,
+    fromTap: (e) => e.nativeEvent.locationX / widthRef.current,
+    commitOnRelease: true,
+  });
+  const shownTime = ratio * duration;
 
   return (
     <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-      <Pressable
+      <View
+        accessible
         accessibilityRole="adjustable"
         accessibilityLabel="Перемотка"
         accessibilityValue={{ text: `${formatTime(position)} из ${formatTime(duration)}` }}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width || 1)}
-        onPress={(e) => duration > 0 && onSeek((e.nativeEvent.locationX / width) * duration)}
-        style={{ height: 34, flexDirection: 'row', alignItems: 'center', gap: 2 }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) => onSeek(Math.max(0, position + (e.nativeEvent.actionName === 'increment' ? 10 : -10)))}
+        onLayout={(e) => {
+          widthRef.current = e.nativeEvent.layout.width || 1;
+          setWidth(widthRef.current);
+        }}
+        {...handlers}
+        style={{ height: 40, flexDirection: 'row', alignItems: 'center', gap: 2 }}
       >
         {bars.map((h, i) => (
           <View
@@ -64,9 +80,9 @@ export function Waveform({
           pointerEvents="none"
           style={{
             position: 'absolute',
-            top: -4,
-            bottom: -4,
-            left: ratio * width,
+            top: 0,
+            bottom: 0,
+            left: ratio * width - 1,
             width: 2,
             backgroundColor: studio.textStrong,
             shadowColor: '#FFFFFF',
@@ -74,9 +90,22 @@ export function Waveform({
             shadowRadius: 4,
           }}
         />
-      </Pressable>
+        {/* Handle to grab: grows while dragging. */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: dragging ? -9 : -6,
+            left: ratio * width - (dragging ? 9 : 6),
+            width: dragging ? 18 : 12,
+            height: dragging ? 18 : 12,
+            borderRadius: 9,
+            backgroundColor: studio.textStrong,
+          }}
+        />
+      </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={[type.mono, { fontSize: 10 }]}>{formatTime(position)}</Text>
+        <Text style={[type.mono, { fontSize: 10, color: dragging ? studio.textPrimary : undefined }]}>{formatTime(shownTime)}</Text>
         <Text style={[type.mono, { fontSize: 10 }]}>{formatTime(duration)}</Text>
       </View>
     </View>

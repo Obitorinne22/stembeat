@@ -38,11 +38,6 @@ function arc(cx: number, cy: number, r: number, startDeg: number) {
   return `M${cx},${cy} L${cx + r * Math.cos(a0)},${cy + r * Math.sin(a0)} A${r},${r} 0 0 1 ${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)} Z`;
 }
 
-function labelColor(id: StemId, level: number) {
-  if (level >= 0.5) return stem[id];
-  if (level > 0) return `${stem[id]}66`;
-  return studio.vinylOff;
-}
 
 export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm }: Props) {
   const reduceMotion = useReducedMotion();
@@ -99,9 +94,19 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
               <Circle key={i} cx={disc.c} cy={disc.c} r={r} fill="none" stroke={studio.vinylGroove} strokeWidth={0.6} />
             ))}
           </G>
+          {/* Each quarter fills from the centre with its stem's volume (area follows the fader). */}
           {STEM_ORDER.map((id) => (
-            <Path key={id} d={arc(disc.c, disc.c, disc.labelR, QUADRANT_START[id])} fill={labelColor(id, mix[id])} />
+            <Path key={`bg${id}`} d={arc(disc.c, disc.c, disc.labelR, QUADRANT_START[id])} fill={`${stem[id]}26`} />
           ))}
+          {STEM_ORDER.map((id) =>
+            mix[id] > 0.005 ? (
+              <Path
+                key={id}
+                d={arc(disc.c, disc.c, disc.labelR * Math.sqrt(Math.min(1, mix[id])), QUADRANT_START[id])}
+                fill={stem[id]}
+              />
+            ) : null,
+          )}
           <Circle cx={disc.c} cy={disc.c} r={disc.labelR + Math.max(1, size * 0.012)} fill="none" stroke="#FFFFFF14" strokeWidth={1} />
           <Circle cx={disc.c} cy={disc.c} r={disc.hole} fill={studio.backgroundBody} stroke="#FFFFFF33" strokeWidth={0.75} />
         </Svg>
