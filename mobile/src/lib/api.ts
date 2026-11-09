@@ -31,6 +31,8 @@ export type JobInfo = {
   stage: string; // human-readable, Russian
   stems_ready: StemId[];
   bpm: number | null;
+  /** First beat, seconds into the track (mod one beat), for the metronome, loop and glow. */
+  beat_offset?: number | null;
   key: string | null;
   duration: number | null; // seconds
   error: string | null;

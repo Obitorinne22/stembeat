@@ -54,7 +54,9 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
       title: 'Луп',
       note: '',
       big: LOOPS[t.loop],
-      sub: 'Повторяет кусок трека, чтобы отрабатывать его по кругу',
+      sub: bpm
+        ? 'Повторяет такты с того места, где сейчас играет. Перемотай, чтобы выбрать другой кусок'
+        : 'Повторяет кусок трека по кругу. Темп трека не определён, такт считаю как при 120 BPM',
       options: LOOPS.map((l, i) => ({ label: l, on: t.loop === i, pick: () => set({ loop: i as Tools['loop'] }) })),
       toggle: { label: 'Плавный переход на стыке', value: t.smoothLoop, set: (v) => set({ smoothLoop: v }) },
       reset: () => set({ loop: 0, smoothLoop: true }),
@@ -63,7 +65,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
       title: 'Метроном',
       note: bpm ? `${bpm} BPM` : '',
       big: t.metro ? 'Вкл' : 'Выкл',
-      sub: 'Щелчок в такт, слышно только тебе',
+      sub: bpm ? 'Щелчок в такт, слышно только тебе' : 'Нужен темп трека: он появится после обработки на сервере',
       options: [
         { label: 'Выкл', on: !t.metro, pick: () => set({ metro: false }) },
         { label: 'Вкл', on: t.metro, pick: () => set({ metro: true }) },
@@ -163,7 +165,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
                 ios_backgroundColor="#FFFFFF26"
               />
             </View>
-            {(tool === 'key' || tool === 'loop' || tool === 'metro' || tool === 'fx') && (
+            {(tool === 'key' || tool === 'fx') && (
               <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
                 Звук для этого инструмента подключим вместе с новым аудиодвижком; настройка уже сохраняется.
               </Text>

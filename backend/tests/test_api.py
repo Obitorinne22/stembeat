@@ -38,7 +38,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(audio, "to_wav", fake_copy)
     monkeypatch.setattr(audio, "to_mp3", fake_copy)
     monkeypatch.setattr(audio, "duration", lambda wav: 222.0)
-    monkeypatch.setattr(audio, "analyze", lambda wav: (92.0, "A minor"))
+    monkeypatch.setattr(audio, "analyze", lambda wav: (92.0, "A minor", 0.12))
     monkeypatch.setattr(audio, "separate", fake_separate)
 
     with TestClient(main.app) as c:
@@ -65,7 +65,7 @@ def test_upload_split_and_download(client):
     assert info["status"] == "done"
     assert info["progress"] == 1.0
     assert info["stems_ready"] == ["vocals", "drums", "bass", "other"]
-    assert info["bpm"] == 92.0 and info["key"] == "A minor" and info["duration"] == 222.0
+    assert info["bpm"] == 92.0 and info["beat_offset"] == 0.12 and info["key"] == "A minor" and info["duration"] == 222.0
 
     stem = client.get(f"/jobs/{job['id']}/stems/drums.mp3")
     assert stem.status_code == 200

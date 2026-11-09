@@ -97,6 +97,7 @@ export default function TrackScreen() {
                 mix={mix}
                 playing={isPlaying}
                 bpm={track.bpm}
+                beatOffset={track.beatOffset}
                 cover={coverUri(track)}
               />
             </Pressable>

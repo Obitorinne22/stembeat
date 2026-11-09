@@ -64,19 +64,22 @@ def duration(wav: Path) -> float:
     return info.frames / float(info.samplerate)
 
 
-def analyze(wav: Path) -> tuple[float | None, str | None]:
-    """BPM from the beat tracker, key from chroma vs. Krumhansl profiles. First 90 s are enough."""
+def analyze(wav: Path) -> tuple[float | None, str | None, float | None]:
+    """BPM and the first beat from the beat tracker, key from chroma vs. Krumhansl profiles.
+    First 90 s are enough. The first beat lets the app's metronome, loop and glow sit on the grid."""
     import librosa
     import numpy as np
 
     y, sr = librosa.load(str(wav), sr=22050, mono=True, duration=90)
     if y.size == 0:
-        return None, None
-    tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+        return None, None, None
+    tempo, beats = librosa.beat.beat_track(y=y, sr=sr)
     bpm = float(np.atleast_1d(tempo)[0]) or None
+    first = float(librosa.frames_to_time(beats[0], sr=sr)) if len(beats) else None
+    offset = round(first % (60.0 / bpm), 3) if bpm and first is not None else None
 
     chroma = librosa.feature.chroma_cqt(y=y, sr=sr).mean(axis=1)
-    return (round(bpm, 1) if bpm else None), estimate_key(chroma.tolist())
+    return (round(bpm, 1) if bpm else None), estimate_key(chroma.tolist()), offset
 
 
 def estimate_key(chroma: list[float]) -> str | None:

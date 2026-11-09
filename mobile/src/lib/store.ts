@@ -19,6 +19,8 @@ export type Track = {
   stage: string;
   stemsReady: StemId[];
   bpm: number | null;
+  /** First beat in seconds (mod one beat). Missing on older tracks: treated as 0. */
+  beatOffset?: number | null;
   key: string | null;
   duration: number | null;
   error: string | null;

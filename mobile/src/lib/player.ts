@@ -11,6 +11,7 @@ import { stemUrl } from './api';
 import { anchorBeat } from './beat';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
+import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
 import type { Mix } from './presets';
 import { effectiveMix, toolsOf, useStore, type Track } from './store';
 
@@ -38,6 +39,8 @@ const all = () => [...Object.values(players), original].filter((p): p is AudioPl
 let ticker: ReturnType<typeof setInterval> | null = null;
 let demoClock: { startedAt: number; offset: number } | null = null;
 let modeSet = false;
+/** Master gain on top of the mix: the loop dips it around its seam. */
+let gain = 1;
 
 async function ensureMode() {
   if (modeSet) return;
@@ -57,6 +60,7 @@ export function load(track: Track) {
   if (s.trackId === track.id) return;
   pause();
   release();
+  resetLoop();
   demoClock = null;
   if (!track.demo && track.jobId && track.status === 'done') {
     STEM_ORDER.forEach((id) => {
@@ -84,10 +88,49 @@ export function applyTempo(rate: number, keepKey: boolean) {
 export function applyMix(mix: Mix) {
   STEM_ORDER.forEach((id) => {
     const p = players[id];
-    if (p) p.volume = mix[id];
+    if (p) p.volume = mix[id] * gain;
   });
-  if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id]));
+  if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id])) * gain;
 }
+
+function currentTrack() {
+  const id = usePlayer.getState().trackId;
+  return id ? (useStore.getState().tracks.find((x) => x.id === id) ?? null) : null;
+}
+
+/** Where playback is right now (the stored position can be up to 250 ms old). */
+function livePosition() {
+  const s = usePlayer.getState();
+  const lead = players.drums ?? all()[0];
+  if (lead) return lead.currentTime;
+  if (demoClock) {
+    const t = currentTrack();
+    return demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * (t ? toolsOf(t).tempo : 1);
+  }
+  return s.position;
+}
+
+/** Re-plan the metronome clicks and the loop jump from the live position. */
+function practice(pos = livePosition()) {
+  const t = currentTrack();
+  const s = usePlayer.getState();
+  if (!t) return;
+  const tools = toolsOf(t);
+  syncPractice(pos, tools.tempo, s.playing, tools, {
+    bpm: t.bpm,
+    offset: t.beatOffset ?? 0,
+    duration: s.duration || t.duration || 0,
+  });
+}
+
+initPractice({
+  jump: (t) => seek(t),
+  setGain: (g) => {
+    gain = g;
+    const t = currentTrack();
+    if (t) applyMix(effectiveMix(t));
+  },
+});
 
 export async function play() {
   claimAudio('studio');
@@ -104,6 +147,7 @@ export async function play() {
   }
   usePlayer.setState({ playing: true });
   startTicker();
+  practice(s.position);
 }
 
 export function pause() {
@@ -111,6 +155,7 @@ export function pause() {
   demoClock = null;
   usePlayer.setState({ playing: false });
   stopTicker();
+  stopPractice();
 }
 
 registerStop('studio', () => pause());
@@ -121,13 +166,15 @@ export function toggle() {
 }
 
 export function seek(seconds: number) {
-  const { duration, playing } = usePlayer.getState();
+  const { duration, playing, position: was } = usePlayer.getState();
   const t = Math.max(0, Math.min(seconds, duration || seconds));
+  if (t < was) resetBeats();
   all().forEach((p) => p.seekTo(t));
   if (demoClock) demoClock = { startedAt: Date.now(), offset: t };
   usePlayer.setState({ position: t });
   anchorBeat(t);
   if (!playing) stopTicker();
+  else practice(t);
 }
 
 function startTicker() {
@@ -166,6 +213,7 @@ function startTicker() {
     usePlayer.setState({ position, duration });
     const cur = useStore.getState().tracks.find((x) => x.id === s.trackId);
     anchorBeat(position, cur ? toolsOf(cur).tempo : 1);
+    practice(position);
   }, 250);
 }
 
@@ -181,7 +229,8 @@ function stopTicker() {
   ticker = null;
 }
 
-// Keep volumes in sync with the store while a track is loaded.
+// Keep volumes, tempo, loop and metronome in sync with the store while a track is loaded.
+let lastTools = '';
 useStore.subscribe((state) => {
   const id = usePlayer.getState().trackId;
   const t = id ? state.tracks.find((x) => x.id === id) : null;
@@ -189,6 +238,12 @@ useStore.subscribe((state) => {
   applyMix(effectiveMix(t));
   const tools = toolsOf(t);
   applyTempo(tools.tempo, tools.keepKey);
+  const key = `${tools.tempo}|${tools.loop}|${tools.smoothLoop}|${tools.metro}|${tools.accent}`;
+  if (key !== lastTools) {
+    lastTools = key;
+    if (!tools.loop) resetLoop();
+    if (usePlayer.getState().playing) practice();
+  }
 });
 
 export function formatTime(sec: number) {
