@@ -7,7 +7,8 @@ import { STEM_ORDER } from '@/theme';
 import { API_URL } from './api';
 import { useAuth } from './auth';
 import { presetById } from './presets';
-import { effectiveMix, type Track, type TrackExport } from './store';
+import { effectiveMix, toolsOf, type Track, type TrackExport } from './store';
+import { exportFx } from './tools';
 
 const dir = (name: 'sources' | 'exports' | 'covers') => {
   const d = new Directory(Paths.document, name);
@@ -115,7 +116,7 @@ export async function renderMix(t: Track, format: 'mp3' | 'wav'): Promise<TrackE
   const res = await fetch(`${API_URL}/jobs/${t.jobId}/mix`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ volumes, format }),
+    body: JSON.stringify({ volumes, format, fx: exportFx(toolsOf(t)) }),
   });
   if (!res.ok) {
     let msg = `Ошибка сервера (${res.status})`;

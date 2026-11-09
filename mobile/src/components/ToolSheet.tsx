@@ -3,6 +3,7 @@
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { usePlayer } from '@/lib/player';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } from '@/lib/tools';
 import { GUTTER, spacing, studio, type } from '@/theme';
@@ -28,6 +29,8 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   const setTools = useStore((s) => s.setTools);
   const t = toolsOf(track);
   const set = (patch: Partial<Tools>) => setTools(track.id, patch);
+  const rendering = usePlayer((p) => p.rendering);
+  const server = !track.demo && !!track.jobId;
   const baseBpm = track.bpm ?? 0;
   const bpm = Math.round(baseBpm * t.tempo);
 
@@ -167,7 +170,17 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             </View>
             {(tool === 'key' || tool === 'fx') && (
               <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
-                Звук для этого инструмента подключим вместе с новым аудиодвижком; настройка уже сохраняется.
+                {rendering
+                  ? 'Готовлю звук на сервере, пара секунд…'
+                  : !server && tool === 'fx'
+                    ? 'Эффекты работают, когда трек разложен на сервере.'
+                    : !server && t.keepTempo
+                      ? 'Без сервера Тон слышно, если выключить «Сохранять темп»: тогда он меняется вместе с темпом, как на виниле.'
+                    : tool === 'fx'
+                      ? 'Реверб, эхо и фильтр слышно сразу. Лимит и нормализация применяются при сохранении.'
+                      : t.keepTempo
+                        ? 'Тон меняет сервер, темп остаётся прежним.'
+                        : 'Тон и темп меняются вместе, как на виниле.'}
               </Text>
             )}
 

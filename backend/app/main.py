@@ -4,8 +4,8 @@ Endpoints
   POST   /jobs                       multipart file -> JobInfo
   GET    /jobs/{id}                  -> JobInfo (poll every ~1.5 s)
   DELETE /jobs/{id}                  cancel + delete files
-  GET    /jobs/{id}/stems/{stem}.mp3 -> audio/mpeg
-  POST   /jobs/{id}/mix              {"volumes": {...}, "format": "mp3"|"wav"} -> the mixed file
+  GET    /jobs/{id}/stems/{stem}.mp3 -> audio/mpeg; ?pitch=&reverb=&echo=&filter= renders Тон/Эффекты
+  POST   /jobs/{id}/mix              {"volumes": {...}, "format", "fx": {...}} -> the mixed file
   GET    /health
 """
 
@@ -92,7 +92,14 @@ def delete_job(job_id: str) -> dict:
 
 
 @app.get("/jobs/{job_id}/stems/{stem_file}")
-def get_stem(job_id: str, stem_file: str) -> FileResponse:
+def get_stem(
+    job_id: str,
+    stem_file: str,
+    pitch: int = 0,
+    reverb: float = 0.0,
+    echo: float = 0.0,
+    filter: float = 0.5,
+) -> FileResponse:
     name, _, ext = stem_file.partition(".")
     if name not in STEMS or ext != "mp3":
         raise HTTPException(404, "Нет такой дорожки")
@@ -100,12 +107,34 @@ def get_stem(job_id: str, stem_file: str) -> FileResponse:
     if not job or name not in job.stems_ready:
         raise HTTPException(404, "Дорожка ещё не готова")
     path = settings.data_dir / job_id / "stems" / f"{name}.mp3"
+    fx = audio.Fx(pitch=pitch, reverb=reverb, echo=echo, filter=filter, bpm=job.bpm)
+    if fx.color():
+        cache = settings.data_dir / job_id / "fx"
+        cache.mkdir(exist_ok=True)
+        out = cache / f"{name}-{fx.color_key()}.mp3"
+        if not out.exists():
+            try:
+                audio.render_stem(path, out, fx, settings.mp3_bitrate)
+            except audio.UserError as e:
+                raise HTTPException(500, str(e)) from e
+        path = out
     return FileResponse(path, media_type="audio/mpeg", filename=f"{name}.mp3")
+
+
+class FxRequest(BaseModel):
+    pitch: int = 0
+    reverb: float = 0.0
+    echo: float = 0.0
+    filter: float = 0.5
+    limit: float = 0.6
+    normalize: bool = False
+    tempo: float = 1.0
 
 
 class MixRequest(BaseModel):
     volumes: dict[str, float] = Field(default_factory=dict)
     format: str = "mp3"
+    fx: FxRequest | None = None
 
 
 @app.post("/jobs/{job_id}/mix")
@@ -123,7 +152,8 @@ def mix_job(job_id: str, req: MixRequest) -> FileResponse:
     }
     out = settings.data_dir / job_id / f"mix-{uuid.uuid4().hex[:8]}.{req.format}"
     try:
-        audio.mix(stems, out, settings.mp3_bitrate)
+        fx = audio.Fx(**req.fx.model_dump(), bpm=job.bpm) if req.fx else None
+        audio.mix(stems, out, settings.mp3_bitrate, fx)
     except audio.UserError as e:
         raise HTTPException(400, str(e)) from e
     media = "audio/wav" if req.format == "wav" else "audio/mpeg"

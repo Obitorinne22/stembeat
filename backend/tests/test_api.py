@@ -115,8 +115,9 @@ def test_mix_export(client, monkeypatch):
 
     calls = {}
 
-    def fake_mix(stems, dst, bitrate):
+    def fake_mix(stems, dst, bitrate, fx=None):
         calls["stems"] = {k: v for k, (_, v) in stems.items()}
+        calls["fx"] = fx
         dst.write_bytes(b"MIX")
         return dst
 
@@ -129,6 +130,11 @@ def test_mix_export(client, monkeypatch):
     assert res.headers["content-type"] == "audio/wav"
     assert res.content == b"MIX"
     assert calls["stems"] == {"vocals": 0.0, "drums": 0.5, "bass": 1.0, "other": 1.0}
+    assert calls["fx"] is None
+
+    res = client.post(f"/jobs/{job_id}/mix", json={"format": "mp3", "fx": {"pitch": 2, "echo": 0.5, "tempo": 0.9}})
+    assert res.status_code == 200
+    assert calls["fx"].pitch == 2 and calls["fx"].tempo == 0.9 and calls["fx"].bpm == 92.0
 
     assert client.post(f"/jobs/{job_id}/mix", json={"format": "flac"}).status_code == 400
     assert client.post("/jobs/nope/mix", json={}).status_code == 404
@@ -156,3 +162,64 @@ def test_real_ffmpeg_mix(tmp_path):
         assert out.stat().st_size > 1000
     with pytest.raises(audio.UserError):
         audio.mix({k: (p, 0.0) for k, (p, _) in stems.items()}, tmp_path / "x.mp3", "192k")
+
+
+def test_fx_chain_is_neutral_by_default():
+    from app.audio import Fx
+
+    assert Fx().color() == []
+    assert Fx(filter=0.51).color() == []
+    chain = Fx(pitch=-2, reverb=0.4, echo=0.3, filter=0.2, bpm=120).color()
+    assert chain[0].startswith("asetrate=") and chain[2].startswith("atempo=")
+    assert any(c.startswith("aecho=0.85:0.9:375") for c in chain)  # dotted eighth at 120 BPM
+    assert any(c.startswith("lowpass=") for c in chain)
+    assert Fx(filter=0.9).color()[-1].startswith("highpass=")
+    assert Fx(pitch=1).color_key() != Fx(pitch=2).color_key()
+
+
+def test_fx_stem_render_is_cached(client, monkeypatch):
+    from app import audio
+
+    renders = []
+
+    def fake_render(src, dst, fx, bitrate):
+        renders.append(fx.pitch)
+        dst.write_bytes(b"FX")
+        return dst
+
+    monkeypatch.setattr(audio, "render_stem", fake_render)
+    job_id = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}).json()["id"]
+    wait_done(client, job_id)
+
+    plain = client.get(f"/jobs/{job_id}/stems/vocals.mp3")
+    assert plain.status_code == 200 and renders == []
+    a = client.get(f"/jobs/{job_id}/stems/vocals.mp3?pitch=2")
+    b = client.get(f"/jobs/{job_id}/stems/vocals.mp3?pitch=2")
+    assert a.content == b"FX" and b.content == b"FX"
+    assert renders == [2]
+
+
+def test_real_ffmpeg_fx(tmp_path):
+    """The Тон/Эффекты filter graph runs in real ffmpeg, on one stem and on the mix."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    from app import audio
+
+    src = tmp_path / "v.mp3"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", str(src)], check=True)
+    def length(p):
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
+            capture_output=True, text=True, check=True,
+        )
+        return float(r.stdout)
+
+    fx = audio.Fx(pitch=3, reverb=0.5, echo=0.5, filter=0.8, limit=0.2, normalize=True, tempo=1.25, bpm=100)
+    out = audio.render_stem(src, tmp_path / "v-fx.mp3", fx, "192k")
+    assert out.stat().st_size > 1000
+    assert abs(length(out) - 2.0) < 0.2  # pitch keeps the length
+    mixed = audio.mix({"vocals": (src, 1.0)}, tmp_path / "m.wav", "192k", fx)
+    assert abs(length(mixed) - 1.6) < 0.2  # tempo 1.25 shortens it
