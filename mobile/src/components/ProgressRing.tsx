@@ -1,4 +1,4 @@
-// Processing progress as a neon ring in the four stem colors: a dim track, a wide soft glow and a
+// Processing progress as a neon ring in the four stem colors (no grey track, user asked): a wide soft glow and a
 // bright core arc that grows smoothly clockwise from 12 o'clock. Used big around the record and
 // small in the mini-player.
 import { useEffect, useId, type ReactNode } from 'react';
@@ -65,7 +65,6 @@ export function ProgressRing({
             <Stop offset="1" stopColor={stem.other} />
           </LinearGradient>
         </Defs>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="#FFFFFF12" strokeWidth={stroke} fill="none" />
         {/* Neon: wide faint halo, medium glow, bright core with a white-hot centre line. */}
         {layer(glowW, 0.12)}
         {layer(stroke * 2.2, 0.35)}

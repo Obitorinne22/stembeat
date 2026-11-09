@@ -46,7 +46,8 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
   const count = state.routes.length;
-  const slot = width > 0 ? (width - PAD * 2) / count : 0;
+  // The tabs row is already inside the island's padding: its own width splits evenly per tab.
+  const slot = width > 0 ? width / count : 0;
   const x = useSharedValue(0);
 
   useEffect(() => {

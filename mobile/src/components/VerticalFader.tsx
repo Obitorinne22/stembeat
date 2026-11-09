@@ -1,7 +1,9 @@
 // Console fader from the «Пульт» mockup: slot, dB ticks, LED meter and a metal cap with a stem-colored line.
 import { View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
-import { useDragValue } from './useDragValue';
+import { useSlider } from './useSlider';
 
 export const FADER_H = 220;
 export const CAP = 34;
@@ -35,16 +37,12 @@ export function VerticalFader({
   height?: number;
 }) {
   const travel = Math.max(1, height - CAP);
-  const { shown, handlers } = useDragValue({
-    value,
-    onChange,
-    fromDrag: (start, g) => start - g.dy / travel,
-  });
-
-  const capTop = (1 - shown) * travel;
+  const { v, gesture } = useSlider({ value, onChange, axis: 'y', length: travel, invert: true });
+  const capStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - v.value) * travel }] }));
   const lit = Math.round(level * SEG);
 
   return (
+    <GestureDetector gesture={gesture}>
     <View
       accessible
       accessibilityRole="adjustable"
@@ -54,7 +52,6 @@ export function VerticalFader({
       onAccessibilityAction={(e) =>
         onChange(Math.max(0, Math.min(1, value + (e.nativeEvent.actionName === 'increment' ? 0.05 : -0.05))))
       }
-      {...handlers}
       style={{ width: 58, height, opacity: disabled ? 0.5 : 1 }}
     >
       {MARKS.map(([m, p]) => (
@@ -85,11 +82,11 @@ export function VerticalFader({
           />
         );
       })}
-      <View
-        style={{
+      <Animated.View
+        style={[{
           position: 'absolute',
           left: 7,
-          top: capTop,
+          top: 0,
           width: 30,
           height: CAP,
           borderRadius: 5,
@@ -104,11 +101,12 @@ export function VerticalFader({
           shadowRadius: 8,
           shadowOffset: { width: 0, height: 6 },
           elevation: 6,
-        }}
+        }, capStyle]}
       >
         <View style={{ width: 22, height: 2, backgroundColor: '#1A1A1F' }} />
         <View style={{ width: 22, height: 2, backgroundColor: color }} />
-      </View>
+      </Animated.View>
     </View>
+    </GestureDetector>
   );
 }

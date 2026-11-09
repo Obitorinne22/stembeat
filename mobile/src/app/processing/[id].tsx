@@ -55,8 +55,9 @@ export default function Processing() {
       </View>
 
       <View style={{ alignItems: 'center', marginTop: 22 }}>
-        <ProgressRing size={252} progress={track.progress} failed={failed}>
-          <Vinyl size={196} mix={labelMix} playing={!failed} glow={false} />
+        {/* The neon line runs right along the record's edge (user asked, 2026-11-09). */}
+        <ProgressRing size={240} progress={track.progress} failed={failed}>
+          <Vinyl size={220} mix={labelMix} playing={!failed} glow={false} />
         </ProgressRing>
       </View>
 

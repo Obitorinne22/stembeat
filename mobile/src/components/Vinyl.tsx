@@ -1,6 +1,6 @@
 // The hero record: grooves, a still sheen, a 4-quadrant stem label and a stem-colored glow.
-// Playing: spins at 1.8 s/turn and the glow pulses to the beat (drums every beat, bass every 2,
-// other on 8ths, vocals swell). Idle: slow spin and breathing glow. Reduce Motion turns it all off.
+// Playing: spins at 1.8 s/turn and all glow blobs and the ring pulse together on the track's beat,
+// locked to the player position via lib/beat. Idle: slow spin and breathing glow. Reduce Motion off.
 // TODO: drive the blobs from live per-stem levels once the native player exposes metering.
 import { memo, useEffect, useId, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,6 +8,7 @@ import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedStyle,
+  useFrameCallback,
   useReducedMotion,
   useSharedValue,
   withRepeat,
@@ -17,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
+import { beatAnchor } from '@/lib/beat';
 import { brandMotion, stem, STEM_ORDER, studio, type StemId } from '@/theme';
 import type { Mix } from '@/lib/presets';
 
@@ -44,7 +46,29 @@ function arc(cx: number, cy: number, r: number, startDeg: number) {
 export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm, cover }: Props) {
   const reduceMotion = useReducedMotion();
   const spin = useSharedValue(0);
-  const beat = 60000 / (bpm && bpm > 40 ? bpm : 92);
+  const bps = (bpm && bpm > 40 ? bpm : 92) / 60;
+
+  // Beat phase from the player's position: 0 on each beat, rising to 1 just before the next.
+  // pulse = a kick-like decay that peaks on the beat, so every glow blob and the ring hit together.
+  const phase = useSharedValue(0);
+  const pulse = useSharedValue(0);
+  const local = useSharedValue({ seq: -1, start: 0, pos: 0, rate: 1 });
+  const beatClock = useFrameCallback((f) => {
+    const a = beatAnchor.value;
+    const l = local.value;
+    const t = f.timestamp;
+    if (a.seq !== l.seq) {
+      // Re-anchor on each report, but keep the running clock if it is within 80 ms (no jitter).
+      const predicted = l.pos + ((t - l.start) / 1000) * l.rate;
+      const keep = l.seq >= 0 && Math.abs(predicted - a.pos) < 0.08;
+      local.value = { seq: a.seq, start: t, pos: keep ? predicted : a.pos, rate: a.rate };
+    }
+    const L = local.value;
+    const pos = L.pos + ((t - L.start) / 1000) * L.rate;
+    const ph = (((pos * bps) % 1) + 1) % 1;
+    phase.value = ph;
+    pulse.value = Math.exp(-ph * 5);
+  }, false);
 
   useEffect(() => {
     cancelAnimation(spin);
@@ -53,6 +77,11 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
     spin.value = spin.value % 360;
     spin.value = withRepeat(withTiming(spin.value + 360, { duration: period, easing: Easing.linear }), -1, false);
   }, [playing, reduceMotion, spin]);
+
+  useEffect(() => {
+    beatClock.setActive(glow && playing && !reduceMotion);
+    return () => beatClock.setActive(false);
+  }, [beatClock, glow, playing, reduceMotion]);
 
   const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
 
@@ -84,10 +113,10 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
             top={size / 2 - glowSize / 2 + BLOB_OFFSET[id][1] * offset}
             playing={playing && !reduceMotion}
             idle={!playing && !reduceMotion}
-            beatMs={beat}
+            pulse={pulse}
           />
         ))}
-      {glow && playing && !reduceMotion && mix.drums > 0 && <Ripple size={size} beatMs={beat} />}
+      {glow && playing && !reduceMotion && <Ripple size={size} phase={phase} />}
 
       <Animated.View style={[StyleSheet.absoluteFill, spinStyle]}>
         <Svg width={size} height={size}>
@@ -151,6 +180,14 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
   );
 });
 
+// How far each stem's glow swells on the beat: drums hit hardest, the rest follow on the same beat.
+const PEAK: Record<StemId, number> = {
+  drums: brandMotion.kickScale,
+  bass: brandMotion.bassScale,
+  other: brandMotion.otherScale,
+  vocals: brandMotion.vocalSwellScale,
+};
+
 function GlowBlob({
   id,
   level,
@@ -159,7 +196,7 @@ function GlowBlob({
   top,
   playing,
   idle,
-  beatMs,
+  pulse,
 }: {
   id: StemId;
   level: number;
@@ -168,60 +205,36 @@ function GlowBlob({
   top: number;
   playing: boolean;
   idle: boolean;
-  beatMs: number;
+  pulse: SharedValue<number>;
 }) {
-  const scale = useSharedValue(1);
+  const breathe = useSharedValue(1);
 
   useEffect(() => {
-    cancelAnimation(scale);
-    scale.value = 1;
-    if (level <= 0) return;
-    if (playing) scale.value = beatLoop(id, beatMs);
-    else if (idle) {
-      scale.value = withRepeat(
-        withSequence(
-          withTiming(1.1, { duration: brandMotion.glowBreatheMs / 2, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0.9, { duration: brandMotion.glowBreatheMs / 2, easing: Easing.inOut(Easing.sin) }),
-        ),
-        -1,
-      );
-    }
-  }, [id, level, playing, idle, beatMs, scale]);
-
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  if (level <= 0) return null;
-  return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left, top, width: size, height: size, opacity: 0.2 + 0.7 * level }, style]}>
-      <Blob id={id} size={size} />
-    </Animated.View>
-  );
-}
-
-function beatLoop(id: StemId, beatMs: number) {
-  const hit = (peak: number, attack: number, period: number) =>
-    withRepeat(
+    cancelAnimation(breathe);
+    breathe.value = 1;
+    if (level <= 0 || !idle) return;
+    breathe.value = withRepeat(
       withSequence(
-        withTiming(peak, { duration: attack, easing: Easing.out(Easing.quad) }),
-        withTiming(0.92, { duration: period - attack, easing: Easing.out(Easing.cubic) }),
+        withTiming(1.1, { duration: brandMotion.glowBreatheMs / 2, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0.9, { duration: brandMotion.glowBreatheMs / 2, easing: Easing.inOut(Easing.sin) }),
       ),
       -1,
     );
-  switch (id) {
-    case 'drums':
-      return hit(brandMotion.kickScale, 40, beatMs);
-    case 'bass':
-      return hit(brandMotion.bassScale, 60, beatMs * 2);
-    case 'other':
-      return hit(brandMotion.otherScale, 30, beatMs / 2);
-    default:
-      return withRepeat(
-        withSequence(
-          withTiming(brandMotion.vocalSwellScale, { duration: beatMs * 2, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0.9, { duration: beatMs * 2, easing: Easing.inOut(Easing.sin) }),
-        ),
-        -1,
-      );
-  }
+  }, [level, idle, breathe]);
+
+  const peak = PEAK[id];
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: playing ? 0.94 + (peak - 0.94) * pulse.value : breathe.value }],
+  }));
+  if (level <= 0) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ position: 'absolute', left, top, width: size, height: size, opacity: 0.2 + 0.7 * level }, style]}
+    >
+      <Blob id={id} size={size} />
+    </Animated.View>
+  );
 }
 
 function Blob({ id, size }: { id: StemId; size: number }) {
@@ -240,15 +253,11 @@ function Blob({ id, size }: { id: StemId; size: number }) {
   );
 }
 
-function Ripple({ size, beatMs }: { size: number; beatMs: number }) {
-  const t: SharedValue<number> = useSharedValue(0);
-  useEffect(() => {
-    t.value = withRepeat(withTiming(1, { duration: beatMs, easing: Easing.out(Easing.quad) }), -1, false);
-    return () => cancelAnimation(t);
-  }, [beatMs, t]);
+/** Thin ring that leaves the record on every beat and fades out before the next one. */
+function Ripple({ size, phase }: { size: number; phase: SharedValue<number> }) {
   const style = useAnimatedStyle(() => ({
-    opacity: 0.55 * (1 - t.value),
-    transform: [{ scale: 1 + (brandMotion.rippleScale - 1) * t.value }],
+    opacity: 0.55 * (1 - phase.value),
+    transform: [{ scale: 1 + (brandMotion.rippleScale - 1) * Math.sqrt(phase.value) }],
   }));
   return (
     <Animated.View
