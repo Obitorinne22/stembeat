@@ -31,6 +31,8 @@ export type JobInfo = {
   stage: string; // human-readable, Russian
   stems_ready: StemId[];
   bpm: number | null;
+  /** First beat, seconds into the track (mod one beat), for the metronome, loop and glow. */
+  beat_offset?: number | null;
   key: string | null;
   duration: number | null; // seconds
   error: string | null;
@@ -57,8 +59,9 @@ export async function cancelJob(id: string): Promise<void> {
   await fetch(`${API_URL}/jobs/${id}`, { method: 'DELETE' });
 }
 
-export function stemUrl(jobId: string, stemId: StemId) {
-  return `${API_URL}/jobs/${jobId}/stems/${stemId}.mp3`;
+/** A stem as the server has it, or rendered with Тон/Эффекты when `color` is set (see colorQuery). */
+export function stemUrl(jobId: string, stemId: StemId, color = '') {
+  return `${API_URL}/jobs/${jobId}/stems/${stemId}.mp3${color ? `?${color}` : ''}`;
 }
 
 async function errorText(res: Response) {

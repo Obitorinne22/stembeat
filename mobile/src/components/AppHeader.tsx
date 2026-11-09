@@ -34,7 +34,12 @@ export function AppHeader({ title, actions }: { title?: string; actions?: ReactN
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
         {actions}
         {plan === 'free' && !title && (
-          <Pressable accessibilityRole="button" style={styles.pro} onPress={() => router.push('/profile')}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="StemBeat Pro"
+            style={styles.pro}
+            onPress={() => router.push({ pathname: '/pro', params: { reason: 'header' } })}
+          >
             <Text style={[type.button, { color: studio.textPrimary }]}>Pro</Text>
           </Pressable>
         )}

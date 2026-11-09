@@ -58,6 +58,7 @@ function poll(trackId: string, jobId: string) {
         stage: j.stage,
         stemsReady: j.stems_ready,
         bpm: j.bpm,
+        beatOffset: j.beat_offset ?? null,
         key: j.key,
         duration: j.duration,
         error: j.error,

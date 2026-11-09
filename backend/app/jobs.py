@@ -20,6 +20,7 @@ class JobInfo(BaseModel):
     stage: str
     stems_ready: list[str]
     bpm: float | None
+    beat_offset: float | None
     key: str | None
     duration: float | None
     error: str | None
@@ -34,6 +35,7 @@ class Job:
     stage: str = "В очереди"
     stems_ready: list[str] = field(default_factory=list)
     bpm: float | None = None
+    beat_offset: float | None = None
     key: str | None = None
     duration: float | None = None
     error: str | None = None
@@ -47,6 +49,7 @@ class Job:
             stage=self.stage,
             stems_ready=list(self.stems_ready),
             bpm=self.bpm,
+            beat_offset=self.beat_offset,
             key=self.key,
             duration=self.duration,
             error=self.error,

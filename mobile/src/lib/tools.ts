@@ -55,3 +55,40 @@ export function volumeDb(v: number) {
 }
 
 export type StripMap = Record<StemId, StripSettings>;
+
+/** Playback rate the players run at: Темп, times Тон when «Сохранять темп» is off (varispeed). */
+export function playbackRate(t: Tools) {
+  return t.key && !t.keepTempo ? t.tempo * 2 ** (t.key / 12) : t.tempo;
+}
+
+/** The phone keeps the pitch only when it is not doing the Тон shift itself (varispeed). */
+export function correctsPitch(t: Tools) {
+  return t.key && !t.keepTempo ? false : t.keepKey;
+}
+
+/**
+ * Server-side sound for the stems (Тон with tempo kept, reverb, echo, filter) as a query string,
+ * '' when everything is neutral and the plain stems are enough.
+ */
+export function colorQuery(t: Tools) {
+  const q: string[] = [];
+  if (t.key && t.keepTempo) q.push(`pitch=${t.key}`);
+  if (t.fx.reverb > 0.01) q.push(`reverb=${t.fx.reverb.toFixed(2)}`);
+  if (t.fx.echo > 0.01) q.push(`echo=${t.fx.echo.toFixed(2)}`);
+  if (Math.abs(t.fx.filter - 0.5) > 0.03) q.push(`filter=${t.fx.filter.toFixed(2)}`);
+  return q.join('&');
+}
+
+/** Everything the server applies to the exported file, so it sounds like the app. */
+export function exportFx(t: Tools) {
+  const vari = t.key && !t.keepTempo;
+  return {
+    pitch: t.key,
+    reverb: t.fx.reverb,
+    echo: t.fx.echo,
+    filter: t.fx.filter,
+    limit: t.fx.limit,
+    normalize: t.normalize,
+    tempo: vari ? t.tempo * 2 ** (t.key / 12) : t.tempo,
+  };
+}

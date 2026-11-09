@@ -63,7 +63,7 @@ def process(job_id: str) -> None:
             raise audio.UserError(f"Трек длиннее {settings.max_duration_sec // 60} минут")
 
         step(0.08, "Считаем темп и тональность")
-        job.bpm, job.key = audio.analyze(wav)
+        job.bpm, job.key, job.beat_offset = audio.analyze(wav)
 
         stage_by_stem = {
             "vocals": "Вытаскиваем вокал",

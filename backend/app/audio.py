@@ -41,8 +41,9 @@ def to_mp3(src: Path, dst: Path, bitrate: str) -> Path:
     return dst
 
 
-def mix(stems: dict[str, tuple[Path, float]], dst: Path, bitrate: str) -> Path:
-    """Sum the stems at the given volumes (0..1) into one MP3 or WAV, chosen by dst's suffix."""
+def mix(stems: dict[str, tuple[Path, float]], dst: Path, bitrate: str, fx: "Fx | None" = None) -> Path:
+    """Sum the stems at the given volumes (0..1) into one MP3 or WAV, chosen by dst's suffix,
+    then Тон, Эффекты and Темп the way the user hears them in the app."""
     live = [(p, v) for p, v in stems.values() if v > 0]
     if not live:
         raise UserError("Все дорожки выключены")
@@ -51,9 +52,104 @@ def mix(stems: dict[str, tuple[Path, float]], dst: Path, bitrate: str) -> Path:
         args += ["-i", str(p)]
     chains = [f"[{i}:a]volume={v:.3f}[a{i}]" for i, (_, v) in enumerate(live)]
     labels = "".join(f"[a{i}]" for i in range(len(live)))
-    chains.append(f"{labels}amix=inputs={len(live)}:normalize=0:dropout_transition=0,alimiter=limit=0.98[out]")
+    post = (fx.color() + fx.master()) if fx else ["alimiter=limit=0.98"]
+    chains.append(f"{labels}amix=inputs={len(live)}:normalize=0:dropout_transition=0,{','.join(post)}[out]")
     codec = ["-codec:a", "pcm_s16le"] if dst.suffix == ".wav" else ["-codec:a", "libmp3lame", "-b:a", bitrate]
-    _ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[out]", "-ar", "44100", *codec, str(dst))
+    length = probe_seconds(live[0][0]) if fx else None
+    if length and fx:
+        length /= fx.tempo
+    _ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[out]", *_cut(length), "-ar", "44100", *codec, str(dst))
+    return dst
+
+
+class Fx:
+    """Тон and Эффекты from the app. Neutral values leave the audio untouched."""
+
+    def __init__(
+        self,
+        pitch: int = 0,
+        reverb: float = 0.0,
+        echo: float = 0.0,
+        filter: float = 0.5,
+        limit: float = 0.6,
+        normalize: bool = False,
+        tempo: float = 1.0,
+        bpm: float | None = None,
+    ) -> None:
+        self.pitch = max(-6, min(6, int(pitch)))
+        self.reverb = max(0.0, min(1.0, reverb))
+        self.echo = max(0.0, min(1.0, echo))
+        self.filter = max(0.0, min(1.0, filter))
+        self.limit = max(0.0, min(1.0, limit))
+        self.normalize = normalize
+        self.tempo = max(0.5, min(2.0, tempo))
+        self.bpm = bpm if bpm and 40 < bpm < 250 else None
+
+    def color(self) -> list[str]:
+        """Pitch (tempo kept), reverb, echo and filter: what changes how a stem sounds."""
+        f: list[str] = []
+        if self.pitch:
+            ratio = 2 ** (self.pitch / 12)
+            f += [f"asetrate={44100 * ratio:.2f}", "aresample=44100", f"atempo={1 / ratio:.6f}"]
+        if self.reverb > 0.01:
+            r = self.reverb
+            f.append(f"aecho=0.8:0.9:43|71|113|167|229:{0.5*r:.3f}|{0.42*r:.3f}|{0.34*r:.3f}|{0.26*r:.3f}|{0.18*r:.3f}")
+        if self.echo > 0.01:
+            # A dotted eighth on the track's tempo, so the repeats sit in time.
+            ms = 60000 / self.bpm * 0.75 if self.bpm else 375
+            f.append(f"aecho=0.85:0.9:{ms:.0f}|{2*ms:.0f}:{0.55*self.echo:.3f}|{0.3*self.echo:.3f}")
+        if self.filter < 0.47:
+            hz = 300 * (20000 / 300) ** (self.filter / 0.47)
+            f.append(f"lowpass=f={hz:.0f}")
+        elif self.filter > 0.53:
+            hz = 20 * (4000 / 20) ** ((self.filter - 0.53) / 0.47)
+            f.append(f"highpass=f={hz:.0f}")
+        return f
+
+    def master(self) -> list[str]:
+        """On the finished mix only: tempo, loudness, limiter (threshold -3..0 dB as in the app)."""
+        f: list[str] = []
+        if abs(self.tempo - 1) > 0.001:
+            f.append(f"atempo={self.tempo:.4f}")
+        if self.normalize:
+            f.append("loudnorm=I=-14:TP=-1:LRA=11")
+        f.append(f"alimiter=limit={10 ** (-3 * (1 - self.limit) / 20):.4f}")
+        return f
+
+    def color_key(self) -> str:
+        """File-name-safe key of what color() does, for caching rendered stems."""
+        return f"p{self.pitch}r{round(self.reverb*100)}e{round(self.echo*100)}f{round(self.filter*100)}b{round(self.bpm or 0)}"
+
+
+def probe_seconds(p: Path) -> float | None:
+    res = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
+        capture_output=True,
+        text=True,
+    )
+    try:
+        return float(res.stdout.strip())
+    except ValueError:
+        return None
+
+
+def _cut(seconds: float | None) -> list[str]:
+    """Echo and reverb tails would make the file longer than the track; keep the length exact."""
+    return ["-t", f"{seconds:.3f}"] if seconds else []
+
+
+def render_stem(src: Path, dst: Path, fx: Fx, bitrate: str) -> Path:
+    """One stem through Тон and Эффекты, for listening in the app. Cached by the caller.
+    The length stays the same as the original stem so the four players stay in sync."""
+    chain = fx.color()
+    if not chain:
+        return src
+    tmp = dst.with_suffix(".part.mp3")
+    _ffmpeg(
+        "-i", str(src), "-af", ",".join(chain), *_cut(probe_seconds(src)),
+        "-ar", "44100", "-codec:a", "libmp3lame", "-b:a", bitrate, str(tmp),
+    )
+    tmp.replace(dst)
     return dst
 
 
@@ -64,19 +160,22 @@ def duration(wav: Path) -> float:
     return info.frames / float(info.samplerate)
 
 
-def analyze(wav: Path) -> tuple[float | None, str | None]:
-    """BPM from the beat tracker, key from chroma vs. Krumhansl profiles. First 90 s are enough."""
+def analyze(wav: Path) -> tuple[float | None, str | None, float | None]:
+    """BPM and the first beat from the beat tracker, key from chroma vs. Krumhansl profiles.
+    First 90 s are enough. The first beat lets the app's metronome, loop and glow sit on the grid."""
     import librosa
     import numpy as np
 
     y, sr = librosa.load(str(wav), sr=22050, mono=True, duration=90)
     if y.size == 0:
-        return None, None
-    tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+        return None, None, None
+    tempo, beats = librosa.beat.beat_track(y=y, sr=sr)
     bpm = float(np.atleast_1d(tempo)[0]) or None
+    first = float(librosa.frames_to_time(beats[0], sr=sr)) if len(beats) else None
+    offset = round(first % (60.0 / bpm), 3) if bpm and first is not None else None
 
     chroma = librosa.feature.chroma_cqt(y=y, sr=sr).mean(axis=1)
-    return (round(bpm, 1) if bpm else None), estimate_key(chroma.tolist())
+    return (round(bpm, 1) if bpm else None), estimate_key(chroma.tolist()), offset
 
 
 def estimate_key(chroma: list[float]) -> str | None:

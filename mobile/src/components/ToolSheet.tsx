@@ -3,6 +3,7 @@
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { usePlayer } from '@/lib/player';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } from '@/lib/tools';
 import { GUTTER, spacing, studio, type } from '@/theme';
@@ -28,6 +29,8 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   const setTools = useStore((s) => s.setTools);
   const t = toolsOf(track);
   const set = (patch: Partial<Tools>) => setTools(track.id, patch);
+  const rendering = usePlayer((p) => p.rendering);
+  const server = !track.demo && !!track.jobId;
   const baseBpm = track.bpm ?? 0;
   const bpm = Math.round(baseBpm * t.tempo);
 
@@ -54,7 +57,9 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
       title: 'Луп',
       note: '',
       big: LOOPS[t.loop],
-      sub: 'Повторяет кусок трека, чтобы отрабатывать его по кругу',
+      sub: bpm
+        ? 'Повторяет такты с того места, где сейчас играет. Перемотай, чтобы выбрать другой кусок'
+        : 'Повторяет кусок трека по кругу. Темп трека не определён, такт считаю как при 120 BPM',
       options: LOOPS.map((l, i) => ({ label: l, on: t.loop === i, pick: () => set({ loop: i as Tools['loop'] }) })),
       toggle: { label: 'Плавный переход на стыке', value: t.smoothLoop, set: (v) => set({ smoothLoop: v }) },
       reset: () => set({ loop: 0, smoothLoop: true }),
@@ -63,7 +68,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
       title: 'Метроном',
       note: bpm ? `${bpm} BPM` : '',
       big: t.metro ? 'Вкл' : 'Выкл',
-      sub: 'Щелчок в такт, слышно только тебе',
+      sub: bpm ? 'Щелчок в такт, слышно только тебе' : 'Нужен темп трека: он появится после обработки на сервере',
       options: [
         { label: 'Выкл', on: !t.metro, pick: () => set({ metro: false }) },
         { label: 'Вкл', on: t.metro, pick: () => set({ metro: true }) },
@@ -163,9 +168,19 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
                 ios_backgroundColor="#FFFFFF26"
               />
             </View>
-            {(tool === 'key' || tool === 'loop' || tool === 'metro' || tool === 'fx') && (
+            {(tool === 'key' || tool === 'fx') && (
               <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
-                Звук для этого инструмента подключим вместе с новым аудиодвижком; настройка уже сохраняется.
+                {rendering
+                  ? 'Готовлю звук на сервере, пара секунд…'
+                  : !server && tool === 'fx'
+                    ? 'Эффекты работают, когда трек разложен на сервере.'
+                    : !server && t.keepTempo
+                      ? 'Без сервера Тон слышно, если выключить «Сохранять темп»: тогда он меняется вместе с темпом, как на виниле.'
+                    : tool === 'fx'
+                      ? 'Реверб, эхо и фильтр слышно сразу. Лимит и нормализация применяются при сохранении.'
+                      : t.keepTempo
+                        ? 'Тон меняет сервер, темп остаётся прежним.'
+                        : 'Тон и темп меняются вместе, как на виниле.'}
               </Text>
             )}
 

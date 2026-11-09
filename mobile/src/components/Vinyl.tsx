@@ -28,6 +28,8 @@ type Props = {
   playing?: boolean;
   glow?: boolean;
   bpm?: number | null;
+  /** First beat in seconds, so the glow pulses on the track's own beats. */
+  beatOffset?: number | null;
   /** Cover image: fills the centre label, cut to a circle (the stems still show in the glow). */
   cover?: string | null;
 };
@@ -43,10 +45,11 @@ function arc(cx: number, cy: number, r: number, startDeg: number) {
 }
 
 
-export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm, cover }: Props) {
+export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm, beatOffset, cover }: Props) {
   const reduceMotion = useReducedMotion();
   const spin = useSharedValue(0);
   const bps = (bpm && bpm > 40 ? bpm : 92) / 60;
+  const off = beatOffset ?? 0;
 
   // Beat phase from the player's position: 0 on each beat, rising to 1 just before the next.
   // pulse = a kick-like decay that peaks on the beat, so every glow blob and the ring hit together.
@@ -65,7 +68,7 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
     }
     const L = local.value;
     const pos = L.pos + ((t - L.start) / 1000) * L.rate;
-    const ph = (((pos * bps) % 1) + 1) % 1;
+    const ph = ((((pos - off) * bps) % 1) + 1) % 1;
     phase.value = ph;
     pulse.value = Math.exp(-ph * 5);
   }, false);

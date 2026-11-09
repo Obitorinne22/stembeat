@@ -11,8 +11,10 @@ import { stemUrl } from './api';
 import { anchorBeat } from './beat';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
+import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
 import type { Mix } from './presets';
 import { effectiveMix, toolsOf, useStore, type Track } from './store';
+import { colorQuery, correctsPitch, playbackRate, type Tools } from './tools';
 
 type PlayerState = {
   trackId: string | null;
@@ -21,6 +23,8 @@ type PlayerState = {
   duration: number; // seconds
   /** Set when playback moved on to this track by itself, so an open track screen follows. */
   advancedTo: string | null;
+  /** The server is rendering Тон/Эффекты for the stems; the old sound keeps playing meanwhile. */
+  rendering: boolean;
 };
 
 export const usePlayer = create<PlayerState>(() => ({
@@ -29,15 +33,20 @@ export const usePlayer = create<PlayerState>(() => ({
   position: 0,
   duration: 0,
   advancedTo: null,
+  rendering: false,
 }));
 
 let players: Partial<Record<StemId, AudioPlayer>> = {};
+/** The Тон/Эффекты query the current stem players were made with. */
+let loadedColor = '';
 /** Demo: the original file, used when there are no stems. */
 let original: AudioPlayer | null = null;
 const all = () => [...Object.values(players), original].filter((p): p is AudioPlayer => !!p);
 let ticker: ReturnType<typeof setInterval> | null = null;
 let demoClock: { startedAt: number; offset: number } | null = null;
 let modeSet = false;
+/** Master gain on top of the mix: the loop dips it around its seam. */
+let gain = 1;
 
 async function ensureMode() {
   if (modeSet) return;
@@ -57,37 +66,148 @@ export function load(track: Track) {
   if (s.trackId === track.id) return;
   pause();
   release();
+  resetLoop();
   demoClock = null;
   if (!track.demo && track.jobId && track.status === 'done') {
+    loadedColor = colorQuery(toolsOf(track));
     STEM_ORDER.forEach((id) => {
-      players[id] = createAudioPlayer(stemUrl(track.jobId!, id), { updateInterval: 250 });
+      players[id] = createAudioPlayer(stemUrl(track.jobId!, id, loadedColor), { updateInterval: 250 });
     });
   } else {
     const uri = sourceUri(track);
     if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
   }
-  usePlayer.setState({ trackId: track.id, playing: false, position: 0, duration: track.duration ?? 0, advancedTo: null });
+  usePlayer.setState({
+    trackId: track.id,
+    playing: false,
+    position: 0,
+    duration: track.duration ?? 0,
+    advancedTo: null,
+    rendering: false,
+  });
   useStore.getState().setNowPlaying(track.id);
   applyMix(effectiveMix(track));
-  const tools = toolsOf(track);
-  applyTempo(tools.tempo, tools.keepKey);
+  applyTempo(toolsOf(track));
 }
 
-/** Playback rate from the «Темп» tool; pitch stays when «Сохранять тональность» is on. */
-export function applyTempo(rate: number, keepKey: boolean) {
+/**
+ * Playback rate from «Темп» (pitch kept when «Сохранять тональность» is on), times «Тон» when it
+ * may change the tempo too: then the phone simply plays faster or slower, like a turntable.
+ */
+export function applyTempo(tools: Tools) {
+  const rate = playbackRate(tools);
+  const keep = correctsPitch(tools);
   all().forEach((p) => {
-    p.shouldCorrectPitch = keepKey;
+    p.shouldCorrectPitch = keep;
     p.setPlaybackRate(rate, 'high');
   });
+}
+
+let colorTimer: ReturnType<typeof setTimeout> | null = null;
+let colorSeq = 0;
+
+/**
+ * Тон (tempo kept) and Эффекты are rendered by the server per stem. When they change, load the new
+ * stems next to the old ones, and swap at the live position once all four are ready, so the music
+ * does not stop while the server works.
+ */
+function recolor(track: Track) {
+  const color = colorQuery(toolsOf(track));
+  if (color === loadedColor || track.demo || !track.jobId || !Object.keys(players).length) return;
+  if (colorTimer) clearTimeout(colorTimer);
+  colorTimer = setTimeout(() => {
+    const seq = ++colorSeq;
+    loadedColor = color;
+    usePlayer.setState({ rendering: true });
+    const next: Partial<Record<StemId, AudioPlayer>> = {};
+    STEM_ORDER.forEach((id) => {
+      next[id] = createAudioPlayer(stemUrl(track.jobId!, id, color), { updateInterval: 250 });
+    });
+    const started = Date.now();
+    const wait = setInterval(() => {
+      const fresh = Object.values(next) as AudioPlayer[];
+      const ready = fresh.every((p) => p.isLoaded);
+      const stale = seq !== colorSeq || usePlayer.getState().trackId !== track.id;
+      if (stale || (!ready && Date.now() - started < 30000)) {
+        if (stale) {
+          clearInterval(wait);
+          fresh.forEach((p) => p.remove());
+        }
+        return;
+      }
+      clearInterval(wait);
+      if (!ready) {
+        // The server did not answer in time: keep the old sound.
+        fresh.forEach((p) => p.remove());
+        loadedColor = '';
+        usePlayer.setState({ rendering: false });
+        return;
+      }
+      const wasPlaying = usePlayer.getState().playing;
+      const at = livePosition();
+      const old = all();
+      players = next;
+      const t = currentTrack() ?? track;
+      applyMix(effectiveMix(t));
+      applyTempo(toolsOf(t));
+      fresh.forEach((p) => p.seekTo(at));
+      if (wasPlaying) fresh.forEach((p) => p.play());
+      old.forEach((p) => {
+        p.pause();
+        p.remove();
+      });
+      usePlayer.setState({ rendering: false });
+      if (wasPlaying) practice(at);
+    }, 150);
+  }, 500);
 }
 
 export function applyMix(mix: Mix) {
   STEM_ORDER.forEach((id) => {
     const p = players[id];
-    if (p) p.volume = mix[id];
+    if (p) p.volume = mix[id] * gain;
   });
-  if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id]));
+  if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id])) * gain;
 }
+
+function currentTrack() {
+  const id = usePlayer.getState().trackId;
+  return id ? (useStore.getState().tracks.find((x) => x.id === id) ?? null) : null;
+}
+
+/** Where playback is right now (the stored position can be up to 250 ms old). */
+function livePosition() {
+  const s = usePlayer.getState();
+  const lead = players.drums ?? all()[0];
+  if (lead) return lead.currentTime;
+  if (demoClock) {
+    const t = currentTrack();
+    return demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * (t ? playbackRate(toolsOf(t)) : 1);
+  }
+  return s.position;
+}
+
+/** Re-plan the metronome clicks and the loop jump from the live position. */
+function practice(pos = livePosition()) {
+  const t = currentTrack();
+  const s = usePlayer.getState();
+  if (!t) return;
+  const tools = toolsOf(t);
+  syncPractice(pos, playbackRate(tools), s.playing, tools, {
+    bpm: t.bpm,
+    offset: t.beatOffset ?? 0,
+    duration: s.duration || t.duration || 0,
+  });
+}
+
+initPractice({
+  jump: (t) => seek(t),
+  setGain: (g) => {
+    gain = g;
+    const t = currentTrack();
+    if (t) applyMix(effectiveMix(t));
+  },
+});
 
 export async function play() {
   claimAudio('studio');
@@ -104,6 +224,7 @@ export async function play() {
   }
   usePlayer.setState({ playing: true });
   startTicker();
+  practice(s.position);
 }
 
 export function pause() {
@@ -111,6 +232,7 @@ export function pause() {
   demoClock = null;
   usePlayer.setState({ playing: false });
   stopTicker();
+  stopPractice();
 }
 
 registerStop('studio', () => pause());
@@ -121,13 +243,15 @@ export function toggle() {
 }
 
 export function seek(seconds: number) {
-  const { duration, playing } = usePlayer.getState();
+  const { duration, playing, position: was } = usePlayer.getState();
   const t = Math.max(0, Math.min(seconds, duration || seconds));
+  if (t < was) resetBeats();
   all().forEach((p) => p.seekTo(t));
   if (demoClock) demoClock = { startedAt: Date.now(), offset: t };
   usePlayer.setState({ position: t });
   anchorBeat(t);
   if (!playing) stopTicker();
+  else practice(t);
 }
 
 function startTicker() {
@@ -148,7 +272,7 @@ function startTicker() {
       }
     } else if (demoClock) {
       const t = useStore.getState().tracks.find((x) => x.id === s.trackId);
-      const rate = t ? toolsOf(t).tempo : 1;
+      const rate = t ? playbackRate(toolsOf(t)) : 1;
       position = demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * rate;
     }
     if (duration && position >= duration - 0.25) {
@@ -165,7 +289,8 @@ function startTicker() {
     }
     usePlayer.setState({ position, duration });
     const cur = useStore.getState().tracks.find((x) => x.id === s.trackId);
-    anchorBeat(position, cur ? toolsOf(cur).tempo : 1);
+    anchorBeat(position, cur ? playbackRate(toolsOf(cur)) : 1);
+    practice(position);
   }, 250);
 }
 
@@ -181,14 +306,22 @@ function stopTicker() {
   ticker = null;
 }
 
-// Keep volumes in sync with the store while a track is loaded.
+// Keep volumes, tempo, loop and metronome in sync with the store while a track is loaded.
+let lastTools = '';
 useStore.subscribe((state) => {
   const id = usePlayer.getState().trackId;
   const t = id ? state.tracks.find((x) => x.id === id) : null;
   if (!t) return;
   applyMix(effectiveMix(t));
   const tools = toolsOf(t);
-  applyTempo(tools.tempo, tools.keepKey);
+  applyTempo(tools);
+  recolor(t);
+  const key = `${playbackRate(tools)}|${tools.loop}|${tools.smoothLoop}|${tools.metro}|${tools.accent}`;
+  if (key !== lastTools) {
+    lastTools = key;
+    if (!tools.loop) resetLoop();
+    if (usePlayer.getState().playing) practice();
+  }
 });
 
 export function formatTime(sec: number) {
