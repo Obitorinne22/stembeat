@@ -10,7 +10,7 @@ import { LogoSlot } from '@/components/AppHeader';
 import { FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
-import { AUTH_DEMO, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
+import { AUTH_DEMO, continueAsGuest, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
 const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
@@ -87,15 +87,25 @@ export default function Welcome() {
           disabled={busy !== null}
           style={{ minHeight: 50 }}
         />
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/email', params: { mode: 'signin' } })}
-          style={{ alignSelf: 'center', padding: spacing[3] }}
-        >
-          <Text style={type.caption}>
-            Уже есть аккаунт? <Text style={{ color: studio.textPrimary }}>Войти</Text>
-          </Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/email', params: { mode: 'signin' } })}
+            style={{ padding: spacing[3], paddingLeft: 0 }}
+          >
+            <Text style={type.caption}>
+              Есть аккаунт? <Text style={{ color: studio.textPrimary }}>Войти</Text>
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Треки сохранятся на телефоне, делиться ими можно после входа"
+            onPress={continueAsGuest}
+            style={{ padding: spacing[3], paddingRight: 0 }}
+          >
+            <Text style={[type.caption, { color: studio.textPrimary }]}>Без аккаунта</Text>
+          </Pressable>
+        </View>
         <Text style={[type.caption, { fontSize: 11, textAlign: 'center', color: studio.textMuted }]}>
           Продолжая, ты принимаешь условия и политику конфиденциальности. Загружай только треки, на которые у тебя есть
           права.

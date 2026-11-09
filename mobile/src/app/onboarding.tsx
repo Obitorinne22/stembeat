@@ -44,7 +44,7 @@ export default function Onboarding() {
         >
           <View style={{ gap: spacing[2], marginTop: spacing[10] }}>
             <Text style={type.display}>Как тебя{'\n'}называть?</Text>
-            <Text style={type.caption}>Имя и никнейм увидят другие, когда ты поделишься треком. Фамилию можно не указывать.</Text>
+            <Text style={type.caption}>Имя и никнейм увидят другие, когда ты поделишься треком.</Text>
           </View>
           <ProfileFields value={names} onChange={setNames} showErrors={tried} />
           <FormError message={error} />

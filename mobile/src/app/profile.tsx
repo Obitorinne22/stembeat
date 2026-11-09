@@ -11,7 +11,7 @@ import { Field, FormError } from '@/components/Form';
 import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel } from '@/components/ui';
-import { saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
+import { leaveGuest, saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
@@ -31,7 +31,7 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!profile) return null;
+  if (!profile) return <GuestProfile />;
 
   const dirty =
     names.firstName !== profile.firstName ||
@@ -110,7 +110,7 @@ export default function ProfileScreen() {
           </View>
 
           <View style={{ marginTop: spacing[6], gap: spacing[4] }}>
-            <ProfileFields value={names} onChange={setNames} showErrors />
+            <ProfileFields value={names} onChange={setNames} showErrors withLastName />
             <Field
               label="О себе"
               optional
@@ -150,6 +150,29 @@ export default function ProfileScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+/** «Без аккаунта»: explain why to sign in, keep the local tracks. */
+function GuestProfile() {
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <View style={styles.top}>
+        <IconButton label="Назад" onPress={() => router.back()}>
+          <ChevronLeft size={18} color={studio.textPrimary} />
+        </IconButton>
+        <Text style={type.label}>Профиль</Text>
+        <View style={{ width: 44 }} />
+      </View>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], paddingHorizontal: GUTTER }}>
+        <Avatar uri={null} name="" diameter={112} />
+        <Text style={[type.title, { textAlign: 'center' }]}>Ты без аккаунта</Text>
+        <Text style={[type.caption, { textAlign: 'center' }]}>
+          Треки хранятся на этом телефоне. Войди, чтобы поставить фото, выбрать никнейм и делиться треками.
+        </Text>
+        <PillButton label="Войти или создать аккаунт" onPress={leaveGuest} style={{ alignSelf: 'stretch', minHeight: 50 }} />
+      </View>
     </SafeAreaView>
   );
 }

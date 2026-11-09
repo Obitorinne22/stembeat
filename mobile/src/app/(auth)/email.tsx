@@ -75,7 +75,7 @@ export default function EmailAuth() {
           <View style={{ gap: spacing[2], marginTop: spacing[4] }}>
             <Text style={type.display}>{signup ? 'Регистрация' : 'Вход'}</Text>
             <Text style={type.caption}>
-              {signup ? 'Почта и пароль, имя и никнейм. Фамилию можно не указывать.' : 'Войди по почте и паролю.'}
+              {signup ? 'Почта, пароль, имя и никнейм.' : 'Войди по почте и паролю.'}
             </Text>
           </View>
 

@@ -32,14 +32,17 @@ type AuthState = {
   profile: Profile | null;
   /** Name suggested by Apple/Google, used to prefill onboarding. */
   suggestedName: { first: string; last: string } | null;
+  /** «Без аккаунта»: the studio works locally; sharing and the public profile need sign-in. */
+  guest: boolean;
 };
 
 export const useAuth = create<AuthState>()(
-  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null }) as AuthState, {
+  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null, guest: false }) as AuthState, {
     name: 'stembeat-auth-v1',
     storage: createJSONStorage(() => AsyncStorage),
     // Real sessions live in Supabase's own storage; only demo mode persists the user here.
-    partialize: (s) => (AUTH_DEMO ? { user: s.user, profile: s.profile } : { profile: s.profile }),
+    partialize: (s) =>
+      AUTH_DEMO ? { user: s.user, profile: s.profile, guest: s.guest } : { profile: s.profile, guest: s.guest },
   }),
 );
 
@@ -95,7 +98,13 @@ async function applySession(session: SupabaseSession) {
     last: meta.family_name ?? meta.last_name ?? full.split(' ').slice(1).join(' '),
   };
   const profile = await fetchProfile(u.id);
-  useAuth.setState({ ready: true, user: { id: u.id, email: u.email ?? null, provider }, profile, suggestedName });
+  useAuth.setState({
+    ready: true,
+    user: { id: u.id, email: u.email ?? null, provider },
+    profile,
+    suggestedName,
+    guest: false,
+  });
 }
 
 async function fetchProfile(id: string): Promise<Profile | null> {
@@ -275,7 +284,16 @@ export async function saveProfile(p: Profile) {
 
 export async function signOut() {
   if (supabase) await supabase.auth.signOut();
-  useAuth.setState({ user: null, profile: null, suggestedName: null });
+  useAuth.setState({ user: null, profile: null, suggestedName: null, guest: false });
+}
+
+export function continueAsGuest() {
+  useAuth.setState({ guest: true });
+}
+
+/** From guest mode back to the welcome screen to sign in; local tracks stay. */
+export function leaveGuest() {
+  useAuth.setState({ guest: false });
 }
 
 function translate(msg: string) {

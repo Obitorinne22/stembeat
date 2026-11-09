@@ -29,6 +29,10 @@ export default function RootLayout() {
   const authReady = useAuth((s) => s.ready);
   const signedIn = useAuth((s) => !!s.user);
   const hasProfile = useAuth((s) => !!s.profile);
+  const guest = useAuth((s) => s.guest);
+  const showAuth = !signedIn && !guest;
+  const showOnboarding = signedIn && !hasProfile;
+  const inApp = (signedIn && hasProfile) || (!signedIn && guest);
 
   useEffect(() => {
     void initAuth();
@@ -47,15 +51,15 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: studio.backgroundBody } }}>
-          {/* Signed out: welcome, email sign-in / sign-up. */}
-          <Stack.Protected guard={!signedIn} redirectTo={hasProfile ? '/' : '/onboarding'}>
+          {/* Signed out and not a guest: welcome, email sign-in / sign-up. */}
+          <Stack.Protected guard={showAuth} redirectTo={showOnboarding ? '/onboarding' : '/'}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
           {/* Signed in via Apple/Google but no name or nickname yet. */}
-          <Stack.Protected guard={signedIn && !hasProfile} redirectTo={signedIn ? '/' : '/welcome'}>
+          <Stack.Protected guard={showOnboarding} redirectTo={inApp ? '/' : '/welcome'}>
             <Stack.Screen name="onboarding" />
           </Stack.Protected>
-          <Stack.Protected guard={signedIn && hasProfile} redirectTo={signedIn ? '/onboarding' : '/welcome'}>
+          <Stack.Protected guard={inApp} redirectTo={showOnboarding ? '/onboarding' : '/welcome'}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="processing/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
