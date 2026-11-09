@@ -1,7 +1,9 @@
 import { Heart, Share2 } from 'lucide-react-native';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppHeader } from '@/components/AppHeader';
 import { BOTTOM_SPACE } from '@/components/TabBar';
@@ -43,14 +45,53 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
   },
 ];
 
+// Sections are pages of a horizontal pager: swipe left/right between them, and the line under the
+// section names follows the finger (user asked, 2026-11-09).
 export default function Library() {
   const tracks = useStore((s) => s.tracks);
   const removeTrack = useStore((s) => s.removeTrack);
-  const [tab, setTab] = useState<TabId>('drafts');
-  const current = TABS.find((x) => x.id === tab)!;
-  const items = tracks.filter(current.filter);
+  const { width: W } = useWindowDimensions();
+  const START = 1; // «Черновики»
+  const [tab, setTab] = useState<TabId>(TABS[START].id);
+  const [lay, setLay] = useState(() => TABS.map(() => ({ x: 0, w: 0 })));
+  const pager = useAnimatedRef<Animated.ScrollView>();
+  const scrollX = useSharedValue(START * W);
+  const lastIndex = useRef(START);
+  const placed = useRef(false);
+
   const exportsList = tracks.flatMap((t) => (t.exports ?? []).map((e) => ({ t, e }))).sort((a, b) => b.e.at - a.e.at);
   const count = (x: (typeof TABS)[number]) => (x.id === 'ready' ? exportsList.length : tracks.filter(x.filter).length);
+
+  const pick = (i: number) => {
+    if (i !== lastIndex.current) {
+      lastIndex.current = i;
+      setTab(TABS[i].id);
+    }
+  };
+  // The section name lights up as soon as the page is more than half way in.
+  const shown = useSharedValue(START);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollX.value = e.contentOffset.x;
+    const i = Math.max(0, Math.min(TABS.length - 1, Math.round(e.contentOffset.x / W)));
+    if (i !== shown.value) {
+      shown.value = i;
+      scheduleOnRN(pick, i);
+    }
+  });
+  const go = (i: number) => {
+    lastIndex.current = i;
+    setTab(TABS[i].id);
+    pager.current?.scrollTo({ x: i * W, animated: true });
+  };
+
+  const pages = TABS.map((_, i) => i);
+  const line = useAnimatedStyle(() => {
+    const p = W > 0 ? scrollX.value / W : 0;
+    return {
+      width: interpolate(p, pages, lay.map((l) => l.w), 'clamp'),
+      transform: [{ translateX: interpolate(p, pages, lay.map((l) => l.x), 'clamp') }],
+    };
+  });
 
   const confirmDelete = (t: Track) =>
     Alert.alert('Удалить трек?', `«${t.title}» и его дорожки удалятся с устройства.`, [
@@ -71,7 +112,7 @@ export default function Library() {
       <View style={{ paddingHorizontal: GUTTER, paddingTop: spacing[2] }}>
         <AppHeader title="Медиатека" />
         <View accessibilityRole="tablist" style={styles.tabs}>
-          {TABS.map((x) => {
+          {TABS.map((x, i) => {
             const on = x.id === tab;
             return (
               <Pressable
@@ -79,12 +120,12 @@ export default function Library() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={x.id === 'liked' ? 'Понравившиеся' : x.label}
-                onPress={() => setTab(x.id)}
-                style={[
-                  styles.tab,
-                  x.id === 'liked' && { flex: 0, minWidth: 52, paddingHorizontal: 8 },
-                  { borderBottomColor: on ? studio.primary : 'transparent' },
-                ]}
+                onPress={() => go(i)}
+                onLayout={(e) => {
+                  const { x: lx, width } = e.nativeEvent.layout;
+                  setLay((prev) => prev.map((l, j) => (j === i ? { x: lx, w: width } : l)));
+                }}
+                style={[styles.tab, x.id === 'liked' && { flex: 0, minWidth: 52, paddingHorizontal: 8 }]}
               >
                 {x.id === 'liked' ? (
                   <Heart
@@ -104,28 +145,57 @@ export default function Library() {
               </Pressable>
             );
           })}
+          <Animated.View pointerEvents="none" style={[styles.line, line]} />
         </View>
-        <Text style={[type.caption, { fontSize: 12, marginTop: 10 }]}>{current.note}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: BOTTOM_SPACE }}>
-        {tab === 'ready'
-          ? exportsList.map(({ t, e }) => <ExportRow key={e.file} track={t} item={e} />)
-          : items.map((t) => <TrackRow key={t.id} track={t} onLongPress={() => confirmDelete(t)} />)}
-        {(tab === 'ready' ? exportsList.length === 0 : items.length === 0) && (
-          <View style={styles.empty}>
-            <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>
-              {tab === 'ready' ? 'Пока нет сохранённых файлов' : 'Здесь пусто'}
-            </Text>
-            <Text style={[type.caption, { textAlign: 'center' }]}>
-              {tab === 'ready'
-                ? 'Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV.'
-                : 'Загрузи трек, и он появится здесь.'}
-            </Text>
-            {tab !== 'ready' && <PillButton label="Загрузить трек" onPress={() => pickAndProcess()} />}
-          </View>
-        )}
-      </ScrollView>
+      <Animated.ScrollView
+        ref={pager}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        contentOffset={{ x: START * W, y: 0 }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        // contentOffset is iOS-only; jump to the start page everywhere once the pages are laid out.
+        onContentSizeChange={() => {
+          if (placed.current) return;
+          placed.current = true;
+          pager.current?.scrollTo({ x: lastIndex.current * W, animated: false });
+        }}
+        style={{ flex: 1 }}
+      >
+        {TABS.map((x) => {
+          const items = tracks.filter(x.filter);
+          const ready = x.id === 'ready';
+          const empty = ready ? exportsList.length === 0 : items.length === 0;
+          return (
+            <ScrollView
+              key={x.id}
+              style={{ width: W }}
+              contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: BOTTOM_SPACE }}
+            >
+              <Text style={[type.caption, { fontSize: 12, marginTop: 10 }]}>{x.note}</Text>
+              {ready
+                ? exportsList.map(({ t, e }) => <ExportRow key={e.file} track={t} item={e} />)
+                : items.map((t) => <TrackRow key={t.id} track={t} onLongPress={() => confirmDelete(t)} />)}
+              {empty && (
+                <View style={styles.empty}>
+                  <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>
+                    {ready ? 'Пока нет сохранённых файлов' : 'Здесь пусто'}
+                  </Text>
+                  <Text style={[type.caption, { textAlign: 'center' }]}>
+                    {ready
+                      ? 'Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV.'
+                      : 'Загрузи трек, и он появится здесь.'}
+                  </Text>
+                  {!ready && <PillButton label="Загрузить трек" onPress={() => pickAndProcess()} />}
+                </View>
+              )}
+            </ScrollView>
+          );
+        })}
+      </Animated.ScrollView>
     </SafeAreaView>
   );
 }
@@ -182,8 +252,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
     paddingVertical: 12,
-    borderBottomWidth: 2,
-    marginBottom: -1,
   },
+  line: { position: 'absolute', left: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: studio.primary },
   empty: { alignItems: 'center', gap: spacing[3], paddingTop: spacing[12] },
 });
