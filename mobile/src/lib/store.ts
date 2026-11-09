@@ -26,6 +26,10 @@ export type Track = {
   demo: boolean;
   /** File name of the user's original, kept in the app's documents (see lib/files). */
   sourceFile?: string;
+  /** Cover image file name in the app's documents (see lib/files). Square in lists, a circle on the record. */
+  cover?: string;
+  /** Liked tracks show in Медиатека → Понравившиеся. */
+  liked?: boolean;
   /** Saved mixes (MP3/WAV), newest first. Shown in Медиатека → Готовые. */
   exports?: TrackExport[];
   preset: PresetId | null;

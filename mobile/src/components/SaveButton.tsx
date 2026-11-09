@@ -47,6 +47,8 @@ export function SaveButton({ track }: { track: Track }) {
   return (
     <PillButton
       label={busy ? 'Сохраняю…' : 'Сохранить'}
+      variant="outline"
+      small
       accessibilityLabel="Сохранить трек в файл"
       onPress={save}
       disabled={busy || track.status !== 'done'}

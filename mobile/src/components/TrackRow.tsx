@@ -1,21 +1,15 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { coverUri } from '@/lib/files';
 import { shortKey, timeAgo } from '@/lib/format';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, type Track } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { Vinyl } from './Vinyl';
 
-export function TrackRow({
-  track,
-  right,
-  onLongPress,
-}: {
-  track: Track;
-  right?: React.ReactNode;
-  onLongPress?: () => void;
-}) {
+export function TrackRow({ track, right, onLongPress }: { track: Track; right?: React.ReactNode; onLongPress?: () => void }) {
   const busy = track.status === 'queued' || track.status === 'running';
   const failed = track.status === 'failed';
   const sub = failed
@@ -26,14 +20,17 @@ export function TrackRow({
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() =>
-        router.push({ pathname: busy || failed ? '/processing/[id]' : '/track/[id]', params: { id: track.id } })
-      }
+      onPress={() => router.push({ pathname: busy || failed ? '/processing/[id]' : '/track/[id]', params: { id: track.id } })}
       onLongPress={onLongPress}
       delayLongPress={400}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
     >
-      <Vinyl size={44} mix={effectiveMix(track)} glow={false} />
+      {/* With a cover the track shows as a square «box», like a release; otherwise its record. */}
+      {coverUri(track) ? (
+        <Image source={{ uri: coverUri(track)! }} style={styles.cover} contentFit="cover" />
+      ) : (
+        <Vinyl size={48} mix={effectiveMix(track)} glow={false} />
+      )}
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={1} style={type.bodyStrong}>
           {track.title}
@@ -48,6 +45,7 @@ export function TrackRow({
 }
 
 const styles = StyleSheet.create({
+  cover: { width: 48, height: 48, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: '#FFFFFF26' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

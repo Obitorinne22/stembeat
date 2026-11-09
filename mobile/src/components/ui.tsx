@@ -1,23 +1,30 @@
 // Shared building blocks on the v3 tokens. Screens use these instead of styling buttons themselves.
+import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { size as touch, spacing, stem, studio, type } from '@/theme';
+import { glass } from './Glass';
 
 type PillProps = {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'outline';
+  variant?: 'primary' | 'outline' | 'solid';
+  small?: boolean;
   icon?: ReactNode;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 };
 
-/** Primary = white pill with dark text. Secondary = outlined pill. No colored CTAs. */
-export function PillButton({ label, onPress, variant = 'primary', icon, disabled, style, accessibilityLabel }: PillProps) {
-  const primary = variant === 'primary';
+/**
+ * Glass pills (user asked, 2026-11-09): translucent frosted fill, light hairline border, white text.
+ * primary = a bit brighter, outline = quieter, solid = the old white pill for rare main CTAs.
+ */
+export function PillButton({ label, onPress, variant = 'primary', icon, disabled, style, accessibilityLabel, small }: PillProps) {
+  const solid = variant === 'solid';
+  const strong = variant === 'primary';
   return (
     <Pressable
       accessibilityRole="button"
@@ -27,13 +34,33 @@ export function PillButton({ label, onPress, variant = 'primary', icon, disabled
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
-        primary ? styles.pillPrimary : styles.pillOutline,
-        { opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        small && styles.pillSmall,
+        solid
+          ? styles.pillPrimary
+          : { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: strong ? glass.borderStrong : glass.border },
+        { opacity: disabled ? 0.4 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
         style,
       ]}
     >
+      {!solid && (
+        <>
+          <BlurView intensity={24} tint="dark" style={StyleSheet.absoluteFill} />
+          <View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { backgroundColor: strong ? glass.fillStrong : glass.fill }]}
+          />
+        </>
+      )}
       {icon}
-      <Text style={[type.button, { color: primary ? studio.onPrimary : studio.textPrimary }]}>{label}</Text>
+      <Text
+        style={[
+          type.button,
+          small && { fontSize: 12, letterSpacing: 1.6 },
+          { color: solid ? studio.onPrimary : studio.textPrimary },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -69,9 +96,9 @@ export function IconButton({
           borderRadius: diameter / 2,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: filled ? studio.primary : 'transparent',
-          borderWidth: bordered && !filled ? 1 : 0,
-          borderColor: studio.outline,
+          backgroundColor: filled ? studio.primary : bordered ? glass.fill : 'transparent',
+          borderWidth: bordered && !filled ? StyleSheet.hairlineWidth * 2 : 0,
+          borderColor: glass.border,
           opacity: disabled ? 0.35 : pressed ? 0.75 : 1,
         },
       ]}
@@ -203,6 +230,7 @@ const styles = StyleSheet.create({
   pill: {
     minHeight: touch.touchMin,
     borderRadius: 999,
+    overflow: 'hidden',
     paddingHorizontal: spacing[5],
     flexDirection: 'row',
     alignItems: 'center',
@@ -210,6 +238,7 @@ const styles = StyleSheet.create({
     gap: spacing[2],
   },
   pillPrimary: { backgroundColor: studio.primary },
+  pillSmall: { minHeight: 36, paddingHorizontal: spacing[4] },
   pillOutline: { borderWidth: 1, borderColor: studio.outline },
   segmented: {
     flexDirection: 'row',

@@ -15,7 +15,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { brandMotion, stem, STEM_ORDER, studio, type StemId } from '@/theme';
 import type { Mix } from '@/lib/presets';
@@ -26,6 +26,8 @@ type Props = {
   playing?: boolean;
   glow?: boolean;
   bpm?: number | null;
+  /** Cover image: fills the centre label, cut to a circle (the stems still show in the glow). */
+  cover?: string | null;
 };
 
 const QUADRANT_START: Record<StemId, number> = { vocals: -90, drums: 0, bass: 90, other: 180 };
@@ -39,7 +41,7 @@ function arc(cx: number, cy: number, r: number, startDeg: number) {
 }
 
 
-export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm }: Props) {
+export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm, cover }: Props) {
   const reduceMotion = useReducedMotion();
   const spin = useSharedValue(0);
   const beat = 60000 / (bpm && bpm > 40 ? bpm : 92);
@@ -65,6 +67,7 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
   }, [size]);
 
   const sheenId = `sheen${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const clipId = `${sheenId}clip`;
   const glowSize = size * 1.05;
   const offset = size * 0.14;
 
@@ -94,11 +97,29 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
               <Circle key={i} cx={disc.c} cy={disc.c} r={r} fill="none" stroke={studio.vinylGroove} strokeWidth={0.6} />
             ))}
           </G>
+          {cover ? (
+            <>
+              <Defs>
+                <ClipPath id={clipId}>
+                  <Circle cx={disc.c} cy={disc.c} r={disc.labelR} />
+                </ClipPath>
+              </Defs>
+              <SvgImage
+                href={{ uri: cover }}
+                x={disc.c - disc.labelR}
+                y={disc.c - disc.labelR}
+                width={disc.labelR * 2}
+                height={disc.labelR * 2}
+                preserveAspectRatio="xMidYMid slice"
+                clipPath={`url(#${clipId})`}
+              />
+            </>
+          ) : null}
           {/* Each quarter fills from the centre with its stem's volume (area follows the fader). */}
-          {STEM_ORDER.map((id) => (
+          {!cover && STEM_ORDER.map((id) => (
             <Path key={`bg${id}`} d={arc(disc.c, disc.c, disc.labelR, QUADRANT_START[id])} fill={`${stem[id]}26`} />
           ))}
-          {STEM_ORDER.map((id) =>
+          {!cover && STEM_ORDER.map((id) =>
             mix[id] > 0.005 ? (
               <Path
                 key={id}

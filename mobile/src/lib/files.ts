@@ -5,10 +5,11 @@ import * as Sharing from 'expo-sharing';
 
 import { STEM_ORDER } from '@/theme';
 import { API_URL } from './api';
+import { useAuth } from './auth';
 import { presetById } from './presets';
 import { effectiveMix, type Track, type TrackExport } from './store';
 
-const dir = (name: 'sources' | 'exports') => {
+const dir = (name: 'sources' | 'exports' | 'covers') => {
   const d = new Directory(Paths.document, name);
   if (!d.exists) d.create({ intermediates: true });
   return d;
@@ -33,6 +34,27 @@ export function sourceUri(t: Pick<Track, 'sourceFile'>): string | null {
   return f.exists ? f.uri : null;
 }
 
+/** Copy a picked cover into the app. Returns the stored file name. */
+export function keepCover(uri: string): string | undefined {
+  try {
+    const name = `${Date.now().toString(36)}.jpg`;
+    new File(uri).copySync(new File(dir('covers'), name));
+    return name;
+  } catch {
+    return undefined;
+  }
+}
+
+export function coverUri(t: Pick<Track, 'cover'>): string | null {
+  if (!t.cover) return null;
+  try {
+    const f = new File(Paths.document, 'covers', t.cover);
+    return f.exists ? f.uri : null;
+  } catch {
+    return null;
+  }
+}
+
 export function exportUri(e: TrackExport): string | null {
   const f = new File(Paths.document, 'exports', e.file);
   return f.exists ? f.uri : null;
@@ -41,6 +63,7 @@ export function exportUri(e: TrackExport): string | null {
 export function deleteTrackFiles(t: Track) {
   const files = [
     t.sourceFile ? new File(Paths.document, 'sources', t.sourceFile) : null,
+    t.cover ? new File(Paths.document, 'covers', t.cover) : null,
     ...(t.exports ?? []).map((e) => new File(Paths.document, 'exports', e.file)),
   ];
   files.forEach((f) => {
@@ -64,7 +87,8 @@ const safeName = (s: string) =>
  */
 export async function renderMix(t: Track, format: 'mp3' | 'wav'): Promise<TrackExport> {
   const label = t.preset ? presetById(t.preset).label : 'Свой микс';
-  const base = `${safeName(t.title)} - ${label}`;
+  const author = useAuth.getState().profile?.username;
+  const base = `${author ? `${safeName(author)} - ` : ''}${safeName(t.title)} (${label})`;
 
   if (t.demo || !t.jobId) {
     const src = sourceUri(t);

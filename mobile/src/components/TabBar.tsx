@@ -1,80 +1,110 @@
-// Bottom bar: Главная · «+» · Медиатека. The «+» sits exactly in the middle:
-// the two tabs take equal flex: 1 columns on either side of it. Profile lives in the top-right avatar.
+// Bottom block, floating over the content: the mini-player pill on top, and under it a glass island
+// with icon tabs (a highlight glides between them) plus a separate white «+» on the right edge.
+// Profile lives in the top-right avatar.
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { Plus } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { House, LibraryBig, Plus } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pickAndProcess } from '@/lib/upload';
-import { GUTTER, spacing, studio, type } from '@/theme';
-import { MiniPlayer } from './MiniPlayer';
+import { spacing, studio } from '@/theme';
+import { Glass } from './Glass';
+import { MINI_H, MiniPlayer } from './MiniPlayer';
 
-const LABELS: Record<string, string> = { index: 'Главная', library: 'Медиатека' };
+const ISLAND_H = 64;
+const PAD = 6;
+const ICONS: Record<string, { Icon: typeof House; label: string }> = {
+  index: { Icon: House, label: 'Главная' },
+  library: { Icon: LibraryBig, label: 'Медиатека' },
+};
+
+/** Space screens leave at the bottom so content can scroll out from under the floating block. */
+export const BOTTOM_SPACE = ISLAND_H + MINI_H + spacing[3] * 3 + 24;
 
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const tab = (index: number) => {
-    const route = state.routes[index];
-    if (!route) return <View style={styles.side} />;
-    const focused = state.index === index;
-    return (
-      <Pressable
-        key={route.key}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: focused }}
-        onPress={() => {
-          if (!focused) navigateToTab(route.key);
-        }}
-        style={styles.side}
-      >
-        <Text style={[type.tab, { fontSize: 13, color: focused ? studio.textStrong : studio.textSecondary }]}>
-          {LABELS[route.name] ?? route.name}
-        </Text>
-        <View style={[styles.dot, { backgroundColor: focused ? studio.textStrong : 'transparent' }]} />
-      </Pressable>
-    );
-  };
+  const [width, setWidth] = useState(0);
+  const count = state.routes.length;
+  const slot = width > 0 ? (width - PAD * 2) / count : 0;
+  const x = useSharedValue(0);
+
+  useEffect(() => {
+    x.value = withSpring(state.index * slot, { damping: 18, stiffness: 180, mass: 0.7 });
+  }, [state.index, slot, x]);
+
+  const highlight = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
-    <View style={{ backgroundColor: studio.backgroundBody }}>
+    <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 6, spacing[3]) }]}>
       <MiniPlayer />
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing[4]) }]}>
-        {tab(0)}
+      <View style={styles.row}>
+        <Glass strong style={styles.island}>
+          <View style={styles.tabs} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+            {slot > 0 && <Animated.View style={[styles.highlight, { width: slot }, highlight]} />}
+            {state.routes.map((route, i) => {
+              const focused = state.index === i;
+              const meta = ICONS[route.name] ?? ICONS.index;
+              return (
+                <Pressable
+                  key={route.key}
+                  accessibilityRole="tab"
+                  accessibilityLabel={meta.label}
+                  accessibilityState={{ selected: focused }}
+                  onPress={() => {
+                    if (!focused) navigateToTab(route.key);
+                  }}
+                  style={styles.tab}
+                >
+                  <meta.Icon
+                    size={24}
+                    strokeWidth={focused ? 2.2 : 1.8}
+                    color={focused ? studio.textStrong : studio.textSecondary}
+                    fill={focused && route.name === 'index' ? studio.textStrong : 'transparent'}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        </Glass>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Загрузить трек"
           onPress={() => pickAndProcess()}
-          style={({ pressed }) => [styles.plus, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
+          style={({ pressed }) => [styles.plus, { transform: [{ scale: pressed ? 0.92 : 1 }] }]}
         >
-          <Plus size={24} color={studio.onPrimary} strokeWidth={2.2} />
+          <Plus size={28} color={studio.onPrimary} strokeWidth={2.2} />
         </Pressable>
-        {tab(1)}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: spacing[2],
-    paddingHorizontal: GUTTER,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: studio.hairline,
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing[4], gap: spacing[2] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  island: { flex: 1, height: ISLAND_H, borderRadius: ISLAND_H / 2, padding: PAD },
+  tabs: { flex: 1, flexDirection: 'row' },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  highlight: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: (ISLAND_H - PAD * 2) / 2,
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
-  side: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 6, minHeight: 44, justifyContent: 'center' },
-  dot: { width: 4, height: 4, borderRadius: 2 },
   plus: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: ISLAND_H,
+    height: ISLAND_H,
+    borderRadius: ISLAND_H / 2,
     backgroundColor: studio.primary,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#FFFFFF',
-    shadowOpacity: 0.18,
-    shadowRadius: 14,
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
     shadowOffset: { width: 0, height: 0 },
   },
 });

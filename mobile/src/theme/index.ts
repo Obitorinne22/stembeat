@@ -17,7 +17,7 @@ export const STEM_LABEL: Record<StemId, string> = {
 /** Screen side padding from the mockups (24pt). */
 export const GUTTER = spacing[6];
 
-/** Text presets. Oswald = uppercase display, Manrope = text, JetBrains Mono = numbers. */
+/** Text presets. Oswald = uppercase display, Manrope = text and numbers (tabular digits). */
 export const type = {
   display: {
     fontFamily: brandFont.display,
@@ -54,7 +54,9 @@ export const type = {
     textTransform: 'uppercase',
     color: studio.textSecondary,
   },
-  mono: { fontFamily: brandFont.mono, fontSize: 12, color: studio.textSecondary },
+  mono: { fontFamily: brandFont.mono, fontSize: 12, color: studio.textSecondary, fontVariant: ['tabular-nums'] },
+  /** Times and values: bold, tabular, like «0:48 | 1:36». */
+  num: { fontFamily: brandFont.numeric, fontSize: 15, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
 
 export const motionSpec = brandMotion;

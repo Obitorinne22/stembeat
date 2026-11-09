@@ -1,6 +1,6 @@
 // Bottom sheet for one tool on the track screen (Темп, Тон, Луп, Метроном, Эффекты), as in the mockup:
 // title + note, big value, option chips (or knobs for FX), one switch, «Сбросить» and «Готово».
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { toolsOf, useStore, type Track } from '@/lib/store';
@@ -8,6 +8,7 @@ import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } 
 import { GUTTER, spacing, studio, type } from '@/theme';
 import { Knob } from './Knob';
 import { PillButton } from './ui';
+import { useDragToClose } from './useDragToClose';
 
 export type ToolId = 'tempo' | 'key' | 'loop' | 'metro' | 'fx';
 
@@ -23,6 +24,7 @@ type Sheet = {
 
 export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId | null; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const drag = useDragToClose(onClose);
   const setTools = useStore((s) => s.setTools);
   const t = toolsOf(track);
   const set = (patch: Partial<Tools>) => setTools(track.id, patch);
@@ -90,16 +92,22 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
       <View style={styles.backdrop}>
         <Pressable accessibilityLabel="Закрыть" style={{ flex: 1 }} onPress={onClose} />
         {sh && (
-          <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing[6]) }]}>
-            <View style={styles.handle} />
-            <View style={styles.head}>
-              <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{sh.title}</Text>
-              <Text style={[type.mono, { fontSize: 13 }]}>{sh.note}</Text>
+          <Animated.View
+            accessibilityViewIsModal
+            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing[6]) }, drag.style]}
+          >
+            {/* Pull the top strip down to close. */}
+            <View {...drag.handlers} style={{ paddingBottom: 4 }}>
+              <View style={styles.handle} />
+              <View style={styles.head}>
+                <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{sh.title}</Text>
+                <Text style={[type.mono, { fontSize: 13 }]}>{sh.note}</Text>
+              </View>
             </View>
 
             {sh.big !== '' && (
               <>
-                <Text style={styles.big}>{sh.big}</Text>
+                <Text style={[styles.big, { fontVariant: ['tabular-nums'] }]}>{sh.big}</Text>
                 <Text style={[type.caption, { textAlign: 'center', marginTop: 2 }]}>{sh.sub}</Text>
               </>
             )}
@@ -122,8 +130,18 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
 
             {tool === 'fx' && (
               <View style={styles.knobs}>
-                <Knob label="РЕВЕРБ" value={fx.reverb} onChange={(v) => setFx({ reverb: v })} valueText={`${Math.round(fx.reverb * 100)}%`} />
-                <Knob label="ЭХО" value={fx.echo} onChange={(v) => setFx({ echo: v })} valueText={`${Math.round(fx.echo * 100)}%`} />
+                <Knob
+                  label="РЕВЕРБ"
+                  value={fx.reverb}
+                  onChange={(v) => setFx({ reverb: v })}
+                  valueText={`${Math.round(fx.reverb * 100)}%`}
+                />
+                <Knob
+                  label="ЭХО"
+                  value={fx.echo}
+                  onChange={(v) => setFx({ echo: v })}
+                  valueText={`${Math.round(fx.echo * 100)}%`}
+                />
                 <Knob label="ФИЛЬТР" bipolar value={fx.filter} onChange={(v) => setFx({ filter: v })} valueText={filterText} />
                 <Knob
                   label="ЛИМИТ"
@@ -155,7 +173,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
               <PillButton label="Сбросить" variant="outline" onPress={sh.reset} style={{ flex: 1 }} />
               <PillButton label="Готово" onPress={onClose} style={{ flex: 2 }} />
             </View>
-          </View>
+          </Animated.View>
         )}
       </View>
     </Modal>
@@ -173,10 +191,10 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingHorizontal: GUTTER,
   },
-  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF33' },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#FFFFFF40', marginTop: 2 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
   big: {
-    fontFamily: 'Oswald_400Regular',
+    fontFamily: 'Manrope_700Bold',
     fontSize: 56,
     lineHeight: 64,
     color: studio.textPrimary,

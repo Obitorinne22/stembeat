@@ -1,9 +1,10 @@
-import { Share2 } from 'lucide-react-native';
+import { Heart, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/AppHeader';
+import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
 import { PillButton } from '@/components/ui';
 import { deleteTrackFiles, exportUri, shareFile } from '@/lib/files';
@@ -13,7 +14,7 @@ import { useStore, type Track, type TrackExport } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
-type TabId = 'ready' | 'drafts' | 'sources';
+type TabId = 'ready' | 'drafts' | 'sources' | 'liked';
 
 const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => boolean }[] = [
   {
@@ -33,6 +34,12 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
     label: 'Исходники',
     note: 'Загруженные треки, разложенные на 4 дорожки. В Free хранятся 7 дней.',
     filter: () => true,
+  },
+  {
+    id: 'liked',
+    label: '♥',
+    note: 'Треки, которые тебе понравились. Сердечко на экране трека.',
+    filter: (t) => !!t.liked,
   },
 ];
 
@@ -71,10 +78,28 @@ export default function Library() {
                 key={x.id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
+                accessibilityLabel={x.id === 'liked' ? 'Понравившиеся' : x.label}
                 onPress={() => setTab(x.id)}
-                style={[styles.tab, { borderBottomColor: on ? studio.primary : 'transparent' }]}
+                style={[
+                  styles.tab,
+                  x.id === 'liked' && { flex: 0, minWidth: 52, paddingHorizontal: 8 },
+                  { borderBottomColor: on ? studio.primary : 'transparent' },
+                ]}
               >
-                <Text style={[type.tab, { color: on ? studio.textStrong : studio.textSecondary }]}>{x.label}</Text>
+                {x.id === 'liked' ? (
+                  <Heart
+                    size={16}
+                    color={on ? studio.textStrong : studio.textSecondary}
+                    fill={on ? studio.textStrong : 'transparent'}
+                  />
+                ) : (
+                  <Text
+                    numberOfLines={1}
+                    style={[type.tab, { fontSize: 13, letterSpacing: 1, color: on ? studio.textStrong : studio.textSecondary }]}
+                  >
+                    {x.label}
+                  </Text>
+                )}
                 <Text style={[type.mono, { fontSize: 10 }]}>{count(x)}</Text>
               </Pressable>
             );
@@ -83,7 +108,7 @@ export default function Library() {
         <Text style={[type.caption, { fontSize: 12, marginTop: 10 }]}>{current.note}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: spacing[8] }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: BOTTOM_SPACE }}>
         {tab === 'ready'
           ? exportsList.map(({ t, e }) => <ExportRow key={e.file} track={t} item={e} />)
           : items.map((t) => <TrackRow key={t.id} track={t} onLongPress={() => confirmDelete(t)} />)}
@@ -155,7 +180,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 4,
     paddingVertical: 12,
     borderBottomWidth: 2,
     marginBottom: -1,
