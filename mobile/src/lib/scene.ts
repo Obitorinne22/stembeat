@@ -31,10 +31,10 @@ export type FeedTab = 'new' | 'following' | 'sets' | 'stems';
 
 export class SceneError extends Error {}
 
-const POST_COLS =
+export const POST_COLS =
   'id,kind,title,genre,bpm,duration,audio_path,cover_path,open_stems,tracklist,like_count,created_at,author:profiles!posts_user_id_fkey(id,username,first_name,avatar_url)';
 
-type Row = {
+export type Row = {
   id: string;
   kind: 'track' | 'set';
   title: string;
@@ -50,14 +50,14 @@ type Row = {
   author: { id: string; username: string; first_name: string; avatar_url: string | null } | null;
 };
 
-function db() {
+export function db() {
   if (!supabase) throw new SceneError('Сцена работает, когда приложение подключено к серверу');
   return supabase;
 }
 
 export const sceneAvailable = () => !!supabase;
 
-function me(): string | null {
+export function me(): string | null {
   const u = useAuth.getState().user;
   return u && u.provider !== 'demo' ? u.id : null;
 }
@@ -67,7 +67,7 @@ function publicUrl(bucket: 'tracks' | 'covers', path: string | null) {
   return db().storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
-async function toPosts(rows: Row[]): Promise<Post[]> {
+export async function toPosts(rows: Row[]): Promise<Post[]> {
   const uid = me();
   let liked = new Set<string>();
   if (uid && rows.length) {
@@ -190,7 +190,7 @@ export async function fetchArtist(username: string): Promise<ArtistPage | null> 
   };
 }
 
-function requireUser(): string {
+export function requireUser(): string {
   const uid = me();
   if (!supabase || !uid) throw new SceneError('Войди в аккаунт, чтобы лайкать, подписываться и публиковать');
   return uid;

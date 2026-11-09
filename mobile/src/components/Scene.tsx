@@ -6,7 +6,8 @@ import { router } from 'expo-router';
 import { Heart, ListMusic, Pause, Play } from 'lucide-react-native';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { timeAgo } from '@/lib/format';
+import { kindLabel, type Collection } from '@/lib/collections';
+import { plural, timeAgo } from '@/lib/format';
 import { clock, setLiked, type Author, type Post } from '@/lib/scene';
 import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, stem, studio, type } from '@/theme';
@@ -105,7 +106,17 @@ export async function toggleLike(post: Post, onChange: (p: Post) => void) {
   }
 }
 
-export function PostCard({ post, queue, onChange }: { post: Post; queue: Post[]; onChange: (p: Post) => void }) {
+export function PostCard({
+  post,
+  queue,
+  onChange,
+  onLongPress,
+}: {
+  post: Post;
+  queue: Post[];
+  onChange: (p: Post) => void;
+  onLongPress?: () => void;
+}) {
   const current = useScenePlayer((s) => s.post?.id === post.id);
   const playing = useScenePlayer((s) => s.post?.id === post.id && s.playing);
   const meta = [
@@ -122,6 +133,7 @@ export function PostCard({ post, queue, onChange }: { post: Post; queue: Post[];
       accessibilityRole="button"
       accessibilityLabel={`${post.title}, ${post.author.username}`}
       onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
+      onLongPress={onLongPress}
       style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
       <View style={styles.cardWrap}>
@@ -206,6 +218,35 @@ export function PostCard({ post, queue, onChange }: { post: Post; queue: Post[];
   );
 }
 
+/** Album or playlist tile: square cover (first track's), title, kind · author · count. */
+export function CollectionCard({ item, width }: { item: Collection; width: number }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${kindLabel(item.kind)} ${item.title}, ${item.author.username}`}
+      onPress={() => router.push({ pathname: '/collection/[id]', params: { id: item.id } })}
+      style={({ pressed }) => [{ width, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+    >
+      <View style={[styles.cTile, { width, height: width }]}>
+        {item.coverUrl ? (
+          <Image source={{ uri: item.coverUrl }} style={{ width, height: width }} contentFit="cover" />
+        ) : (
+          <Vinyl size={width * 0.78} mix={FULL} glow={false} />
+        )}
+        <View style={styles.cKind}>
+          <Text style={styles.tagText}>{item.kind === 'album' ? 'АЛЬБОМ' : 'ПЛЕЙЛИСТ'}</Text>
+        </View>
+      </View>
+      <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 15 }]}>
+        {item.title}
+      </Text>
+      <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+        {item.author.username} · {item.itemCount} {plural(item.itemCount, 'трек', 'трека', 'треков')}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function EmptyState({ title, sub, action }: { title: string; sub: string; action?: React.ReactNode }) {
   return (
     <View style={{ alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 }}>
@@ -230,6 +271,24 @@ const styles = StyleSheet.create({
   tag: { borderWidth: 1, borderColor: glass.borderStrong, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
   tagText: { fontFamily: 'Manrope_700Bold', fontSize: 10, letterSpacing: 0.6, color: studio.textSecondary },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  cTile: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: glass.fill,
+    borderWidth: 1,
+    borderColor: glass.border,
+  },
+  cKind: {
+    position: 'absolute',
+    left: 8,
+    top: 8,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    backgroundColor: glass.fillStrong,
+  },
   cardWrap: { borderRadius: 22, overflow: 'hidden' },
   cardBg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transform: [{ scale: 1.4 }], opacity: 0.55, overflow: 'hidden' },
   blob: { position: 'absolute', width: 160, height: 160, borderRadius: 80, opacity: 0.35 },

@@ -2,17 +2,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Glass } from '@/components/Glass';
-import { Chips, EmptyState, PostCard } from '@/components/Scene';
+import { Chips, CollectionCard, EmptyState, PostCard } from '@/components/Scene';
 import { useTopInset } from '@/components/useTopInset';
 import { Avatar, IconButton, PillButton } from '@/components/ui';
+import { fetchUserCollections, type Collection } from '@/lib/collections';
 import { plural } from '@/lib/format';
 import { fetchArtist, setFollowing, type ArtistPage, type Post } from '@/lib/scene';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
-type Tab = 'all' | 'track' | 'set';
+type Tab = 'all' | 'track' | 'set' | 'album' | 'playlist';
 
 export default function Artist() {
   const { username } = useLocalSearchParams<{ username: string }>();
@@ -20,14 +21,21 @@ export default function Artist() {
   const [page, setPage] = useState<ArtistPage | null>(null);
   const [missing, setMissing] = useState(false);
   const [tab, setTab] = useState<Tab>('all');
+  const [cols, setCols] = useState<Collection[]>([]);
+  const { width } = useWindowDimensions();
+  const tile = (width - GUTTER * 2 - 12) / 2;
 
   useEffect(() => {
     let live = true;
     fetchArtist(username)
       .then((p) => {
         if (!live) return;
-        if (p) setPage(p);
-        else setMissing(true);
+        if (p) {
+          setPage(p);
+          fetchUserCollections(p.author.id)
+            .then((c) => live && setCols(c))
+            .catch(() => {});
+        } else setMissing(true);
       })
       .catch(() => live && setMissing(true));
     return () => {
@@ -48,7 +56,11 @@ export default function Artist() {
   };
 
   const replace = (p: Post) => setPage((pg) => (pg ? { ...pg, posts: pg.posts.map((x) => (x.id === p.id ? p : x)) } : pg));
-  const posts = page ? page.posts.filter((p) => tab === 'all' || p.kind === tab) : [];
+  const colTab = tab === 'album' || tab === 'playlist';
+  const posts = page && !colTab ? page.posts.filter((p) => tab === 'all' || p.kind === tab) : [];
+  const shownCols = cols.filter((c) => c.kind === tab);
+  const albums = cols.some((c) => c.kind === 'album');
+  const playlists = cols.some((c) => c.kind === 'playlist');
   const likes = page ? page.posts.reduce((n, p) => n + p.likeCount, 0) : 0;
 
   return (
@@ -87,6 +99,8 @@ export default function Artist() {
                     { id: 'all', label: 'Всё' },
                     { id: 'track', label: 'Треки' },
                     { id: 'set', label: 'Сеты' },
+                    ...(albums ? [{ id: 'album' as const, label: 'Альбомы' }] : []),
+                    ...(playlists ? [{ id: 'playlist' as const, label: 'Плейлисты' }] : []),
                   ]}
                   value={tab}
                   onChange={setTab}
@@ -99,7 +113,17 @@ export default function Artist() {
             </Text>
           )
         }
-        ListEmptyComponent={page ? <EmptyState title="Пока без релизов" sub="Когда автор что-то выложит, оно будет здесь." /> : undefined}
+        ListEmptyComponent={
+          !page ? undefined : colTab ? (
+            <View style={styles.grid}>
+              {shownCols.map((c) => (
+                <CollectionCard key={c.id} item={c} width={tile} />
+              ))}
+            </View>
+          ) : (
+            <EmptyState title="Пока без релизов" sub="Когда автор что-то выложит, оно будет здесь." />
+          )
+        }
         renderItem={({ item }) => <PostCard post={item} queue={posts} onChange={replace} />}
       />
       <View style={[styles.top, { top: top + spacing[2] }]} pointerEvents="box-none">
@@ -123,5 +147,6 @@ function Stat({ n, label }: { n: number; label: string }) {
 const styles = StyleSheet.create({
   top: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row' },
   stats: { flexDirection: 'row', gap: 8, alignSelf: 'stretch', marginVertical: spacing[2] },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 18 },
   stat: { flex: 1, borderRadius: 16, paddingVertical: 10, alignItems: 'center', gap: 2 },
 });
