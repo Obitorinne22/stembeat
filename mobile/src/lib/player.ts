@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import { STEM_ORDER, type StemId } from '@/theme';
 import { stemUrl } from './api';
 import type { Mix } from './presets';
-import { effectiveMix, useStore, type Track } from './store';
+import { effectiveMix, toolsOf, useStore, type Track } from './store';
 
 type PlayerState = {
   trackId: string | null;
@@ -49,6 +49,18 @@ export function load(track: Track) {
   usePlayer.setState({ trackId: track.id, playing: false, position: 0, duration: track.duration ?? 0 });
   useStore.getState().setNowPlaying(track.id);
   applyMix(effectiveMix(track));
+  const tools = toolsOf(track);
+  applyTempo(tools.tempo, tools.keepKey);
+}
+
+/** Playback rate from the «Темп» tool; pitch stays when «Сохранять тональность» is on. */
+export function applyTempo(rate: number, keepKey: boolean) {
+  STEM_ORDER.forEach((id) => {
+    const p = players[id];
+    if (!p) return;
+    p.shouldCorrectPitch = keepKey;
+    p.setPlaybackRate(rate, 'high');
+  });
 }
 
 export function applyMix(mix: Mix) {
@@ -106,7 +118,9 @@ function startTicker() {
       position = lead.currentTime;
       duration = lead.duration || duration;
     } else if (demoClock) {
-      position = demoClock.offset + (Date.now() - demoClock.startedAt) / 1000;
+      const t = useStore.getState().tracks.find((x) => x.id === s.trackId);
+      const rate = t ? toolsOf(t).tempo : 1;
+      position = demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * rate;
     }
     if (duration && position >= duration) {
       position = 0;
@@ -126,7 +140,10 @@ function stopTicker() {
 useStore.subscribe((state) => {
   const id = usePlayer.getState().trackId;
   const t = id ? state.tracks.find((x) => x.id === id) : null;
-  if (t) applyMix(effectiveMix(t));
+  if (!t) return;
+  applyMix(effectiveMix(t));
+  const tools = toolsOf(t);
+  applyTempo(tools.tempo, tools.keepKey);
 });
 
 export function formatTime(sec: number) {

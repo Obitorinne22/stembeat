@@ -1,27 +1,30 @@
 // One track screen: record, presets, transport, stems (volume, mute, solo) and tools.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Pause, Play } from 'lucide-react-native';
-import { useEffect } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ChevronDown, ChevronUp, Pause, Play } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
+import { ToolSheet, type ToolId } from '@/components/ToolSheet';
 import { IconButton, PillButton, Segmented, SectionLabel } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
 import { Waveform } from '@/components/Waveform';
 import { DEMO_MODE } from '@/lib/jobs';
 import { formatTime, load, seek, toggle, usePlayer } from '@/lib/player';
 import { PRESETS } from '@/lib/presets';
-import { effectiveMix, useStore } from '@/lib/store';
+import { effectiveMix, toolsOf, useStore } from '@/lib/store';
+import { LOOPS, signed, transposeKey } from '@/lib/tools';
 import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
 
-const TOOLS = [
-  { id: 'tempo', glyph: '1×', cap: 'Темп' },
-  { id: 'key', glyph: '0', cap: 'Тон' },
-  { id: 'loop', glyph: 'A–B', cap: 'Луп' },
-  { id: 'metro', glyph: '♩', cap: 'Метроном' },
-  { id: 'fx', glyph: 'FX', cap: 'Эффекты' },
-] as const;
+/** Swipe up on the stems to open the console («Пульт»). */
+const swipeUp = (open: () => void) =>
+  PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.dy < -12 && Math.abs(g.dy) > Math.abs(g.dx) * 2,
+    onPanResponderRelease: (_, g) => {
+      if (g.dy < -40) open();
+    },
+  });
 
 export default function TrackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +34,8 @@ export default function TrackScreen() {
   const toggleMute = useStore((s) => s.toggleMute);
   const toggleSolo = useStore((s) => s.toggleSolo);
   const { playing, position, duration, trackId } = usePlayer();
+  const [sheet, setSheet] = useState<ToolId | null>(null);
+  const [pultSwipe] = useState(() => swipeUp(() => router.push({ pathname: '/mixer/[id]', params: { id } })));
 
   useEffect(() => {
     if (track?.status === 'done') load(track);
@@ -48,9 +53,10 @@ export default function TrackScreen() {
   const isLoaded = trackId === track.id;
   const isPlaying = isLoaded && playing;
   const mix = effectiveMix(track);
+  const tools = toolsOf(track);
   const meta = [
-    track.bpm ? `${Math.round(track.bpm)} BPM` : null,
-    track.key,
+    track.bpm ? `${Math.round(track.bpm * tools.tempo)} BPM` : null,
+    transposeKey(track.key, tools.key),
     `${formatTime(isLoaded ? position : 0)} / ${formatTime(track.duration ?? duration)}`,
   ]
     .filter(Boolean)
@@ -111,8 +117,23 @@ export default function TrackScreen() {
           />
         </View>
 
-        <View style={{ marginTop: spacing[4] }}>
-          <SectionLabel>Дорожки</SectionLabel>
+        <View style={{ marginTop: spacing[4] }} {...pultSwipe.panHandlers}>
+          <SectionLabel
+            right={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="Или смахни дорожки вверх"
+                onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
+                hitSlop={10}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <Text style={[type.tab, { fontSize: 12, color: studio.textPrimary }]}>Пульт</Text>
+                <ChevronUp size={14} color={studio.textPrimary} />
+              </Pressable>
+            }
+          >
+            Дорожки
+          </SectionLabel>
           {STEM_ORDER.map((s) => {
             const muted = track.muted.includes(s);
             const soloed = track.solo.includes(s);
@@ -150,21 +171,31 @@ export default function TrackScreen() {
       </ScrollView>
 
       <View accessibilityRole="toolbar" style={styles.tools}>
-        {TOOLS.map((t) => (
+        {(
+          [
+            { id: 'tempo', glyph: `${tools.tempo}×`, cap: 'Темп', on: tools.tempo !== 1 },
+            { id: 'key', glyph: signed(tools.key), cap: 'Тон', on: tools.key !== 0 },
+            { id: 'loop', glyph: tools.loop ? LOOPS[tools.loop].split(' ')[0] : 'A–B', cap: 'Луп', on: tools.loop > 0 },
+            { id: 'metro', glyph: '♩', cap: 'Метроном', on: tools.metro },
+            { id: 'fx', glyph: 'FX', cap: 'Эффекты', on: tools.fx.reverb > 0 || tools.fx.echo > 0 || tools.fx.filter !== 0.5 },
+          ] as { id: ToolId; glyph: string; cap: string; on: boolean }[]
+        ).map((t) => (
           <Pressable
             key={t.id}
             accessibilityRole="button"
             accessibilityLabel={t.cap}
-            onPress={() => Alert.alert(t.cap, 'Инструмент появится в следующей сборке.')}
+            accessibilityState={{ selected: t.on }}
+            onPress={() => setSheet(t.id)}
             style={styles.tool}
           >
-            <View style={styles.toolIcon}>
+            <View style={[styles.toolIcon, t.on && { backgroundColor: '#FFFFFF14', borderColor: studio.textPrimary }]}>
               <Text style={[type.mono, { fontSize: 12, color: studio.textPrimary }]}>{t.glyph}</Text>
             </View>
-            <Text style={[type.caption, { fontSize: 11 }]}>{t.cap}</Text>
+            <Text style={[type.caption, { fontSize: 11, color: t.on ? studio.textPrimary : studio.textSecondary }]}>{t.cap}</Text>
           </Pressable>
         ))}
       </View>
+      <ToolSheet track={track} tool={sheet} onClose={() => setSheet(null)} />
     </SafeAreaView>
   );
 }

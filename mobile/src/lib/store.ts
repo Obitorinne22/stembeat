@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { StemId } from '@/theme';
 import type { JobStatus } from './api';
 import { presetById, type Mix, type PresetId } from './presets';
+import { DEFAULT_STRIP, DEFAULT_TOOLS, type StripMap, type Tools } from './tools';
 
 export type Track = {
   id: string;
@@ -27,6 +28,9 @@ export type Track = {
   mix: Mix;
   muted: StemId[];
   solo: StemId[];
+  /** Optional so tracks saved by older builds still load; read through toolsOf / stripsOf. */
+  tools?: Tools;
+  strips?: StripMap;
 };
 
 
@@ -44,6 +48,9 @@ type State = {
   toggleMute: (id: string, stemId: StemId) => void;
   toggleSolo: (id: string, stemId: StemId) => void;
   setNowPlaying: (id: string | null) => void;
+  setTools: (id: string, patch: Partial<Tools>) => void;
+  setStrip: (id: string, stemId: StemId, patch: Partial<StripMap[StemId]>) => void;
+  resetConsole: (id: string) => void;
 };
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -115,6 +122,25 @@ export const useStore = create<State>()(
 
       setNowPlaying: (id) => set({ nowPlayingId: id }),
 
+      setTools: (id, patch) => {
+        const t = get().tracks.find((x) => x.id === id);
+        if (t) get().updateTrack(id, { tools: { ...toolsOf(t), ...patch } });
+      },
+
+      setStrip: (id, stemId, patch) => {
+        const t = get().tracks.find((x) => x.id === id);
+        if (!t) return;
+        const strips = stripsOf(t);
+        get().updateTrack(id, { strips: { ...strips, [stemId]: { ...strips[stemId], ...patch } } });
+      },
+
+      resetConsole: (id) => {
+        const t = get().tracks.find((x) => x.id === id);
+        if (!t) return;
+        const p = t.preset ?? 'original';
+        get().updateTrack(id, { mix: { ...presetById(p).mix }, preset: p, muted: [], solo: [], strips: undefined });
+      },
+
     }),
     {
       name: 'stembeat-store-v1',
@@ -132,3 +158,12 @@ export function effectiveMix(t: Pick<Track, 'mix' | 'muted' | 'solo'>): Mix {
   });
   return out;
 }
+
+export const toolsOf = (t: Pick<Track, 'tools'>): Tools => ({ ...DEFAULT_TOOLS, ...t.tools });
+
+export const stripsOf = (t: Pick<Track, 'strips'>): StripMap => ({
+  vocals: { ...DEFAULT_STRIP, ...t.strips?.vocals },
+  drums: { ...DEFAULT_STRIP, ...t.strips?.drums },
+  bass: { ...DEFAULT_STRIP, ...t.strips?.bass },
+  other: { ...DEFAULT_STRIP, ...t.strips?.other },
+});
