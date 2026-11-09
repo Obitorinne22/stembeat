@@ -66,7 +66,8 @@ export default function RootLayout() {
             <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen
               name="mixer/[id]"
-              options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: true, gestureDirection: 'vertical' }}
+              // Full screen with no swipe-to-close: the vertical faders need every vertical drag.
+              options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
             />
           </Stack.Protected>
         </Stack>

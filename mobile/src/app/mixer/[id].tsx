@@ -1,4 +1,5 @@
-// «Пульт»: the hardware-style console. Opens by swiping up on the track's stems, closes by swiping down.
+// «Пульт»: the hardware-style console, full screen. Opens from the track toolbar (or a swipe up on the stems);
+// no swipe-to-close, so vertical fader drags never dismiss it.
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Pause, Play } from 'lucide-react-native';
 import { useState } from 'react';
@@ -8,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Knob } from '@/components/Knob';
 import { IconButton, PillButton } from '@/components/ui';
 import { SaveButton } from '@/components/SaveButton';
+import { useTopInset } from '@/components/useTopInset';
 import { CAP, MARKS, VerticalFader } from '@/components/VerticalFader';
 import { Vinyl } from '@/components/Vinyl';
 import { toggle, usePlayer } from '@/lib/player';
@@ -35,6 +37,7 @@ export default function Mixer() {
   const { playing, position, duration, trackId } = usePlayer();
   // The faders take whatever height is left, so the whole console fits on screen without scrolling.
   const [fader, setFader] = useState({ y: 0, h: 0 });
+  const topInset = useTopInset();
 
   if (!track) return null;
   const loaded = trackId === track.id;
@@ -44,7 +47,7 @@ export default function Mixer() {
   const tempo = toolsOf(track).tempo;
 
   return (
-    <SafeAreaView style={{ flex: 1, paddingHorizontal: spacing[4] }}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: spacing[4], paddingTop: topInset }}>
       <View style={styles.top}>
         <IconButton label="Свернуть пульт" onPress={() => router.back()}>
           <ChevronDown size={18} color={studio.textPrimary} />
@@ -53,7 +56,7 @@ export default function Mixer() {
         <SaveButton track={track} />
       </View>
       <Text style={[type.caption, { fontSize: 11, textAlign: 'center', marginTop: 6, color: studio.textMuted }]}>
-        Смахни вниз, чтобы вернуться к пластинке
+        Двигай фейдеры вверх и вниз. Закрыть: «Готово» или стрелка
       </Text>
 
       <View style={[styles.panel, styles.transport]}>
