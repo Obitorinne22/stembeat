@@ -12,6 +12,7 @@ import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel } from '@/components/ui';
 import { leaveGuest, saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
+import { FREE_PER_WEEK, uploadsLeft } from '@/lib/pro';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
@@ -139,9 +140,17 @@ export default function ProfileScreen() {
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={type.label}>Тариф</Text>
               <Text style={[type.title, { fontSize: 22 }]}>{plan === 'pro' ? 'Pro' : 'Free'}</Text>
-              <Text style={[type.caption, { fontSize: 12 }]}>3 трека в неделю · MP3 · облако 7 дней</Text>
+              <Text style={[type.caption, { fontSize: 12 }]}>
+                {plan === 'pro'
+                  ? 'Без лимита · WAV · вне очереди'
+                  : `Осталось ${uploadsLeft()} из ${FREE_PER_WEEK} треков на этой неделе · MP3`}
+              </Text>
             </View>
-            <PillButton label="Pro" variant="outline" onPress={() => Alert.alert('Pro', 'Подписка появится вместе с RevenueCat.')} />
+            <PillButton
+              label={plan === 'pro' ? 'Подробнее' : 'Pro'}
+              variant="outline"
+              onPress={() => router.push({ pathname: '/pro', params: { reason: 'profile' } })}
+            />
           </View>
 
           <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>

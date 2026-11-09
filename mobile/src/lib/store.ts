@@ -49,6 +49,8 @@ type State = {
   tracks: Track[];
   /** Subscription tier; RevenueCat will own this later. */
   plan: 'free' | 'pro';
+  /** When each upload started (ms), for the Free weekly limit. Deleting a track does not refund it. */
+  uploads: number[];
   /** Track currently loaded in the player (mini-player shows it). */
   nowPlayingId: string | null;
   addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo' | 'sourceFile'> & { preset?: PresetId | null }) => Track;
@@ -89,6 +91,7 @@ export const useStore = create<State>()(
     (set, get) => ({
       tracks: [],
       plan: 'free',
+      uploads: [],
       nowPlayingId: null,
 
       addTrack: ({ title, sourceName, demo, preset, sourceFile }) => {
@@ -178,7 +181,7 @@ export const useStore = create<State>()(
       name: 'stembeat-store-v1',
       // Faders write many times a second; batch the disk writes so dragging stays smooth.
       storage: createJSONStorage(() => debouncedStorage),
-      partialize: (s) => ({ tracks: s.tracks, plan: s.plan, nowPlayingId: s.nowPlayingId }),
+      partialize: (s) => ({ tracks: s.tracks, plan: s.plan, uploads: s.uploads, nowPlayingId: s.nowPlayingId }),
     },
   ),
 );
