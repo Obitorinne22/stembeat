@@ -1,30 +1,43 @@
-// Profile: photo, name, @handle and bio. It is the public page other people will see when
-// tracks are shared («Сцена», SoundCloud-like). For now it is stored on the device; Supabase sync comes with auth.
+// Profile: photo, name, optional last name, @nickname and bio. It is the public page other people
+// will see when tracks are shared («Сцена», SoundCloud-like). Saved to Supabase `profiles`.
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { Camera, ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Field, FormError } from '@/components/Form';
+import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel } from '@/components/ui';
+import { saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
 import { useStore } from '@/lib/store';
-import { GUTTER, brandFont, spacing, studio, type } from '@/theme';
-
-const HANDLE_RE = /^[a-z0-9_.]{3,24}$/;
+import { GUTTER, spacing, studio, type } from '@/theme';
 
 export default function ProfileScreen() {
-  const profile = useStore((s) => s.profile);
+  const profile = useAuth((s) => s.profile);
+  const user = useAuth((s) => s.user);
+  const plan = useStore((s) => s.plan);
   const allTracks = useStore((s) => s.tracks);
   const tracks = allTracks.filter((t) => t.status === 'done');
-  const updateProfile = useStore((s) => s.updateProfile);
-  const [name, setName] = useState(profile.name);
-  const [handle, setHandle] = useState(profile.handle);
-  const [bio, setBio] = useState(profile.bio);
 
-  const handleOk = handle === '' || HANDLE_RE.test(handle);
-  const dirty = name !== profile.name || handle !== profile.handle || bio !== profile.bio;
+  const [names, setNames] = useState<NameValues>({
+    firstName: profile?.firstName ?? '',
+    lastName: profile?.lastName ?? '',
+    username: profile?.username ?? '',
+  });
+  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!profile) return null;
+
+  const dirty =
+    names.firstName !== profile.firstName ||
+    names.lastName !== profile.lastName ||
+    names.username !== profile.username ||
+    bio !== profile.bio;
 
   const pickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -38,13 +51,40 @@ export default function ProfileScreen() {
       aspect: [1, 1],
       quality: 0.8,
     });
-    if (!res.canceled && res.assets[0]) updateProfile({ avatarUri: res.assets[0].uri });
+    if (res.canceled || !res.assets[0]) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const avatarUrl = await uploadAvatar(res.assets[0].uri);
+      await saveProfile({ ...profile, avatarUrl });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const save = () => {
-    if (!handleOk) return;
-    updateProfile({ name: name.trim(), handle: handle.trim(), bio: bio.trim() });
+  const save = async () => {
+    const invalid = validateProfile(names);
+    if (invalid) return setError(invalid);
+    setBusy(true);
+    setError(null);
+    try {
+      await saveProfile({ ...profile, ...names, bio });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const confirmSignOut = () =>
+    Alert.alert('Выйти из аккаунта?', 'Треки на этом устройстве останутся.', [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Выйти', style: 'destructive', onPress: () => void signOut() },
+    ]);
+
+  const displayName = [names.firstName, names.lastName].filter(Boolean).join(' ') || 'Твоё имя';
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
@@ -59,29 +99,29 @@ export default function ProfileScreen() {
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', gap: spacing[3] }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Сменить фото профиля" onPress={pickPhoto}>
-              <Avatar uri={profile.avatarUri} name={name} diameter={112} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Сменить фото профиля" onPress={pickPhoto} disabled={busy}>
+              <Avatar uri={profile.avatarUrl} name={names.firstName} diameter={112} />
               <View style={styles.cameraBadge}>
                 <Camera size={16} color={studio.onPrimary} />
               </View>
             </Pressable>
-            <Text style={[type.title, { textAlign: 'center' }]}>{name || 'Твоё имя'}</Text>
-            {handle ? <Text style={type.mono}>@{handle}</Text> : null}
+            <Text style={[type.title, { textAlign: 'center' }]}>{displayName}</Text>
+            {names.username ? <Text style={type.mono}>@{names.username}</Text> : null}
           </View>
 
           <View style={{ marginTop: spacing[6], gap: spacing[4] }}>
-            <Field label="Имя" value={name} onChangeText={setName} placeholder="Как тебя зовут" maxLength={40} />
+            <ProfileFields value={names} onChange={setNames} showErrors />
             <Field
-              label="Ник"
-              value={handle}
-              onChangeText={(v) => setHandle(v.toLowerCase().replace(/^@/, ''))}
-              placeholder="nickname"
-              prefix="@"
-              maxLength={24}
-              error={handleOk ? undefined : 'От 3 до 24 символов: латиница, цифры, точка, подчёркивание'}
+              label="О себе"
+              optional
+              value={bio}
+              onChangeText={setBio}
+              placeholder="Что ты делаешь, в каком стиле"
+              multiline
+              maxLength={160}
             />
-            <Field label="О себе" value={bio} onChangeText={setBio} placeholder="Что ты делаешь, в каком стиле" multiline maxLength={160} />
-            <PillButton label="Сохранить" onPress={save} disabled={!dirty || !handleOk} />
+            <FormError message={error} />
+            <PillButton label={busy ? 'Подожди…' : 'Сохранить'} onPress={save} disabled={!dirty || busy} />
           </View>
 
           <View style={{ marginTop: spacing[8] }}>
@@ -95,45 +135,22 @@ export default function ProfileScreen() {
             ))}
           </View>
 
-          <View style={[styles.plan, { marginTop: spacing[8] }]}>
+          <View style={[styles.card, { marginTop: spacing[8] }]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={type.label}>Тариф</Text>
-              <Text style={[type.title, { fontSize: 22 }]}>{profile.plan === 'pro' ? 'Pro' : 'Free'}</Text>
+              <Text style={[type.title, { fontSize: 22 }]}>{plan === 'pro' ? 'Pro' : 'Free'}</Text>
               <Text style={[type.caption, { fontSize: 12 }]}>3 трека в неделю · MP3 · облако 7 дней</Text>
             </View>
             <PillButton label="Pro" variant="outline" onPress={() => Alert.alert('Pro', 'Подписка появится вместе с RevenueCat.')} />
           </View>
+
+          <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>
+            {user?.email ? <Text style={type.mono}>{user.email}</Text> : null}
+            <PillButton label="Выйти" variant="outline" onPress={confirmSignOut} />
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-  );
-}
-
-function Field({
-  label,
-  prefix,
-  error,
-  ...input
-}: React.ComponentProps<typeof TextInput> & { label: string; prefix?: string; error?: string }) {
-  return (
-    <View style={{ gap: 6 }}>
-      <Text style={type.label}>{label}</Text>
-      <View style={[styles.input, error && { borderColor: '#FF8FB4' }]}>
-        {prefix && <Text style={[type.body, { color: studio.textSecondary }]}>{prefix}</Text>}
-        <TextInput
-          {...input}
-          accessibilityLabel={label}
-          placeholderTextColor={studio.textMuted}
-          autoCapitalize={prefix ? 'none' : 'sentences'}
-          autoCorrect={!prefix}
-          style={[
-            { flex: 1, color: studio.textPrimary, fontFamily: brandFont.regular, fontSize: 15, paddingVertical: 12 },
-            input.multiline && { minHeight: 72, textAlignVertical: 'top' },
-          ]}
-        />
-      </View>
-      {error && <Text style={[type.caption, { fontSize: 12, color: '#FF8FB4' }]}>{error}</Text>}
-    </View>
   );
 }
 
@@ -159,16 +176,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: studio.backgroundBody,
   },
-  input: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    borderWidth: 1,
-    borderColor: studio.outline,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-  },
-  plan: {
+  card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],

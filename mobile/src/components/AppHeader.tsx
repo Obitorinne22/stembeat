@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { Avatar } from './ui';
@@ -17,16 +18,16 @@ export function LogoSlot() {
 }
 
 export function ProfileButton() {
-  const profile = useStore((s) => s.profile);
+  const profile = useAuth((s) => s.profile);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Профиль" hitSlop={4} onPress={() => router.push('/profile')}>
-      <Avatar uri={profile.avatarUri} name={profile.name} diameter={36} />
+      <Avatar uri={profile?.avatarUrl ?? null} name={profile?.firstName ?? ''} diameter={36} />
     </Pressable>
   );
 }
 
 export function AppHeader({ title, actions }: { title?: string; actions?: ReactNode }) {
-  const plan = useStore((s) => s.profile.plan);
+  const plan = useStore((s) => s.plan);
   return (
     <View style={styles.row}>
       {title ? <Text style={type.display}>{title}</Text> : <LogoSlot />}

@@ -29,17 +29,11 @@ export type Track = {
   solo: StemId[];
 };
 
-export type Profile = {
-  name: string;
-  handle: string;
-  bio: string;
-  avatarUri: string | null;
-  plan: 'free' | 'pro';
-};
 
 type State = {
   tracks: Track[];
-  profile: Profile;
+  /** Subscription tier; RevenueCat will own this later. */
+  plan: 'free' | 'pro';
   /** Track currently loaded in the player (mini-player shows it). */
   nowPlayingId: string | null;
   addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo'> & { preset?: PresetId | null }) => Track;
@@ -50,7 +44,6 @@ type State = {
   toggleMute: (id: string, stemId: StemId) => void;
   toggleSolo: (id: string, stemId: StemId) => void;
   setNowPlaying: (id: string | null) => void;
-  updateProfile: (patch: Partial<Profile>) => void;
 };
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -61,7 +54,7 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       tracks: [],
-      profile: { name: '', handle: '', bio: '', avatarUri: null, plan: 'free' },
+      plan: 'free',
       nowPlayingId: null,
 
       addTrack: ({ title, sourceName, demo, preset }) => {
@@ -122,12 +115,11 @@ export const useStore = create<State>()(
 
       setNowPlaying: (id) => set({ nowPlayingId: id }),
 
-      updateProfile: (patch) => set({ profile: { ...get().profile, ...patch } }),
     }),
     {
       name: 'stembeat-store-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ tracks: s.tracks, profile: s.profile, nowPlayingId: s.nowPlayingId }),
+      partialize: (s) => ({ tracks: s.tracks, plan: s.plan, nowPlayingId: s.nowPlayingId }),
     },
   ),
 );

@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { initAuth, useAuth } from '@/lib/auth';
 import { resumePending } from '@/lib/jobs';
 import { studio } from '@/theme';
 
@@ -25,25 +26,41 @@ export default function RootLayout() {
     JetBrainsMono_600SemiBold,
   });
 
-  useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync().catch(() => {});
-  }, [loaded, error]);
+  const authReady = useAuth((s) => s.ready);
+  const signedIn = useAuth((s) => !!s.user);
+  const hasProfile = useAuth((s) => !!s.profile);
 
   useEffect(() => {
+    void initAuth();
     resumePending();
   }, []);
 
-  if (!loaded && !error) return null;
+  const ready = (loaded || !!error) && authReady;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  if (!ready) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: studio.backgroundBody }}>
       <SafeAreaProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: studio.backgroundBody } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="processing/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
+          {/* Signed out: welcome, email sign-in / sign-up. */}
+          <Stack.Protected guard={!signedIn} redirectTo={hasProfile ? '/' : '/onboarding'}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          {/* Signed in via Apple/Google but no name or nickname yet. */}
+          <Stack.Protected guard={signedIn && !hasProfile} redirectTo={signedIn ? '/' : '/welcome'}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && hasProfile} redirectTo={signedIn ? '/onboarding' : '/welcome'}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="processing/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
+          </Stack.Protected>
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

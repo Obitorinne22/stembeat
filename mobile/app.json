@@ -8,7 +8,8 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.stembeat"
+      "bundleIdentifier": "app.stembeat",
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -41,7 +42,9 @@
           "cameraPermission": false
         }
       ],
-      "expo-splash-screen"
+      "expo-splash-screen",
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "scheme": "stembeat",
     "backgroundColor": "#050507",
