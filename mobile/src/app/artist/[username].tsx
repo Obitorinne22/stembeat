@@ -113,7 +113,7 @@ export default function Artist() {
 
 function Stat({ n, label }: { n: number; label: string }) {
   return (
-    <Glass strong glow style={styles.stat}>
+    <Glass style={styles.stat}>
       <Text style={[type.num, { fontSize: 18 }]}>{n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')}K` : n}</Text>
       <Text style={[type.caption, { fontSize: 11 }]}>{label}</Text>
     </Glass>

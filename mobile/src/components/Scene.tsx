@@ -106,6 +106,7 @@ export async function toggleLike(post: Post, onChange: (p: Post) => void) {
 }
 
 export function PostCard({ post, queue, onChange }: { post: Post; queue: Post[]; onChange: (p: Post) => void }) {
+  const current = useScenePlayer((s) => s.post?.id === post.id);
   const playing = useScenePlayer((s) => s.post?.id === post.id && s.playing);
   const meta = [
     post.genre,
@@ -133,7 +134,7 @@ export function PostCard({ post, queue, onChange }: { post: Post; queue: Post[];
             <View style={[styles.blob, { backgroundColor: stem.vocals, right: -40, bottom: -50 }]} />
           </View>
         )}
-        <Glass strong glow style={styles.card}>
+        <Glass dark={!!post.coverUrl} style={styles.card} glow={current}>
           <View style={styles.cardHead}>
             <Pressable
               accessibilityRole="button"

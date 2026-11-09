@@ -74,8 +74,8 @@ export default function Home() {
                 onPress={() => pickAndProcess(g.preset === 'nodrums' ? null : g.preset)}
                 style={({ pressed }) => [styles.goalWrap, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
               >
-                <Glass strong glow style={styles.goal}>
-                  <Vinyl size={64} mix={g.mix} />
+                <Glass style={styles.goal}>
+                  <Vinyl size={64} mix={g.mix} glow={false} />
                   <View style={{ gap: 2 }}>
                     <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>{g.title}</Text>
                     <Text style={[type.caption, { fontSize: 12 }]}>{g.sub}</Text>
