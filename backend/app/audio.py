@@ -1,0 +1,137 @@
+"""Audio helpers: ffmpeg conversion, Demucs separation, BPM and key detection.
+
+Heavy imports (torch, demucs, librosa) stay inside functions so the API process starts fast
+and tests can stub them.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+from typing import Callable
+
+NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+# Krumhansl-Schmuckler key profiles.
+MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
+MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+
+
+class UserError(Exception):
+    """A problem with the user's file, shown to them as is."""
+
+
+class Cancelled(Exception):
+    pass
+
+
+def _ffmpeg(*args: str) -> None:
+    res = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], capture_output=True, text=True)
+    if res.returncode != 0:
+        raise UserError("Не удалось прочитать аудиофайл") from RuntimeError(res.stderr[-500:])
+
+
+def to_wav(src: Path, dst: Path) -> Path:
+    _ffmpeg("-i", str(src), "-ac", "2", "-ar", "44100", "-vn", str(dst))
+    return dst
+
+
+def to_mp3(src: Path, dst: Path, bitrate: str) -> Path:
+    _ffmpeg("-i", str(src), "-codec:a", "libmp3lame", "-b:a", bitrate, str(dst))
+    return dst
+
+
+def duration(wav: Path) -> float:
+    import soundfile as sf
+
+    info = sf.info(str(wav))
+    return info.frames / float(info.samplerate)
+
+
+def analyze(wav: Path) -> tuple[float | None, str | None]:
+    """BPM from the beat tracker, key from chroma vs. Krumhansl profiles. First 90 s are enough."""
+    import librosa
+    import numpy as np
+
+    y, sr = librosa.load(str(wav), sr=22050, mono=True, duration=90)
+    if y.size == 0:
+        return None, None
+    tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+    bpm = float(np.atleast_1d(tempo)[0]) or None
+
+    chroma = librosa.feature.chroma_cqt(y=y, sr=sr).mean(axis=1)
+    return (round(bpm, 1) if bpm else None), estimate_key(chroma.tolist())
+
+
+def estimate_key(chroma: list[float]) -> str | None:
+    import numpy as np
+
+    c = np.asarray(chroma, dtype=float)
+    if not np.any(c):
+        return None
+    best, best_score = None, -2.0
+    for i in range(12):
+        for profile, mode in ((MAJOR, "major"), (MINOR, "minor")):
+            score = float(np.corrcoef(c, np.roll(profile, i))[0, 1])
+            if score > best_score:
+                best, best_score = f"{NOTES[i]} {mode}", score
+    return best
+
+
+def separate(
+    wav: Path,
+    out_dir: Path,
+    model: str,
+    device: str,
+    on_progress: Callable[[float], None],
+) -> dict[str, Path]:
+    """Run Demucs and return {stem: wav path}. Progress is reported 0..1."""
+    import torch
+    from demucs.apply import apply_model
+    from demucs.audio import save_audio
+    from demucs.pretrained import get_model
+    import soundfile as sf
+
+    if device == "cuda" and not torch.cuda.is_available():
+        device = "cpu"
+
+    net = get_model(model)
+    net.eval()
+    data, sr = sf.read(str(wav), dtype="float32", always_2d=True)
+    mix = torch.from_numpy(data.T)
+    ref = mix.mean(0)
+    mix = (mix - ref.mean()) / (ref.std() + 1e-8)
+
+    # apply_model splits the track into chunks; count them to report progress.
+    total = {"n": 0, "done": 0}
+
+    class _Progress:
+        def __init__(self, it, **_):
+            self.it = list(it)
+            total["n"] = len(self.it) or 1
+
+        def __iter__(self):
+            for x in self.it:
+                yield x
+                total["done"] += 1
+                on_progress(min(0.999, total["done"] / total["n"]))
+
+    import demucs.apply as demucs_apply
+
+    orig_tqdm = demucs_apply.tqdm.tqdm
+    demucs_apply.tqdm.tqdm = _Progress  # type: ignore[assignment]
+    try:
+        with torch.no_grad():
+            sources = apply_model(net, mix[None], device=device, shifts=1, split=True, overlap=0.25, progress=True)[0]
+    finally:
+        demucs_apply.tqdm.tqdm = orig_tqdm
+    sources = sources * (ref.std() + 1e-8) + ref.mean()
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths: dict[str, Path] = {}
+    for name, src in zip(net.sources, sources):
+        p = out_dir / f"{name}.wav"
+        save_audio(src.cpu(), str(p), samplerate=net.samplerate)
+        paths[name] = p
+    on_progress(1.0)
+    return paths

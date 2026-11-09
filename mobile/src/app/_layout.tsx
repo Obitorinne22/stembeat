@@ -1,0 +1,76 @@
+import { JetBrainsMono_400Regular, JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono';
+import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
+import { Oswald_400Regular, Oswald_500Medium } from '@expo-google-fonts/oswald';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { initAuth, useAuth } from '@/lib/auth';
+import { resumePending } from '@/lib/jobs';
+import { studio } from '@/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    Oswald_400Regular,
+    Oswald_500Medium,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    JetBrainsMono_400Regular,
+    JetBrainsMono_600SemiBold,
+  });
+
+  const authReady = useAuth((s) => s.ready);
+  const signedIn = useAuth((s) => !!s.user);
+  const hasProfile = useAuth((s) => !!s.profile);
+  const guest = useAuth((s) => s.guest);
+  const showAuth = !signedIn && !guest;
+  const showOnboarding = signedIn && !hasProfile;
+  const inApp = (signedIn && hasProfile) || (!signedIn && guest);
+
+  useEffect(() => {
+    void initAuth();
+    resumePending();
+  }, []);
+
+  const ready = (loaded || !!error) && authReady;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  if (!ready) return null;
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: studio.backgroundBody }}>
+      <SafeAreaProvider>
+        <StatusBar style="light" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: studio.backgroundBody } }}>
+          {/* Signed out and not a guest: welcome, email sign-in / sign-up. */}
+          <Stack.Protected guard={showAuth} redirectTo={showOnboarding ? '/onboarding' : '/'}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          {/* Signed in via Apple/Google but no name or nickname yet. */}
+          <Stack.Protected guard={showOnboarding} redirectTo={inApp ? '/' : '/welcome'}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Protected guard={inApp} redirectTo={showOnboarding ? '/onboarding' : '/welcome'}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="processing/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen
+              name="mixer/[id]"
+              options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: true, gestureDirection: 'vertical' }}
+            />
+          </Stack.Protected>
+        </Stack>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

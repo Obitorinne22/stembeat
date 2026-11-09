@@ -1,0 +1,318 @@
+// Sign-in with Apple, Google or email + password (Supabase Auth), plus the public profile:
+// first name (required), last name (optional), nickname (required, unique), bio, avatar.
+// Without Supabase keys everything works locally so the app can be tried in Expo Go.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
+import { makeRedirectUri } from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+import { supabase } from './supabase';
+
+WebBrowser.maybeCompleteAuthSession();
+
+export const AUTH_DEMO = !supabase;
+
+export type Profile = {
+  firstName: string;
+  lastName: string;
+  username: string;
+  bio: string;
+  avatarUrl: string | null;
+};
+
+export type User = { id: string; email: string | null; provider: 'apple' | 'google' | 'email' | 'demo' };
+
+type AuthState = {
+  ready: boolean;
+  user: User | null;
+  profile: Profile | null;
+  /** Name suggested by Apple/Google, used to prefill onboarding. */
+  suggestedName: { first: string; last: string } | null;
+  /** «Без аккаунта»: the studio works locally; sharing and the public profile need sign-in. */
+  guest: boolean;
+};
+
+export const useAuth = create<AuthState>()(
+  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null, guest: false }) as AuthState, {
+    name: 'stembeat-auth-v1',
+    storage: createJSONStorage(() => AsyncStorage),
+    // Real sessions live in Supabase's own storage; only demo mode persists the user here.
+    partialize: (s) =>
+      AUTH_DEMO ? { user: s.user, profile: s.profile, guest: s.guest } : { profile: s.profile, guest: s.guest },
+  }),
+);
+
+export class AuthError extends Error {}
+
+// ---------- validation (shared by sign-up, onboarding and profile edit) ----------
+
+export const USERNAME_RE = /^[a-z0-9_.]{3,24}$/;
+
+export function normalizeUsername(v: string) {
+  return v.trim().toLowerCase().replace(/^@/, '');
+}
+
+export function validateProfile(p: Pick<Profile, 'firstName' | 'username'>): string | null {
+  if (!p.firstName.trim()) return 'Напиши имя';
+  if (!USERNAME_RE.test(p.username)) return 'Ник: от 3 до 24 символов, латиница, цифры, точка или _';
+  return null;
+}
+
+export function validateCredentials(email: string, password: string): string | null {
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) return 'Проверь почту';
+  if (password.length < 8) return 'Пароль: минимум 8 символов';
+  return null;
+}
+
+// ---------- session bootstrap ----------
+
+export async function initAuth() {
+  if (!supabase) {
+    useAuth.setState({ ready: true });
+    return;
+  }
+  const { data } = await supabase.auth.getSession();
+  await applySession(data.session);
+  supabase.auth.onAuthStateChange((_event, session) => {
+    void applySession(session);
+  });
+}
+
+type SupabaseSession = Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session'];
+
+async function applySession(session: SupabaseSession) {
+  if (!session) {
+    useAuth.setState({ ready: true, user: null, profile: null });
+    return;
+  }
+  const u = session.user;
+  const provider = (u.app_metadata?.provider as User['provider']) ?? 'email';
+  const meta = (u.user_metadata ?? {}) as Record<string, string | undefined>;
+  const full = meta.full_name ?? meta.name ?? '';
+  const suggestedName = {
+    first: meta.given_name ?? meta.first_name ?? full.split(' ')[0] ?? '',
+    last: meta.family_name ?? meta.last_name ?? full.split(' ').slice(1).join(' '),
+  };
+  const profile = await fetchProfile(u.id);
+  useAuth.setState({
+    ready: true,
+    user: { id: u.id, email: u.email ?? null, provider },
+    profile,
+    suggestedName,
+    guest: false,
+  });
+}
+
+async function fetchProfile(id: string): Promise<Profile | null> {
+  if (!supabase) return null;
+  const { data } = await supabase
+    .from('profiles')
+    .select('first_name,last_name,username,bio,avatar_url')
+    .eq('id', id)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    firstName: data.first_name,
+    lastName: data.last_name ?? '',
+    username: data.username,
+    bio: data.bio ?? '',
+    avatarUrl: data.avatar_url,
+  };
+}
+
+// ---------- email + password ----------
+
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  profile: Pick<Profile, 'firstName' | 'lastName' | 'username'>,
+): Promise<{ needsConfirmation: boolean }> {
+  const err = validateCredentials(email, password) ?? validateProfile(profile);
+  if (err) throw new AuthError(err);
+
+  if (!supabase) {
+    useAuth.setState({
+      user: { id: 'demo', email: email.trim(), provider: 'demo' },
+      profile: { ...profile, bio: '', avatarUrl: null },
+    });
+    return { needsConfirmation: false };
+  }
+
+  if (!(await isUsernameFree(profile.username))) throw new AuthError('Этот ник уже занят');
+
+  // Profile fields go into user metadata; a database trigger creates the profiles row from them
+  // (works even when email confirmation is on and there is no session yet).
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      data: { first_name: profile.firstName.trim(), last_name: profile.lastName.trim(), username: profile.username },
+      emailRedirectTo: redirectUri(),
+    },
+  });
+  if (error) throw new AuthError(translate(error.message));
+  return { needsConfirmation: !data.session };
+}
+
+export async function signInWithEmail(email: string, password: string) {
+  const err = validateCredentials(email, password);
+  if (err) throw new AuthError(err);
+  if (!supabase) {
+    useAuth.setState({ user: { id: 'demo', email: email.trim(), provider: 'demo' } });
+    return;
+  }
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new AuthError(translate(error.message));
+}
+
+export async function resetPassword(email: string) {
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError('Напиши почту, на которую регистрировался');
+  if (!supabase) return;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirectUri() });
+  if (error) throw new AuthError(translate(error.message));
+}
+
+// ---------- Apple ----------
+
+export async function isAppleNativeAvailable() {
+  return Platform.OS === 'ios' && (await AppleAuthentication.isAvailableAsync());
+}
+
+export async function signInWithApple() {
+  if (!supabase) return demoSocial('apple');
+  if (!(await isAppleNativeAvailable())) return signInWithOAuth('apple');
+
+  // Apple returns a hashed nonce in the token; Supabase checks it against the raw one.
+  const rawNonce = Crypto.randomUUID();
+  const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
+  try {
+    const cred = await AppleAuthentication.signInAsync({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
+      nonce: hashedNonce,
+    });
+    if (!cred.identityToken) throw new AuthError('Apple не вернул токен');
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: cred.identityToken, nonce: rawNonce });
+    if (error) throw new AuthError(translate(error.message));
+    // Apple sends the name only on the very first sign-in: keep it for onboarding.
+    if (cred.fullName?.givenName) {
+      useAuth.setState({ suggestedName: { first: cred.fullName.givenName, last: cred.fullName.familyName ?? '' } });
+    }
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return;
+    throw e;
+  }
+}
+
+// ---------- Google (and Apple on Android) via the browser ----------
+
+export async function signInWithGoogle() {
+  if (!supabase) return demoSocial('google');
+  return signInWithOAuth('google');
+}
+
+async function signInWithOAuth(provider: 'google' | 'apple') {
+  if (!supabase) return;
+  const redirectTo = redirectUri();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo, skipBrowserRedirect: true },
+  });
+  if (error || !data.url) throw new AuthError(translate(error?.message ?? 'Не удалось открыть вход'));
+  const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  if (res.type !== 'success') return; // closed by the user
+  const code = new URL(res.url).searchParams.get('code');
+  if (!code) throw new AuthError('Вход не завершён, попробуй ещё раз');
+  const { error: exErr } = await supabase.auth.exchangeCodeForSession(code);
+  if (exErr) throw new AuthError(translate(exErr.message));
+}
+
+function redirectUri() {
+  return makeRedirectUri({ scheme: 'stembeat', path: 'auth/callback' });
+}
+
+function demoSocial(provider: 'apple' | 'google') {
+  useAuth.setState({
+    user: { id: 'demo', email: null, provider: 'demo' },
+    suggestedName: { first: provider === 'apple' ? 'Илья' : '', last: '' },
+  });
+}
+
+// ---------- profile ----------
+
+export async function isUsernameFree(username: string): Promise<boolean> {
+  if (!supabase) return true;
+  const me = useAuth.getState().user?.id;
+  const { data } = await supabase.from('profiles').select('id').eq('username', username).maybeSingle();
+  return !data || data.id === me;
+}
+
+/** Create or update the signed-in user's profile. */
+export async function saveProfile(p: Profile) {
+  const err = validateProfile(p);
+  if (err) throw new AuthError(err);
+  const clean: Profile = {
+    firstName: p.firstName.trim(),
+    lastName: p.lastName.trim(),
+    username: normalizeUsername(p.username),
+    bio: p.bio.trim(),
+    avatarUrl: p.avatarUrl,
+  };
+  const user = useAuth.getState().user;
+  if (!user) throw new AuthError('Сначала войди');
+
+  if (supabase) {
+    if (!(await isUsernameFree(clean.username))) throw new AuthError('Этот ник уже занят');
+    const { error } = await supabase.from('profiles').upsert({
+      id: user.id,
+      first_name: clean.firstName,
+      last_name: clean.lastName || null,
+      username: clean.username,
+      bio: clean.bio || null,
+      avatar_url: clean.avatarUrl,
+    });
+    if (error) throw new AuthError(error.code === '23505' ? 'Этот ник уже занят' : 'Не удалось сохранить профиль');
+  }
+  useAuth.setState({ profile: clean });
+}
+
+export async function signOut() {
+  if (supabase) await supabase.auth.signOut();
+  useAuth.setState({ user: null, profile: null, suggestedName: null, guest: false });
+}
+
+export function continueAsGuest() {
+  useAuth.setState({ guest: true });
+}
+
+/** From guest mode back to the welcome screen to sign in; local tracks stay. */
+export function leaveGuest() {
+  useAuth.setState({ guest: false });
+}
+
+function translate(msg: string) {
+  const m = msg.toLowerCase();
+  if (m.includes('invalid login credentials')) return 'Неверная почта или пароль';
+  if (m.includes('already registered')) return 'Эта почта уже зарегистрирована. Войди или восстанови пароль';
+  if (m.includes('email not confirmed')) return 'Подтверди почту: ссылка в письме';
+  if (m.includes('password')) return 'Пароль слишком простой';
+  if (m.includes('rate limit')) return 'Слишком много попыток, подожди минуту';
+  return 'Что-то пошло не так, попробуй ещё раз';
+}
+
+/** Upload a picked photo to the public «avatars» bucket and return its URL (local URI in demo mode). */
+export async function uploadAvatar(localUri: string): Promise<string> {
+  const user = useAuth.getState().user;
+  if (!supabase || !user) return localUri;
+  const body = await (await fetch(localUri)).arrayBuffer();
+  const path = `${user.id}/avatar-${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from('avatars').upload(path, body, { contentType: 'image/jpeg', upsert: true });
+  if (error) throw new AuthError('Не удалось загрузить фото');
+  return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+}
