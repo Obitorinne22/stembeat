@@ -1,0 +1,243 @@
+// Building blocks for «Сцена»: cover, post card, author row, filter chips.
+// Cards are glass laid over a blurred copy of the cover, so the glass has light behind it to frost
+// (the user's reference: a frosted panel over a bright shape).
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Heart, ListMusic, Pause, Play } from 'lucide-react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { timeAgo } from '@/lib/format';
+import { clock, setLiked, type Author, type Post } from '@/lib/scene';
+import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
+import { stem, studio, type } from '@/theme';
+import { Glass, glass } from './Glass';
+import { Avatar } from './ui';
+import { Vinyl } from './Vinyl';
+
+const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
+
+export function PostCover({ post, size, radius = 12 }: { post: Pick<Post, 'coverUrl'>; size: number; radius?: number }) {
+  return post.coverUrl ? (
+    <Image source={{ uri: post.coverUrl }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" />
+  ) : (
+    <Vinyl size={size} mix={FULL} glow={false} />
+  );
+}
+
+export function Chips<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <Pressable
+            key={o.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.id)}
+            style={[styles.chip, on && styles.chipOn]}
+          >
+            <Text style={[type.bodyStrong, { fontSize: 13, color: on ? studio.onPrimary : studio.textPrimary }]}>
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+export function Tag({ label, color }: { label: string; color?: string }) {
+  return (
+    <View style={[styles.tag, color ? { borderColor: `${color}88` } : null]}>
+      <Text style={[styles.tagText, color ? { color } : null]}>{label}</Text>
+    </View>
+  );
+}
+
+export function AuthorRow({ author, right }: { author: Author; right?: React.ReactNode }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Профиль ${author.username}`}
+      onPress={() => router.push({ pathname: '/artist/[username]', params: { username: author.username } })}
+      style={({ pressed }) => [styles.authorRow, pressed && { opacity: 0.7 }]}
+    >
+      <Avatar uri={author.avatarUrl} name={author.firstName} diameter={44} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 15 }]}>
+          {author.username}
+        </Text>
+        <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+          {author.firstName}
+        </Text>
+      </View>
+      {right}
+    </Pressable>
+  );
+}
+
+/** Like with an instant local update; rolls back and explains if it fails (e.g. a guest). */
+export async function toggleLike(post: Post, onChange: (p: Post) => void) {
+  const next = { ...post, liked: !post.liked, likeCount: Math.max(0, post.likeCount + (post.liked ? -1 : 1)) };
+  onChange(next);
+  patchScenePost(post.id, { liked: next.liked, likeCount: next.likeCount });
+  try {
+    await setLiked(post.id, next.liked);
+  } catch (e) {
+    onChange(post);
+    patchScenePost(post.id, { liked: post.liked, likeCount: post.likeCount });
+    Alert.alert('Лайк не сохранён', (e as Error).message);
+  }
+}
+
+export function PostCard({ post, queue, onChange }: { post: Post; queue: Post[]; onChange: (p: Post) => void }) {
+  const current = useScenePlayer((s) => s.post?.id === post.id);
+  const playing = useScenePlayer((s) => s.post?.id === post.id && s.playing);
+  const meta = [
+    post.genre,
+    post.bpm ? `${post.bpm} BPM` : null,
+    post.kind === 'set' && post.tracklist.length ? `${post.tracklist.length} треков` : null,
+    clock(post.duration),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${post.title}, ${post.author.username}`}
+      onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
+      style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+    >
+      <View style={styles.cardWrap}>
+        {/* Light behind the glass: the cover, blown up and blurred. */}
+        {post.coverUrl ? (
+          <Image source={{ uri: post.coverUrl }} style={styles.cardBg} contentFit="cover" blurRadius={40} />
+        ) : (
+          <View style={[styles.cardBg, { opacity: 0.5 }]}>
+            <View style={[styles.blob, { backgroundColor: stem.bass, left: -30, top: -20 }]} />
+            <View style={[styles.blob, { backgroundColor: stem.vocals, right: -40, bottom: -50 }]} />
+          </View>
+        )}
+        <Glass dark={!!post.coverUrl} style={styles.card} glow={current}>
+          <View style={styles.cardHead}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Автор ${post.author.username}`}
+              hitSlop={6}
+              onPress={() => router.push({ pathname: '/artist/[username]', params: { username: post.author.username } })}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}
+            >
+              <Avatar uri={post.author.avatarUrl} name={post.author.firstName} diameter={24} />
+              <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 13, flexShrink: 1 }]}>
+                {post.author.username}
+              </Text>
+            </Pressable>
+            {post.kind === 'set' ? <Tag label="сет" color={stem.bass} /> : null}
+            {post.openStems ? <Tag label="стемы" color="#5BE49B" /> : null}
+            <Text style={[type.caption, { fontSize: 12, marginLeft: 'auto' }]}>{timeAgo(Date.parse(post.createdAt))}</Text>
+          </View>
+
+          <View style={styles.cardBody}>
+            <PostCover post={post} size={64} />
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <Text numberOfLines={2} style={[type.bodyStrong, { fontSize: 16, lineHeight: 20 }]}>
+                {post.title}
+              </Text>
+              <Text numberOfLines={1} style={[type.mono, { fontSize: 12 }]}>
+                {meta}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={playing ? 'Пауза' : 'Играть'}
+              onPress={() => playPost(post, queue)}
+              hitSlop={6}
+              style={styles.play}
+            >
+              {playing ? (
+                <Pause size={18} color={studio.onPrimary} fill={studio.onPrimary} />
+              ) : (
+                <Play size={18} color={studio.onPrimary} fill={studio.onPrimary} />
+              )}
+            </Pressable>
+          </View>
+
+          <View style={styles.cardActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={post.liked ? 'Убрать лайк' : 'Нравится'}
+              onPress={() => toggleLike(post, onChange)}
+              hitSlop={8}
+              style={styles.action}
+            >
+              <Heart
+                size={17}
+                color={post.liked ? stem.vocals : studio.textSecondary}
+                fill={post.liked ? stem.vocals : 'transparent'}
+              />
+              <Text style={[type.num, { fontSize: 13, color: studio.textSecondary }]}>{post.likeCount}</Text>
+            </Pressable>
+            {post.kind === 'set' && post.tracklist.length ? (
+              <View style={styles.action}>
+                <ListMusic size={16} color={studio.textSecondary} />
+                <Text style={[type.caption, { fontSize: 12 }]}>треклист</Text>
+              </View>
+            ) : null}
+          </View>
+        </Glass>
+      </View>
+    </Pressable>
+  );
+}
+
+export function EmptyState({ title, sub, action }: { title: string; sub: string; action?: React.ReactNode }) {
+  return (
+    <View style={{ alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 }}>
+      <Vinyl size={96} mix={FULL} />
+      <Text style={[type.title, { fontSize: 22, lineHeight: 26, textAlign: 'center', marginTop: 8 }]}>{title}</Text>
+      <Text style={[type.caption, { textAlign: 'center' }]}>{sub}</Text>
+      {action}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: glass.border,
+    backgroundColor: glass.fill,
+  },
+  chipOn: { backgroundColor: studio.primary, borderColor: studio.primary },
+  tag: { borderWidth: 1, borderColor: glass.borderStrong, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  tagText: { fontFamily: 'Manrope_700Bold', fontSize: 10, letterSpacing: 0.6, color: studio.textSecondary },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  cardWrap: { borderRadius: 22, overflow: 'hidden' },
+  cardBg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transform: [{ scale: 1.4 }], opacity: 0.55, overflow: 'hidden' },
+  blob: { position: 'absolute', width: 160, height: 160, borderRadius: 80, opacity: 0.35 },
+  card: { borderRadius: 22, padding: 12, gap: 10 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardBody: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  play: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: studio.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

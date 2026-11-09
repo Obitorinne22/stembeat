@@ -8,6 +8,7 @@ import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
 import { stemUrl } from './api';
+import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import type { Mix } from './presets';
 import { effectiveMix, toolsOf, useStore, type Track } from './store';
@@ -88,6 +89,7 @@ export function applyMix(mix: Mix) {
 }
 
 export async function play() {
+  claimAudio('studio');
   await ensureMode();
   const s = usePlayer.getState();
   if (!s.trackId) return;
@@ -109,6 +111,8 @@ export function pause() {
   usePlayer.setState({ playing: false });
   stopTicker();
 }
+
+registerStop('studio', () => pause());
 
 export function toggle() {
   if (usePlayer.getState().playing) pause();
@@ -185,5 +189,8 @@ useStore.subscribe((state) => {
 
 export function formatTime(sec: number) {
   const s = Math.max(0, Math.floor(sec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }

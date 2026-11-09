@@ -1,13 +1,16 @@
 // Glass pill that floats right above the bottom island (decided 2026-11-09: player and menu stack as
 // one bottom block, like Apple Music). Processing: neon ring + big percent + stage. Playing: record,
 // title, play/pause and a thin progress line along the bottom edge.
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pause, Play } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { coverUri } from '@/lib/files';
+import { useAudioFocus } from '@/lib/focus';
 import { toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
+import { toggleScene, useScenePlayer } from '@/lib/scenePlayer';
 import { effectiveMix, useStore } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { Glass } from './Glass';
@@ -23,8 +26,52 @@ export function MiniPlayer() {
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
   const loadedId = usePlayer((s) => s.trackId);
+  const owner = useAudioFocus((s) => s.owner);
+  const scene = useScenePlayer();
 
   const processing = tracks.find((t) => t.status === 'queued' || t.status === 'running');
+  // A track from Сцена is playing: the pill shows it (processing still wins, it needs attention).
+  if (!processing && owner === 'scene' && scene.post) {
+    const p = scene.post;
+    const done = scene.duration > 0 ? Math.min(1, scene.position / scene.duration) : 0;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Открыть ${p.title}`}
+        onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
+      >
+        <Glass strong glow={scene.playing} style={styles.pill}>
+          {p.coverUrl ? (
+            <Image source={{ uri: p.coverUrl }} style={{ width: 44, height: 44, borderRadius: 10 }} contentFit="cover" />
+          ) : (
+            <Vinyl size={44} mix={{ vocals: 1, drums: 1, bass: 1, other: 1 }} glow={false} playing={scene.playing} />
+          )}
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
+              {p.title}
+            </Text>
+            <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+              {p.author.username}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={scene.playing ? 'Пауза' : 'Играть'}
+            onPress={toggleScene}
+            hitSlop={8}
+            style={styles.play}
+          >
+            {scene.playing ? (
+              <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+            ) : (
+              <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+            )}
+          </Pressable>
+          <View style={[styles.line, { width: `${done * 100}%` }]} />
+        </Glass>
+      </Pressable>
+    );
+  }
   const current = tracks.find((t) => t.id === nowPlayingId);
   const t = processing ?? current;
   if (!t) return null;

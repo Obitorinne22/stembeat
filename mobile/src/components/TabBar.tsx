@@ -2,7 +2,7 @@
 // with icon tabs (a highlight glides between them) plus a separate white «+» on the right edge.
 // Profile lives in the top-right avatar.
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { House, LibraryBig, Plus } from 'lucide-react-native';
+import { Disc3, House, LibraryBig, Plus, Search } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -33,7 +33,9 @@ function HomeIcon({ focused }: { focused: boolean }) {
 }
 const PAD = 6;
 const ICONS: Record<string, { Icon: typeof House; label: string }> = {
-  index: { Icon: House, label: 'Главная' },
+  index: { Icon: House, label: 'Студия' },
+  scene: { Icon: Disc3, label: 'Сцена' },
+  search: { Icon: Search, label: 'Поиск' },
   library: { Icon: LibraryBig, label: 'Медиатека' },
 };
 
