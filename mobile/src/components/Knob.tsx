@@ -1,10 +1,10 @@
 // Hardware-style rotary knob from the console mockup: 270° arc ring, dark cap, white pointer.
 // Drag up/down to turn; bipolar knobs light the arc from the centre (EQ, pan, filter).
-import { useLayoutEffect, useRef, useState } from 'react';
-import { PanResponder, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { studio, type } from '@/theme';
+import { useDragValue } from './useDragValue';
 
 const START = 135; // degrees, measured clockwise from 3 o'clock: arc runs 135° → 405°
 
@@ -40,31 +40,12 @@ export function Knob({
   const ring = size + 10;
   const c = ring / 2;
   const r = ring / 2 - 2;
-  const at = START + 270 * value;
-  const from = bipolar ? Math.min(START + 135, at) : START;
-  const to = bipolar ? Math.max(START + 135, at) : at;
   const gid = `k${label.replace(/[^a-zA-Zа-яА-Я0-9]/g, '')}${size}`;
 
-  const startValue = useRef(value);
-  const latest = useRef({ value, onChange });
-  useLayoutEffect(() => {
-    latest.current = { value, onChange };
-  }, [value, onChange]);
-
-  // eslint-disable-next-line react-hooks/refs -- refs are read only inside gesture callbacks
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        startValue.current = latest.current.value;
-      },
-      onPanResponderMove: (_, g) => {
-        const v = Math.max(0, Math.min(1, startValue.current - g.dy / 160));
-        latest.current.onChange(Math.round(v * 100) / 100);
-      },
-    }),
-  );
+  const { shown, handlers } = useDragValue({ value, onChange, fromDrag: (start, g) => start - g.dy / 160 });
+  const at = START + 270 * shown;
+  const from = bipolar ? Math.min(START + 135, at) : START;
+  const to = bipolar ? Math.max(START + 135, at) : at;
 
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
@@ -77,7 +58,7 @@ export function Knob({
         onAccessibilityAction={(e) =>
           onChange(Math.max(0, Math.min(1, value + (e.nativeEvent.actionName === 'increment' ? 0.05 : -0.05))))
         }
-        {...pan.panHandlers}
+        {...handlers}
       >
         <Svg width={ring} height={ring}>
           <Defs>

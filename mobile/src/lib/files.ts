@@ -1,0 +1,109 @@
+// Local files: the user's original track (so demo tracks can play) and saved mixes (export).
+// Only file names are stored in the track: the app's documents folder path can change between launches.
+import { Directory, File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+
+import { STEM_ORDER } from '@/theme';
+import { API_URL } from './api';
+import { presetById } from './presets';
+import { effectiveMix, type Track, type TrackExport } from './store';
+
+const dir = (name: 'sources' | 'exports') => {
+  const d = new Directory(Paths.document, name);
+  if (!d.exists) d.create({ intermediates: true });
+  return d;
+};
+
+const extOf = (name: string) => (/\.[a-z0-9]{2,5}$/i.exec(name)?.[0] ?? '.mp3').toLowerCase();
+
+/** Copy the picked file into the app so it survives cache cleanup. Returns the stored file name. */
+export function keepSource(uri: string, originalName: string): string | undefined {
+  try {
+    const name = `${Date.now().toString(36)}${extOf(originalName)}`;
+    new File(uri).copySync(new File(dir('sources'), name));
+    return name;
+  } catch {
+    return undefined;
+  }
+}
+
+export function sourceUri(t: Pick<Track, 'sourceFile'>): string | null {
+  if (!t.sourceFile) return null;
+  const f = new File(Paths.document, 'sources', t.sourceFile);
+  return f.exists ? f.uri : null;
+}
+
+export function exportUri(e: TrackExport): string | null {
+  const f = new File(Paths.document, 'exports', e.file);
+  return f.exists ? f.uri : null;
+}
+
+export function deleteTrackFiles(t: Track) {
+  const files = [
+    t.sourceFile ? new File(Paths.document, 'sources', t.sourceFile) : null,
+    ...(t.exports ?? []).map((e) => new File(Paths.document, 'exports', e.file)),
+  ];
+  files.forEach((f) => {
+    try {
+      if (f?.exists) f.delete();
+    } catch {
+      // Already gone.
+    }
+  });
+}
+
+const safeName = (s: string) =>
+  s
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .trim()
+    .slice(0, 60) || 'StemBeat';
+
+/**
+ * Render the current mix to a file. With the server: the stems are mixed there at the user's volumes.
+ * Demo (no server): the original file is saved as is.
+ */
+export async function renderMix(t: Track, format: 'mp3' | 'wav'): Promise<TrackExport> {
+  const label = t.preset ? presetById(t.preset).label : 'Свой микс';
+  const base = `${safeName(t.title)} - ${label}`;
+
+  if (t.demo || !t.jobId) {
+    const src = sourceUri(t);
+    if (!src) throw new Error('Исходный файл не найден на телефоне');
+    const ext = extOf(t.sourceName).slice(1);
+    const file = new File(dir('exports'), `${base} ${Date.now().toString(36)}.${ext}`);
+    new File(src).copySync(file);
+    return { file: file.name, format: ext === 'wav' ? 'wav' : 'mp3', at: Date.now(), label: 'Оригинал' };
+  }
+
+  const mix = effectiveMix(t);
+  const volumes = Object.fromEntries(STEM_ORDER.map((s) => [s, mix[s]]));
+  const res = await fetch(`${API_URL}/jobs/${t.jobId}/mix`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ volumes, format }),
+  });
+  if (!res.ok) {
+    let msg = `Ошибка сервера (${res.status})`;
+    try {
+      const data = await res.json();
+      if (typeof data?.detail === 'string') msg = data.detail;
+    } catch {
+      // keep the generic message
+    }
+    throw new Error(msg);
+  }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const file = new File(dir('exports'), `${base} ${Date.now().toString(36)}.${format}`);
+  await file.write(bytes);
+  return { file: file.name, format, at: Date.now(), label };
+}
+
+/** Open the system share sheet: «Сохранить в Файлы», AirDrop, Telegram… */
+export async function shareFile(uri: string, format: 'mp3' | 'wav') {
+  if (!(await Sharing.isAvailableAsync())) throw new Error('На этом устройстве нельзя поделиться файлом');
+  await Sharing.shareAsync(uri, {
+    mimeType: format === 'wav' ? 'audio/wav' : 'audio/mpeg',
+    UTI: format === 'wav' ? 'com.microsoft.waveform-audio' : 'public.mp3',
+    dialogTitle: 'Сохранить трек',
+  });
+}

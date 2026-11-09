@@ -44,7 +44,8 @@
       ],
       "expo-splash-screen",
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-sharing"
     ],
     "scheme": "stembeat",
     "backgroundColor": "#050507",

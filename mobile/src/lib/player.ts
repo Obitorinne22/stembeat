@@ -1,11 +1,14 @@
 // Plays the 4 stems of one track together. One player per stem, started and seeked together;
 // volumes follow the mix (after mute/solo). Good enough for the MVP; sample-accurate sync and
 // tempo/pitch need a native engine later (react-native-audio-api), see README «Дальше».
+// Without the server (demo) there are no stems: the user's original file plays instead, and its
+// volume follows the loudest stem so «all off» is silence.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
 import { stemUrl } from './api';
+import { sourceUri } from './files';
 import type { Mix } from './presets';
 import { effectiveMix, toolsOf, useStore, type Track } from './store';
 
@@ -19,6 +22,9 @@ type PlayerState = {
 export const usePlayer = create<PlayerState>(() => ({ trackId: null, playing: false, position: 0, duration: 0 }));
 
 let players: Partial<Record<StemId, AudioPlayer>> = {};
+/** Demo: the original file, used when there are no stems. */
+let original: AudioPlayer | null = null;
+const all = () => [...Object.values(players), original].filter((p): p is AudioPlayer => !!p);
 let ticker: ReturnType<typeof setInterval> | null = null;
 let demoClock: { startedAt: number; offset: number } | null = null;
 let modeSet = false;
@@ -30,8 +36,9 @@ async function ensureMode() {
 }
 
 function release() {
-  Object.values(players).forEach((p) => p?.remove());
+  all().forEach((p) => p.remove());
   players = {};
+  original = null;
 }
 
 /** Load a track's stems (no-op if it is already loaded). */
@@ -45,6 +52,9 @@ export function load(track: Track) {
     STEM_ORDER.forEach((id) => {
       players[id] = createAudioPlayer(stemUrl(track.jobId!, id), { updateInterval: 250 });
     });
+  } else {
+    const uri = sourceUri(track);
+    if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
   }
   usePlayer.setState({ trackId: track.id, playing: false, position: 0, duration: track.duration ?? 0 });
   useStore.getState().setNowPlaying(track.id);
@@ -55,9 +65,7 @@ export function load(track: Track) {
 
 /** Playback rate from the «Темп» tool; pitch stays when «Сохранять тональность» is on. */
 export function applyTempo(rate: number, keepKey: boolean) {
-  STEM_ORDER.forEach((id) => {
-    const p = players[id];
-    if (!p) return;
+  all().forEach((p) => {
     p.shouldCorrectPitch = keepKey;
     p.setPlaybackRate(rate, 'high');
   });
@@ -68,16 +76,17 @@ export function applyMix(mix: Mix) {
     const p = players[id];
     if (p) p.volume = mix[id];
   });
+  if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id]));
 }
 
 export async function play() {
   await ensureMode();
   const s = usePlayer.getState();
   if (!s.trackId) return;
-  const list = Object.values(players);
+  const list = all();
   if (list.length) {
-    list.forEach((p) => p?.seekTo(s.position));
-    list.forEach((p) => p?.play());
+    list.forEach((p) => p.seekTo(s.position));
+    list.forEach((p) => p.play());
   } else {
     // Demo track without audio: keep a clock so the waveform and timer still move.
     demoClock = { startedAt: Date.now(), offset: s.position };
@@ -87,7 +96,7 @@ export async function play() {
 }
 
 export function pause() {
-  Object.values(players).forEach((p) => p?.pause());
+  all().forEach((p) => p.pause());
   demoClock = null;
   usePlayer.setState({ playing: false });
   stopTicker();
@@ -101,7 +110,7 @@ export function toggle() {
 export function seek(seconds: number) {
   const { duration, playing } = usePlayer.getState();
   const t = Math.max(0, Math.min(seconds, duration || seconds));
-  Object.values(players).forEach((p) => p?.seekTo(t));
+  all().forEach((p) => p.seekTo(t));
   if (demoClock) demoClock = { startedAt: Date.now(), offset: t };
   usePlayer.setState({ position: t });
   if (!playing) stopTicker();
@@ -111,12 +120,17 @@ function startTicker() {
   stopTicker();
   ticker = setInterval(() => {
     const s = usePlayer.getState();
-    const lead = players.drums ?? Object.values(players)[0];
+    const lead = players.drums ?? all()[0];
     let position = s.position;
     let duration = s.duration;
     if (lead) {
       position = lead.currentTime;
       duration = lead.duration || duration;
+      // Demo tracks get their real length from the file.
+      if (original && lead.duration && s.trackId) {
+        const t = useStore.getState().tracks.find((x) => x.id === s.trackId);
+        if (t && Math.abs((t.duration ?? 0) - lead.duration) > 1) useStore.getState().updateTrack(t.id, { duration: lead.duration });
+      }
     } else if (demoClock) {
       const t = useStore.getState().tracks.find((x) => x.id === s.trackId);
       const rate = t ? toolsOf(t).tempo : 1;

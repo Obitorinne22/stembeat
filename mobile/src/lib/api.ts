@@ -1,7 +1,26 @@
 // Client for the StemBeat backend (FastAPI + Demucs). See backend/README.md for the endpoints.
+import Constants from 'expo-constants';
+
 import type { StemId } from '@/theme';
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
+// EXPO_PUBLIC_API_URL wins. In development the server is looked for on the same computer that runs
+// `npx expo start` (port 8000), so starting the backend there is enough: no settings to edit.
+const devHost = __DEV__ ? Constants.expoConfig?.hostUri?.split(':')[0] : undefined;
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? (devHost ? `http://${devHost}:8000` : 'http://localhost:8000');
+
+/** True when the separation server answers. Without it new tracks run as a demo. */
+export async function serverAvailable(timeoutMs = 2500): Promise<boolean> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_URL}/health`, { signal: ctrl.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 

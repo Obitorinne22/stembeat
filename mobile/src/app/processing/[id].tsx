@@ -4,9 +4,12 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ProgressRing } from '@/components/ProgressRing';
+import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
 import { cancelJob } from '@/lib/api';
+import { deleteTrackFiles } from '@/lib/files';
 import { stopTracking } from '@/lib/jobs';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
@@ -15,6 +18,7 @@ export default function Processing() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const removeTrack = useStore((s) => s.removeTrack);
+  const topInset = useTopInset();
 
   // Done: go straight to the track screen.
   useEffect(() => {
@@ -35,12 +39,13 @@ export default function Processing() {
   const cancel = () => {
     stopTracking(track.id);
     if (track.jobId) void cancelJob(track.jobId);
+    deleteTrackFiles(track);
     removeTrack(track.id);
     router.back();
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, paddingHorizontal: GUTTER }}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: GUTTER, paddingTop: topInset }}>
       <View style={styles.top}>
         <IconButton label="Свернуть, обработка продолжится" onPress={() => router.back()}>
           <ChevronDown size={18} color={studio.textPrimary} />
@@ -50,16 +55,16 @@ export default function Processing() {
       </View>
 
       <View style={{ alignItems: 'center', marginTop: 22 }}>
-        <Vinyl size={196} mix={labelMix} playing={false} />
+        <ProgressRing size={252} progress={track.progress} failed={failed}>
+          <Vinyl size={196} mix={labelMix} playing={!failed} glow={false} />
+        </ProgressRing>
       </View>
 
-      <View style={{ alignItems: 'center', marginTop: spacing[6] }}>
-        <Text style={[type.display, { fontFamily: 'Oswald_400Regular', fontSize: 64, lineHeight: 68 }]}>
-          {failed ? '—' : `${pct}%`}
-        </Text>
-        <Text style={[type.tab, { fontSize: 18, letterSpacing: 2, color: studio.textPrimary, marginTop: spacing[2] }]}>
+      <View style={{ alignItems: 'center', marginTop: spacing[5] }}>
+        <Text style={[type.tab, { fontSize: 18, letterSpacing: 2, color: studio.textPrimary }]}>
           {failed ? 'Не получилось' : track.stage}
         </Text>
+        {!failed && <Text style={[type.mono, { fontSize: 13, marginTop: 4, color: studio.textPrimary }]}>{pct}%</Text>}
         <Text numberOfLines={2} style={[type.mono, { marginTop: spacing[2], textAlign: 'center' }]}>
           {failed ? track.error ?? 'Попробуй другой файл' : track.title}
         </Text>

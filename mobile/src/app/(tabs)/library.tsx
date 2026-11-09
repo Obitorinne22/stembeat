@@ -1,3 +1,4 @@
+import { Share2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -5,8 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/AppHeader';
 import { TrackRow } from '@/components/TrackRow';
 import { PillButton } from '@/components/ui';
+import { deleteTrackFiles, exportUri, shareFile } from '@/lib/files';
+import { timeAgo } from '@/lib/format';
 import { stopTracking } from '@/lib/jobs';
-import { useStore, type Track } from '@/lib/store';
+import { useStore, type Track, type TrackExport } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
@@ -16,8 +19,8 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
   {
     id: 'ready',
     label: 'Готовые',
-    note: 'Сохранённые файлы. Долгое нажатие: удалить.',
-    filter: () => false, // Filled by export (MP3/WAV) in the next step.
+    note: 'Сохранённые MP3 и WAV. Нажми, чтобы отправить или сохранить в Файлы.',
+    filter: (t) => (t.exports?.length ?? 0) > 0,
   },
   {
     id: 'drafts',
@@ -39,6 +42,8 @@ export default function Library() {
   const [tab, setTab] = useState<TabId>('drafts');
   const current = TABS.find((x) => x.id === tab)!;
   const items = tracks.filter(current.filter);
+  const exportsList = tracks.flatMap((t) => (t.exports ?? []).map((e) => ({ t, e }))).sort((a, b) => b.e.at - a.e.at);
+  const count = (x: (typeof TABS)[number]) => (x.id === 'ready' ? exportsList.length : tracks.filter(x.filter).length);
 
   const confirmDelete = (t: Track) =>
     Alert.alert('Удалить трек?', `«${t.title}» и его дорожки удалятся с устройства.`, [
@@ -48,6 +53,7 @@ export default function Library() {
         style: 'destructive',
         onPress: () => {
           stopTracking(t.id);
+          deleteTrackFiles(t);
           removeTrack(t.id);
         },
       },
@@ -69,7 +75,7 @@ export default function Library() {
                 style={[styles.tab, { borderBottomColor: on ? studio.primary : 'transparent' }]}
               >
                 <Text style={[type.tab, { color: on ? studio.textStrong : studio.textSecondary }]}>{x.label}</Text>
-                <Text style={[type.mono, { fontSize: 10 }]}>{tracks.filter(x.filter).length}</Text>
+                <Text style={[type.mono, { fontSize: 10 }]}>{count(x)}</Text>
               </Pressable>
             );
           })}
@@ -78,10 +84,10 @@ export default function Library() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: spacing[8] }}>
-        {items.map((t) => (
-          <TrackRow key={t.id} track={t} onLongPress={() => confirmDelete(t)} />
-        ))}
-        {items.length === 0 && (
+        {tab === 'ready'
+          ? exportsList.map(({ t, e }) => <ExportRow key={e.file} track={t} item={e} />)
+          : items.map((t) => <TrackRow key={t.id} track={t} onLongPress={() => confirmDelete(t)} />)}
+        {(tab === 'ready' ? exportsList.length === 0 : items.length === 0) && (
           <View style={styles.empty}>
             <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>
               {tab === 'ready' ? 'Пока нет сохранённых файлов' : 'Здесь пусто'}
@@ -99,7 +105,45 @@ export default function Library() {
   );
 }
 
+function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
+  const share = async () => {
+    const uri = exportUri(item);
+    if (!uri) return Alert.alert('Файл не найден', 'Сохрани трек ещё раз.');
+    try {
+      await shareFile(uri, item.format);
+    } catch (e) {
+      Alert.alert('Не получилось', (e as Error).message);
+    }
+  };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${track.title}, ${item.label}, ${item.format.toUpperCase()}. Отправить`}
+      onPress={share}
+      style={({ pressed }) => [styles.exportRow, { opacity: pressed ? 0.7 : 1 }]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text numberOfLines={1} style={type.bodyStrong}>
+          {track.title}
+        </Text>
+        <Text style={[type.mono, { fontSize: 11 }]}>
+          {item.label} · {item.format.toUpperCase()} · {timeAgo(item.at)}
+        </Text>
+      </View>
+      <Share2 size={18} color={studio.textPrimary} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  exportRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: studio.hairline,
+  },
   tabs: {
     flexDirection: 'row',
     marginTop: spacing[4],
