@@ -8,6 +8,7 @@ import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
 import { Glass, glass } from '@/components/Glass';
 import { SectionLabel } from '@/components/ui';
+import { CARD_BG, PresetArt, type ArtKind } from '@/components/PresetArt';
 import { Vinyl } from '@/components/Vinyl';
 import { coverUri } from '@/lib/files';
 import { GOALS, presetById } from '@/lib/presets';
@@ -15,6 +16,16 @@ import { effectiveMix, useStore } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
 import { timeAgo } from '@/lib/format';
 import { GUTTER, spacing, studio, type } from '@/theme';
+
+import { stem } from '@/theme/tokens';
+
+/** Where each goal sits (two columns, tall and short cards alternate) and its color. */
+const GOAL_CARDS: { goal: number; kind: ArtKind; color: string; col: 0 | 1; tall: boolean }[] = [
+  { goal: 0, kind: 'beat', color: stem.drums, col: 0, tall: true },
+  { goal: 1, kind: 'minus', color: stem.bass, col: 0, tall: false },
+  { goal: 2, kind: 'acapella', color: stem.vocals, col: 1, tall: false },
+  { goal: 3, kind: 'nodrums', color: stem.other, col: 1, tall: true },
+];
 
 export default function Home() {
   const tracks = useStore((s) => s.tracks);
@@ -61,27 +72,46 @@ export default function Home() {
           </Pressable>
         )}
 
-        {/* Each card shows its result as a small record: the label keeps only the stems that stay. */}
+        {/* Cards in two columns of different heights; each has its stem color, a shape and its echo. */}
         <View style={{ marginTop: spacing[6], gap: 10 }}>
           <SectionLabel>Что сделать с треком</SectionLabel>
           <View style={styles.grid}>
-            {GOALS.map((g) => (
-              <Pressable
-                key={g.title}
-                accessibilityRole="button"
-                accessibilityLabel={`${g.title}: ${g.sub}`}
-                accessibilityHint="Выбрать файл"
-                onPress={() => pickAndProcess(g.preset === 'nodrums' ? null : g.preset)}
-                style={({ pressed }) => [styles.goalWrap, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
-              >
-                <Glass style={styles.goal}>
-                  <Vinyl size={64} mix={g.mix} glow={false} />
-                  <View style={{ gap: 2 }}>
-                    <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>{g.title}</Text>
-                    <Text style={[type.caption, { fontSize: 12 }]}>{g.sub}</Text>
-                  </View>
-                </Glass>
-              </Pressable>
+            {[0, 1].map((col) => (
+              <View key={col} style={styles.col}>
+                {GOAL_CARDS.filter((c) => c.col === col).map((c) => {
+                  const g = GOALS[c.goal];
+                  return (
+                    <Pressable
+                      key={g.title}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${g.title}: ${g.sub}`}
+                      accessibilityHint="Выбрать файл"
+                      onPress={() => pickAndProcess(g.preset === 'nodrums' ? null : g.preset)}
+                      style={({ pressed }) => [
+                        styles.goal,
+                        { height: c.tall ? 196 : 104, borderColor: `${c.color}99`, transform: [{ scale: pressed ? 0.97 : 1 }] },
+                      ]}
+                    >
+                      <View style={styles.goalArt}>
+                        <PresetArt
+                          kind={c.kind}
+                          color={c.color}
+                          width={c.tall ? 164 : 92}
+                          height={c.tall ? 136 : 104}
+                          scale={c.tall ? 1 : 0.56}
+                          right={!c.tall}
+                        />
+                      </View>
+                      <View style={{ gap: 2 }}>
+                        <Text numberOfLines={1} style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>
+                          {g.title}
+                        </Text>
+                        <Text style={[type.caption, { fontSize: 12, maxWidth: c.tall ? undefined : '52%' }]}>{g.sub}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
             ))}
           </View>
         </View>
@@ -132,7 +162,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: glass.borderStrong,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
-  goalWrap: { flexBasis: '48%', flexGrow: 1 },
-  goal: { borderRadius: 22, padding: 14, gap: 12 },
+  grid: { flexDirection: 'row', gap: spacing[2] },
+  col: { flex: 1, gap: spacing[2] },
+  goal: { borderRadius: 22, padding: 14, borderWidth: 1, backgroundColor: CARD_BG, overflow: 'hidden' },
+  goalArt: { position: 'absolute', right: 0, bottom: 0 },
 });
