@@ -15,6 +15,9 @@ export const glass = {
   fill: 'rgba(196,210,238,0.09)',
   // Islands and pills: a dark smoky tint, not grey (user, 2026-11-09: «цвет островков серый»).
   fillStrong: 'rgba(14,14,20,0.58)',
+  // Menu islands (tab bar, mini-player, track tools): grey again as at first, in a cooler shade
+  // (user, 2026-11-10: «островки в сером цвете как раньше, только оттенок поменяй»).
+  fillIsland: 'rgba(168,184,222,0.17)',
   fillDark: 'rgba(10,10,14,0.55)',
   border: 'rgba(255,255,255,0.16)',
   borderStrong: 'rgba(255,255,255,0.28)',
@@ -44,6 +47,7 @@ export function Glass({
   style,
   strong,
   dark,
+  island,
   glow,
   intensity = 30,
 }: {
@@ -51,6 +55,7 @@ export function Glass({
   style?: StyleProp<ViewStyle>;
   strong?: boolean;
   dark?: boolean;
+  island?: boolean;
   glow?: boolean;
   intensity?: number;
 }) {
@@ -74,7 +79,7 @@ export function Glass({
           shadowOpacity: 0.32,
           shadowRadius: 12,
           shadowOffset: { width: 0, height: 0 },
-          backgroundColor: 'rgba(12,12,16,0.35)',
+          backgroundColor: island ? 'rgba(12,12,16,0.12)' : 'rgba(12,12,16,0.35)',
         },
       ]}
     >
@@ -93,7 +98,7 @@ export function Glass({
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: dark ? glass.fillDark : strong ? glass.fillStrong : glass.fill,
+              backgroundColor: dark ? glass.fillDark : island ? glass.fillIsland : strong ? glass.fillStrong : glass.fill,
             },
           ]}
         />
