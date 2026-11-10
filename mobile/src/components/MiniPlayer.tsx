@@ -40,7 +40,7 @@ export function MiniPlayer() {
         accessibilityLabel={`Открыть ${p.title}`}
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
       >
-        <Glass strong glow={scene.playing} style={styles.pill}>
+        <Glass strong island glow={scene.playing} style={styles.pill}>
           {p.coverUrl ? (
             <Image source={{ uri: p.coverUrl }} style={{ width: 44, height: 44, borderRadius: 10 }} contentFit="cover" />
           ) : (
@@ -86,7 +86,7 @@ export function MiniPlayer() {
       accessibilityLabel={`Открыть ${t.title}`}
       onPress={() => router.push({ pathname: isProcessing ? '/processing/[id]' : '/track/[id]', params: { id: t.id } })}
     >
-      <Glass strong style={styles.pill}>
+      <Glass strong island style={styles.pill}>
         {isProcessing ? (
           <>
             <ProgressRing size={46} progress={t.progress} stroke={3} />
