@@ -1,7 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
+import { API_URL, serverAvailable } from './api';
 import { startProcessing } from './jobs';
 import { logUpload, requirePro, uploadsLeft } from './pro';
 import type { PresetId } from './presets';
@@ -23,7 +24,31 @@ export async function pickAndProcess(preset: PresetId | null = null) {
     Alert.alert('Файл слишком большой', 'Загрузи трек до 60 МБ: MP3, M4A или WAV.');
     return;
   }
+  // Without the server the track would open as a demo that only looks split (the original plays).
+  // Say so plainly instead: the user thought splitting was broken (2026-11-11).
+  while (!(await serverAvailable())) {
+    const choice = await askNoServer();
+    if (choice === 'cancel') return;
+    if (choice === 'demo') break;
+  }
   const id = await startProcessing({ uri: file.uri, name: file.name, mimeType: file.mimeType }, preset);
   logUpload();
   router.push({ pathname: '/processing/[id]', params: { id } });
+}
+
+function askNoServer(): Promise<'retry' | 'demo' | 'cancel'> {
+  // Alerts do nothing in the web build, so it keeps the old demo behaviour.
+  if (Platform.OS === 'web') return Promise.resolve('demo');
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Сервер разделения не найден',
+      `Приложение не видит сервер по адресу ${API_URL}. Проверь, что на компьютере открыто окно start-server.bat, а телефон и компьютер в одной Wi-Fi сети. Без сервера трек не разделится на дорожки.`,
+      [
+        { text: 'Проверить ещё раз', onPress: () => resolve('retry') },
+        { text: 'Открыть без разделения', onPress: () => resolve('demo') },
+        { text: 'Отмена', style: 'cancel', onPress: () => resolve('cancel') },
+      ],
+      { cancelable: true, onDismiss: () => resolve('cancel') },
+    );
+  });
 }
