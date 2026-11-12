@@ -3,7 +3,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Heart, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
@@ -17,7 +17,8 @@ import { Vinyl } from '@/components/Vinyl';
 import { Waveform } from '@/components/Waveform';
 import { useAuth } from '@/lib/auth';
 import { coverUri } from '@/lib/files';
-import { formatTime, liveVolume, load, seek, toggle, usePlayer } from '@/lib/player';
+import { resplit } from '@/lib/jobs';
+import { closePlayer, formatTime, liveVolume, load, seek, toggle, usePlayer } from '@/lib/player';
 import { PRESETS } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
@@ -32,6 +33,17 @@ const swipeUp = (open: () => void) =>
     },
   });
 
+/** The played time, on its own subscription to the player's position. */
+function PlayedTime({ live }: { live: boolean }) {
+  const position = usePlayer((p) => p.position);
+  return <>{formatTime(live ? position : 0)}</>;
+}
+
+function LiveWaveform({ seed, live, duration }: { seed: string; live: boolean; duration: number }) {
+  const position = usePlayer((p) => p.position);
+  return <Waveform seed={seed} position={live ? position : 0} duration={duration} onSeek={seek} />;
+}
+
 export default function TrackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
@@ -39,11 +51,16 @@ export default function TrackScreen() {
   const setStemVolume = useStore((s) => s.setStemVolume);
   const toggleMute = useStore((s) => s.toggleMute);
   const toggleSolo = useStore((s) => s.toggleSolo);
-  const { playing, position, duration, trackId } = usePlayer();
+  // Position changes 4×/s: only the small pieces that show it subscribe to it (PlayedTime, the
+  // waveform), so the faders and the record are not re-rendered on every tick.
+  const playing = usePlayer((p) => p.playing);
+  const duration = usePlayer((p) => p.duration);
+  const trackId = usePlayer((p) => p.trackId);
   const [sheet, setSheet] = useState<ToolId | null>(null);
   const topInset = useTopInset();
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [info, setInfo] = useState(false);
+  const [splitting, setSplitting] = useState(false);
   const author = useAuth((s) => s.profile?.username ?? null);
   const updateTrack = useStore((s) => s.updateTrack);
   const [pultSwipe] = useState(() => swipeUp(() => router.push({ pathname: '/mixer/[id]', params: { id } })));
@@ -72,14 +89,24 @@ export default function TrackScreen() {
   }
 
   const isLoaded = trackId === track.id;
+  // No stems behind the faders: a demo track, or the server lost the track / does not answer.
+  const noStems = track.demo || (!!problem && isLoaded);
+  const splitAgain = async () => {
+    setSplitting(true);
+    try {
+      await resplit(track.id);
+      closePlayer();
+      router.replace({ pathname: '/processing/[id]', params: { id: track.id } });
+    } catch (e) {
+      Alert.alert('Не получилось разделить', (e as Error).message);
+    } finally {
+      setSplitting(false);
+    }
+  };
   const isPlaying = isLoaded && playing;
   const mix = effectiveMix(track);
   const tools = toolsOf(track);
-  const meta = [
-    track.bpm ? `${Math.round(track.bpm * tools.tempo)} BPM` : null,
-    transposeKey(track.key, tools.key),
-    `${formatTime(isLoaded ? position : 0)} / ${formatTime(track.duration ?? duration)}`,
-  ]
+  const meta = [track.bpm ? `${Math.round(track.bpm * tools.tempo)} BPM` : null, transposeKey(track.key, tools.key)]
     .filter(Boolean)
     .join(' · ');
 
@@ -139,13 +166,38 @@ export default function TrackScreen() {
               <Pencil size={20} color={studio.textSecondary} />
             </Pressable>
           </View>
-          <Text style={type.mono}>{track.demo ? `${meta} · демо, играет оригинал` : meta}</Text>
-          {problem && trackId === track.id ? (
-            <Text accessibilityRole="alert" style={[type.caption, { fontSize: 12, color: stem.drums, marginTop: 4 }]}>
-              {problem === 'gone'
-                ? 'На сервере нет дорожек этого трека, играет оригинал. Загрузи трек заново.'
-                : 'Сервер разделения не отвечает, играет оригинал. Запусти start-server.bat и открой трек снова.'}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${meta}. Открыть проверку сервера и звука`}
+            onPress={() => router.push({ pathname: '/diag', params: { id: track.id } })}
+            hitSlop={6}
+          >
+            <Text style={type.mono}>
+              {meta ? `${meta} · ` : ''}
+              <PlayedTime live={isLoaded} />
+              {` / ${formatTime(track.duration ?? duration)}`}
+              {track.demo ? ' · демо' : ''}
             </Text>
+          </Pressable>
+          {noStems ? (
+            <View accessibilityRole="alert" style={styles.warn}>
+              <Text style={[type.caption, { fontSize: 12, color: studio.textPrimary }]}>
+                {track.demo
+                  ? 'Трек не разделён: сервер был недоступен при загрузке. Играет оригинал, ползунки дорожек не работают.'
+                  : problem === 'gone'
+                    ? 'На сервере нет дорожек этого трека. Играет оригинал, ползунки дорожек не работают.'
+                    : 'Сервер разделения не отвечает. Играет оригинал, ползунки дорожек не работают.'}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+                <PillButton small label={splitting ? 'Отправляю…' : 'Разделить заново'} disabled={splitting} onPress={splitAgain} />
+                <PillButton
+                  small
+                  variant="outline"
+                  label="Проверка"
+                  onPress={() => router.push({ pathname: '/diag', params: { id: track.id } })}
+                />
+              </View>
+            </View>
           ) : null}
         </View>
 
@@ -166,7 +218,7 @@ export default function TrackScreen() {
               <Play size={16} color={studio.onPrimary} fill={studio.onPrimary} />
             )}
           </IconButton>
-          <Waveform seed={track.id} position={isLoaded ? position : 0} duration={track.duration ?? duration} onSeek={seek} />
+          <LiveWaveform seed={track.id} live={isLoaded} duration={track.duration ?? duration} />
         </View>
 
         <View style={{ marginTop: spacing[2] }} {...pultSwipe.panHandlers}>
@@ -300,6 +352,16 @@ function MS({ label, on, a11y, onPress }: { label: string; on: boolean; a11y: st
 }
 
 const styles = StyleSheet.create({
+  warn: {
+    alignSelf: 'stretch',
+    marginTop: 6,
+    padding: 10,
+    gap: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: `${stem.drums}88`,
+    backgroundColor: `${stem.drums}1F`,
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
   top: {
     position: 'absolute',

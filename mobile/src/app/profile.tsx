@@ -155,6 +155,7 @@ export default function ProfileScreen() {
 
           <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>
             {user?.email ? <Text style={type.mono}>{user.email}</Text> : null}
+            <PillButton label="Проверка сервера и звука" variant="outline" onPress={() => router.push('/diag')} />
             <PillButton label="Выйти" variant="outline" onPress={confirmSignOut} />
           </View>
         </ScrollView>

@@ -2,7 +2,7 @@
 // Without a reachable server it runs a local demo (fake progress, the original plays) so the UI still works.
 import { STEM_ORDER, type StemId } from '@/theme';
 import { createJob, getJob, serverAvailable, type UploadFile } from './api';
-import { keepSource } from './files';
+import { keepSource, sourceUri } from './files';
 import type { PresetId } from './presets';
 import { useStore } from './store';
 
@@ -30,6 +30,32 @@ export async function startProcessing(file: UploadFile, preset: PresetId | null)
     updateTrack(track.id, { status: 'failed', error: (e as Error).message, stage: 'Не удалось загрузить' });
   }
   return track.id;
+}
+
+/**
+ * Split a track that has no stems (opened as a demo while the server was away, or the server lost
+ * it): upload the kept original again. Throws with a message for the user when it cannot.
+ */
+export async function resplit(trackId: string): Promise<void> {
+  const { tracks, updateTrack } = useStore.getState();
+  const t = tracks.find((x) => x.id === trackId);
+  if (!t) return;
+  const uri = sourceUri(t);
+  if (!uri) throw new Error('Исходный файл не сохранился. Загрузи трек заново кнопкой «+».');
+  if (!(await serverAvailable())) {
+    throw new Error('Сервер разделения не отвечает. Запусти start-server.bat и проверь, что телефон в той же Wi-Fi сети.');
+  }
+  const job = await createJob({ uri, name: t.sourceName });
+  updateTrack(trackId, {
+    demo: false,
+    jobId: job.id,
+    status: job.status,
+    progress: 0,
+    stage: job.stage,
+    stemsReady: [],
+    error: null,
+  });
+  poll(trackId, job.id);
 }
 
 /** Re-attach polling after an app restart for tracks still in progress. */
