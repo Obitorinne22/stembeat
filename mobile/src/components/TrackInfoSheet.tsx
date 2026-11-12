@@ -22,16 +22,35 @@ export function trackAuthor(): string | null {
   return useAuth.getState().profile?.username ?? null;
 }
 
-export function TrackInfoSheet({ track, visible, onClose }: { track: Track; visible: boolean; onClose: () => void }) {
+type Info = { title: string; cover?: string };
+
+export function TrackInfoSheet({
+  track,
+  visible,
+  onClose,
+  value,
+  onSave,
+  heading = 'О треке',
+}: {
+  track: Track;
+  visible: boolean;
+  onClose: () => void;
+  /** Edit something else than the track itself (a saved mix in «Готовые»): its name and cover… */
+  value?: Info;
+  /** …and where to put the result. Without these the sheet edits the track. */
+  onSave?: (v: Info) => void;
+  heading?: string;
+}) {
+  const current: Info = value ?? { title: track.title, cover: track.cover };
   const insets = useSafeAreaInsets();
   const updateTrack = useStore((s) => s.updateTrack);
   const author = useAuth((s) => s.profile?.username ?? null);
-  const [title, setTitle] = useState(track.title);
-  const [cover, setCover] = useState<string | undefined>(track.cover);
-  const dirty = title.trim() !== track.title || cover !== track.cover;
+  const [title, setTitle] = useState(current.title);
+  const [cover, setCover] = useState<string | undefined>(current.cover);
+  const dirty = title.trim() !== current.title || cover !== current.cover;
   // A cover picked in this sheet and not saved is a stray file: remove it.
   const dropPicked = (name: string | undefined) => {
-    if (name && name !== track.cover) dropCover(name);
+    if (name && name !== current.cover) dropCover(name);
   };
   const preview = coverUri({ cover });
 
@@ -58,8 +77,9 @@ export function TrackInfoSheet({ track, visible, onClose }: { track: Track; visi
   const save = () => {
     const clean = title.trim();
     if (!clean) return Alert.alert('Название пустое', 'Придумай название треку.');
-    if (track.cover && track.cover !== cover) dropCover(track.cover);
-    updateTrack(track.id, { title: clean.slice(0, 80), cover });
+    if (current.cover && current.cover !== cover) dropCover(current.cover);
+    if (onSave) onSave({ title: clean.slice(0, 80), cover });
+    else updateTrack(track.id, { title: clean.slice(0, 80), cover });
     onClose();
   };
 
@@ -88,7 +108,7 @@ export function TrackInfoSheet({ track, visible, onClose }: { track: Track; visi
         >
           <View {...drag.handlers} style={{ paddingBottom: spacing[3] }}>
             <View style={styles.handle} />
-            <Text style={[type.title, { fontSize: 26, lineHeight: 30, marginTop: 14 }]}>О треке</Text>
+            <Text style={[type.title, { fontSize: 26, lineHeight: 30, marginTop: 14 }]}>{heading}</Text>
           </View>
 
           <View style={{ flexDirection: 'row', gap: spacing[4], alignItems: 'center' }}>

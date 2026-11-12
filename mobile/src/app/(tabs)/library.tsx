@@ -1,4 +1,6 @@
-import { Heart, Share2 } from 'lucide-react-native';
+import { Heart, Play, Share2 } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -9,7 +11,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
 import { PillButton } from '@/components/ui';
-import { deleteTrackFiles, exportUri, shareFile } from '@/lib/files';
+import { coverUri, deleteTrackFiles, exportUri, shareFile } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
 import { stopTracking } from '@/lib/jobs';
 import { useStore, type Track, type TrackExport } from '@/lib/store';
@@ -22,7 +24,7 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
   {
     id: 'ready',
     label: 'Готовые',
-    note: 'Сохранённые MP3 и WAV. Нажми, чтобы отправить или сохранить в Файлы.',
+    note: 'Сохранённые MP3 и WAV. Нажми на трек, чтобы послушать. Кнопка справа отправляет файл.',
     filter: (t) => (t.exports?.length ?? 0) > 0,
   },
   {
@@ -210,23 +212,37 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
       Alert.alert('Не получилось', (e as Error).message);
     }
   };
+  const title = item.title ?? track.title;
+  const cover = coverUri({ cover: item.cover }) ?? coverUri(track);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${track.title}, ${item.label}, ${item.format.toUpperCase()}. Отправить`}
-      onPress={share}
-      style={({ pressed }) => [styles.exportRow, { opacity: pressed ? 0.7 : 1 }]}
-    >
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={1} style={type.bodyStrong}>
-          {track.title}
-        </Text>
-        <Text style={[type.mono, { fontSize: 11 }]}>
-          {item.label} · {item.format.toUpperCase()} · {timeAgo(item.at)}
-        </Text>
-      </View>
-      <Share2 size={18} color={studio.textPrimary} />
-    </Pressable>
+    <View style={styles.exportRow}>
+      {/* The row opens the player; sending the file is its own button on the right. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${item.label}, ${item.format.toUpperCase()}. Слушать`}
+        onPress={() => router.push({ pathname: '/ready/[id]', params: { id: track.id, file: item.file } })}
+        style={({ pressed }) => [styles.exportMain, { opacity: pressed ? 0.7 : 1 }]}
+      >
+        {cover ? (
+          <Image source={{ uri: cover }} style={styles.exportCover} contentFit="cover" />
+        ) : (
+          <View style={[styles.exportCover, styles.exportCoverEmpty]}>
+            <Play size={16} color={studio.textPrimary} fill={studio.textPrimary} />
+          </View>
+        )}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text numberOfLines={1} style={type.bodyStrong}>
+            {title}
+          </Text>
+          <Text numberOfLines={1} style={[type.mono, { fontSize: 11 }]}>
+            {item.label} · {item.format.toUpperCase()} · {timeAgo(item.at)}
+          </Text>
+        </View>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Отправить файл: ${title}`} onPress={share} hitSlop={12} style={styles.exportShare}>
+        <Share2 size={18} color={studio.textPrimary} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -234,11 +250,13 @@ const styles = StyleSheet.create({
   exportRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[3],
-    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: studio.hairline,
   },
+  exportMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: 10 },
+  exportCover: { width: 46, height: 46, borderRadius: 10 },
+  exportCoverEmpty: { backgroundColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
+  exportShare: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   tabs: {
     flexDirection: 'row',
     marginTop: spacing[4],

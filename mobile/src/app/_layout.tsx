@@ -69,6 +69,7 @@ export default function RootLayout() {
             <Stack.Screen name="artist/[username]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="post/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="publish/[id]" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="ready/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="collection/[id]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="collect/[postId]" options={{ presentation: 'modal' }} />
             <Stack.Screen

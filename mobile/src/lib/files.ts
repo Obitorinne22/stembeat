@@ -68,8 +68,12 @@ export function coverUri(t: Pick<Track, 'cover'>): string | null {
 }
 
 export function exportUri(e: TrackExport): string | null {
-  const f = new File(Paths.document, 'exports', e.file);
-  return f.exists ? f.uri : null;
+  try {
+    const f = new File(Paths.document, 'exports', e.file);
+    return f.exists ? f.uri : null;
+  } catch {
+    return null;
+  }
 }
 
 export function deleteTrackFiles(t: Track) {
