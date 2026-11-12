@@ -27,7 +27,10 @@ type Opts = {
   onLive?: (v: number) => void;
 };
 
-const COMMIT_MS = 70;
+// While dragging: the live value goes out often (sound, labels), the store less often, because a
+// store write re-renders every screen that lists tracks.
+const LIVE_MS = 50;
+const COMMIT_MS = 220;
 const clamp01 = (x: number) => {
   'worklet';
   return Math.max(0, Math.min(1, x));
@@ -39,6 +42,7 @@ export function useSlider(opts: Opts) {
   const size = useSharedValue(opts.length ?? 1);
   const start = useSharedValue(0);
   const lastCommit = useSharedValue(0);
+  const lastLive = useSharedValue(0);
 
   // Callbacks change every render; the gesture reads them through a ref so it never rebuilds mid-drag.
   const cb = useRef(opts);
@@ -81,6 +85,7 @@ export function useSlider(opts: Opts) {
         start.value = v.value;
         active.value = 1;
         lastCommit.value = 0;
+        lastLive.value = 0;
         scheduleOnRN(setActive, true);
       })
       .onUpdate((e) => {
@@ -88,10 +93,13 @@ export function useSlider(opts: Opts) {
         const next = clamp01(start.value + (invert ? -d : d) / size.value);
         v.value = next;
         const now = Date.now();
+        if (now - lastLive.value > LIVE_MS) {
+          lastLive.value = now;
+          scheduleOnRN(live, next);
+        }
         if (now - lastCommit.value > COMMIT_MS) {
           lastCommit.value = now;
           scheduleOnRN(commit, next, false);
-          scheduleOnRN(live, next);
         }
       })
       .onFinalize((_, success) => {
@@ -114,7 +122,7 @@ export function useSlider(opts: Opts) {
         scheduleOnRN(commit, target, true);
       });
     return Gesture.Race(directional, tap);
-  }, [axis, invert, tapToJump, v, active, size, start, lastCommit]);
+  }, [axis, invert, tapToJump, v, active, size, start, lastCommit, lastLive]);
   /* eslint-enable react-hooks/refs, react-hooks/immutability, react-hooks/purity */
 
   return { v, active, size, gesture };

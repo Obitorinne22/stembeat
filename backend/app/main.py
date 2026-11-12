@@ -11,6 +11,7 @@ Endpoints
 
 from __future__ import annotations
 
+import logging
 import shutil
 import uuid
 from contextlib import asynccontextmanager
@@ -31,6 +32,10 @@ from .worker import worker
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
+    # Tracks split before a restart keep working: without this their stems answered 404.
+    restored = store.restore(settings.data_dir)
+    if restored:
+        logging.getLogger("uvicorn.error").info("StemBeat: restored %d split tracks", restored)
     worker.start()
     yield
 

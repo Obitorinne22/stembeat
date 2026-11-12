@@ -13,7 +13,7 @@ import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
 import { CAP, MARKS, VerticalFader } from '@/components/VerticalFader';
 import { Vinyl } from '@/components/Vinyl';
-import { toggle, usePlayer } from '@/lib/player';
+import { liveVolume, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, stripsOf, toolsOf, useStore } from '@/lib/store';
 import { volumeDb } from '@/lib/tools';
@@ -153,6 +153,7 @@ export default function Mixer() {
                       level={isPlaying && active ? 0.55 + 0.3 * mix[s] : 0}
                       disabled={!active}
                       onChange={(v) => setStemVolume(track.id, s, v)}
+                  onLive={(v) => liveVolume(track.id, s, v)}
                     />
                   )}
                 </View>

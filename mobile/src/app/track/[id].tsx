@@ -17,7 +17,7 @@ import { Vinyl } from '@/components/Vinyl';
 import { Waveform } from '@/components/Waveform';
 import { useAuth } from '@/lib/auth';
 import { coverUri } from '@/lib/files';
-import { formatTime, load, seek, toggle, usePlayer } from '@/lib/player';
+import { formatTime, liveVolume, load, seek, toggle, usePlayer } from '@/lib/player';
 import { PRESETS } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
@@ -50,6 +50,7 @@ export default function TrackScreen() {
 
   // Auto-advance: when the player moves on to the next track by itself, this screen follows it.
   const advancedTo = usePlayer((s) => s.advancedTo);
+  const problem = usePlayer((s) => s.problem);
   useEffect(() => {
     if (advancedTo && advancedTo !== id) {
       usePlayer.setState({ advancedTo: null });
@@ -139,6 +140,13 @@ export default function TrackScreen() {
             </Pressable>
           </View>
           <Text style={type.mono}>{track.demo ? `${meta} · демо, играет оригинал` : meta}</Text>
+          {problem && trackId === track.id ? (
+            <Text accessibilityRole="alert" style={[type.caption, { fontSize: 12, color: stem.drums, marginTop: 4 }]}>
+              {problem === 'gone'
+                ? 'На сервере нет дорожек этого трека, играет оригинал. Загрузи трек заново.'
+                : 'Сервер разделения не отвечает, играет оригинал. Запусти start-server.bat и открой трек снова.'}
+            </Text>
+          ) : null}
         </View>
 
         <View style={{ marginTop: 10 }}>
@@ -187,6 +195,7 @@ export default function TrackScreen() {
                   color={stem[s]}
                   disabled={silent}
                   onChange={(v) => setStemVolume(track.id, s, v)}
+                  onLive={(v) => liveVolume(track.id, s, v)}
                 />
                 <Text style={[type.mono, { fontSize: 11, width: 38, textAlign: 'right' }]}>
                   {level === 0 ? 'выкл' : `${Math.round(level * 100)}%`}

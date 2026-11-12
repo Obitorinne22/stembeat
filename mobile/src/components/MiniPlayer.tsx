@@ -3,14 +3,14 @@
 // title, play/pause and a thin progress line along the bottom edge.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pause, Play } from 'lucide-react-native';
+import { Pause, Play, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { coverUri } from '@/lib/files';
 import { useAudioFocus } from '@/lib/focus';
-import { toggle, usePlayer } from '@/lib/player';
+import { closePlayer, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
-import { toggleScene, useScenePlayer } from '@/lib/scenePlayer';
+import { closeScene, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
 import { effectiveMix, useStore } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { Glass } from './Glass';
@@ -67,6 +67,7 @@ export function MiniPlayer() {
               <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} />
             )}
           </Pressable>
+          {!scene.playing && <Close onPress={closeScene} />}
           <View style={[styles.line, { width: `${done * 100}%` }]} />
         </Glass>
       </Pressable>
@@ -121,10 +122,20 @@ export function MiniPlayer() {
                 <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} />
               )}
             </Pressable>
+            {!playing && <Close onPress={closePlayer} />}
             <View style={[styles.line, { width: `${played * 100}%` }]} />
           </>
         )}
       </Glass>
+    </Pressable>
+  );
+}
+
+/** Shown only on pause (user asked, 2026-11-12): closes the player and hides the pill. */
+function Close({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Закрыть плеер" onPress={onPress} hitSlop={8} style={styles.close}>
+      <X size={18} color={studio.textSecondary} strokeWidth={2.2} />
     </Pressable>
   );
 }
@@ -140,5 +151,6 @@ const styles = StyleSheet.create({
     paddingRight: spacing[3],
   },
   play: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 36, height: 44, marginLeft: -spacing[2], alignItems: 'center', justifyContent: 'center' },
   line: { position: 'absolute', left: 0, bottom: 0, height: 2, backgroundColor: studio.textPrimary, opacity: 0.8 },
 });

@@ -32,6 +32,14 @@ export function pauseScene() {
 }
 registerStop('scene', pauseScene);
 
+/** The mini-player's cross: stop and hide the pill. */
+export function closeScene() {
+  pauseScene();
+  player?.remove();
+  player = null;
+  useScenePlayer.setState({ post: null, queue: [], position: 0, duration: 0 });
+}
+
 /** Start a post; `queue` is the list it was tapped in, so playback continues down that list. */
 export async function playPost(post: Post, queue?: Post[]) {
   const s = useScenePlayer.getState();
