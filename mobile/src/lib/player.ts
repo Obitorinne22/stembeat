@@ -7,7 +7,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
 import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
-import { stemUrl } from './api';
+import { jobState, stemUrl } from './api';
 import { anchorBeat } from './beat';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
@@ -25,6 +25,12 @@ type PlayerState = {
   advancedTo: string | null;
   /** The server is rendering Тон/Эффекты for the stems; the old sound keeps playing meanwhile. */
   rendering: boolean;
+  /**
+   * Why the stems are not playing: the server does not have this track any more ('gone') or does
+   * not answer ('offline'). The original file plays instead, so the track screen says why the
+   * faders do not split anything.
+   */
+  problem: 'gone' | 'offline' | null;
 };
 
 export const usePlayer = create<PlayerState>(() => ({
@@ -34,6 +40,7 @@ export const usePlayer = create<PlayerState>(() => ({
   duration: 0,
   advancedTo: null,
   rendering: false,
+  problem: null,
 }));
 
 let players: Partial<Record<StemId, AudioPlayer>> = {};
@@ -63,16 +70,19 @@ function release() {
 /** Load a track's stems (no-op if it is already loaded). */
 export function load(track: Track) {
   const s = usePlayer.getState();
-  if (s.trackId === track.id) return;
+  const wantsStems = !track.demo && !!track.jobId && track.status === 'done';
+  // Already loaded, unless it was loaded before its stems were ready, or after they failed.
+  if (s.trackId === track.id && (!wantsStems || Object.keys(players).length > 0)) return;
   pause();
   release();
   resetLoop();
   demoClock = null;
-  if (!track.demo && track.jobId && track.status === 'done') {
+  if (wantsStems) {
     loadedColor = colorQuery(toolsOf(track));
     STEM_ORDER.forEach((id) => {
       players[id] = createAudioPlayer(stemUrl(track.jobId!, id, loadedColor), { updateInterval: 250 });
     });
+    void checkStems(track);
   } else {
     const uri = sourceUri(track);
     if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
@@ -84,12 +94,33 @@ export function load(track: Track) {
     duration: track.duration ?? 0,
     advancedTo: null,
     rendering: false,
+    problem: null,
   });
   useStore.getState().setNowPlaying(track.id);
   applyMix(effectiveMix(track));
   applyTempo(toolsOf(track));
   lastMix = '';
   lastTempo = '';
+}
+
+/**
+ * The stem players load silently, so ask the server whether it still has the track. If not, play
+ * the original file instead and say so: silence with dead faders looked like a broken app.
+ */
+async function checkStems(track: Track) {
+  const state = await jobState(track.jobId!);
+  if (state === 'ok' || usePlayer.getState().trackId !== track.id) return;
+  const wasPlaying = usePlayer.getState().playing;
+  const at = usePlayer.getState().position;
+  pause();
+  release();
+  const uri = sourceUri(track);
+  if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
+  usePlayer.setState({ problem: state, position: at });
+  const t = currentTrack() ?? track;
+  applyMix(effectiveMix(t));
+  applyTempo(toolsOf(t));
+  if (wasPlaying) void play();
 }
 
 /**
@@ -172,6 +203,16 @@ export function applyMix(mix: Mix) {
   if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id])) * gain;
 }
 
+/**
+ * A fader is being dragged: set that stem's volume on the players right away. The store catches up
+ * a few times a second and on release, so the sound follows the finger without re-rendering lists.
+ */
+export function liveVolume(trackId: string, stemId: StemId, value: number) {
+  if (usePlayer.getState().trackId !== trackId) return;
+  const t = currentTrack();
+  if (t) applyMix(effectiveMix({ ...t, mix: { ...t.mix, [stemId]: value } }));
+}
+
 function currentTrack() {
   const id = usePlayer.getState().trackId;
   return id ? (useStore.getState().tracks.find((x) => x.id === id) ?? null) : null;
@@ -238,6 +279,15 @@ export function pause() {
 }
 
 registerStop('studio', () => pause());
+
+/** The mini-player's cross: stop, let the audio go and hide the pill. The track stays in the library. */
+export function closePlayer() {
+  pause();
+  release();
+  resetLoop();
+  usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, problem: null });
+  useStore.getState().setNowPlaying(null);
+}
 
 export function toggle() {
   if (usePlayer.getState().playing) pause();

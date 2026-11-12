@@ -88,6 +88,7 @@ def process(job_id: str) -> None:
         job.progress = 1.0
         job.stage = "Готово"
         job.status = "done"
+        job.save()
     except audio.Cancelled:
         log.info("job %s cancelled", job_id)
     except audio.UserError as e:

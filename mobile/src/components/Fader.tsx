@@ -16,16 +16,19 @@ export function Fader({
   color,
   disabled,
   onChange,
+  onLive,
   accessibilityLabel,
 }: {
   value: number;
   color: string;
   disabled?: boolean;
   onChange: (v: number) => void;
+  /** Called often while dragging, for the sound; `onChange` (the store) is called less often. */
+  onLive?: (v: number) => void;
   accessibilityLabel: string;
 }) {
   const [width, setWidth] = useState(0);
-  const { v, active, size, gesture } = useSlider({ value, onChange, axis: 'x', length: width || 1, tapToJump: true });
+  const { v, active, size, gesture } = useSlider({ value, onChange, onLive, axis: 'x', length: width || 1, tapToJump: true });
   const grow = useDerivedValue(() => withTiming(active.value ? 1 : 0, { duration: 140 }));
   const tint = disabled ? studio.textMuted : color;
 

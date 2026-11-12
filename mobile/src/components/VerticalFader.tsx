@@ -20,6 +20,7 @@ export const MARKS: [string, number][] = [
 export function VerticalFader({
   value,
   onChange,
+  onLive,
   color,
   level,
   label,
@@ -28,6 +29,8 @@ export function VerticalFader({
 }: {
   value: number;
   onChange: (v: number) => void;
+  /** Called often while dragging, for the sound. */
+  onLive?: (v: number) => void;
   color: string;
   /** 0..1 meter level to light the LEDs (0 = dark). */
   level: number;
@@ -37,7 +40,7 @@ export function VerticalFader({
   height?: number;
 }) {
   const travel = Math.max(1, height - CAP);
-  const { v, gesture } = useSlider({ value, onChange, axis: 'y', length: travel, invert: true });
+  const { v, gesture } = useSlider({ value, onChange, onLive, axis: 'y', length: travel, invert: true });
   const capStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - v.value) * travel }] }));
   const lit = Math.round(level * SEG);
 

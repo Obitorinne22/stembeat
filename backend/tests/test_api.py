@@ -223,3 +223,28 @@ def test_real_ffmpeg_fx(tmp_path):
     assert abs(length(out) - 2.0) < 0.2  # pitch keeps the length
     mixed = audio.mix({"vocals": (src, 1.0)}, tmp_path / "m.wav", "192k", fx)
     assert abs(length(mixed) - 1.6) < 0.2  # tempo 1.25 shortens it
+
+
+def test_split_tracks_survive_restart(client, tmp_path):
+    """After a restart the stems of an already split track are still served."""
+    import importlib
+
+    from app import jobs, main, worker
+
+    job_id = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}).json()["id"]
+    wait_done(client, job_id)
+    # A track split before job.json existed: only its stems are on disk.
+    old = tmp_path / "oldjob" / "stems"
+    old.mkdir(parents=True)
+    for name in jobs.STEMS:
+        (old / f"{name}.mp3").write_bytes(b"x")
+
+    importlib.reload(jobs)
+    importlib.reload(worker)
+    importlib.reload(main)
+    with TestClient(main.app) as fresh:
+        info = fresh.get(f"/jobs/{job_id}").json()
+        assert info["status"] == "done" and info["bpm"] == 92.0 and info["key"] == "A minor"
+        assert fresh.get(f"/jobs/{job_id}/stems/vocals.mp3").status_code == 200
+        assert fresh.get("/jobs/oldjob/stems/bass.mp3").status_code == 200
+        assert fresh.get("/jobs/nope").status_code == 404

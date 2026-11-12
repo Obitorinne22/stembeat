@@ -1,7 +1,10 @@
-"""In-memory job registry. Swap for Postgres (Supabase) when auth and accounts land."""
+"""Job registry: in memory, with finished jobs written to `job.json` next to their stems so they
+survive a server restart. Swap for Postgres (Supabase) when auth and accounts land."""
 
 from __future__ import annotations
 
+import json
+import logging
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,6 +12,9 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+log = logging.getLogger("stembeat.jobs")
+
+META = "job.json"
 STEMS = ("vocals", "drums", "bass", "other")
 Status = Literal["queued", "running", "done", "failed"]
 
@@ -55,6 +61,16 @@ class Job:
             error=self.error,
         )
 
+    def save(self) -> None:
+        """Remember a finished job on disk. Best effort: the job still works without the file."""
+        try:
+            (self.source.parent / META).write_text(
+                json.dumps({**self.info().model_dump(), "source": self.source.name}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        except OSError:
+            log.exception("could not save job %s", self.id)
+
 
 class JobStore:
     def __init__(self) -> None:
@@ -70,6 +86,42 @@ class JobStore:
     def get(self, job_id: str) -> Job | None:
         with self._lock:
             return self._jobs.get(job_id)
+
+    def restore(self, data_dir: Path) -> int:
+        """Bring back the split tracks found on disk (after a restart). Returns how many.
+
+        A folder with all four stems counts even without `job.json` (tracks split before the file
+        existed): the app keeps tempo and key itself, it only needs the stems to be served.
+        """
+        found = 0
+        if not data_dir.is_dir():
+            return 0
+        for job_dir in data_dir.iterdir():
+            stems = job_dir / "stems"
+            if not job_dir.is_dir() or not all((stems / f"{s}.mp3").is_file() for s in STEMS):
+                continue
+            meta: dict = {}
+            try:
+                meta = json.loads((job_dir / META).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+            sources = [job_dir / str(meta["source"])] if meta.get("source") else sorted(job_dir.glob("source.*"))
+            job = Job(
+                id=job_dir.name,
+                source=sources[0] if sources else job_dir / "source",
+                status="done",
+                progress=1.0,
+                stage="Готово",
+                stems_ready=list(STEMS),
+                bpm=meta.get("bpm"),
+                beat_offset=meta.get("beat_offset"),
+                key=meta.get("key"),
+                duration=meta.get("duration"),
+            )
+            with self._lock:
+                self._jobs.setdefault(job.id, job)
+            found += 1
+        return found
 
     def delete(self, job_id: str) -> None:
         with self._lock:

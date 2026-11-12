@@ -55,6 +55,20 @@ export async function getJob(id: string): Promise<JobInfo> {
   return res.json();
 }
 
+/** Whether the server still has a split track: 'gone' when it answers that it does not. */
+export async function jobState(id: string, timeoutMs = 4000): Promise<'ok' | 'gone' | 'offline'> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_URL}/jobs/${id}`, { signal: ctrl.signal });
+    return res.ok ? 'ok' : 'gone';
+  } catch {
+    return 'offline';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function cancelJob(id: string): Promise<void> {
   await fetch(`${API_URL}/jobs/${id}`, { method: 'DELETE' });
 }
