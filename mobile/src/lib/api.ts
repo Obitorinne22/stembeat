@@ -1,5 +1,7 @@
 // Client for the StemBeat backend (FastAPI + Demucs). See backend/README.md for the endpoints.
 import Constants from 'expo-constants';
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 
 import type { StemId } from '@/theme';
 
@@ -41,10 +43,33 @@ export type JobInfo = {
 export type UploadFile = { uri: string; name: string; mimeType?: string | null };
 
 export async function createJob(file: UploadFile): Promise<JobInfo> {
-  const body = new FormData();
-  // React Native's FormData accepts { uri, name, type } objects for files.
-  body.append('file', { uri: file.uri, name: file.name, type: file.mimeType ?? 'audio/mpeg' } as unknown as Blob);
-  const res = await fetch(`${API_URL}/jobs`, { method: 'POST', body });
+  const type = file.mimeType ?? 'audio/mpeg';
+  let res: Response;
+  if (Platform.OS === 'web') {
+    const body = new FormData();
+    body.append('file', { uri: file.uri, name: file.name, type } as unknown as Blob);
+    res = await fetch(`${API_URL}/jobs`, { method: 'POST', body });
+  } else {
+    // Expo's fetch refuses React Native's { uri } form parts ("Unsupported FormDataPart
+    // implementation"), so the multipart body is built here from the file's bytes.
+    const boundary = `----StemBeat${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+    const bytes = await new File(file.uri).bytes();
+    const enc = new TextEncoder();
+    const name = encodeURIComponent(file.name.replace(/[\\/]/g, '_'));
+    const head = enc.encode(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`,
+    );
+    const tail = enc.encode(`\r\n--${boundary}--\r\n`);
+    const body = new Uint8Array(head.length + bytes.length + tail.length);
+    body.set(head, 0);
+    body.set(bytes, head.length);
+    body.set(tail, head.length + bytes.length);
+    res = await fetch(`${API_URL}/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body,
+    });
+  }
   if (!res.ok) throw new Error(await errorText(res));
   return res.json();
 }

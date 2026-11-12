@@ -3,6 +3,7 @@
 // Only the author's own music goes public (rights_confirmed), remixes of others' songs stay private.
 import { useAuth } from './auth';
 import { coverUri, exportUri, renderMix } from './files';
+import { localBytes } from './bytes';
 import { supabase } from './supabase';
 import type { Track } from './store';
 
@@ -237,7 +238,7 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
   const audioPath = `${uid}/${stamp}.${ext}`;
 
   onStage?.('Загружаю трек');
-  const audio = await (await fetch(local)).arrayBuffer();
+  const audio = await localBytes(local);
   const up = await db()
     .storage.from('tracks')
     .upload(audioPath, audio, { contentType: ext === 'wav' ? 'audio/wav' : 'audio/mpeg' });
@@ -248,7 +249,7 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
   if (cover) {
     onStage?.('Загружаю обложку');
     coverPath = `${uid}/${stamp}.jpg`;
-    const img = await (await fetch(cover)).arrayBuffer();
+    const img = await localBytes(cover);
     const c = await db().storage.from('covers').upload(coverPath, img, { contentType: 'image/jpeg' });
     if (c.error) coverPath = null;
   }
