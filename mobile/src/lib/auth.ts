@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { localBytes } from './bytes';
 import { supabase } from './supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -310,7 +311,7 @@ function translate(msg: string) {
 export async function uploadAvatar(localUri: string): Promise<string> {
   const user = useAuth.getState().user;
   if (!supabase || !user) return localUri;
-  const body = await (await fetch(localUri)).arrayBuffer();
+  const body = await localBytes(localUri);
   const path = `${user.id}/avatar-${Date.now()}.jpg`;
   const { error } = await supabase.storage.from('avatars').upload(path, body, { contentType: 'image/jpeg', upsert: true });
   if (error) throw new AuthError('Не удалось загрузить фото');
