@@ -203,6 +203,20 @@ export function applyMix(mix: Mix) {
   if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id])) * gain;
 }
 
+export type StemReport = { id: StemId; loaded: boolean; duration: number; volume: number; playing: boolean };
+
+/** What the players are really doing, for the «Проверка» screen. */
+export function playerReport(): { stems: StemReport[]; original: boolean; color: string } {
+  return {
+    stems: STEM_ORDER.filter((id) => players[id]).map((id) => {
+      const p = players[id]!;
+      return { id, loaded: p.isLoaded, duration: p.duration || 0, volume: p.volume, playing: p.playing };
+    }),
+    original: !!original,
+    color: loadedColor,
+  };
+}
+
 /**
  * A fader is being dragged: set that stem's volume on the players right away. The store catches up
  * a few times a second and on release, so the sound follows the finger without re-rendering lists.

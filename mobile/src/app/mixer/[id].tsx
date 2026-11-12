@@ -27,6 +27,12 @@ function clock(sec: number) {
   return `${String(m).padStart(2, '0')}:${(s - m * 60).toFixed(1).padStart(4, '0')}`;
 }
 
+/** The big clock, on its own subscription so the faders are not re-rendered 4×/s. */
+function Clock({ live }: { live: boolean }) {
+  const position = usePlayer((p) => p.position);
+  return <Text style={styles.clock}>{clock(live ? position : 0)}</Text>;
+}
+
 export default function Mixer() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
@@ -35,7 +41,9 @@ export default function Mixer() {
   const toggleSolo = useStore((s) => s.toggleSolo);
   const setStrip = useStore((s) => s.setStrip);
   const resetConsole = useStore((s) => s.resetConsole);
-  const { playing, position, duration, trackId } = usePlayer();
+  const playing = usePlayer((p) => p.playing);
+  const duration = usePlayer((p) => p.duration);
+  const trackId = usePlayer((p) => p.trackId);
   // The faders take whatever height is left, so the whole console fits on screen without scrolling.
   const [fader, setFader] = useState({ y: 0, h: 0 });
   const topInset = useTopInset();
@@ -76,7 +84,7 @@ export default function Mixer() {
             )}
           </IconButton>
           <View style={{ flex: 1 }}>
-            <Text style={styles.clock}>{clock(loaded ? position : 0)}</Text>
+            <Clock live={loaded} />
             <Text style={[type.mono, { fontSize: 10 }]}>
               ИЗ {clock(track.duration ?? duration).slice(0, 5)} ·{' '}
               {(track.preset ? presetById(track.preset).label : 'свой микс').toUpperCase()}
