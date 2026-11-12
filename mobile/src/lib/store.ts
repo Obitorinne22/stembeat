@@ -43,7 +43,15 @@ export type Track = {
   strips?: StripMap;
 };
 
-export type TrackExport = { file: string; format: 'mp3' | 'wav'; at: number; label: string };
+export type TrackExport = {
+  file: string;
+  format: 'mp3' | 'wav';
+  at: number;
+  label: string;
+  /** Own name and cover of the saved file (Медиатека → Готовые); the track's are used when missing. */
+  title?: string;
+  cover?: string;
+};
 
 type State = {
   tracks: Track[];
@@ -65,6 +73,7 @@ type State = {
   setStrip: (id: string, stemId: StemId, patch: Partial<StripMap[StemId]>) => void;
   resetConsole: (id: string) => void;
   addExport: (id: string, e: TrackExport) => void;
+  updateExport: (id: string, file: string, patch: Partial<TrackExport>) => void;
 };
 
 let pending: { key: string; value: string } | null = null;
@@ -175,6 +184,11 @@ export const useStore = create<State>()(
       addExport: (id, e) => {
         const t = get().tracks.find((x) => x.id === id);
         if (t) get().updateTrack(id, { exports: [e, ...(t.exports ?? [])] });
+      },
+
+      updateExport: (id, file, patch) => {
+        const t = get().tracks.find((x) => x.id === id);
+        if (t) get().updateTrack(id, { exports: (t.exports ?? []).map((e) => (e.file === file ? { ...e, ...patch } : e)) });
       },
     }),
     {
