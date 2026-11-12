@@ -1,11 +1,15 @@
 // Bottom block, floating over the content: the mini-player pill on top, and under it a glass island
-// with icon tabs (a highlight glides between them) plus a separate white «+» on the right edge.
+// with icon tabs plus a separate white «+» on the right edge. The highlight glides between tabs and
+// can be dragged: it follows the finger across the island and opens the tab it is let go on, like
+// the tab bar in the video the user sent (2026-11-11).
 // Profile lives in the top-right avatar.
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Disc3, House, LibraryBig, Plus, Search } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -50,17 +54,61 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const slot = width > 0 ? width / count : 0;
   const x = useSharedValue(0);
 
+  /** 1 while a finger is on the island: the highlight swells a little, like a drop under glass. */
+  const held = useSharedValue(0);
+  /** Last finger position inside the tabs row (the end event does not always carry it). */
+  const finger = useSharedValue(0);
+  const spring = { damping: 18, stiffness: 180, mass: 0.7 };
+
   useEffect(() => {
-    x.value = withSpring(state.index * slot, { damping: 18, stiffness: 180, mass: 0.7 });
+    x.set(withSpring(state.index * slot, spring));
   }, [state.index, slot, x]);
 
-  const highlight = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  // The handlers below run on touch, not during render; the React Compiler lint cannot tell (same as
+  // in useSlider), so its render-purity rules are off for this block.
+  /* eslint-disable react-hooks/refs, react-hooks/immutability, react-hooks/purity */
+  // The gesture opens tabs; the buttons' own onPress stays for screen readers. A press that comes
+  // right after the gesture (the same touch, seen by the button where the drag began) is ignored,
+  // or a drag would jump back to the tab it started on.
+  const handledAt = useRef(0);
+  const open = (i: number) => {
+    handledAt.current = Date.now();
+    const route = state.routes[i];
+    if (route && state.index !== i) navigateToTab(route.key);
+  };
+
+  // One gesture for taps and drags: the highlight goes to the finger at once and follows it.
+  const pan = Gesture.Pan()
+    .minDistance(0)
+    .enabled(slot > 0)
+    .onBegin((e) => {
+      finger.set(e.x);
+      held.set(withSpring(1, spring));
+      x.set(withSpring(Math.max(0, Math.min(e.x - slot / 2, slot * (count - 1))), spring));
+    })
+    .onUpdate((e) => {
+      finger.set(e.x);
+      x.set(Math.max(0, Math.min(e.x - slot / 2, slot * (count - 1))));
+    })
+    .onFinalize(() => {
+      const i = Math.max(0, Math.min(Math.floor(finger.get() / slot), count - 1));
+      x.set(withSpring(i * slot, spring));
+      held.set(withSpring(0, spring));
+      scheduleOnRN(open, i);
+    });
+  /* eslint-enable react-hooks/refs, react-hooks/immutability, react-hooks/purity */
+
+  const highlight = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { scaleX: 1 + held.value * 0.1 }, { scaleY: 1 + held.value * 0.14 }],
+    backgroundColor: `rgba(255,255,255,${0.14 + held.value * 0.08})`,
+  }));
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 6, spacing[3]) }]}>
       <MiniPlayer />
       <View style={styles.row}>
         <Glass strong island glow style={styles.island}>
+          <GestureDetector gesture={pan}>
           <View style={styles.tabs} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
             {slot > 0 && <Animated.View style={[styles.highlight, { width: slot }, highlight]} />}
             {state.routes.map((route, i) => {
@@ -73,7 +121,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
                   accessibilityLabel={meta.label}
                   accessibilityState={{ selected: focused }}
                   onPress={() => {
-                    if (!focused) navigateToTab(route.key);
+                    if (!focused && Date.now() - handledAt.current > 500) navigateToTab(route.key);
                   }}
                   style={styles.tab}
                 >
@@ -90,6 +138,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               );
             })}
           </View>
+          </GestureDetector>
         </Glass>
         <Pressable
           accessibilityRole="button"
