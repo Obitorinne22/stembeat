@@ -10,18 +10,31 @@ import type { StemId } from '@/theme';
 const devHost = __DEV__ ? Constants.expoConfig?.hostUri?.split(':')[0] : undefined;
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? (devHost ? `http://${devHost}:8000` : 'http://localhost:8000');
 
-/** True when the separation server answers. Without it new tracks run as a demo. */
-export async function serverAvailable(timeoutMs = 2500): Promise<boolean> {
+export type Probe = { ok: true } | { ok: false; reason: string };
+
+/** Asks the separation server whether it is there, and says in plain words why not. */
+export async function serverProbe(timeoutMs = 6000): Promise<Probe> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, timeoutMs);
   try {
     const res = await fetch(`${API_URL}/health`, { signal: ctrl.signal });
-    return res.ok;
-  } catch {
-    return false;
+    if (res.ok) return { ok: true };
+    return { ok: false, reason: `по адресу отвечает другая программа (код ${res.status})` };
+  } catch (e) {
+    if (timedOut) return { ok: false, reason: `нет ответа за ${Math.round(timeoutMs / 1000)} секунд` };
+    return { ok: false, reason: `соединение не установлено (${(e as Error)?.message ?? 'неизвестная ошибка'})` };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** True when the separation server answers. Without it new tracks run as a demo. */
+export async function serverAvailable(timeoutMs = 6000): Promise<boolean> {
+  return (await serverProbe(timeoutMs)).ok;
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';

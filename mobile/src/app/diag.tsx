@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
 import { SectionLabel } from '@/components/ui';
-import { API_URL, jobState, serverAvailable } from '@/lib/api';
+import { API_URL, jobState, serverProbe } from '@/lib/api';
 import { playerReport, usePlayer } from '@/lib/player';
 import { effectiveMix, useStore } from '@/lib/store';
 import { GUTTER, spacing, stem, STEM_LABEL, studio, type } from '@/theme';
@@ -22,6 +22,7 @@ export default function Diag() {
   const track = useStore((s) => s.tracks.find((t) => t.id === (id ?? nowPlayingId)));
   const player = usePlayer();
   const [server, setServer] = useState<Check>('wait');
+  const [why, setWhy] = useState('');
   const [job, setJob] = useState<'wait' | 'ok' | 'gone' | 'offline' | 'none'>('wait');
   const [report, setReport] = useState(playerReport);
   const jobId = track?.jobId ?? null;
@@ -29,9 +30,10 @@ export default function Diag() {
   useEffect(() => {
     let alive = true;
     const run = async () => {
-      const up = await serverAvailable();
+      const probe = await serverProbe();
       if (!alive) return;
-      setServer(up ? 'yes' : 'no');
+      setServer(probe.ok ? 'yes' : 'no');
+      setWhy(probe.ok ? '' : probe.reason);
       const state = jobId ? await jobState(jobId) : 'none';
       if (alive) setJob(state);
     };
@@ -77,6 +79,7 @@ export default function Diag() {
         <Glass style={styles.card}>
           <Row k="Адрес" v={API_URL} />
           <Row k="Отвечает" v={yesNo(server)} bad={server === 'no'} />
+          {why ? <Row k="Причина" v={why} bad /> : null}
         </Glass>
 
         <SectionLabel>Трек</SectionLabel>
