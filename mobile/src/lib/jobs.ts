@@ -1,7 +1,7 @@
 // Starts processing for a picked file and keeps the track's progress in the store up to date.
 // Without a reachable server it runs a local demo (fake progress, the original plays) so the UI still works.
 import { STEM_ORDER, type StemId } from '@/theme';
-import { createJob, getJob, serverAvailable, type UploadFile } from './api';
+import { API_URL, createJob, getJob, serverAvailable, serverProbe, type UploadFile } from './api';
 import { keepSource, sourceUri } from './files';
 import type { PresetId } from './presets';
 import { useStore } from './store';
@@ -42,10 +42,18 @@ export async function resplit(trackId: string): Promise<void> {
   if (!t) return;
   const uri = sourceUri(t);
   if (!uri) throw new Error('Исходный файл не сохранился. Загрузи трек заново кнопкой «+».');
-  if (!(await serverAvailable())) {
-    throw new Error('Сервер разделения не отвечает. Запусти start-server.bat и проверь, что телефон в той же Wi-Fi сети.');
+  const probe = await serverProbe();
+  if (!probe.ok) {
+    throw new Error(
+      `Телефон не достучался до сервера по адресу ${API_URL}: ${probe.reason}.\n\nПроверь, что на компьютере открыто окно start-server.bat, а телефон в той же Wi-Fi сети. Быстрая проверка: открой в Safari на телефоне ${API_URL}/health.`,
+    );
   }
-  const job = await createJob({ uri, name: t.sourceName });
+  let job;
+  try {
+    job = await createJob({ uri, name: t.sourceName });
+  } catch (e) {
+    throw new Error(`Сервер на связи, но файл не загрузился: ${(e as Error).message}`);
+  }
   updateTrack(trackId, {
     demo: false,
     jobId: job.id,

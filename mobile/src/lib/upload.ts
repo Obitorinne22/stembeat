@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { Alert, Platform } from 'react-native';
 
-import { API_URL, serverAvailable } from './api';
+import { API_URL, serverProbe } from './api';
 import { startProcessing } from './jobs';
 import { logUpload, requirePro, uploadsLeft } from './pro';
 import type { PresetId } from './presets';
@@ -26,8 +26,8 @@ export async function pickAndProcess(preset: PresetId | null = null) {
   }
   // Without the server the track would open as a demo that only looks split (the original plays).
   // Say so plainly instead: the user thought splitting was broken (2026-11-11).
-  while (!(await serverAvailable())) {
-    const choice = await askNoServer();
+  for (let probe = await serverProbe(); !probe.ok; probe = await serverProbe()) {
+    const choice = await askNoServer(probe.reason);
     if (choice === 'cancel') return;
     if (choice === 'demo') break;
   }
@@ -36,13 +36,13 @@ export async function pickAndProcess(preset: PresetId | null = null) {
   router.push({ pathname: '/processing/[id]', params: { id } });
 }
 
-function askNoServer(): Promise<'retry' | 'demo' | 'cancel'> {
+function askNoServer(reason: string): Promise<'retry' | 'demo' | 'cancel'> {
   // Alerts do nothing in the web build, so it keeps the old demo behaviour.
   if (Platform.OS === 'web') return Promise.resolve('demo');
   return new Promise((resolve) => {
     Alert.alert(
       'Сервер разделения не найден',
-      `Приложение не видит сервер по адресу ${API_URL}. Проверь, что на компьютере открыто окно start-server.bat, а телефон и компьютер в одной Wi-Fi сети. Без сервера трек не разделится на дорожки.`,
+      `Приложение не видит сервер по адресу ${API_URL}: ${reason}. Проверь, что на компьютере открыто окно start-server.bat, а телефон и компьютер в одной Wi-Fi сети. Без сервера трек не разделится на дорожки.`,
       [
         { text: 'Проверить ещё раз', onPress: () => resolve('retry') },
         { text: 'Открыть без разделения', onPress: () => resolve('demo') },
