@@ -13,8 +13,8 @@ import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
 import type { Mix } from './presets';
-import { effectiveMix, toolsOf, useStore, type Track } from './store';
-import { colorQuery, correctsPitch, playbackRate, type Tools } from './tools';
+import { effectiveMix, stripsOf, toolsOf, useStore, type Track } from './store';
+import { colorQuery, correctsPitch, playbackRate, stripQuery, type Tools } from './tools';
 
 type PlayerState = {
   trackId: string | null;
@@ -81,9 +81,9 @@ export function load(track: Track) {
   resetLoop();
   demoClock = null;
   if (wantsStems) {
-    loadedColor = colorQuery(toolsOf(track));
+    loadedColor = soundKey(track);
     STEM_ORDER.forEach((id) => {
-      players[id] = createAudioPlayer(stemUrl(track.jobId!, id, loadedColor), { updateInterval: 250 });
+      players[id] = createAudioPlayer(stemUrl(track.jobId!, id, stemQuery(track, id)), { updateInterval: 250 });
     });
     void checkStems(track);
   } else {
@@ -140,6 +140,16 @@ export function applyTempo(tools: Tools) {
   });
 }
 
+/** What the server renders for one stem: Тон and Эффекты for all, plus that stem's Пульт. */
+function stemQuery(track: Track, id: StemId) {
+  return [colorQuery(toolsOf(track)), stripQuery(stripsOf(track)[id])].filter(Boolean).join('&');
+}
+
+/** One key for the sound of all four stems, to tell when they need rendering again. */
+function soundKey(track: Track) {
+  return STEM_ORDER.map((id) => stemQuery(track, id)).join('#');
+}
+
 let colorTimer: ReturnType<typeof setTimeout> | null = null;
 let colorSeq = 0;
 
@@ -149,7 +159,7 @@ let colorSeq = 0;
  * does not stop while the server works.
  */
 function recolor(track: Track) {
-  const color = colorQuery(toolsOf(track));
+  const color = soundKey(track);
   if (color === loadedColor || track.demo || !track.jobId || !Object.keys(players).length) return;
   if (colorTimer) clearTimeout(colorTimer);
   colorTimer = setTimeout(() => {
@@ -158,7 +168,7 @@ function recolor(track: Track) {
     usePlayer.setState({ rendering: true, fxFailed: false });
     const next: Partial<Record<StemId, AudioPlayer>> = {};
     STEM_ORDER.forEach((id) => {
-      next[id] = createAudioPlayer(stemUrl(track.jobId!, id, color), { updateInterval: 250 });
+      next[id] = createAudioPlayer(stemUrl(track.jobId!, id, stemQuery(track, id)), { updateInterval: 250 });
     });
     const started = Date.now();
     const wait = setInterval(() => {

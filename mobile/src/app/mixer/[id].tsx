@@ -44,6 +44,8 @@ export default function Mixer() {
   const playing = usePlayer((p) => p.playing);
   const duration = usePlayer((p) => p.duration);
   const trackId = usePlayer((p) => p.trackId);
+  const rendering = usePlayer((p) => p.rendering);
+  const fxFailed = usePlayer((p) => p.fxFailed);
   // The faders take whatever height is left, so the whole console fits on screen without scrolling.
   const [fader, setFader] = useState({ y: 0, h: 0 });
   const topInset = useTopInset();
@@ -70,7 +72,11 @@ export default function Mixer() {
             <SaveButton track={track} />
           </View>
           <Text style={[type.caption, { fontSize: 11, textAlign: 'center', marginTop: 6, color: studio.textMuted }]}>
-            Потяни за верх, чтобы закрыть
+            {rendering
+              ? 'ВЫС, НИЗ и ПАН готовит сервер, несколько секунд…'
+              : fxFailed
+                ? 'Сервер не успел приготовить звук, покрути ручку ещё раз'
+                : 'Потяни за верх, чтобы закрыть'}
           </Text>
         </View>
 

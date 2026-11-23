@@ -104,6 +104,9 @@ def get_stem(
     reverb: float = 0.0,
     echo: float = 0.0,
     filter: float = 0.5,
+    high: float = 0.5,
+    low: float = 0.5,
+    pan: float = 0.5,
 ) -> FileResponse:
     name, _, ext = stem_file.partition(".")
     if name not in STEMS or ext != "mp3":
@@ -112,7 +115,7 @@ def get_stem(
     if not job or name not in job.stems_ready:
         raise HTTPException(404, "Дорожка ещё не готова")
     path = settings.data_dir / job_id / "stems" / f"{name}.mp3"
-    fx = audio.Fx(pitch=pitch, reverb=reverb, echo=echo, filter=filter, bpm=job.bpm)
+    fx = audio.Fx(pitch=pitch, reverb=reverb, echo=echo, filter=filter, bpm=job.bpm, high=high, low=low, pan=pan)
     if fx.any():
         cache = settings.data_dir / job_id / "fx"
         cache.mkdir(exist_ok=True)
@@ -136,8 +139,15 @@ class FxRequest(BaseModel):
     tempo: float = 1.0
 
 
+class StripRequest(BaseModel):
+    high: float = 0.5
+    low: float = 0.5
+    pan: float = 0.5
+
+
 class MixRequest(BaseModel):
     volumes: dict[str, float] = Field(default_factory=dict)
+    strips: dict[str, StripRequest] = Field(default_factory=dict)
     format: str = "mp3"
     fx: FxRequest | None = None
 
@@ -158,7 +168,8 @@ def mix_job(job_id: str, req: MixRequest) -> FileResponse:
     out = settings.data_dir / job_id / f"mix-{uuid.uuid4().hex[:8]}.{req.format}"
     try:
         fx = audio.Fx(**req.fx.model_dump(), bpm=job.bpm) if req.fx else None
-        audio.mix(stems, out, settings.mp3_bitrate, fx)
+        strips = {s: audio.strip_filters(**st.model_dump()) for s, st in req.strips.items() if s in STEMS}
+        audio.mix(stems, out, settings.mp3_bitrate, fx, strips)
     except audio.UserError as e:
         raise HTTPException(400, str(e)) from e
     media = "audio/wav" if req.format == "wav" else "audio/mpeg"

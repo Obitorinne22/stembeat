@@ -41,16 +41,22 @@ def to_mp3(src: Path, dst: Path, bitrate: str) -> Path:
     return dst
 
 
-def mix(stems: dict[str, tuple[Path, float]], dst: Path, bitrate: str, fx: "Fx | None" = None) -> Path:
+def mix(
+    stems: dict[str, tuple[Path, float]],
+    dst: Path,
+    bitrate: str,
+    fx: "Fx | None" = None,
+    strips: "dict[str, list[str]] | None" = None,
+) -> Path:
     """Sum the stems at the given volumes (0..1) into one MP3 or WAV, chosen by dst's suffix,
     then Тон, Эффекты and Темп the way the user hears them in the app."""
-    live = [(p, v) for p, v in stems.values() if v > 0]
+    live = [(p, v, (strips or {}).get(s, [])) for s, (p, v) in stems.items() if v > 0]
     if not live:
         raise UserError("Все дорожки выключены")
     args: list[str] = []
-    for p, _ in live:
+    for p, _, _ in live:
         args += ["-i", str(p)]
-    chains = [f"[{i}:a]volume={v:.3f}[a{i}]" for i, (_, v) in enumerate(live)]
+    chains = [f"[{i}:a]{','.join([f'volume={v:.3f}', *st])}[a{i}]" for i, (_, v, st) in enumerate(live)]
     labels = "".join(f"[a{i}]" for i in range(len(live)))
     chains.append(f"{labels}amix=inputs={len(live)}:normalize=0:dropout_transition=0[mixed]")
     chains.append(fx.graph("mixed", "out", master=True) if fx else "[mixed]alimiter=limit=0.98[out]")
@@ -60,6 +66,19 @@ def mix(stems: dict[str, tuple[Path, float]], dst: Path, bitrate: str, fx: "Fx |
         length /= fx.tempo
     _ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[out]", *_cut(length), "-ar", "44100", *codec, str(dst))
     return dst
+
+
+def strip_filters(high: float = 0.5, low: float = 0.5, pan: float = 0.5) -> list[str]:
+    """Пульт for one stem: ВЫС / НИЗ shelves of up to ±12 dB and ПАН. 0.5 = flat / centre."""
+    f: list[str] = []
+    high, low, pan = (max(0.0, min(1.0, x)) for x in (high, low, pan))
+    if abs(low - 0.5) > 0.03:
+        f.append(f"bass=g={(low - 0.5) * 24:.1f}:f=200")
+    if abs(high - 0.5) > 0.03:
+        f.append(f"treble=g={(high - 0.5) * 24:.1f}:f=4000")
+    if abs(pan - 0.5) > 0.03:
+        f.append(f"stereotools=balance_out={(pan - 0.5) * 2:.2f}")
+    return f
 
 
 class Fx:
@@ -75,7 +94,12 @@ class Fx:
         normalize: bool = False,
         tempo: float = 1.0,
         bpm: float | None = None,
+        high: float = 0.5,
+        low: float = 0.5,
+        pan: float = 0.5,
     ) -> None:
+        self.strip = strip_filters(high, low, pan)
+        self.strip_key = f"h{round(high*100)}l{round(low*100)}n{round(pan*100)}" if self.strip else ""
         self.pitch = max(-6, min(6, int(pitch)))
         self.reverb = max(0.0, min(1.0, reverb))
         self.echo = max(0.0, min(1.0, echo))
@@ -101,7 +125,7 @@ class Fx:
         elif self.filter > 0.53:
             hz = 20 * (4000 / 20) ** ((self.filter - 0.53) / 0.47)
             f.append(f"highpass=f={hz:.0f}")
-        return f
+        return f + self.strip
 
     def graph(self, src: str, dst: str, master: bool = False) -> str:
         """filter_complex text from [src] to [dst]: color(), then a real reverb, then master() if asked.
@@ -144,7 +168,7 @@ class Fx:
 
     def color_key(self) -> str:
         """File-name-safe key of what color() does, for caching rendered stems."""
-        return f"v2p{self.pitch}r{round(self.reverb*100)}e{round(self.echo*100)}f{round(self.filter*100)}b{round(self.bpm or 0)}"
+        return f"v2p{self.pitch}r{round(self.reverb*100)}e{round(self.echo*100)}f{round(self.filter*100)}b{round(self.bpm or 0)}{self.strip_key}"
 
 
 def probe_seconds(p: Path) -> float | None:

@@ -92,3 +92,12 @@ export function exportFx(t: Tools) {
     tempo: vari ? t.tempo * 2 ** (t.key / 12) : t.tempo,
   };
 }
+
+/** Пульт for one stem as a query string (ВЫС, НИЗ, ПАН), '' when flat and centred. */
+export function stripQuery(s: StripSettings) {
+  const q: string[] = [];
+  if (Math.abs(s.high - 0.5) > 0.03) q.push(`high=${s.high.toFixed(2)}`);
+  if (Math.abs(s.low - 0.5) > 0.03) q.push(`low=${s.low.toFixed(2)}`);
+  if (Math.abs(s.pan - 0.5) > 0.03) q.push(`pan=${s.pan.toFixed(2)}`);
+  return q.join('&');
+}

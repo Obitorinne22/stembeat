@@ -115,7 +115,7 @@ def test_mix_export(client, monkeypatch):
 
     calls = {}
 
-    def fake_mix(stems, dst, bitrate, fx=None):
+    def fake_mix(stems, dst, bitrate, fx=None, strips=None):
         calls["stems"] = {k: v for k, (_, v) in stems.items()}
         calls["fx"] = fx
         dst.write_bytes(b"MIX")
