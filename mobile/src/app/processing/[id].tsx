@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProgressRing } from '@/components/ProgressRing';
+import { StemProgress } from '@/components/StemProgress';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
@@ -12,7 +13,7 @@ import { cancelJob } from '@/lib/api';
 import { deleteTrackFiles } from '@/lib/files';
 import { stopTracking } from '@/lib/jobs';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
+import { GUTTER, spacing, STEM_ORDER, studio, type } from '@/theme';
 
 export default function Processing() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,7 +31,6 @@ export default function Processing() {
   const failed = track.status === 'failed';
   const pct = Math.round(track.progress * 100);
   const ready = new Set(track.stemsReady);
-  const runningStem = STEM_ORDER.find((s) => !ready.has(s));
   const labelMix = Object.fromEntries(STEM_ORDER.map((s) => [s, ready.has(s) ? 1 : 0])) as Record<
     (typeof STEM_ORDER)[number],
     number
@@ -72,26 +72,12 @@ export default function Processing() {
       </View>
 
       <View style={styles.list}>
-        {STEM_ORDER.map((s) => {
-          const done = ready.has(s);
-          const running = !failed && s === runningStem && track.status === 'running';
-          return (
-            <View key={s} style={styles.row}>
-              <View
-                style={[
-                  styles.dot,
-                  done || running
-                    ? { backgroundColor: stem[s], shadowColor: stem[s], shadowOpacity: 0.9, shadowRadius: 8 }
-                    : { borderWidth: 1, borderColor: '#FFFFFF40' },
-                ]}
-              />
-              <Text style={[type.bodyStrong, { flex: 1 }]}>{STEM_LABEL[s]}</Text>
-              <Text style={[type.mono, done && { color: studio.textPrimary }]}>
-                {done ? 'готово' : running ? 'в работе' : 'в очереди'}
-              </Text>
-            </View>
-          );
-        })}
+        <StemProgress
+          progress={track.progress}
+          ready={track.stemsReady}
+          failed={failed}
+          running={track.status === 'running'}
+        />
       </View>
 
       <View style={{ flex: 1 }} />
@@ -108,15 +94,6 @@ export default function Processing() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing[2] },
-  list: { marginTop: 22, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: studio.hairline },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    paddingVertical: 11,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: studio.hairline,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  list: { marginTop: 22 },
   actions: { flexDirection: 'row', gap: spacing[2], paddingBottom: spacing[4] },
 });
