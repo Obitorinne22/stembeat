@@ -1,24 +1,29 @@
-import { Heart, Play, Share2 } from 'lucide-react-native';
+import { Heart, ListMusic, Play, Plus, Share2 } from 'lucide-react-native';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppHeader } from '@/components/AppHeader';
+import { glass } from '@/components/Glass';
+import { CollectionCard } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
 import { PillButton } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { fetchUserCollections, type Collection } from '@/lib/collections';
 import { coverUri, deleteTrackFiles, exportUri, shareFile } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
 import { stopTracking } from '@/lib/jobs';
 import { useStore, type Track, type TrackExport } from '@/lib/store';
+import { sceneAvailable } from '@/lib/scene';
 import { pickAndProcess } from '@/lib/upload';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
-type TabId = 'ready' | 'drafts' | 'sources' | 'liked';
+type TabId = 'ready' | 'drafts' | 'sources' | 'lists' | 'liked';
 
 const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => boolean }[] = [
   {
@@ -38,6 +43,12 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
     label: 'Исходники',
     note: 'Загруженные треки, разложенные на 4 дорожки. В Free хранятся 7 дней.',
     filter: () => true,
+  },
+  {
+    id: 'lists',
+    label: 'Плейлисты',
+    note: 'Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.',
+    filter: () => false,
   },
   {
     id: 'liked',
@@ -61,8 +72,20 @@ export default function Library() {
   const lastIndex = useRef(START);
   const placed = useRef(false);
 
+  const myId = useAuth((s) => (s.user && s.user.provider !== 'demo' ? s.user.id : null));
+  const [cols, setCols] = useState<Collection[] | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!myId || !sceneAvailable()) return;
+      fetchUserCollections(myId)
+        .then(setCols)
+        .catch(() => setCols((c) => c ?? []));
+    }, [myId]),
+  );
+
   const exportsList = tracks.flatMap((t) => (t.exports ?? []).map((e) => ({ t, e }))).sort((a, b) => b.e.at - a.e.at);
-  const count = (x: (typeof TABS)[number]) => (x.id === 'ready' ? exportsList.length : tracks.filter(x.filter).length);
+  const count = (x: (typeof TABS)[number]) =>
+    x.id === 'ready' ? exportsList.length : x.id === 'lists' ? (cols?.length ?? 0) : tracks.filter(x.filter).length;
 
   const pick = (i: number) => {
     if (i !== lastIndex.current) {
@@ -127,9 +150,11 @@ export default function Library() {
                   const { x: lx, width } = e.nativeEvent.layout;
                   setLay((prev) => prev.map((l, j) => (j === i ? { x: lx, w: width } : l)));
                 }}
-                style={[styles.tab, x.id === 'liked' && { flex: 0, minWidth: 52, paddingHorizontal: 8 }]}
+                style={[styles.tab, (x.id === 'liked' || x.id === 'lists') && { flex: 0, minWidth: 44, paddingHorizontal: 4 }]}
               >
-                {x.id === 'liked' ? (
+                {x.id === 'lists' ? (
+                  <ListMusic size={17} color={on ? studio.textStrong : studio.textSecondary} />
+                ) : x.id === 'liked' ? (
                   <Heart
                     size={16}
                     color={on ? studio.textStrong : studio.textSecondary}
@@ -138,7 +163,7 @@ export default function Library() {
                 ) : (
                   <Text
                     numberOfLines={1}
-                    style={[type.tab, { fontSize: 13, letterSpacing: 1, color: on ? studio.textStrong : studio.textSecondary }]}
+                    style={[type.tab, { fontSize: 13, letterSpacing: 0.5, color: on ? studio.textStrong : studio.textSecondary }]}
                   >
                     {x.label}
                   </Text>
@@ -168,6 +193,18 @@ export default function Library() {
         style={{ flex: 1 }}
       >
         {TABS.map((x) => {
+          if (x.id === 'lists') {
+            return (
+              <ScrollView
+                key={x.id}
+                style={{ width: W }}
+                contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: BOTTOM_SPACE }}
+              >
+                <Text style={[type.caption, { fontSize: 12, marginTop: 10 }]}>{x.note}</Text>
+                <Playlists signedIn={!!myId} cols={cols} width={W} />
+              </ScrollView>
+            );
+          }
           const items = tracks.filter(x.filter);
           const ready = x.id === 'ready';
           const empty = ready ? exportsList.length === 0 : items.length === 0;
@@ -199,6 +236,45 @@ export default function Library() {
         })}
       </Animated.ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Медиатека → Плейлисты: a «Новый» tile, then my albums and playlists in two columns. */
+function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collection[] | null; width: number }) {
+  const tile = (width - GUTTER * 2 - 12) / 2;
+  if (!sceneAvailable() || !signedIn) {
+    return (
+      <View style={styles.empty}>
+        <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>Собирай свои подборки</Text>
+        <Text style={[type.caption, { textAlign: 'center' }]}>
+          {sceneAvailable()
+            ? 'Войди в аккаунт, чтобы создавать альбомы и плейлисты.'
+            : 'Плейлисты работают, когда приложение подключено к серверу.'}
+        </Text>
+        {sceneAvailable() && <PillButton label="Войти" onPress={() => router.push('/profile')} />}
+      </View>
+    );
+  }
+  return (
+    <View style={styles.grid}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Новый плейлист или альбом"
+        onPress={() => router.push('/collection/edit')}
+        style={({ pressed }) => [{ width: tile, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+      >
+        <View style={[styles.newTile, { width: tile, height: tile }]}>
+          <View style={styles.newPlus}>
+            <Plus size={26} color={studio.onPrimary} strokeWidth={2.5} />
+          </View>
+        </View>
+        <Text style={[type.bodyStrong, { fontSize: 15 }]}>Создать</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>Плейлист или альбом</Text>
+      </Pressable>
+      {(cols ?? []).map((c) => (
+        <CollectionCard key={c.id} item={c} width={tile} />
+      ))}
+    </View>
   );
 }
 
@@ -272,5 +348,23 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   line: { position: 'absolute', left: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: studio.primary },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 18, marginTop: spacing[4] },
+  newTile: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: glass.borderStrong,
+    backgroundColor: glass.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newPlus: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: studio.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   empty: { alignItems: 'center', gap: spacing[3], paddingTop: spacing[12] },
 });
