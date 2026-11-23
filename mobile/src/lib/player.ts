@@ -25,6 +25,8 @@ type PlayerState = {
   advancedTo: string | null;
   /** The server is rendering Тон/Эффекты for the stems; the old sound keeps playing meanwhile. */
   rendering: boolean;
+  /** The last Тон/Эффекты render did not arrive in time; the dry sound kept playing. */
+  fxFailed: boolean;
   /**
    * Why the stems are not playing: the server does not have this track any more ('gone') or does
    * not answer ('offline'). The original file plays instead, so the track screen says why the
@@ -40,6 +42,7 @@ export const usePlayer = create<PlayerState>(() => ({
   duration: 0,
   advancedTo: null,
   rendering: false,
+  fxFailed: false,
   problem: null,
 }));
 
@@ -94,6 +97,7 @@ export function load(track: Track) {
     duration: track.duration ?? 0,
     advancedTo: null,
     rendering: false,
+    fxFailed: false,
     problem: null,
   });
   useStore.getState().setNowPlaying(track.id);
@@ -151,7 +155,7 @@ function recolor(track: Track) {
   colorTimer = setTimeout(() => {
     const seq = ++colorSeq;
     loadedColor = color;
-    usePlayer.setState({ rendering: true });
+    usePlayer.setState({ rendering: true, fxFailed: false });
     const next: Partial<Record<StemId, AudioPlayer>> = {};
     STEM_ORDER.forEach((id) => {
       next[id] = createAudioPlayer(stemUrl(track.jobId!, id, color), { updateInterval: 250 });
@@ -161,7 +165,7 @@ function recolor(track: Track) {
       const fresh = Object.values(next) as AudioPlayer[];
       const ready = fresh.every((p) => p.isLoaded);
       const stale = seq !== colorSeq || usePlayer.getState().trackId !== track.id;
-      if (stale || (!ready && Date.now() - started < 30000)) {
+      if (stale || (!ready && Date.now() - started < 60000)) {
         if (stale) {
           clearInterval(wait);
           fresh.forEach((p) => p.remove());
@@ -173,7 +177,7 @@ function recolor(track: Track) {
         // The server did not answer in time: keep the old sound.
         fresh.forEach((p) => p.remove());
         loadedColor = '';
-        usePlayer.setState({ rendering: false });
+        usePlayer.setState({ rendering: false, fxFailed: true });
         return;
       }
       const wasPlaying = usePlayer.getState().playing;
@@ -299,7 +303,7 @@ export function closePlayer() {
   pause();
   release();
   resetLoop();
-  usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, problem: null });
+  usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, fxFailed: false, problem: null });
   useStore.getState().setNowPlaying(null);
 }
 

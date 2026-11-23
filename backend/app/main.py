@@ -113,7 +113,7 @@ def get_stem(
         raise HTTPException(404, "Дорожка ещё не готова")
     path = settings.data_dir / job_id / "stems" / f"{name}.mp3"
     fx = audio.Fx(pitch=pitch, reverb=reverb, echo=echo, filter=filter, bpm=job.bpm)
-    if fx.color():
+    if fx.any():
         cache = settings.data_dir / job_id / "fx"
         cache.mkdir(exist_ok=True)
         out = cache / f"{name}-{fx.color_key()}.mp3"
