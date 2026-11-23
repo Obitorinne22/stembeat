@@ -63,7 +63,17 @@ def process(job_id: str) -> None:
             raise audio.UserError(f"Трек длиннее {settings.max_duration_sec // 60} минут")
 
         step(0.08, "Считаем темп и тональность")
-        job.bpm, job.key, job.beat_offset = audio.analyze(wav)
+        # Tempo and key run on the CPU while Demucs splits (on the GPU when there is one).
+        analysis: dict = {}
+
+        def analyze() -> None:
+            try:
+                analysis["result"] = audio.analyze(wav)
+            except Exception as e:  # noqa: BLE001
+                analysis["error"] = e
+
+        analyzer = threading.Thread(target=analyze, daemon=True)
+        analyzer.start()
 
         stage_by_stem = {
             "vocals": "Вытаскиваем вокал",
@@ -78,6 +88,10 @@ def process(job_id: str) -> None:
             step(0.1 + 0.75 * p, stage_by_stem[STEMS[idx]])
 
         raw = audio.separate(wav, job_dir / "demucs", settings.model, settings.device, on_separation)
+        analyzer.join()
+        if "error" in analysis:
+            raise analysis["error"]
+        job.bpm, job.key, job.beat_offset = analysis["result"]
 
         stems_dir.mkdir(exist_ok=True)
         for i, name in enumerate(STEMS):

@@ -1,5 +1,5 @@
 @echo off
-rem StemBeat: starts the track-splitting server on this Windows PC (CPU, no GPU needed).
+rem StemBeat: starts the track-splitting server on this Windows PC (NVIDIA GPU when there is one, otherwise CPU).
 rem The phone app finds it by itself while `npx expo start` runs on the same PC and Wi-Fi.
 chcp 65001 >nul
 cd /d "%~dp0backend"
@@ -32,7 +32,17 @@ if not exist .venv\installed.txt (
   echo ok> .venv\installed.txt
 )
 
-set STEMBEAT_DEVICE=cpu
+rem NVIDIA card: swap in the CUDA build of PyTorch once, splitting gets several times faster.
+where nvidia-smi >nul 2>nul
+if not errorlevel 1 if not exist .venv\cuda.txt (
+  echo [StemBeat] Нашёл видеокарту NVIDIA, ставлю PyTorch для неё ^(около 2.5 ГБ^)...
+  .venv\Scripts\python -m pip install --force-reinstall --no-deps torch==2.7.0+cu126 torchaudio==2.7.0+cu126 --index-url https://download.pytorch.org/whl/cu126 && echo ok> .venv\cuda.txt
+)
+
+rem Download the Demucs model now, not in the middle of the first track.
+.venv\Scripts\python -c "from demucs.pretrained import get_model; get_model('htdemucs')" || goto :fail
+
+set STEMBEAT_DEVICE=auto
 echo.
 echo [StemBeat] Сервер запущен. Не закрывай это окно, пока пользуешься приложением.
 echo [StemBeat] Если Windows спросит про доступ к сети, нажми «Разрешить».
