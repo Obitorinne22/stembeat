@@ -165,8 +165,8 @@ export default function CollectionScreen() {
             <View style={styles.art}>
               {c.coverUrl ? (
                 <>
-                  <Image source={{ uri: c.coverUrl }} style={styles.halo} contentFit="cover" blurRadius={60} />
-                  <Image source={{ uri: c.coverUrl }} style={styles.cover} contentFit="cover" />
+                  <Image source={{ uri: c.coverUrl }} style={styles.halo} contentFit="cover" transition={200} blurRadius={60} />
+                  <Image source={{ uri: c.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
                 </>
               ) : (
                 <Vinyl size={220} mix={FULL} />

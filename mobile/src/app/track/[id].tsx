@@ -83,7 +83,7 @@ export default function TrackScreen() {
     return (
       <SafeAreaView style={styles.center}>
         <Text style={type.title}>Трек не найден</Text>
-        <PillButton label="На главную" onPress={() => router.replace('/')} />
+        <PillButton label="В Студию" onPress={() => router.replace('/studio')} />
       </SafeAreaView>
     );
   }
