@@ -19,7 +19,7 @@ const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
 
 export function PostCover({ post, size, radius = 12 }: { post: Pick<Post, 'coverUrl'>; size: number; radius?: number }) {
   return post.coverUrl ? (
-    <Image source={{ uri: post.coverUrl }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" />
+    <Image source={{ uri: post.coverUrl }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" transition={200} />
   ) : (
     <Vinyl size={size} mix={FULL} glow={false} />
   );
@@ -142,7 +142,7 @@ export function PostCard({
       <View style={styles.cardWrap}>
         {/* Light behind the glass: the cover, blown up and blurred. */}
         {post.coverUrl ? (
-          <Image source={{ uri: post.coverUrl }} style={styles.cardBg} contentFit="cover" blurRadius={40} />
+          <Image source={{ uri: post.coverUrl }} style={styles.cardBg} contentFit="cover" transition={200} blurRadius={40} />
         ) : (
           <View style={[styles.cardBg, { opacity: 0.5 }]}>
             <View style={[styles.blob, { backgroundColor: stem.bass, left: -30, top: -20 }]} />
@@ -232,7 +232,7 @@ export function CollectionCard({ item, width }: { item: Collection; width: numbe
     >
       <View style={[styles.cTile, { width, height: width }]}>
         {item.coverUrl ? (
-          <Image source={{ uri: item.coverUrl }} style={{ width, height: width }} contentFit="cover" />
+          <Image source={{ uri: item.coverUrl }} style={{ width, height: width }} contentFit="cover" transition={200} />
         ) : (
           <Vinyl size={width * 0.78} mix={FULL} glow={false} />
         )}

@@ -5,7 +5,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { AudioLines, ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfileButton } from '@/components/AppHeader';
@@ -96,6 +96,18 @@ export default function Home() {
       />
     );
 
+  const refresh = (
+    <RefreshControl
+      tintColor={studio.textSecondary}
+      refreshing={refreshing}
+      onRefresh={async () => {
+        setRefreshing(true);
+        await load();
+        setRefreshing(false);
+      }}
+    />
+  );
+
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <View style={styles.top}>
@@ -104,49 +116,41 @@ export default function Home() {
           <Chips options={FILTERS} value={filter} onChange={setFilter} bleed={false} />
         </View>
       </View>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            tintColor={studio.textSecondary}
-            refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await load();
-              setRefreshing(false);
-            }}
-          />
-        }
-      >
-        {filter !== 'all' ? (
-          list.length ? (
-            <View style={{ gap: 12 }}>
-              {list.map((p) => (
-                <PostCard key={p.id} post={p} queue={list} onChange={replace} />
-              ))}
-            </View>
+      {filter !== 'all' ? (
+        // A feed can be 40 cards with blurred covers: a virtualized list keeps scrolling smooth.
+        <FlatList
+          data={list}
+          keyExtractor={(p) => p.id}
+          contentContainerStyle={[styles.content, { gap: 12 }]}
+          renderItem={({ item }) => <PostCard post={item} queue={list} onChange={replace} />}
+          ListEmptyComponent={empty}
+          initialNumToRender={6}
+          windowSize={7}
+          removeClippedSubviews
+          refreshControl={refresh}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content} refreshControl={refresh}>
+          {f.new.length === 0 ? (
+            <>
+              {empty}
+              <StudioBanner />
+            </>
           ) : (
-            empty
-          )
-        ) : f.new.length === 0 ? (
-          <>
-            {empty}
-            <StudioBanner />
-          </>
-        ) : (
-          <View style={{ gap: 28 }}>
-            <QuickGrid posts={f.new.slice(0, 6)} />
-            <Shelf title="Новые релизы" posts={f.new.filter((p) => p.kind === 'track').slice(0, 12)} />
-            {f.following.length > 0 && <Shelf title="Из подписок" posts={f.following.slice(0, 12)} />}
-            <Authors posts={f.new} />
-            {f.sets.length > 0 && <Shelf title="DJ-сеты" posts={f.sets.slice(0, 12)} />}
-            {f.stems.length > 0 && (
-              <Shelf title="Открытые стемы" sub="Авторы разрешили брать дорожки" posts={f.stems.slice(0, 12)} />
-            )}
-            <StudioBanner />
-          </View>
-        )}
-      </ScrollView>
+            <View style={{ gap: 28 }}>
+              <QuickGrid posts={f.new.slice(0, 6)} />
+              <Shelf title="Новые релизы" posts={f.new.filter((p) => p.kind === 'track').slice(0, 12)} />
+              {f.following.length > 0 && <Shelf title="Из подписок" posts={f.following.slice(0, 12)} />}
+              <Authors posts={f.new} />
+              {f.sets.length > 0 && <Shelf title="DJ-сеты" posts={f.sets.slice(0, 12)} />}
+              {f.stems.length > 0 && (
+                <Shelf title="Открытые стемы" sub="Авторы разрешили брать дорожки" posts={f.stems.slice(0, 12)} />
+              )}
+              <StudioBanner />
+            </View>
+          )}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

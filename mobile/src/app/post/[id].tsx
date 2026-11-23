@@ -82,8 +82,8 @@ export default function PostScreen() {
         <View style={styles.art}>
           {post.coverUrl ? (
             <>
-              <Image source={{ uri: post.coverUrl }} style={styles.halo} contentFit="cover" blurRadius={60} />
-              <Image source={{ uri: post.coverUrl }} style={styles.cover} contentFit="cover" />
+              <Image source={{ uri: post.coverUrl }} style={styles.halo} contentFit="cover" transition={200} blurRadius={60} />
+              <Image source={{ uri: post.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
             </>
           ) : (
             <Vinyl size={240} mix={FULL} playing={playing} bpm={post.bpm} />

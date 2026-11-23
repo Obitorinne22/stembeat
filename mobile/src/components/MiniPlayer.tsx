@@ -4,7 +4,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pause, Play, X } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { coverUri } from '@/lib/files';
 import { useAudioFocus } from '@/lib/focus';
@@ -19,21 +21,21 @@ import { Vinyl } from './Vinyl';
 
 export const MINI_H = 64;
 
+// The play position changes 4×/s. Only <Progress> listens to it, so the pill (blur, record, texts)
+// is not rebuilt on every tick, and the line glides on the UI thread between ticks.
 export function MiniPlayer() {
-  const tracks = useStore((s) => s.tracks);
-  const nowPlayingId = useStore((s) => s.nowPlayingId);
+  const processing = useStore((s) => s.tracks.find((t) => t.status === 'queued' || t.status === 'running'));
+  const current = useStore((s) => s.tracks.find((t) => t.id === s.nowPlayingId));
   const playing = usePlayer((s) => s.playing);
-  const position = usePlayer((s) => s.position);
-  const duration = usePlayer((s) => s.duration);
   const loadedId = usePlayer((s) => s.trackId);
   const owner = useAudioFocus((s) => s.owner);
-  const scene = useScenePlayer();
+  const scenePost = useScenePlayer((s) => s.post);
+  const scenePlaying = useScenePlayer((s) => s.playing);
 
-  const processing = tracks.find((t) => t.status === 'queued' || t.status === 'running');
   // A track from Сцена is playing: the pill shows it (processing still wins, it needs attention).
-  if (!processing && owner === 'scene' && scene.post) {
-    const p = scene.post;
-    const done = scene.duration > 0 ? Math.min(1, scene.position / scene.duration) : 0;
+  if (!processing && owner === 'scene' && scenePost) {
+    const p = scenePost;
+    const scene = { playing: scenePlaying };
     return (
       <Pressable
         accessibilityRole="button"
@@ -42,7 +44,7 @@ export function MiniPlayer() {
       >
         <Glass strong glow={scene.playing} style={styles.pill}>
           {p.coverUrl ? (
-            <Image source={{ uri: p.coverUrl }} style={{ width: 44, height: 44, borderRadius: 10 }} contentFit="cover" />
+            <Image source={{ uri: p.coverUrl }} style={{ width: 44, height: 44, borderRadius: 10 }} contentFit="cover" transition={200} />
           ) : (
             <Vinyl size={44} mix={{ vocals: 1, drums: 1, bass: 1, other: 1 }} glow={false} playing={scene.playing} />
           )}
@@ -68,18 +70,16 @@ export function MiniPlayer() {
             )}
           </Pressable>
           {!scene.playing && <Close onPress={closeScene} />}
-          <View style={[styles.line, { width: `${done * 100}%` }]} />
+          <Progress source="scene" />
         </Glass>
       </Pressable>
     );
   }
-  const current = tracks.find((t) => t.id === nowPlayingId);
   const t = processing ?? current;
   if (!t) return null;
 
   const isProcessing = t === processing;
   const pct = Math.round(t.progress * 100);
-  const played = !isProcessing && loadedId === t.id && duration > 0 ? Math.min(1, position / duration) : 0;
 
   return (
     <Pressable
@@ -123,11 +123,31 @@ export function MiniPlayer() {
               )}
             </Pressable>
             {!playing && <Close onPress={closePlayer} />}
-            <View style={[styles.line, { width: `${played * 100}%` }]} />
+            {loadedId === t.id && <Progress source="studio" />}
           </>
         )}
       </Glass>
     </Pressable>
+  );
+}
+
+/** Thin line along the pill's bottom edge. Each tick glides to the next position over the tick's
+ * length, so it moves continuously instead of jumping 4 times a second. */
+function Progress({ source }: { source: 'scene' | 'studio' }) {
+  const studioDone = usePlayer((s) => (s.duration > 0 ? Math.min(1, s.position / s.duration) : 0));
+  const sceneDone = useScenePlayer((s) => (s.duration > 0 ? Math.min(1, s.position / s.duration) : 0));
+  const done = source === 'scene' ? sceneDone : studioDone;
+  const [width, setWidth] = useState(0);
+  const x = useSharedValue(done);
+  useEffect(() => {
+    // A jump back (seek, next track) snaps; forward motion glides.
+    x.set(done < x.get() ? done : withTiming(done, { duration: 260, easing: Easing.linear }));
+  }, [done, x]);
+  const style = useAnimatedStyle(() => ({ width: x.value * width }));
+  return (
+    <View pointerEvents="none" style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <Animated.View style={[styles.line, style]} />
+    </View>
   );
 }
 
@@ -152,5 +172,6 @@ const styles = StyleSheet.create({
   },
   play: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   close: { width: 36, height: 44, marginLeft: -spacing[2], alignItems: 'center', justifyContent: 'center' },
-  line: { position: 'absolute', left: 0, bottom: 0, height: 2, backgroundColor: studio.textPrimary, opacity: 0.8 },
+  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2 },
+  line: { height: 2, backgroundColor: studio.textPrimary, opacity: 0.8 },
 });

@@ -191,7 +191,7 @@ export function Avatar({ uri, name, diameter = 36 }: { uri: string | null; name:
         }}
       >
         {uri ? (
-          <Image source={{ uri }} style={{ width: inner, height: inner }} contentFit="cover" />
+          <Image source={{ uri }} style={{ width: inner, height: inner }} contentFit="cover" transition={200} />
         ) : (
           <Text style={[type.tab, { fontSize: inner * 0.45, letterSpacing: 0, color: studio.textPrimary }]}>{initial}</Text>
         )}
