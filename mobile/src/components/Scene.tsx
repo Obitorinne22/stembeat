@@ -3,7 +3,7 @@
 // (the user's reference: a frosted panel over a bright shape).
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Heart, ListMusic, Pause, Play } from 'lucide-react-native';
+import { Heart, ListMusic, Lock, Pause, Play } from 'lucide-react-native';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { kindLabel, type Collection } from '@/lib/collections';
@@ -236,6 +236,11 @@ export function CollectionCard({ item, width }: { item: Collection; width: numbe
         <View style={styles.cKind}>
           <Text style={styles.tagText}>{item.kind === 'album' ? 'АЛЬБОМ' : 'ПЛЕЙЛИСТ'}</Text>
         </View>
+        {!item.isPublic ? (
+          <View style={styles.cLock} accessibilityLabel="Видно только тебе">
+            <Lock size={12} color={studio.textPrimary} />
+          </View>
+        ) : null}
       </View>
       <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 15 }]}>
         {item.title}
@@ -287,6 +292,17 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 7,
     paddingVertical: 2,
+    backgroundColor: glass.fillStrong,
+  },
+  cLock: {
+    position: 'absolute',
+    right: 8,
+    top: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: glass.fillStrong,
   },
   cardWrap: { borderRadius: 22, overflow: 'hidden' },
