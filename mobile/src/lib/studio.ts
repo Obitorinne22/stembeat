@@ -1,0 +1,214 @@
+// Студия: vocal takes recorded over a track, their effects and the final mix.
+// Recording and playback run on the phone (expo-audio, works in Expo Go). Effects, «Автотюн» and the
+// mix are rendered by the server (backend/app/vocal.py), so no native audio engine is needed.
+import { File, Paths } from 'expo-file-system';
+
+import { STEM_ORDER } from '@/theme';
+import { API_URL, errorText, postFile } from './api';
+import { useAuth } from './auth';
+import { dir, safeName } from './files';
+import { effectiveMix, toolsOf, useStore, type Track, type TrackExport } from './store';
+import { colorQuery, exportFx, transposeKey } from './tools';
+
+export type VocalFx = {
+  gain: number; // dB -12..12
+  clean: number; // 0..1 noise reduction
+  comp: number; // 0..1
+  low: number; // dB -12..12
+  presence: number; // dB -12..12
+  air: number; // dB -12..12
+  deess: number; // 0..1
+  reverb: number; // 0..1
+  echo: number; // 0..1
+  double: number; // 0..1
+  tune: number; // 0..1, «Автотюн»
+  pitch: number; // semitones -12..12
+  radio: boolean;
+};
+
+export const NEUTRAL_FX: VocalFx = {
+  gain: 0,
+  clean: 0,
+  comp: 0,
+  low: 0,
+  presence: 0,
+  air: 0,
+  deess: 0,
+  reverb: 0,
+  echo: 0,
+  double: 0,
+  tune: 0,
+  pitch: 0,
+  radio: false,
+};
+
+export type VocalPresetId = 'raw' | 'clean' | 'studio' | 'rap' | 'hall' | 'tune' | 'radio';
+
+export const VOCAL_PRESETS: { id: VocalPresetId; label: string; fx: Partial<VocalFx> }[] = [
+  { id: 'raw', label: 'Без обработки', fx: {} },
+  { id: 'clean', label: 'Чистый', fx: { clean: 0.4, comp: 0.35, deess: 0.3 } },
+  { id: 'studio', label: 'Студия', fx: { clean: 0.4, comp: 0.55, presence: 3, air: 2, deess: 0.4, reverb: 0.25 } },
+  { id: 'rap', label: 'Рэп', fx: { clean: 0.4, comp: 0.75, low: -2, presence: 4, air: 1.5, deess: 0.5, double: 0.25, reverb: 0.1 } },
+  { id: 'hall', label: 'Зал', fx: { clean: 0.3, comp: 0.5, presence: 2, reverb: 0.65, echo: 0.4 } },
+  { id: 'tune', label: 'Автотюн', fx: { clean: 0.4, comp: 0.6, presence: 3, deess: 0.4, tune: 1, reverb: 0.2 } },
+  { id: 'radio', label: 'Рация', fx: { comp: 0.6, radio: true, gain: 2 } },
+];
+
+export const presetFx = (id: VocalPresetId): VocalFx => ({
+  ...NEUTRAL_FX,
+  ...VOCAL_PRESETS.find((p) => p.id === id)?.fx,
+});
+
+export type StudioTake = {
+  id: string;
+  name: string;
+  /** The raw recording (M4A) in the app's documents/takes. */
+  file: string;
+  /** The same take on the server, once uploaded. The server can lose it; then it is sent again. */
+  serverId?: string;
+  createdAt: number;
+  /** Where the beat was when recording started, seconds. */
+  recordedAt: number;
+  /** «Сдвиг»: moves the take against the beat, seconds (-0.5..0.5). Fixes Bluetooth/phone latency. */
+  nudge: number;
+  /** Length of the recording, seconds. */
+  duration: number;
+  trimStart: number;
+  trimEnd: number;
+  volume: number; // 0..1.5
+  on: boolean;
+  preset: VocalPresetId | null;
+  fx: VocalFx;
+  /** Loudness every 0.1 s while recording (0..1), drawn as the take's waveform. */
+  levels: number[];
+};
+
+export const takeStart = (k: StudioTake) => k.recordedAt + k.nudge;
+/** Where the used part of the take sits on the beat, seconds. */
+export const takeIn = (k: StudioTake) => takeStart(k) + k.trimStart;
+export const takeOut = (k: StudioTake) => takeStart(k) + k.trimEnd;
+
+export const fxOf = (k: StudioTake): VocalFx => ({ ...NEUTRAL_FX, ...k.fx });
+export const hasFx = (fx: VocalFx) =>
+  (Object.keys(NEUTRAL_FX) as (keyof VocalFx)[]).some((key) => fx[key] !== NEUTRAL_FX[key]);
+/** Echo and reverb ring out after the take; the rendered file is this much longer. */
+export const tailOf = (fx: VocalFx) => (fx.reverb > 0.01 || fx.echo > 0.01 ? 2.5 : 0);
+
+export function takeUri(k: StudioTake): string | null {
+  try {
+    const f = new File(Paths.document, 'takes', k.file);
+    return f.exists ? f.uri : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep a fresh recording in the app's documents (the recorder writes to a cache folder). */
+export function keepTake(uri: string): string {
+  const name = `${Date.now().toString(36)}${/\.[a-z0-9]{2,4}$/i.exec(uri)?.[0] ?? '.m4a'}`;
+  new File(uri).copySync(new File(dir('takes'), name));
+  return name;
+}
+
+export function dropTakeFile(k: StudioTake) {
+  try {
+    const f = new File(Paths.document, 'takes', k.file);
+    if (f.exists) f.delete();
+  } catch {
+    // Already gone.
+  }
+}
+
+/** The key «Автотюн» snaps to: the track's, moved with «Тон». */
+export const tuneKey = (t: Track) => transposeKey(t.key, toolsOf(t).key);
+
+/** The take's server copy; uploads it when missing (or `again` after the server lost it). */
+async function serverTake(track: Track, k: StudioTake, again = false): Promise<string> {
+  if (k.serverId && !again) return k.serverId;
+  const uri = takeUri(k);
+  if (!uri) throw new Error('Запись дубля не найдена на телефоне');
+  const res = await postFile('/takes', { uri, name: k.file, mimeType: 'audio/mp4' });
+  if (!res.ok) throw new Error(await errorText(res));
+  const { id } = (await res.json()) as { id: string };
+  useStore.getState().updateTake(track.id, k.id, { serverId: id });
+  return id;
+}
+
+function fxQuery(fx: VocalFx) {
+  return (Object.keys(NEUTRAL_FX) as (keyof VocalFx)[])
+    .filter((key) => fx[key] !== NEUTRAL_FX[key])
+    .map((key) => `${key}=${typeof fx[key] === 'number' ? Number((fx[key] as number).toFixed(2)) : fx[key]}`);
+}
+
+/**
+ * The take trimmed and with its effects, as an MP3 in the cache, for listening in the studio.
+ * Starts at trimStart (and runs tailOf(fx) past trimEnd).
+ */
+export async function renderPreview(track: Track, k: StudioTake): Promise<string> {
+  const fx = fxOf(k);
+  const q = [
+    `trim_start=${k.trimStart.toFixed(2)}`,
+    `trim_end=${k.trimEnd.toFixed(2)}`,
+    ...(track.jobId && !track.demo ? [`job_id=${track.jobId}`] : []),
+    ...(tuneKey(track) ? [`key=${encodeURIComponent(tuneKey(track)!)}`] : []),
+    ...fxQuery(fx),
+  ].join('&');
+  const cache = new File(Paths.cache, `take-${k.id}-${hash(q)}.mp3`);
+  if (cache.exists) return cache.uri;
+  let id = await serverTake(track, k);
+  let res = await fetch(`${API_URL}/takes/${id}.mp3?${q}`);
+  if (res.status === 404) {
+    id = await serverTake(track, k, true);
+    res = await fetch(`${API_URL}/takes/${id}.mp3?${q}`);
+  }
+  if (!res.ok) throw new Error(await errorText(res));
+  cache.write(new Uint8Array(await res.arrayBuffer()));
+  return cache.uri;
+}
+
+function hash(s: string) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/** «Свести»: the beat at the studio's level with all switched-on takes, saved to Медиатека → Готовые. */
+export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Promise<TrackExport> {
+  const takes = (track.takes ?? []).filter((k) => k.on && k.trimEnd > k.trimStart);
+  if (!takes.length) throw new Error('Нет включённых дублей: запиши голос или включи дубль');
+  const beatLevel = track.studioBeat ?? 1;
+  const mix = effectiveMix(track);
+  const tools = toolsOf(track);
+  const body = (ids: string[]) =>
+    JSON.stringify({
+      job_id: track.jobId,
+      volumes: Object.fromEntries(STEM_ORDER.map((s) => [s, mix[s] * beatLevel])),
+      beat_fx: colorQuery(tools) ? exportFx(tools) : null,
+      key: tuneKey(track),
+      format,
+      takes: takes.map((k, i) => ({
+        id: ids[i],
+        start: takeStart(k),
+        trim_start: k.trimStart,
+        trim_end: k.trimEnd,
+        volume: k.volume,
+        fx: fxOf(k),
+      })),
+    });
+  const send = (ids: string[]) =>
+    fetch(`${API_URL}/studio/mix`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(ids) });
+
+  let ids = await Promise.all(takes.map((k) => serverTake(track, k)));
+  let res = await send(ids);
+  if (res.status === 404 && (await errorText(res.clone())).includes('Дубль')) {
+    // The server was restarted on another folder or cleaned: send the takes again.
+    ids = await Promise.all(takes.map((k) => serverTake(track, k, true)));
+    res = await send(ids);
+  }
+  if (!res.ok) throw new Error(await errorText(res));
+  const author = useAuth.getState().profile?.username;
+  const base = `${author ? `${safeName(author)} - ` : ''}${safeName(track.title)} (Студия)`;
+  const file = new File(dir('exports'), `${base} ${Date.now().toString(36)}.${format}`);
+  file.write(new Uint8Array(await res.arrayBuffer()));
+  return { file: file.name, format, at: Date.now(), label: 'Студия' };
+}

@@ -73,6 +73,11 @@ export default function RootLayout() {
             <Stack.Screen name="collection/[id]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="collect/[postId]" options={{ presentation: 'modal' }} />
             <Stack.Screen
+              name="studio/[id]"
+              // Faders and the timeline need horizontal and vertical drags: close with the chevron.
+              options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
+            />
+            <Stack.Screen
               name="mixer/[id]"
               // Full screen with no swipe-to-close: the vertical faders need every vertical drag.
               options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}

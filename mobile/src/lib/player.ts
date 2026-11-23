@@ -54,11 +54,43 @@ let demoClock: { startedAt: number; offset: number } | null = null;
 let modeSet = false;
 /** Master gain on top of the mix: the loop dips it around its seam. */
 let gain = 1;
+/** Студия: the beat's level under the vocals. */
+let beatGain = 1;
+/** Студия is open: at the end the track stops instead of moving on to the next one. */
+let studioOpen = false;
+
+export function setStudioOpen(on: boolean) {
+  studioOpen = on;
+}
+
+export function setBeatGain(g: number) {
+  beatGain = g;
+  const t = currentTrack();
+  if (t) applyMix(effectiveMix(t));
+}
+
+let recordingMode = false;
 
 async function ensureMode() {
   if (modeSet) return;
   modeSet = true;
-  await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
+  await setAudioModeAsync({
+    playsInSilentMode: true,
+    shouldPlayInBackground: true,
+    interruptionMode: 'doNotMix',
+    allowsRecording: recordingMode,
+    shouldRouteThroughEarpiece: false,
+  });
+}
+
+/**
+ * Студия: let the microphone record while the beat plays (iOS playAndRecord, sound stays on the
+ * speaker / headphones), or go back to plain playback when the studio closes.
+ */
+export async function setRecordingMode(on: boolean) {
+  recordingMode = on;
+  modeSet = false;
+  await ensureMode();
 }
 
 function release() {
@@ -198,9 +230,9 @@ function recolor(track: Track) {
 export function applyMix(mix: Mix) {
   STEM_ORDER.forEach((id) => {
     const p = players[id];
-    if (p) p.volume = mix[id] * gain;
+    if (p) p.volume = mix[id] * gain * beatGain;
   });
-  if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id])) * gain;
+  if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id])) * gain * beatGain;
 }
 
 export type StemReport = { id: StemId; loaded: boolean; duration: number; volume: number; playing: boolean };
@@ -233,7 +265,7 @@ function currentTrack() {
 }
 
 /** Where playback is right now (the stored position can be up to 250 ms old). */
-function livePosition() {
+export function livePosition() {
   const s = usePlayer.getState();
   const lead = players.drums ?? all()[0];
   if (lead) return lead.currentTime;
@@ -343,7 +375,7 @@ function startTicker() {
     }
     if (duration && position >= duration - 0.25) {
       // Finished: go on to the next ready track in the list, like a queue (user asked, 2026-11-09).
-      const next = nextTrack(s.trackId);
+      const next = studioOpen ? null : nextTrack(s.trackId);
       seek(0);
       pause();
       if (next) {

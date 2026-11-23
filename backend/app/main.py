@@ -6,6 +6,9 @@ Endpoints
   DELETE /jobs/{id}                  cancel + delete files
   GET    /jobs/{id}/stems/{stem}.mp3 -> audio/mpeg; ?pitch=&reverb=&echo=&filter= renders Тон/Эффекты
   POST   /jobs/{id}/mix              {"volumes": {...}, "format", "fx": {...}} -> the mixed file
+  POST   /takes                      multipart vocal take (Студия) -> {"id", "duration"}
+  GET    /takes/{id}.mp3             ?trim_start=&trim_end=&job_id=&<VocalFx> -> the take with effects
+  POST   /studio/mix                 {"job_id", "volumes", "takes": [...], "format"} -> beat + vocals
   GET    /health
 """
 
@@ -17,13 +20,13 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from pydantic import BaseModel, Field
 
-from . import audio
+from . import audio, vocal
 from .config import settings
 from .jobs import STEMS, JobInfo, store
 from .worker import worker
@@ -163,3 +166,126 @@ def mix_job(job_id: str, req: MixRequest) -> FileResponse:
         raise HTTPException(400, str(e)) from e
     media = "audio/wav" if req.format == "wav" else "audio/mpeg"
     return FileResponse(out, media_type=media, filename=f"stembeat.{req.format}")
+
+
+# ------------------------------------------------------------------ Студия: vocal takes
+
+TAKE_EXT = ALLOWED_EXT | {".caf", ".3gp", ".webm", ".mp4"}
+
+
+def _take_dir(take_id: str) -> Path:
+    if not take_id.isalnum() or len(take_id) > 40:
+        raise HTTPException(404, "Дубль не найден")
+    return settings.data_dir / "takes" / take_id
+
+
+@app.post("/takes")
+async def create_take(file: UploadFile = File(...)) -> dict:
+    """A vocal take recorded on the phone. Kept as mono WAV; effects are rendered on request."""
+    ext = Path(file.filename or "").suffix.lower() or ".m4a"
+    if ext not in TAKE_EXT:
+        raise HTTPException(415, "Неизвестный формат записи")
+    take_id = uuid.uuid4().hex
+    d = _take_dir(take_id)
+    d.mkdir(parents=True)
+    src = d / f"source{ext}"
+    size = 0
+    with src.open("wb") as out:
+        while chunk := await file.read(1 << 20):
+            size += len(chunk)
+            if size > settings.max_upload_bytes:
+                out.close()
+                shutil.rmtree(d, ignore_errors=True)
+                raise HTTPException(413, "Запись больше 60 МБ")
+            out.write(chunk)
+    try:
+        seconds = vocal.prepare(src, d / "take.wav")
+    except audio.UserError as e:
+        shutil.rmtree(d, ignore_errors=True)
+        raise HTTPException(400, "Не удалось прочитать запись") from e
+    return {"id": take_id, "duration": seconds}
+
+
+def _job_meta(job_id: str | None, key: str | None = None) -> tuple[float | None, str | None]:
+    """The beat's tempo (echo in time) and key («Автотюн» notes). The app sends the key itself when
+    the beat is transposed with «Тон»."""
+    job = store.get(job_id) if job_id else None
+    return (job.bpm if job else None), (key or (job.key if job else None))
+
+
+@app.get("/takes/{take_file}")
+def get_take(
+    take_file: str,
+    trim_start: float = 0.0,
+    trim_end: float | None = None,
+    job_id: str | None = None,
+    key: str | None = None,
+    fx: vocal.VocalFx = Depends(),
+) -> FileResponse:
+    take_id, _, ext = take_file.partition(".")
+    if ext != "mp3":
+        raise HTTPException(404, "Дубль не найден")
+    d = _take_dir(take_id)
+    if not (d / "take.wav").exists():
+        raise HTTPException(404, "Дубль не найден на сервере")
+    bpm, key = _job_meta(job_id, key)
+    take = vocal.Take(id=take_id, trim_start=max(0.0, trim_start), trim_end=trim_end, fx=fx)
+    try:
+        path = vocal.render(d, take, bpm, key, "mp3", settings.mp3_bitrate)
+    except audio.UserError as e:
+        raise HTTPException(500, str(e)) from e
+    return FileResponse(path, media_type="audio/mpeg", filename="take.mp3")
+
+
+class StudioMixRequest(BaseModel):
+    job_id: str | None = None
+    volumes: dict[str, float] = Field(default_factory=dict)
+    takes: list[vocal.Take] = Field(default_factory=list)
+    format: str = "mp3"
+    key: str | None = None
+    # Тон and Эффекты of the beat as heard in the app (tempo is not used: takes are placed in seconds).
+    beat_fx: FxRequest | None = None
+
+
+@app.post("/studio/mix")
+def studio_mix(req: StudioMixRequest) -> FileResponse:
+    """«Свести»: the beat (stems at the studio's volumes) with the vocal takes on top."""
+    if req.format not in ("mp3", "wav"):
+        raise HTTPException(400, "Формат: mp3 или wav")
+    beat: list[tuple[Path, float]] = []
+    bpm, key = _job_meta(req.job_id, req.key)
+    if req.job_id:
+        job = store.get(req.job_id)
+        if not job or job.status != "done":
+            raise HTTPException(404, "Трек ещё не готов")
+        fx = audio.Fx(**{**req.beat_fx.model_dump(), "tempo": 1.0}, bpm=job.bpm) if req.beat_fx else None
+        for s in STEMS:
+            path = settings.data_dir / req.job_id / "stems" / f"{s}.mp3"
+            if fx and fx.color():
+                # The same cached files the app plays (GET /jobs/{id}/stems/...?pitch=...).
+                cache = settings.data_dir / req.job_id / "fx"
+                cache.mkdir(exist_ok=True)
+                out = cache / f"{s}-{fx.color_key()}.mp3"
+                if not out.exists():
+                    audio.render_stem(path, out, fx, settings.mp3_bitrate)
+                path = out
+            beat.append((path, max(0.0, min(1.5, float(req.volumes.get(s, 1.0))))))
+    takes: list[tuple[Path, float, float]] = []
+    for t in req.takes:
+        d = _take_dir(t.id)
+        if not (d / "take.wav").exists():
+            raise HTTPException(404, "Дубль не найден на сервере")
+        try:
+            path = vocal.render(d, t, bpm, key, "wav", settings.mp3_bitrate)
+        except audio.UserError as e:
+            raise HTTPException(500, str(e)) from e
+        takes.append((path, t.start + t.trim_start, t.volume))
+    out_dir = settings.data_dir / "studio"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"mix-{uuid.uuid4().hex[:8]}.{req.format}"
+    try:
+        vocal.mix(beat, takes, out, settings.mp3_bitrate)
+    except audio.UserError as e:
+        raise HTTPException(400, str(e)) from e
+    media = "audio/wav" if req.format == "wav" else "audio/mpeg"
+    return FileResponse(out, media_type=media, filename=f"stembeat-studio.{req.format}")

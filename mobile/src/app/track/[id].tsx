@@ -1,7 +1,7 @@
 // One track screen, fitted to the phone with no scrolling (user asked, 2026-11-09): the record takes
 // whatever height is left after title, presets, transport, stems and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Heart, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
+import { ChevronDown, Heart, Mic, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -270,6 +270,12 @@ export default function TrackScreen() {
           <ChevronDown size={18} color={studio.textPrimary} />
         </IconButton>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+          <IconButton
+            label="Студия: записать голос на этот трек"
+            onPress={() => router.push({ pathname: '/studio/[id]', params: { id: track.id } })}
+          >
+            <Mic size={17} color={studio.textPrimary} />
+          </IconButton>
           <IconButton
             label="Выложить на Сцену"
             disabled={track.status !== 'done'}
