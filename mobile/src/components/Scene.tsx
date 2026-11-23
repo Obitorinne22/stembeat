@@ -29,18 +29,21 @@ export function Chips<T extends string>({
   options,
   value,
   onChange,
+  bleed = true,
 }: {
   options: { id: T; label: string }[];
   value: T;
   onChange: (id: T) => void;
+  /** Scroll out at the phone's edges (default) or, beside something like an avatar, at the right edge only. */
+  bleed?: boolean;
 }) {
   return (
     // Bleeds to the screen edges so chips scroll out at the phone's edge, not at the page margin.
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -GUTTER }}
-      contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}
+      style={bleed ? { marginHorizontal: -GUTTER } : null}
+      contentContainerStyle={{ gap: 8, paddingHorizontal: bleed ? GUTTER : 0, paddingRight: GUTTER }}
     >
       {options.map((o) => {
         const on = o.id === value;

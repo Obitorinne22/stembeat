@@ -9,8 +9,8 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: studio.backgroundBody } }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Студия' }} />
-      <Tabs.Screen name="scene" options={{ title: 'Сцена' }} />
+      <Tabs.Screen name="index" options={{ title: 'Главная' }} />
+      <Tabs.Screen name="studio" options={{ title: 'Студия' }} />
       <Tabs.Screen name="search" options={{ title: 'Поиск' }} />
       <Tabs.Screen name="library" options={{ title: 'Медиатека' }} />
     </Tabs>

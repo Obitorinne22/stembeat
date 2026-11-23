@@ -37,8 +37,8 @@ function HomeIcon({ focused }: { focused: boolean }) {
 }
 const PAD = 6;
 const ICONS: Record<string, { Icon: typeof House; label: string }> = {
-  index: { Icon: House, label: 'Студия' },
-  scene: { Icon: Disc3, label: 'Сцена' },
+  index: { Icon: House, label: 'Главная' },
+  studio: { Icon: Disc3, label: 'Студия' },
   search: { Icon: Search, label: 'Поиск' },
   library: { Icon: LibraryBig, label: 'Медиатека' },
 };

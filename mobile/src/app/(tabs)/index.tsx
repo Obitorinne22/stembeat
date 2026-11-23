@@ -1,135 +1,149 @@
-import { router } from 'expo-router';
-import { Play } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+// Главная = «Сцена», laid out like Spotify's Home (user asked, 2026-11-23): profile avatar and filter
+// chips on top, a 2-column grid of quick tiles, then horizontal shelves (new releases, following,
+// authors, DJ sets, open stems). Picking a chip other than «Всё» shows that feed as a list of cards.
+// What to do with your own track lives in the next tab, «Студия».
+import { router, useFocusEffect } from 'expo-router';
+import { AudioLines, ChevronRight } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppHeader } from '@/components/AppHeader';
+import { ProfileButton } from '@/components/AppHeader';
+import { glass } from '@/components/Glass';
+import { Chips, EmptyState, PostCard, PostCover } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
-import { TrackRow } from '@/components/TrackRow';
-import { Glass, glass } from '@/components/Glass';
-import { SectionLabel } from '@/components/ui';
-import { CARD_BG, PresetArt, type ArtKind } from '@/components/PresetArt';
-import { Vinyl } from '@/components/Vinyl';
-import { coverUri } from '@/lib/files';
-import { GOALS, presetById } from '@/lib/presets';
-import { effectiveMix, useStore } from '@/lib/store';
-import { pickAndProcess } from '@/lib/upload';
-import { timeAgo } from '@/lib/format';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { Avatar } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { fetchFeed, sceneAvailable, type Author, type FeedTab, type Post } from '@/lib/scene';
+import { useScenePlayer } from '@/lib/scenePlayer';
+import { GUTTER, spacing, stem, studio, type } from '@/theme';
 
-import { stem } from '@/theme/tokens';
+type Filter = 'all' | 'tracks' | FeedTab;
 
-/** Where each goal sits (two columns, tall and short cards alternate) and its color. */
-const GOAL_CARDS: { goal: number; kind: ArtKind; color: string; col: 0 | 1; tall: boolean }[] = [
-  { goal: 0, kind: 'beat', color: stem.drums, col: 0, tall: true },
-  { goal: 1, kind: 'minus', color: stem.bass, col: 0, tall: false },
-  { goal: 2, kind: 'acapella', color: stem.vocals, col: 1, tall: false },
-  { goal: 3, kind: 'nodrums', color: stem.other, col: 1, tall: true },
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'Всё' },
+  { id: 'tracks', label: 'Треки' },
+  { id: 'sets', label: 'Сеты' },
+  { id: 'stems', label: 'Открытые стемы' },
+  { id: 'following', label: 'Подписки' },
 ];
 
+type Feeds = { new: Post[]; following: Post[]; sets: Post[]; stems: Post[] };
+const NONE: Feeds = { new: [], following: [], sets: [], stems: [] };
+
+const TILE = 148;
+
 export default function Home() {
-  const tracks = useStore((s) => s.tracks);
-  const done = tracks.filter((t) => t.status === 'done');
-  const last = done[0];
+  const [filter, setFilter] = useState<Filter>('all');
+  const [feeds, setFeeds] = useState<Feeds | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const signedIn = useAuth((s) => !!s.user && s.user.provider !== 'demo');
+
+  const load = useCallback(async () => {
+    if (!sceneAvailable()) {
+      setFeeds(NONE);
+      setError('Сцена работает, когда приложение подключено к серверу.');
+      return;
+    }
+    const tabs: FeedTab[] = ['new', 'following', 'sets', 'stems'];
+    const got = await Promise.allSettled(tabs.map((t) => fetchFeed(t)));
+    const next = { ...NONE };
+    got.forEach((r, i) => {
+      if (r.status === 'fulfilled') next[tabs[i] as keyof Feeds] = r.value;
+    });
+    const failed = got[0]?.status === 'rejected' ? (got[0].reason as Error).message : null;
+    setError(failed);
+    setFeeds(next);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  // Likes change a post in every shelf it appears in.
+  const replace = (p: Post) =>
+    setFeeds((f) =>
+      f
+        ? {
+            new: f.new.map((x) => (x.id === p.id ? p : x)),
+            following: f.following.map((x) => (x.id === p.id ? p : x)),
+            sets: f.sets.map((x) => (x.id === p.id ? p : x)),
+            stems: f.stems.map((x) => (x.id === p.id ? p : x)),
+          }
+        : f,
+    );
+
+  const f = feeds ?? NONE;
+  const list =
+    filter === 'all' ? [] : filter === 'tracks' ? f.new.filter((p) => p.kind === 'track') : f[filter];
+
+  const empty =
+    error != null ? (
+      <EmptyState title="Не загрузилось" sub={error} />
+    ) : feeds == null ? (
+      <Text style={[type.caption, { textAlign: 'center', paddingVertical: 40 }]}>Загружаю…</Text>
+    ) : filter === 'following' && !signedIn ? (
+      <EmptyState title="Войди в аккаунт" sub="Подписывайся на авторов, и их новинки появятся здесь." />
+    ) : filter === 'following' ? (
+      <EmptyState title="Пока пусто" sub="Подпишись на авторов на главной или через поиск." />
+    ) : (
+      <EmptyState
+        title="Здесь будут новинки"
+        sub="Выложи свой трек: открой его в Студии и нажми «Выложить». Публикуется только своя музыка."
+      />
+    );
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <AppHeader />
-
-        {last ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/track/[id]', params: { id: last.id } })}
-          >
-            <Glass strong glow style={styles.continue}>
-            <Vinyl size={112} mix={effectiveMix(last)} cover={coverUri(last)} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={type.label}>Продолжить</Text>
-              <Text numberOfLines={2} style={[type.title, { fontSize: 24, lineHeight: 28 }]}>
-                {last.title}
-              </Text>
-              <Text style={[type.caption, { fontSize: 12 }]}>
-                {last.preset ? presetById(last.preset).label : 'Свой микс'} · {timeAgo(last.updatedAt)}
-              </Text>
-              <View style={styles.openPill}>
-                <Play size={12} color={studio.textPrimary} fill={studio.textPrimary} />
-                <Text style={[type.button, { color: studio.textPrimary }]}>Открыть</Text>
-              </View>
-            </View>
-            </Glass>
-          </Pressable>
-        ) : (
-          <Pressable accessibilityRole="button" onPress={() => pickAndProcess()}>
-            <Glass strong glow style={styles.continue}>
-            <Vinyl size={112} mix={{ vocals: 1, drums: 1, bass: 1, other: 1 }} />
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={type.label}>Начни здесь</Text>
-              <Text style={[type.title, { fontSize: 24, lineHeight: 28 }]}>Загрузи свой трек</Text>
-              <Text style={[type.caption, { fontSize: 12 }]}>Через минуту разложим его на вокал, ударные, бас и остальное.</Text>
-            </View>
-            </Glass>
-          </Pressable>
-        )}
-
-        {/* Cards in two columns of different heights; each has its stem color, a shape and its echo. */}
-        <View style={{ marginTop: spacing[6], gap: 10 }}>
-          <SectionLabel>Что сделать с треком</SectionLabel>
-          <View style={styles.grid}>
-            {[0, 1].map((col) => (
-              <View key={col} style={styles.col}>
-                {GOAL_CARDS.filter((c) => c.col === col).map((c) => {
-                  const g = GOALS[c.goal];
-                  return (
-                    <Pressable
-                      key={g.title}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${g.title}: ${g.sub}`}
-                      accessibilityHint="Выбрать файл"
-                      onPress={() => pickAndProcess(g.preset === 'nodrums' ? null : g.preset)}
-                      style={({ pressed }) => [
-                        styles.goal,
-                        { height: c.tall ? 196 : 104, borderColor: `${c.color}99`, transform: [{ scale: pressed ? 0.97 : 1 }] },
-                      ]}
-                    >
-                      <View style={styles.goalArt}>
-                        <PresetArt
-                          kind={c.kind}
-                          color={c.color}
-                          width={c.tall ? 164 : 92}
-                          height={c.tall ? 136 : 104}
-                          scale={c.tall ? 1 : 0.56}
-                          right={!c.tall}
-                        />
-                      </View>
-                      <View style={{ gap: 2 }}>
-                        <Text numberOfLines={1} style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>
-                          {g.title}
-                        </Text>
-                        <Text style={[type.caption, { fontSize: 12, maxWidth: c.tall ? undefined : '52%' }]}>{g.sub}</Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ))}
-          </View>
+      <View style={styles.top}>
+        <ProfileButton />
+        <View style={{ flex: 1 }}>
+          <Chips options={FILTERS} value={filter} onChange={setFilter} bleed={false} />
         </View>
-
-        {done.length > 0 && (
-          <View style={{ marginTop: spacing[6] }}>
-            <SectionLabel
-              right={
-                <Pressable accessibilityRole="link" onPress={() => router.push('/library')} hitSlop={8}>
-                  <Text style={[type.mono, { fontSize: 11, color: studio.textPrimary }]}>Все · {tracks.length}</Text>
-                </Pressable>
-              }
-            >
-              Недавние
-            </SectionLabel>
-            {done.slice(1, 4).map((t) => (
-              <TrackRow key={t.id} track={t} />
-            ))}
+      </View>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            tintColor={studio.textSecondary}
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await load();
+              setRefreshing(false);
+            }}
+          />
+        }
+      >
+        {filter !== 'all' ? (
+          list.length ? (
+            <View style={{ gap: 12 }}>
+              {list.map((p) => (
+                <PostCard key={p.id} post={p} queue={list} onChange={replace} />
+              ))}
+            </View>
+          ) : (
+            empty
+          )
+        ) : f.new.length === 0 ? (
+          <>
+            {empty}
+            <StudioBanner />
+          </>
+        ) : (
+          <View style={{ gap: 28 }}>
+            <QuickGrid posts={f.new.slice(0, 6)} />
+            <Shelf title="Новые релизы" posts={f.new.filter((p) => p.kind === 'track').slice(0, 12)} />
+            {f.following.length > 0 && <Shelf title="Из подписок" posts={f.following.slice(0, 12)} />}
+            <Authors posts={f.new} />
+            {f.sets.length > 0 && <Shelf title="DJ-сеты" posts={f.sets.slice(0, 12)} />}
+            {f.stems.length > 0 && (
+              <Shelf title="Открытые стемы" sub="Авторы разрешили брать дорожки" posts={f.stems.slice(0, 12)} />
+            )}
+            <StudioBanner />
           </View>
         )}
       </ScrollView>
@@ -137,33 +151,210 @@ export default function Home() {
   );
 }
 
+const openPost = (p: Post) => router.push({ pathname: '/post/[id]', params: { id: p.id } });
+
+/** Spotify's top block: compact tiles in two columns, cover on the left and the title next to it. */
+function QuickGrid({ posts }: { posts: Post[] }) {
+  const current = useScenePlayer((s) => s.post?.id);
+  const { width } = useWindowDimensions();
+  const w = (width - GUTTER * 2 - 8) / 2;
+  return (
+    <View style={styles.quick}>
+      {posts.map((p) => (
+        <Pressable
+          key={p.id}
+          accessibilityRole="button"
+          accessibilityLabel={`${p.title}, ${p.author.username}`}
+          onPress={() => openPost(p)}
+          style={({ pressed }) => [styles.quickTile, { width: w, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+        >
+          <PostCover post={p} size={56} radius={0} />
+          <Text numberOfLines={2} style={[type.bodyStrong, { flex: 1, fontSize: 13, lineHeight: 17 }]}>
+            {p.title}
+          </Text>
+          {current === p.id && <View style={styles.dot} />}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function ShelfTitle({ title, sub, onMore }: { title: string; sub?: string; onMore?: () => void }) {
+  return (
+    <View style={styles.shelfHead}>
+      <View style={{ flex: 1 }}>
+        <Text style={[type.title, { fontSize: 22, lineHeight: 26 }]}>{title}</Text>
+        {sub ? <Text style={[type.caption, { fontSize: 12 }]}>{sub}</Text> : null}
+      </View>
+      {onMore ? (
+        <Pressable accessibilityRole="link" hitSlop={8} onPress={onMore}>
+          <Text style={[type.caption, { fontSize: 13, color: studio.textSecondary }]}>Все</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** Horizontal row of square covers with title and author under each, like Spotify's shelves. */
+function Shelf({ title, sub, posts }: { title: string; sub?: string; posts: Post[] }) {
+  if (!posts.length) return null;
+  return (
+    <View style={{ gap: 12 }}>
+      <ShelfTitle title={title} sub={sub} />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -GUTTER }}
+        contentContainerStyle={{ gap: 14, paddingHorizontal: GUTTER }}
+      >
+        {posts.map((p) => (
+          <Pressable
+            key={p.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${p.title}, ${p.author.username}`}
+            onPress={() => openPost(p)}
+            style={({ pressed }) => [{ width: TILE, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+          >
+            <View style={styles.cover}>
+              <PostCover post={p} size={p.coverUrl ? TILE : TILE * 0.8} radius={p.coverUrl ? 10 : TILE} />
+              {p.kind === 'set' ? <Badge label="СЕТ" color={stem.bass} /> : p.openStems ? <Badge label="СТЕМЫ" color="#5BE49B" /> : null}
+            </View>
+            <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
+              {p.title}
+            </Text>
+            <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+              {[p.author.username, p.genre].filter(Boolean).join(' · ')}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function Badge({ label, color }: { label: string; color: string }) {
+  return (
+    <View style={[styles.badge, { borderColor: `${color}AA` }]}>
+      <Text style={[styles.badgeText, { color }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** Round avatars of the people behind the latest releases (Spotify's «Popular artists»). */
+function Authors({ posts }: { posts: Post[] }) {
+  const seen = new Map<string, Author>();
+  for (const p of posts) if (!seen.has(p.author.id)) seen.set(p.author.id, p.author);
+  const people = [...seen.values()].slice(0, 12);
+  if (people.length < 2) return null;
+  return (
+    <View style={{ gap: 12 }}>
+      <ShelfTitle title="Авторы" />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -GUTTER }}
+        contentContainerStyle={{ gap: 16, paddingHorizontal: GUTTER }}
+      >
+        {people.map((a) => (
+          <Pressable
+            key={a.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Профиль ${a.username}`}
+            onPress={() => router.push({ pathname: '/artist/[username]', params: { username: a.username } })}
+            style={({ pressed }) => [{ width: 112, alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Avatar uri={a.avatarUrl} name={a.firstName} diameter={112} />
+            <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 13 }]}>
+              {a.username}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Link to the next tab: everything you do with your own track happens in «Студия». */
+function StudioBanner() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Открыть Студию"
+      onPress={() => router.navigate('/studio')}
+      style={({ pressed }) => [styles.banner, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+    >
+      <View style={styles.bannerIcon}>
+        <AudioLines size={22} color={studio.onPrimary} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.tab, { fontSize: 17, letterSpacing: 1, color: studio.textPrimary }]}>Своя музыка</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>Бит, минус, акапелла: всё в Студии</Text>
+      </View>
+      <ChevronRight size={20} color={studio.textSecondary} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE },
-  continue: {
-    marginTop: 18,
-    borderRadius: 22,
-    padding: spacing[4],
+  top: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[4],
+    gap: 10,
+    paddingLeft: GUTTER,
+    paddingTop: spacing[2],
+    paddingBottom: spacing[3],
   },
-  openPill: {
-    alignSelf: 'flex-start',
+  content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  quickTile: {
+    height: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingRight: 10,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: glass.fillStrong,
+  },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#5BE49B' },
+  shelfHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  cover: {
+    width: TILE,
+    height: TILE,
+    borderRadius: 10,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: glass.fill,
+  },
+  badge: {
+    position: 'absolute',
+    left: 8,
+    top: 8,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  badgeText: { fontFamily: 'Manrope_700Bold', fontSize: 10, letterSpacing: 0.6 },
+  banner: {
     marginTop: spacing[2],
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[2],
-    paddingVertical: 9,
-    paddingLeft: 12,
-    paddingRight: 16,
-    borderRadius: 999,
-    // Already on a glass card, so a tinted pill instead of a second blur layer.
-    backgroundColor: glass.fillStrong,
+    gap: 14,
+    padding: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: glass.borderStrong,
+    borderColor: glass.border,
+    backgroundColor: glass.fill,
   },
-  grid: { flexDirection: 'row', gap: spacing[2] },
-  col: { flex: 1, gap: spacing[2] },
-  goal: { borderRadius: 22, padding: 14, borderWidth: 1, backgroundColor: CARD_BG, overflow: 'hidden' },
-  goalArt: { position: 'absolute', right: 0, bottom: 0 },
+  bannerIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: studio.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
