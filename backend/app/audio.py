@@ -193,6 +193,29 @@ def estimate_key(chroma: list[float]) -> str | None:
     return best
 
 
+_MODELS: dict = {}
+
+
+def pick_device(device: str) -> str:
+    """"auto" (and "cuda" without a GPU) resolve to what this machine actually has."""
+    import torch
+
+    if device in ("auto", "cuda"):
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    return device
+
+
+def _load_model(model: str):
+    # Loading htdemucs takes seconds; keep it between tracks.
+    if model not in _MODELS:
+        from demucs.pretrained import get_model
+
+        net = get_model(model)
+        net.eval()
+        _MODELS[model] = net
+    return _MODELS[model]
+
+
 def separate(
     wav: Path,
     out_dir: Path,
@@ -203,14 +226,10 @@ def separate(
     """Run Demucs and return {stem: wav path}. Progress is reported 0..1."""
     import torch
     from demucs.apply import apply_model
-    from demucs.pretrained import get_model
     import soundfile as sf
 
-    if device == "cuda" and not torch.cuda.is_available():
-        device = "cpu"
-
-    net = get_model(model)
-    net.eval()
+    device = pick_device(device)
+    net = _load_model(model)
     data, sr = sf.read(str(wav), dtype="float32", always_2d=True)
     mix = torch.from_numpy(data.T)
     ref = mix.mean(0)
@@ -232,21 +251,40 @@ def separate(
 
     import demucs.apply as demucs_apply
 
+    def run(dev: str):
+        total["n"], total["done"] = 0, 0
+        # On a GPU a second shifted pass is cheap and smooths chunk seams; on CPU it doubles the wait.
+        shifts = 2 if dev == "cuda" else 1
+        with torch.no_grad():
+            return apply_model(net, mix[None], device=dev, shifts=shifts, split=True, overlap=0.25, progress=True)[0]
+
     orig_tqdm = demucs_apply.tqdm.tqdm
     demucs_apply.tqdm.tqdm = _Progress  # type: ignore[assignment]
     try:
-        with torch.no_grad():
-            sources = apply_model(net, mix[None], device=device, shifts=1, split=True, overlap=0.25, progress=True)[0]
+        try:
+            sources = run(device)
+        except torch.cuda.OutOfMemoryError:
+            torch.cuda.empty_cache()
+            sources = run("cpu")
     finally:
         demucs_apply.tqdm.tqdm = orig_tqdm
-    sources = sources * (ref.std() + 1e-8) + ref.mean()
+        if device == "cuda":
+            torch.cuda.empty_cache()
+    sources = (sources * (ref.std() + 1e-8) + ref.mean()).cpu()
+
+    # Loud masters give stems that peak above full scale. Clipping each stem cracked on hits;
+    # one shared gain keeps the stems clean and still summing back to the original balance.
+    peak = float(sources.abs().max())
+    if peak > 0.99:
+        sources = sources * (0.99 / peak)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     paths: dict[str, Path] = {}
     for name, src in zip(net.sources, sources):
         p = out_dir / f"{name}.wav"
         # soundfile instead of torchaudio.save: works the same on Windows, Linux and macOS.
-        sf.write(str(p), src.cpu().numpy().T.clip(-1, 1), net.samplerate, subtype="PCM_16")
+        # Float WAV: no 16-bit rounding before the MP3 encoder.
+        sf.write(str(p), src.numpy().T, net.samplerate, subtype="FLOAT")
         paths[name] = p
     on_progress(1.0)
     return paths
