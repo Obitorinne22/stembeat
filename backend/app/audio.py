@@ -52,8 +52,8 @@ def mix(stems: dict[str, tuple[Path, float]], dst: Path, bitrate: str, fx: "Fx |
         args += ["-i", str(p)]
     chains = [f"[{i}:a]volume={v:.3f}[a{i}]" for i, (_, v) in enumerate(live)]
     labels = "".join(f"[a{i}]" for i in range(len(live)))
-    post = (fx.color() + fx.master()) if fx else ["alimiter=limit=0.98"]
-    chains.append(f"{labels}amix=inputs={len(live)}:normalize=0:dropout_transition=0,{','.join(post)}[out]")
+    chains.append(f"{labels}amix=inputs={len(live)}:normalize=0:dropout_transition=0[mixed]")
+    chains.append(fx.graph("mixed", "out", master=True) if fx else "[mixed]alimiter=limit=0.98[out]")
     codec = ["-codec:a", "pcm_s16le"] if dst.suffix == ".wav" else ["-codec:a", "libmp3lame", "-b:a", bitrate]
     length = probe_seconds(live[0][0]) if fx else None
     if length and fx:
@@ -91,9 +91,6 @@ class Fx:
         if self.pitch:
             ratio = 2 ** (self.pitch / 12)
             f += [f"asetrate={44100 * ratio:.2f}", "aresample=44100", f"atempo={1 / ratio:.6f}"]
-        if self.reverb > 0.01:
-            r = self.reverb
-            f.append(f"aecho=0.8:0.9:43|71|113|167|229:{0.5*r:.3f}|{0.42*r:.3f}|{0.34*r:.3f}|{0.26*r:.3f}|{0.18*r:.3f}")
         if self.echo > 0.01:
             # A dotted eighth on the track's tempo, so the repeats sit in time.
             ms = 60000 / self.bpm * 0.75 if self.bpm else 375
@@ -105,6 +102,35 @@ class Fx:
             hz = 20 * (4000 / 20) ** ((self.filter - 0.53) / 0.47)
             f.append(f"highpass=f={hz:.0f}")
         return f
+
+    def graph(self, src: str, dst: str, master: bool = False) -> str:
+        """filter_complex text from [src] to [dst]: color(), then a real reverb, then master() if asked.
+
+        The reverb convolves with a generated room (decaying stereo pink noise): the old comb of
+        five echoes sounded metallic and thin. The room grows with the amount: 0.8 s to 2.8 s."""
+        pre = ",".join(self.color()) or "anull"
+        post = ",".join(self.master() if master else ["alimiter=limit=0.98"])
+        if self.reverb <= 0.01:
+            return f"[{src}]{pre},{post}[{dst}]"
+        r = self.reverb
+        rt = 0.8 + 2.0 * r
+        decay = f"exp(-6.91*t/{rt:.2f})"
+        room = (
+            f"anoisesrc=d={rt:.2f}:c=pink:r=44100:a=0.5:seed=3[rvl];"
+            f"anoisesrc=d={rt:.2f}:c=pink:r=44100:a=0.5:seed=11[rvr];"
+            f"[rvl][rvr]join=inputs=2:channel_layout=stereo,aeval='val(0)*{decay}|val(1)*{decay}',"
+            f"lowpass=f=7000,adelay=20|20[rvir]"
+        )
+        wet = 0.45 * r
+        return (
+            f"{room};[{src}]{pre},aformat=channel_layouts=stereo,asplit[rvd][rvs];"
+            f"[rvs][rvir]afir=irnorm=2[rvw];"
+            f"[rvd][rvw]amix=inputs=2:weights='1 {wet:.3f}':normalize=0:duration=first,{post}[{dst}]"
+        )
+
+    def any(self) -> bool:
+        """True when the stem sounds different from the plain one."""
+        return bool(self.color()) or self.reverb > 0.01
 
     def master(self) -> list[str]:
         """On the finished mix only: tempo, loudness, limiter (threshold -3..0 dB as in the app)."""
@@ -118,7 +144,7 @@ class Fx:
 
     def color_key(self) -> str:
         """File-name-safe key of what color() does, for caching rendered stems."""
-        return f"p{self.pitch}r{round(self.reverb*100)}e{round(self.echo*100)}f{round(self.filter*100)}b{round(self.bpm or 0)}"
+        return f"v2p{self.pitch}r{round(self.reverb*100)}e{round(self.echo*100)}f{round(self.filter*100)}b{round(self.bpm or 0)}"
 
 
 def probe_seconds(p: Path) -> float | None:
@@ -141,13 +167,14 @@ def _cut(seconds: float | None) -> list[str]:
 def render_stem(src: Path, dst: Path, fx: Fx, bitrate: str) -> Path:
     """One stem through Тон and Эффекты, for listening in the app. Cached by the caller.
     The length stays the same as the original stem so the four players stay in sync."""
-    chain = fx.color()
-    if not chain:
+    if not fx.any():
         return src
     tmp = dst.with_suffix(".part.mp3")
+    # A listening copy: the fastest LAME setting at 192k is about twice as quick as 320k,
+    # so a new effect is heard sooner. Exports keep the full bitrate.
     _ffmpeg(
-        "-i", str(src), "-af", ",".join(chain), *_cut(probe_seconds(src)),
-        "-ar", "44100", "-codec:a", "libmp3lame", "-b:a", bitrate, str(tmp),
+        "-i", str(src), "-filter_complex", fx.graph("0:a", "out"), "-map", "[out]", *_cut(probe_seconds(src)),
+        "-ar", "44100", "-codec:a", "libmp3lame", "-b:a", "192k", "-compression_level", "9", str(tmp),
     )
     tmp.replace(dst)
     return dst

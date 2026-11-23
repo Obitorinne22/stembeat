@@ -30,6 +30,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   const t = toolsOf(track);
   const set = (patch: Partial<Tools>) => setTools(track.id, patch);
   const rendering = usePlayer((p) => p.rendering);
+  const fxFailed = usePlayer((p) => p.fxFailed);
   const server = !track.demo && !!track.jobId;
   const baseBpm = track.bpm ?? 0;
   const bpm = Math.round(baseBpm * t.tempo);
@@ -171,13 +172,15 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             {(tool === 'key' || tool === 'fx') && (
               <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
                 {rendering
-                  ? 'Готовлю звук на сервере, пара секунд…'
+                  ? 'Готовлю звук на сервере, несколько секунд…'
+                  : fxFailed
+                    ? 'Сервер не успел приготовить звук. Сдвинь ползунок ещё раз или проверь, что ПК с сервером включён.'
                   : !server && tool === 'fx'
                     ? 'Эффекты работают, когда трек разложен на сервере.'
                     : !server && t.keepTempo
                       ? 'Без сервера Тон слышно, если выключить «Сохранять темп»: тогда он меняется вместе с темпом, как на виниле.'
                     : tool === 'fx'
-                      ? 'Реверб, эхо и фильтр слышно сразу. Лимит и нормализация применяются при сохранении.'
+                      ? 'Реверб, эхо и фильтр слышно через несколько секунд после того, как отпустишь ползунок. Лимит и нормализация применяются при сохранении.'
                       : t.keepTempo
                         ? 'Тон меняет сервер, темп остаётся прежним.'
                         : 'Тон и темп меняются вместе, как на виниле.'}
