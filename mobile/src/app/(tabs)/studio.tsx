@@ -13,6 +13,7 @@ import { Vinyl } from '@/components/Vinyl';
 import { coverUri } from '@/lib/files';
 import { GOALS, presetById } from '@/lib/presets';
 import { effectiveMix, useStore } from '@/lib/store';
+import { deleteTrack } from '@/lib/trash';
 import { pickAndProcess } from '@/lib/upload';
 import { timeAgo } from '@/lib/format';
 import { GUTTER, spacing, studio, type } from '@/theme';
@@ -128,7 +129,7 @@ export default function Studio() {
               Недавние
             </SectionLabel>
             {done.slice(1, 4).map((t) => (
-              <TrackRow key={t.id} track={t} />
+              <TrackRow key={t.id} track={t} onDelete={() => deleteTrack(t)} />
             ))}
           </View>
         )}

@@ -15,10 +15,10 @@ import { TrackRow } from '@/components/TrackRow';
 import { PillButton } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { fetchUserCollections, type Collection } from '@/lib/collections';
-import { coverUri, deleteTrackFiles, exportUri, shareFile } from '@/lib/files';
+import { coverUri, exportUri, shareFile } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
-import { stopTracking } from '@/lib/jobs';
 import { useStore, type Track, type TrackExport } from '@/lib/store';
+import { deleteTrack } from '@/lib/trash';
 import { sceneAvailable } from '@/lib/scene';
 import { pickAndProcess } from '@/lib/upload';
 import { GUTTER, spacing, studio, type } from '@/theme';
@@ -62,7 +62,6 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
 // section names follows the finger (user asked, 2026-11-09).
 export default function Library() {
   const tracks = useStore((s) => s.tracks);
-  const removeTrack = useStore((s) => s.removeTrack);
   const { width: W } = useWindowDimensions();
   const START = 1; // «Черновики»
   const [tab, setTab] = useState<TabId>(TABS[START].id);
@@ -117,20 +116,6 @@ export default function Library() {
       transform: [{ translateX: interpolate(p, pages, lay.map((l) => l.x), 'clamp') }],
     };
   });
-
-  const confirmDelete = (t: Track) =>
-    Alert.alert('Удалить трек?', `«${t.title}» и его дорожки удалятся с устройства.`, [
-      { text: 'Отмена', style: 'cancel' },
-      {
-        text: 'Удалить',
-        style: 'destructive',
-        onPress: () => {
-          stopTracking(t.id);
-          deleteTrackFiles(t);
-          removeTrack(t.id);
-        },
-      },
-    ]);
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
@@ -217,7 +202,7 @@ export default function Library() {
               <Text style={[type.caption, { fontSize: 12, marginTop: 10 }]}>{x.note}</Text>
               {ready
                 ? exportsList.map(({ t, e }) => <ExportRow key={e.file} track={t} item={e} />)
-                : items.map((t) => <TrackRow key={t.id} track={t} onLongPress={() => confirmDelete(t)} />)}
+                : items.map((t) => <TrackRow key={t.id} track={t} onDelete={() => deleteTrack(t)} />)}
               {empty && (
                 <View style={styles.empty}>
                   <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>
