@@ -12,7 +12,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { STEM_ORDER, type StemId } from '@/theme';
-import { API_URL, jobState, stemUrl } from './api';
+import { apiUrl, jobState, stemUrl } from './api';
 import { matchShift, parseKey, shiftKey, type Key } from './camelot';
 import { claimAudio } from './focus';
 import { sourceUri } from './files';
@@ -282,7 +282,7 @@ async function checkServer(id: DeckId, track: Track) {
 
 async function loadPeaks(id: DeckId, track: Track) {
   try {
-    const res = await fetch(`${API_URL}/jobs/${track.jobId}/peaks`);
+    const res = await fetch(`${apiUrl()}/jobs/${track.jobId}/peaks`);
     if (!res.ok) return;
     const peaks = (await res.json()) as Peaks;
     if (deck(id).trackId === track.id) patch(id, { peaks });

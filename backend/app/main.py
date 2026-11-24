@@ -54,7 +54,7 @@ VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".3gp", ".avi"}
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "queue": worker.queue_size(), "model": settings.model}
+    return {"ok": True, "queue": worker.queue_size(), "model": settings.model, "cloud": settings.cloud}
 
 
 @app.post("/jobs", response_model=JobInfo)

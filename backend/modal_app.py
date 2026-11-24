@@ -1,0 +1,97 @@
+"""StemBeat in the cloud (Modal), so tracks split without the PC.
+
+Two kinds of containers, both scale to zero:
+  api    CPU only. The same FastAPI app as on the PC (app.main): uploads, job status, stems, Тон/Эффекты,
+         export, vocal takes. Files live on the `stembeat-data` volume, so they survive restarts.
+  split  GPU (T4). Wakes only to split a track with Demucs, streams progress back to `api`, returns the
+         four MP3 stems and falls asleep a minute later.
+
+Deploy: the «Deploy backend» GitHub Action runs `modal deploy backend/modal_app.py` on every push to
+main that touches backend/ (needs the MODAL_TOKEN_ID / MODAL_TOKEN_SECRET repo secrets).
+The app's URL is printed by the deploy: https://<workspace>--stembeat-api.modal.run
+Free tier: no card means no charges, Modal stops jobs when the month's credit is used up.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import modal
+
+HERE = Path(__file__).parent
+FFMPEG = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-linux64-gpl-7.1.tar.xz"
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("libsndfile1", "curl", "xz-utils")
+    # Debian's ffmpeg 5 lacks filters the effects use (afir irnorm), so a static 7.1 build.
+    .run_commands(
+        f"curl -fsSL {FFMPEG} | tar -xJ -C /opt",
+        "ln -s /opt/ffmpeg-n7.1-latest-linux64-gpl-7.1/bin/ffmpeg /usr/local/bin/ffmpeg",
+        "ln -s /opt/ffmpeg-n7.1-latest-linux64-gpl-7.1/bin/ffprobe /usr/local/bin/ffprobe",
+    )
+    .pip_install_from_requirements(str(HERE / "requirements.txt"))
+    # Bake the model into the image so a cold GPU does not download it first.
+    .run_commands("python -c \"from demucs.pretrained import get_model; get_model('htdemucs')\"")
+    .env({"STEMBEAT_CLOUD": "1"})
+    .add_local_python_source("app")
+)
+
+app = modal.App("stembeat", image=image)
+data = modal.Volume.from_name("stembeat-data", create_if_missing=True)
+
+
+@app.function(gpu="T4", timeout=15 * 60, scaledown_window=60, max_containers=2, env={"STEMBEAT_DEVICE": "cuda"})
+def split(source: bytes, ext: str):
+    """Yields ("progress", 0..1, stage) while splitting, then ("done", meta, {stem: mp3}) or ("error", text)."""
+    import queue
+    import tempfile
+    import threading
+
+    from app import audio, worker
+    from app.jobs import STEMS
+
+    events: queue.Queue[tuple] = queue.Queue()
+    with tempfile.TemporaryDirectory() as tmp:
+        job_dir = Path(tmp)
+        src = job_dir / f"source{ext}"
+        src.write_bytes(source)
+
+        def run() -> None:
+            try:
+                meta = worker.split(job_dir, src, lambda p, stage: events.put(("progress", p, stage)))
+                files = {name: (job_dir / "stems" / f"{name}.mp3").read_bytes() for name in STEMS}
+                events.put(("done", meta, files))
+            except audio.UserError as e:
+                events.put(("error", str(e)))
+            except Exception as e:  # noqa: BLE001 - surfaced to the api container below
+                events.put(("crash", f"{type(e).__name__}: {e}"))
+
+        threading.Thread(target=run, daemon=True).start()
+        while True:
+            event = events.get()
+            if event[0] == "crash":
+                raise RuntimeError(event[1])
+            yield event
+            if event[0] in ("done", "error"):
+                return
+
+
+@app.function(
+    volumes={"/data": data},
+    cpu=1.0,
+    memory=2048,
+    timeout=10 * 60,
+    # One api container: it holds the job list in memory and is the only one writing the volume.
+    max_containers=1,
+    scaledown_window=10 * 60,
+    env={"STEMBEAT_DATA_DIR": "/data", "STEMBEAT_DEVICE": "cpu"},
+)
+@modal.concurrent(max_inputs=50)
+@modal.asgi_app(label="stembeat-api")
+def api():
+    from app import main, worker
+
+    worker.remote_split = split.remote_gen
+    worker.on_saved = data.commit
+    return main.app

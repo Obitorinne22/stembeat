@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initAuth, useAuth } from '@/lib/auth';
+import { loadServerChoice } from '@/lib/api';
 import { resumePending } from '@/lib/jobs';
 import { studio } from '@/theme';
 
@@ -37,7 +38,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     void initAuth();
-    resumePending();
+    // The remembered server (cloud or the PC) first, so resumed tracks poll the right one.
+    void loadServerChoice().finally(resumePending);
     // The app allows rotation only so the DJ console can go landscape; every other screen stays upright.
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
   }, []);

@@ -1,7 +1,7 @@
 // Starts processing for a picked file and keeps the track's progress in the store up to date.
 // Without a reachable server it runs a local demo (fake progress, the original plays) so the UI still works.
 import { STEM_ORDER, type StemId } from '@/theme';
-import { API_URL, createJob, getJob, serverAvailable, serverProbe, type UploadFile } from './api';
+import { apiUrl, createJob, serverHint, getJob, serverAvailable, serverProbe, type UploadFile } from './api';
 import { keepSource, sourceUri } from './files';
 import type { PresetId } from './presets';
 import { useStore } from './store';
@@ -52,7 +52,7 @@ export async function resplit(trackId: string): Promise<void> {
   const probe = await serverProbe();
   if (!probe.ok) {
     throw new Error(
-      `Телефон не достучался до сервера по адресу ${API_URL}: ${probe.reason}.\n\nПроверь, что на компьютере открыто окно start-server.bat, а телефон в той же Wi-Fi сети. Быстрая проверка: открой в Safari на телефоне ${API_URL}/health.`,
+      `Телефон не достучался до сервера по адресу ${apiUrl()}: ${probe.reason}.\n\n${serverHint()} Быстрая проверка: открой в Safari на телефоне ${apiUrl()}/health.`,
     );
   }
   let job;

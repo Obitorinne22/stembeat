@@ -4,7 +4,7 @@
 import { File, Paths } from 'expo-file-system';
 
 import { STEM_ORDER } from '@/theme';
-import { API_URL, errorText, postFile } from './api';
+import { apiUrl, errorText, postFile } from './api';
 import { useAuth } from './auth';
 import { dir, safeName } from './files';
 import { effectiveMix, toolsOf, useStore, type Track, type TrackExport } from './store';
@@ -156,10 +156,10 @@ export async function renderPreview(track: Track, k: StudioTake): Promise<string
   const cache = new File(Paths.cache, `take-${k.id}-${hash(q)}.mp3`);
   if (cache.exists) return cache.uri;
   let id = await serverTake(track, k);
-  let res = await fetch(`${API_URL}/takes/${id}.mp3?${q}`);
+  let res = await fetch(`${apiUrl()}/takes/${id}.mp3?${q}`);
   if (res.status === 404) {
     id = await serverTake(track, k, true);
-    res = await fetch(`${API_URL}/takes/${id}.mp3?${q}`);
+    res = await fetch(`${apiUrl()}/takes/${id}.mp3?${q}`);
   }
   if (!res.ok) throw new Error(await errorText(res));
   cache.write(new Uint8Array(await res.arrayBuffer()));
@@ -196,7 +196,7 @@ export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Prom
       })),
     });
   const send = (ids: string[]) =>
-    fetch(`${API_URL}/studio/mix`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(ids) });
+    fetch(`${apiUrl()}/studio/mix`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(ids) });
 
   let ids = await Promise.all(takes.map((k) => serverTake(track, k)));
   let res = await send(ids);

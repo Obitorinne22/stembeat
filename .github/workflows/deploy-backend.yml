@@ -1,0 +1,52 @@
+name: Deploy backend
+
+# Puts the separation server on Modal (backend/modal_app.py) after every change to backend/ on main.
+# Needs the repo secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET (modal.com → Settings → API Tokens).
+# Can also be started by hand: Actions → Deploy backend → Run workflow.
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/deploy-backend.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Modal key
+        id: key
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::warning::Add MODAL_TOKEN_ID and MODAL_TOKEN_SECRET in Settings → Secrets and variables → Actions to deploy."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.key.outputs.ok == 'true'
+        with:
+          python-version: '3.12'
+      - run: pip install modal==1.6.4
+        if: steps.key.outputs.ok == 'true'
+      - name: Deploy
+        if: steps.key.outputs.ok == 'true'
+        run: modal deploy modal_app.py 2>&1 | tee deploy.log
+      - name: Check that the server answers
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          url=$(grep -o 'https://[a-z0-9-]*--stembeat-api[a-z0-9-]*\.modal\.run' deploy.log | head -1)
+          echo "Server: $url"
+          echo "### Server: $url" >> "$GITHUB_STEP_SUMMARY"
+          for i in 1 2 3 4 5 6; do curl -fsS --max-time 60 "$url/health" && exit 0; sleep 10; done
+          exit 1

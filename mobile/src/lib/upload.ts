@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
-import { API_URL, serverProbe, type UploadFile } from './api';
+import { apiUrl, serverHint, serverProbe, type UploadFile } from './api';
 import { keepCover } from './files';
 import { startProcessing } from './jobs';
 import { logUpload, requirePro, uploadsLeft } from './pro';
@@ -135,7 +135,7 @@ function askNoServer(reason: string): Promise<'retry' | 'demo' | 'cancel'> {
   return new Promise((resolve) => {
     Alert.alert(
       'Сервер разделения не найден',
-      `Приложение не видит сервер по адресу ${API_URL}: ${reason}. Проверь, что на компьютере открыто окно start-server.bat, а телефон и компьютер в одной Wi-Fi сети. Без сервера трек не разделится на дорожки.`,
+      `Приложение не видит сервер по адресу ${apiUrl()}: ${reason}. ${serverHint()} Без сервера трек не разделится на дорожки.`,
       [
         { text: 'Проверить ещё раз', onPress: () => resolve('retry') },
         { text: 'Открыть без разделения', onPress: () => resolve('demo') },
