@@ -390,25 +390,38 @@ function Pads({ id, onMode }: { id: DeckId; onMode: () => void }) {
     }
     const color = PAD_COLORS[i];
     const dimset = deck.padMode !== 'cues' && !on;
+    const erasable = deck.padMode === 'cues' && deck.cues[i] != null;
     return (
-      <Pressable
-        key={i}
-        accessibilityRole="button"
-        accessibilityLabel={`Пэд ${i + 1}: ${[label, sub].filter(Boolean).join(' ')}`}
-        onPressIn={() => padDown(id, i)}
-        onPressOut={() => padUp(id, i)}
-        onLongPress={() => deck.padMode === 'cues' && deck.cues[i] != null && clearCue(id, i)}
-        delayLongPress={600}
-        style={({ pressed }) => [
-          styles.pad,
-          on && { borderColor: color + 'B3', backgroundColor: color + '42' },
-          dimset && { borderColor: color + '66' },
-          pressed && { backgroundColor: color + '99', transform: [{ scale: 0.95 }] },
-        ]}
-      >
-        {label ? <Text style={[styles.padText, on && { color: studio.textStrong }]}>{label}</Text> : null}
-        {sub ? <Text style={[styles.padSub, dimset && { color }, on && { color: studio.textStrong }]}>{sub}</Text> : null}
-      </Pressable>
+      <View key={i}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Пэд ${i + 1}: ${[label, sub].filter(Boolean).join(' ')}`}
+          onPressIn={() => padDown(id, i)}
+          onPressOut={() => padUp(id, i)}
+          onLongPress={() => deck.padMode === 'cues' && deck.cues[i] != null && clearCue(id, i)}
+          delayLongPress={600}
+          style={({ pressed }) => [
+            styles.pad,
+            on && { borderColor: color + 'B3', backgroundColor: color + '42' },
+            dimset && { borderColor: color + '66' },
+            pressed && { backgroundColor: color + '99', transform: [{ scale: 0.95 }] },
+          ]}
+        >
+          {label ? <Text style={[styles.padText, on && { color: studio.textStrong }]}>{label}</Text> : null}
+          {sub ? <Text style={[styles.padSub, dimset && { color }, on && { color: studio.textStrong }]}>{sub}</Text> : null}
+        </Pressable>
+        {erasable && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Стереть метку ${i + 1}`}
+            onPress={() => clearCue(id, i)}
+            hitSlop={8}
+            style={styles.padX}
+          >
+            <X size={9} color={studio.textPrimary} strokeWidth={3} />
+          </Pressable>
+        )}
+      </View>
     );
   });
   const modeBtn = (
@@ -492,6 +505,19 @@ const styles = StyleSheet.create({
   modeTop: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 1.2, color: studio.textSecondary },
   modeName: { fontFamily: brandFont.display, fontSize: 9.5, letterSpacing: 0.8, color: studio.textStrong },
   pad: { width: 56, height: 46, borderRadius: 12, borderWidth: 1, borderColor: studio.hairline, backgroundColor: '#111215', alignItems: 'center', justifyContent: 'center', gap: 1 },
+  padX: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: 'rgba(5,5,7,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   padText: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 11.5, color: studio.textMuted, fontVariant: ['tabular-nums'] },
   padSub: { fontFamily: brandFont.semibold, fontSize: 8.5, letterSpacing: 0.4, textTransform: 'uppercase', color: studio.textMuted },
   toast: { position: 'absolute', top: 52, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(237,237,240,0.95)' },
