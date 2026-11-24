@@ -1,6 +1,7 @@
-// Plays the 4 stems of one track together. One player per stem, started and seeked together;
-// volumes follow the mix (after mute/solo). Good enough for the MVP; sample-accurate sync and
-// tempo/pitch need a native engine later (react-native-audio-api), see README «Дальше».
+// Plays the 4 stems of one track together; volumes follow the mix (after mute/solo).
+// In the StemBeat build the native engine (lib/engine.ts) plays them from one clock with live
+// Темп / Тон / Эффекты / Пульт. In Expo Go there is no engine: one expo-audio player per stem,
+// started and seeked together, and Тон (tempo kept) / Эффекты are rendered by the server.
 // Without the server (demo) there are no stems: the user's original file plays instead, and its
 // volume follows the loudest stem so «all off» is silence.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
@@ -9,11 +10,12 @@ import { create } from 'zustand';
 import { STEM_ORDER, type StemId } from '@/theme';
 import { jobState, stemUrl } from './api';
 import { anchorBeat } from './beat';
+import { audioContext, StemDeck } from './engine';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
 import type { Mix } from './presets';
-import { effectiveMix, toolsOf, useStore, type Track } from './store';
+import { effectiveMix, stripsOf, toolsOf, useStore, type Track } from './store';
 import { colorQuery, correctsPitch, playbackRate, type Tools } from './tools';
 
 type PlayerState = {
@@ -33,6 +35,10 @@ type PlayerState = {
    * faders do not split anything.
    */
   problem: 'gone' | 'offline' | null;
+  /** 'native': the engine plays, every tool is live. 'expo': Expo Go players (server-side FX). */
+  engine: 'native' | 'expo';
+  /** The native engine is still downloading / decoding the stems. */
+  loading: boolean;
 };
 
 export const usePlayer = create<PlayerState>(() => ({
@@ -44,6 +50,8 @@ export const usePlayer = create<PlayerState>(() => ({
   rendering: false,
   fxFailed: false,
   problem: null,
+  engine: audioContext() ? 'native' : 'expo',
+  loading: false,
 }));
 
 let players: Partial<Record<StemId, AudioPlayer>> = {};
@@ -52,6 +60,9 @@ let loadedColor = '';
 /** Demo: the original file, used when there are no stems. */
 let original: AudioPlayer | null = null;
 const all = () => [...Object.values(players), original].filter((p): p is AudioPlayer => !!p);
+/** Native engine: the stems (or 'original') of the loaded track on one clock. */
+let deck: StemDeck | null = null;
+const ORIGINAL = 'original';
 let ticker: ReturnType<typeof setInterval> | null = null;
 let demoClock: { startedAt: number; offset: number } | null = null;
 let modeSet = false;
@@ -97,6 +108,8 @@ export async function setRecordingMode(on: boolean) {
 }
 
 function release() {
+  deck?.dispose();
+  deck = null;
   all().forEach((p) => p.remove());
   players = {};
   original = null;
@@ -112,7 +125,19 @@ export function load(track: Track) {
   release();
   resetLoop();
   demoClock = null;
-  if (wantsStems) {
+  const c = audioContext();
+  if (c) {
+    deck = new StemDeck(c);
+    if (wantsStems) {
+      const urls: Record<string, string> = {};
+      STEM_ORDER.forEach((id) => (urls[id] = stemUrl(track.jobId!, id)));
+      startDeck(deck, urls, track);
+      void checkStems(track);
+    } else {
+      const uri = sourceUri(track);
+      if (uri) startDeck(deck, { [ORIGINAL]: uri }, track);
+    }
+  } else if (wantsStems) {
     loadedColor = colorQuery(toolsOf(track));
     STEM_ORDER.forEach((id) => {
       players[id] = createAudioPlayer(stemUrl(track.jobId!, id, loadedColor), { updateInterval: 250 });
@@ -135,8 +160,28 @@ export function load(track: Track) {
   useStore.getState().setNowPlaying(track.id);
   applyMix(effectiveMix(track));
   applyTempo(toolsOf(track));
+  applySound(track);
   lastMix = '';
   lastTempo = '';
+  lastSound = '';
+}
+
+/** Native engine: decode in the background; play() started meanwhile begins once it is ready. */
+function startDeck(d: StemDeck, urls: Record<string, string>, track: Track) {
+  usePlayer.setState({ loading: true });
+  d.onEnded = () => finished();
+  d.load(urls).then(
+    () => {
+      if (deck !== d) return;
+      usePlayer.setState({ loading: false, duration: d.duration || usePlayer.getState().duration });
+      if (track.duration == null || Math.abs(track.duration - d.duration) > 1)
+        useStore.getState().updateTrack(track.id, { duration: d.duration });
+    },
+    () => {
+      if (deck !== d) return;
+      usePlayer.setState({ loading: false });
+    },
+  );
 }
 
 /**
@@ -151,7 +196,12 @@ async function checkStems(track: Track) {
   pause();
   release();
   const uri = sourceUri(track);
-  if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
+  const c = audioContext();
+  if (c) {
+    deck = new StemDeck(c);
+    if (uri) startDeck(deck, { [ORIGINAL]: uri }, track);
+    deck.seek(at);
+  } else if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
   usePlayer.setState({ problem: state, position: at });
   const t = currentTrack() ?? track;
   applyMix(effectiveMix(t));
@@ -166,6 +216,14 @@ async function checkStems(track: Track) {
 export function applyTempo(tools: Tools) {
   const rate = playbackRate(tools);
   const keep = correctsPitch(tools);
+  if (deck) {
+    deck.setRate(rate);
+    // The engine always time-stretches, so the pitch is set on its own: like vinyl (everything
+    // moves with the speed), or Тон on top of the kept key.
+    const vinyl = !!tools.key && !tools.keepTempo;
+    deck.setPitch(vinyl ? 12 * Math.log2(rate) : tools.key + (tools.keepKey ? 0 : 12 * Math.log2(tools.tempo)));
+    return;
+  }
   all().forEach((p) => {
     p.shouldCorrectPitch = keep;
     p.setPlaybackRate(rate, 'high');
@@ -181,6 +239,7 @@ let colorSeq = 0;
  * does not stop while the server works.
  */
 function recolor(track: Track) {
+  if (deck) return;
   const color = colorQuery(toolsOf(track));
   if (color === loadedColor || track.demo || !track.jobId || !Object.keys(players).length) return;
   if (colorTimer) clearTimeout(colorTimer);
@@ -232,6 +291,12 @@ function recolor(track: Track) {
 }
 
 export function applyMix(mix: Mix) {
+  if (deck) {
+    STEM_ORDER.forEach((id) => deck!.setGain(id, mix[id] * beatGain));
+    deck.setGain(ORIGINAL, Math.max(...STEM_ORDER.map((id) => mix[id])) * beatGain);
+    deck.setMaster(gain);
+    return;
+  }
   STEM_ORDER.forEach((id) => {
     const p = players[id];
     if (p) p.volume = mix[id] * gain * beatGain;
@@ -239,10 +304,38 @@ export function applyMix(mix: Mix) {
   if (original) original.volume = Math.max(...STEM_ORDER.map((id) => mix[id])) * gain * beatGain;
 }
 
+let lastSound = '';
+
+/** Native engine: Эффекты (filter, echo, reverb) and the Пульт strips (EQ, pan), live. */
+function applySound(track: Track) {
+  if (!deck) return;
+  const tools = toolsOf(track);
+  const strips = stripsOf(track);
+  const key = JSON.stringify([tools.fx, strips, track.bpm]);
+  if (key === lastSound) return;
+  lastSound = key;
+  // Echo on a dotted eighth of the beat, so it lands in time.
+  const beat = track.bpm ? 60 / track.bpm : 0.5;
+  deck.setFx({ filter: tools.fx.filter, echo: tools.fx.echo, reverb: tools.fx.reverb, echoTime: beat * 0.75 });
+  STEM_ORDER.forEach((id) => deck!.setStrip(id, strips[id]));
+}
+
 export type StemReport = { id: StemId; loaded: boolean; duration: number; volume: number; playing: boolean };
 
 /** What the players are really doing, for the «Проверка» screen. */
 export function playerReport(): { stems: StemReport[]; original: boolean; color: string } {
+  if (deck) {
+    const d = deck;
+    const mix = currentTrack() ? effectiveMix(currentTrack()!) : null;
+    const hasStems = !!currentTrack()?.jobId && !usePlayer.getState().problem;
+    return {
+      stems: hasStems
+        ? STEM_ORDER.map((id) => ({ id, loaded: d.loaded, duration: d.duration, volume: mix?.[id] ?? 0, playing: d.isPlaying }))
+        : [],
+      original: !hasStems,
+      color: d.failed ? `engine error: ${d.failed}` : 'native engine (live)',
+    };
+  }
   return {
     stems: STEM_ORDER.filter((id) => players[id]).map((id) => {
       const p = players[id]!;
@@ -271,6 +364,7 @@ function currentTrack() {
 /** Where playback is right now (the stored position can be up to 250 ms old). */
 export function livePosition() {
   const s = usePlayer.getState();
+  if (deck) return deck.position;
   const lead = players.drums ?? all()[0];
   if (lead) return lead.currentTime;
   if (demoClock) {
@@ -308,7 +402,9 @@ export async function play() {
   const s = usePlayer.getState();
   if (!s.trackId) return;
   const list = all();
-  if (list.length) {
+  if (deck) {
+    deck.play(s.position);
+  } else if (list.length) {
     list.forEach((p) => p.seekTo(s.position));
     list.forEach((p) => p.play());
   } else {
@@ -321,6 +417,7 @@ export async function play() {
 }
 
 export function pause() {
+  deck?.pause();
   all().forEach((p) => p.pause());
   demoClock = null;
   usePlayer.setState({ playing: false });
@@ -335,7 +432,7 @@ export function closePlayer() {
   pause();
   release();
   resetLoop();
-  usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, fxFailed: false, problem: null });
+  usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, fxFailed: false, problem: null, loading: false });
   useStore.getState().setNowPlaying(null);
 }
 
@@ -348,6 +445,7 @@ export function seek(seconds: number) {
   const { duration, playing, position: was } = usePlayer.getState();
   const t = Math.max(0, Math.min(seconds, duration || seconds));
   if (t < was) resetBeats();
+  deck?.seek(t);
   all().forEach((p) => p.seekTo(t));
   if (demoClock) demoClock = { startedAt: Date.now(), offset: t };
   usePlayer.setState({ position: t });
@@ -363,7 +461,10 @@ function startTicker() {
     const lead = players.drums ?? all()[0];
     let position = s.position;
     let duration = s.duration;
-    if (lead) {
+    if (deck) {
+      position = deck.position;
+      duration = deck.duration || duration;
+    } else if (lead) {
       position = lead.currentTime;
       duration = lead.duration || duration;
       // Demo tracks get their real length from the file.
@@ -378,15 +479,7 @@ function startTicker() {
       position = demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * rate;
     }
     if (duration && position >= duration - 0.25) {
-      // Finished: go on to the next ready track in the list, like a queue (user asked, 2026-11-09).
-      const next = studioOpen ? null : nextTrack(s.trackId);
-      seek(0);
-      pause();
-      if (next) {
-        load(next);
-        usePlayer.setState({ advancedTo: next.id });
-        void play();
-      }
+      finished();
       return;
     }
     usePlayer.setState({ position, duration });
@@ -395,6 +488,20 @@ function startTicker() {
     anchorBeat(position, curTools ? playbackRate(curTools) : 1);
     if (curTools && (curTools.loop || curTools.metro)) practice(position);
   }, 250);
+}
+
+/** Finished: go on to the next ready track in the list, like a queue (user asked, 2026-11-09). */
+function finished() {
+  const s = usePlayer.getState();
+  if (!s.trackId) return;
+  const next = studioOpen ? null : nextTrack(s.trackId);
+  seek(0);
+  pause();
+  if (next) {
+    load(next);
+    usePlayer.setState({ advancedTo: next.id });
+    void play();
+  }
 }
 
 /** The next ready track after this one in the library order (wraps to none at the end). */
@@ -432,6 +539,7 @@ useStore.subscribe((state) => {
     applyTempo(tools);
   }
   recolor(t);
+  applySound(t);
   const key = `${playbackRate(tools)}|${tools.loop}|${tools.smoothLoop}|${tools.metro}|${tools.accent}`;
   if (key !== lastTools) {
     lastTools = key;
