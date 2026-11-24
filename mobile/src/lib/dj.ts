@@ -154,10 +154,13 @@ type Deck = {
   lastSeek: number;
   jumpTimer: ReturnType<typeof setTimeout> | null;
   renderSeq: number;
+  /** Bumped by pause / a newer play, so a play still waiting for the stems to load gives up. */
+  playSeq: number;
+  lastSync: number;
 };
 const live: Record<DeckId, Deck> = {
-  A: { players: {}, original: null, bend: 1, brake: 1, gateOpen: true, rollFrom: null, lastSeek: 0, jumpTimer: null, renderSeq: 0 },
-  B: { players: {}, original: null, bend: 1, brake: 1, gateOpen: true, rollFrom: null, lastSeek: 0, jumpTimer: null, renderSeq: 0 },
+  A: { players: {}, original: null, bend: 1, brake: 1, gateOpen: true, rollFrom: null, lastSeek: 0, jumpTimer: null, renderSeq: 0, playSeq: 0, lastSync: 0 },
+  B: { players: {}, original: null, bend: 1, brake: 1, gateOpen: true, rollFrom: null, lastSeek: 0, jumpTimer: null, renderSeq: 0, playSeq: 0, lastSync: 0 },
 };
 const all = (id: DeckId) => [...Object.values(live[id].players), live[id].original].filter((p): p is AudioPlayer => !!p);
 const lead = (id: DeckId) => live[id].players.drums ?? all(id)[0] ?? null;
@@ -261,6 +264,7 @@ export function loadTrack(id: DeckId, track: Track) {
   }
   logSet(id, track);
   ensureTicker();
+  if (!all(id).length) toast('Файл трека не найден на телефоне. Загрузи трек заново');
 }
 
 /** If the server lost the stems, play the original file instead and say so. */
@@ -447,12 +451,30 @@ export async function playDeck(id: DeckId) {
     toast('У трека нет звука на телефоне');
     return;
   }
+  // Four stems stream separately: start them only once all are loaded, or they start apart.
+  if (list.some((p) => !p.isLoaded)) {
+    const tid = d.trackId;
+    const seq = ++live[id].playSeq;
+    toast('Трек загружается…');
+    const started = Date.now();
+    while (all(id).some((p) => !p.isLoaded) && Date.now() - started < 15000) {
+      await new Promise((r) => setTimeout(r, 100));
+      if (seq !== live[id].playSeq || deck(id).trackId !== tid) return;
+    }
+    if (all(id).some((p) => !p.isLoaded)) {
+      toast('Трек не загрузился. Проверь, что сервер на ПК запущен');
+      return;
+    }
+  }
+  const at = deck(id).position;
+  const players = all(id);
   live[id].brake = 1;
   applyRate(id);
-  list.forEach((p) => p.seekTo(d.position, 0, 0));
-  list.forEach((p) => p.play());
+  players.forEach((p) => p.seekTo(at, 0, 0));
+  players.forEach((p) => p.play());
+  live[id].lastSync = Date.now();
   patch(id, { playing: true, braking: false });
-  publishClock(id, d.position);
+  publishClock(id, at);
   ensureTicker();
   const o = deck(other(id));
   const tt = trackOf(id);
@@ -461,6 +483,7 @@ export async function playDeck(id: DeckId) {
 }
 
 export function pauseDeck(id: DeckId) {
+  live[id].playSeq++;
   const pos = livePos(id);
   all(id).forEach((p) => p.pause());
   live[id].brake = 1;
@@ -557,7 +580,17 @@ export function fixBpm(id: DeckId, factor: number) {
 
 export function tapBpm(id: DeckId, bpm: number) {
   const t = trackOf(id);
-  if (!t?.bpm) return;
+  if (!t || !(bpm > 30 && bpm < 300)) return;
+  if (!t.bpm) {
+    // The server found no tempo: the tapped one becomes the track's BPM, with the grid starting here.
+    const d = deck(id);
+    const raw = bpm / d.rate;
+    const beat = 60 / raw;
+    useStore.getState().updateTrack(t.id, { bpm: raw, beatOffset: ((livePos(id) % beat) + beat) % beat });
+    patch(id, { mul: 1, synced: false });
+    toast(`BPM трека: ${raw.toFixed(1)}`);
+    return;
+  }
   setMul(id, bpm / (t.bpm * deck(id).rate));
 }
 
@@ -824,7 +857,21 @@ function tick() {
     if (!d.trackId) return;
     if (!d.playing) {
       djLevel[id].value = djLevel[id].value * 0.85;
+      // Tracks saved without a length get it from the loaded file.
+      const len = lead(id)?.duration;
+      if (len && Math.abs(len - d.duration) > 0.5) patch(id, { duration: len });
       return;
+    }
+    // Keep the stems together: every 2 s pull any stem that drifted more than 40 ms back to the lead.
+    if (now - L.lastSync > 2000 && now - L.lastSeek > 300) {
+      L.lastSync = now;
+      const ref = lead(id);
+      if (ref?.isLoaded) {
+        const at = ref.currentTime;
+        all(id).forEach((p) => {
+          if (p !== ref && p.isLoaded && Math.abs(p.currentTime - at) > 0.04) p.seekTo(at, 0, 0);
+        });
+      }
     }
     const t = trackOf(id);
     const pos = livePos(id);

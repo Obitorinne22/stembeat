@@ -1,7 +1,10 @@
 // Pop-up panels of the DJ console: pad modes, mixer (EQ / FX), settings, track picker, tempo/BPM
 // and key. Each floats over the console; tapping outside closes it.
 import { Image } from 'expo-image';
-import { useRef, useState, type ReactNode } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { compatible, camelotLabel, keyLabel, parseKey, WHEEL } from '@/lib/camelot';
@@ -28,6 +31,7 @@ import {
 } from '@/lib/dj';
 import { coverUri } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
+import { pickAndProcess } from '@/lib/upload';
 import { brandFont, stem, studio } from '@/theme';
 import { Glass } from '../Glass';
 import { Knob } from '../Knob';
@@ -199,6 +203,18 @@ export function TrackPicker({ id, onClose, side }: { id: DeckId; onClose: () => 
           </Pressable>
         ))}
       </ScrollView>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          // Splitting runs on the upright screens; the console opens again from Студия when it is done.
+          onClose();
+          router.back();
+          setTimeout(() => void pickAndProcess(), 450);
+        }}
+        style={[styles.wide, { marginTop: 8 }]}
+      >
+        <Text style={styles.rowText}>+ Загрузить новый трек</Text>
+      </Pressable>
     </Overlay>
   );
 }
@@ -219,19 +235,78 @@ export function Cover({ track, size }: { track: Track | null; size: number }) {
   );
 }
 
+/** A button that steps once on touch and keeps stepping while held. */
+function HoldStep({ label, onStep }: { label: string; onStep: () => void }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  const go = (wait: number) => {
+    timer.current = setTimeout(() => {
+      onStep();
+      go(70);
+    }, wait);
+  };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Темп ${label}`}
+      onPressIn={() => {
+        onStep();
+        go(380);
+      }}
+      onPressOut={stop}
+      style={({ pressed }) => [styles.step, pressed && { backgroundColor: 'rgba(255,255,255,0.16)' }]}
+    >
+      <Text style={styles.stepText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Drag left/right to slow down or speed up: 0.1 BPM every 8 px, like a fine pitch strip. */
+function BpmStrip({ onDrag }: { onDrag: (bpmDelta: number) => void }) {
+  const [dx, setDx] = useState(0);
+  const move = (x: number) => {
+    setDx((v) => v + x);
+    onDrag(x / 80);
+  };
+  const pan = Gesture.Pan()
+    .minDistance(0)
+    .onChange((e) => {
+      scheduleOnRN(move, e.changeX);
+    });
+  const ticks = Array.from({ length: 41 }, (_, i) => i);
+  return (
+    <GestureDetector gesture={pan}>
+      <View style={styles.strip} accessibilityLabel="Тяни влево или вправо, чтобы менять темп">
+        <View style={[styles.stripTicks, { transform: [{ translateX: (((dx % 16) + 16) % 16) - 8 }] }]}>
+          {ticks.map((i) => (
+            <View key={i} style={{ width: 1, height: i % 5 === 0 ? 18 : 9, backgroundColor: 'rgba(255,255,255,0.35)' }} />
+          ))}
+        </View>
+        <View style={styles.stripNeedle} />
+        <Text style={styles.stripHint}>‹ медленнее · тяни · быстрее ›</Text>
+      </View>
+    </GestureDetector>
+  );
+}
+
 export function BpmPanel({ id, onClose, side }: { id: DeckId; onClose: () => void; side: ViewStyle }) {
   const d = useDj((s) => s.decks[id]);
   const track = useTrack(d.trackId);
   const taps = useRef<number[]>([]);
   const [hit, setHit] = useState(false);
   const bpm = liveBpm(d, track);
-  if (!track?.bpm)
-    return (
-      <Overlay onClose={onClose} style={{ width: 300, top: 8, ...side }}>
-        <Text style={styles.note}>У этого трека нет BPM. Он появится, когда трек разделится на сервере.</Text>
-      </Overlay>
-    );
-  const step = (delta: number) => setRate(id, (bpm + delta) / trueBpm(d, track));
+  const known = !!track?.bpm;
+  const setBpm = (v: number) => {
+    const base = trueBpm(deck0(), track);
+    if (base > 0) setRate(id, v / base);
+  };
+  // Read the deck fresh: a held button steps many times between renders.
+  const deck0 = () => useDj.getState().decks[id];
+  const step = (delta: number) => setBpm(liveBpm(deck0(), track) + delta);
   const tap = () => {
     const now = Date.now();
     taps.current = [...taps.current.filter((x) => now - x < 2500), now];
@@ -241,37 +316,45 @@ export function BpmPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
     if (t.length >= 4) tapBpm(id, 60000 / ((t[t.length - 1] - t[0]) / (t.length - 1)));
   };
   return (
-    <Overlay onClose={onClose} style={{ width: 300, top: 8, ...side }}>
-      <Text style={styles.title}>ТЕМП ДЕКИ {id}</Text>
-      <Text style={styles.big}>
-        {bpm.toFixed(1)}
-        <Text style={styles.bigSub}>  {(d.rate >= 1 ? '+' : '') + ((d.rate - 1) * 100).toFixed(1)}%</Text>
-      </Text>
-      <View style={styles.steps}>
-        {[-1, -0.1, 0.1, 1].map((x) => (
-          <Pressable key={x} accessibilityRole="button" onPress={() => step(x)} style={styles.step}>
-            <Text style={styles.stepText}>{(x > 0 ? '+' : '−') + Math.abs(x)}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <Pressable onPress={() => setRate(id, 1)} style={styles.wide}>
-        <Text style={styles.rowText}>Сбросить темп (0%)</Text>
-      </Pressable>
-      <Text style={styles.note}>BPM определился неверно? Исправь сетку: вдвое быстрее, медленнее или отстучи доли (4+ раза).</Text>
-      <View style={styles.steps}>
-        {[
-          ['÷2', 0.5],
-          ['×2', 2],
-          ['Как было', 0],
-        ].map(([n, f]) => (
-          <Pressable key={n} onPress={() => fixBpm(id, f as number)} style={[styles.step, !f && { flex: 2 }]}>
-            <Text style={styles.stepText}>{n}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Отстучать темп" onPress={tap} style={[styles.tap, hit && { backgroundColor: studio.primary }]}>
-        <Text style={[styles.tapText, hit && { color: studio.onPrimary }]}>TAP</Text>
-      </Pressable>
+    <Overlay onClose={onClose} style={{ width: 320, top: 8, bottom: 8, ...side }}>
+      <ScrollView contentContainerStyle={{ gap: 10 }} showsVerticalScrollIndicator={false}>
+        <Text style={styles.title}>ТЕМП ДЕКИ {id}</Text>
+        {known ? (
+          <>
+            <Text style={styles.big}>
+              {bpm.toFixed(1)}
+              <Text style={styles.bigSub}>  {(d.rate >= 1 ? '+' : '') + ((d.rate - 1) * 100).toFixed(1)}%</Text>
+            </Text>
+            <BpmStrip onDrag={(delta) => setBpm(liveBpm(deck0(), track) + delta)} />
+            <View style={styles.steps}>
+              <HoldStep label="−1" onStep={() => step(-1)} />
+              <HoldStep label="−0.1" onStep={() => step(-0.1)} />
+              <HoldStep label="+0.1" onStep={() => step(0.1)} />
+              <HoldStep label="+1" onStep={() => step(1)} />
+            </View>
+            <Pressable onPress={() => setRate(id, 1)} style={styles.wide}>
+              <Text style={styles.rowText}>Сбросить темп (0%)</Text>
+            </Pressable>
+            <Text style={styles.note}>BPM определился неверно? Исправь сетку: вдвое быстрее, медленнее или отстучи доли (4+ раза).</Text>
+            <View style={styles.steps}>
+              {[
+                ['÷2', 0.5],
+                ['×2', 2],
+                ['Как было', 0],
+              ].map(([n, f]) => (
+                <Pressable key={n} onPress={() => fixBpm(id, f as number)} style={[styles.step, !f && { flex: 2 }]}>
+                  <Text style={styles.stepText}>{n}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : (
+          <Text style={styles.note}>BPM у трека не определился. Отстучи доли пальцем по кнопке TAP (4 раза и больше), и сетка с SYNC заработают.</Text>
+        )}
+        <Pressable accessibilityRole="button" accessibilityLabel="Отстучать темп" onPressIn={tap} style={[styles.tap, hit && { backgroundColor: studio.primary }]}>
+          <Text style={[styles.tapText, hit && { color: studio.onPrimary }]}>TAP</Text>
+        </Pressable>
+      </ScrollView>
     </Overlay>
   );
 }
@@ -373,6 +456,29 @@ const styles = StyleSheet.create({
   step: { flex: 1, height: 36, borderRadius: 11, borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 13, color: studio.textPrimary },
   wide: { height: 36, borderRadius: 11, borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
+  strip: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: studio.outline,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  stripTicks: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+  },
+  stripNeedle: { position: 'absolute', top: 6, bottom: 6, left: '50%', width: 2, marginLeft: -1, backgroundColor: studio.textPrimary, borderRadius: 1 },
+  stripHint: { fontFamily: brandFont.regular, fontSize: 10, color: studio.textSecondary, marginBottom: 3, backgroundColor: 'rgba(5,5,7,0.6)', paddingHorizontal: 6 },
   tap: { height: 50, borderRadius: 14, borderWidth: 1, borderColor: studio.outline, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   tapText: { fontFamily: brandFont.display, fontSize: 15, letterSpacing: 3, color: studio.textStrong },
   wheel: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
