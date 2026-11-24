@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { StemId } from '@/theme';
 import type { JobStatus } from './api';
+import type { StudioTake } from './studio';
 import { presetById, type Mix, type PresetId } from './presets';
 import { DEFAULT_STRIP, DEFAULT_TOOLS, type StripMap, type Tools } from './tools';
 
@@ -41,6 +42,10 @@ export type Track = {
   /** Optional so tracks saved by older builds still load; read through toolsOf / stripsOf. */
   tools?: Tools;
   strips?: StripMap;
+  /** Студия: vocal takes recorded over this track, in recording order. */
+  takes?: StudioTake[];
+  /** Студия: level of the beat under the vocals (0..1), on top of the track's own mix. */
+  studioBeat?: number;
 };
 
 export type TrackExport = {
@@ -74,6 +79,9 @@ type State = {
   resetConsole: (id: string) => void;
   addExport: (id: string, e: TrackExport) => void;
   updateExport: (id: string, file: string, patch: Partial<TrackExport>) => void;
+  addTake: (id: string, take: StudioTake) => void;
+  updateTake: (id: string, takeId: string, patch: Partial<StudioTake>) => void;
+  removeTake: (id: string, takeId: string) => void;
 };
 
 let pending: { key: string; value: string } | null = null;
@@ -189,6 +197,21 @@ export const useStore = create<State>()(
       updateExport: (id, file, patch) => {
         const t = get().tracks.find((x) => x.id === id);
         if (t) get().updateTrack(id, { exports: (t.exports ?? []).map((e) => (e.file === file ? { ...e, ...patch } : e)) });
+      },
+
+      addTake: (id, take) => {
+        const t = get().tracks.find((x) => x.id === id);
+        if (t) get().updateTrack(id, { takes: [...(t.takes ?? []), take] });
+      },
+
+      updateTake: (id, takeId, patch) => {
+        const t = get().tracks.find((x) => x.id === id);
+        if (t) get().updateTrack(id, { takes: (t.takes ?? []).map((k) => (k.id === takeId ? { ...k, ...patch } : k)) });
+      },
+
+      removeTake: (id, takeId) => {
+        const t = get().tracks.find((x) => x.id === id);
+        if (t) get().updateTrack(id, { takes: (t.takes ?? []).filter((k) => k.id !== takeId) });
       },
     }),
     {

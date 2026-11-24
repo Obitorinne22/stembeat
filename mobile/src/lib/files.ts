@@ -10,7 +10,7 @@ import { presetById } from './presets';
 import { effectiveMix, toolsOf, type Track, type TrackExport } from './store';
 import { exportFx } from './tools';
 
-const dir = (name: 'sources' | 'exports' | 'covers') => {
+export const dir = (name: 'sources' | 'exports' | 'covers' | 'takes') => {
   const d = new Directory(Paths.document, name);
   if (!d.exists) d.create({ intermediates: true });
   return d;
@@ -81,6 +81,7 @@ export function deleteTrackFiles(t: Track) {
     t.sourceFile ? new File(Paths.document, 'sources', t.sourceFile) : null,
     t.cover ? new File(Paths.document, 'covers', t.cover) : null,
     ...(t.exports ?? []).map((e) => new File(Paths.document, 'exports', e.file)),
+    ...(t.takes ?? []).map((k) => new File(Paths.document, 'takes', k.file)),
   ];
   files.forEach((f) => {
     try {
@@ -91,7 +92,7 @@ export function deleteTrackFiles(t: Track) {
   });
 }
 
-const safeName = (s: string) =>
+export const safeName = (s: string) =>
   s
     .replace(/[\\/:*?"<>|]+/g, ' ')
     .trim()

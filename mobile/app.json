@@ -30,7 +30,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false,
+          "microphonePermission": "Микрофон нужен, чтобы записывать голос в Студии поверх бита.",
           "enableBackgroundPlayback": true
         }
       ],
