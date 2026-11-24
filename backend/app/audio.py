@@ -32,8 +32,26 @@ def _ffmpeg(*args: str) -> None:
 
 
 def to_wav(src: Path, dst: Path) -> Path:
-    _ffmpeg("-i", str(src), "-ac", "2", "-ar", "44100", "-vn", str(dst))
+    """Any audio file, or the sound of a video (-vn drops the picture), as 44.1 kHz stereo WAV."""
+    try:
+        _ffmpeg("-i", str(src), "-map", "0:a:0", "-ac", "2", "-ar", "44100", "-vn", str(dst))
+    except UserError:
+        if has_audio(src) is False:
+            raise UserError("В этом видео нет звука") from None
+        raise
     return dst
+
+
+def has_audio(p: Path) -> bool | None:
+    """Whether the file has a sound track; None when ffprobe cannot read it at all."""
+    res = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(p)],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        return None
+    return bool(res.stdout.strip())
 
 
 def to_mp3(src: Path, dst: Path, bitrate: str) -> Path:

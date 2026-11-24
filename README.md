@@ -39,7 +39,7 @@ STEMBEAT_DEVICE=cpu uvicorn app.main:app --reload --host 0.0.0.0
 ### API
 | Метод | Путь | Что делает |
 |---|---|---|
-| POST | `/jobs` | загрузка файла (multipart `file`), до 60 МБ и 10 минут |
+| POST | `/jobs` | загрузка файла (multipart `file`): аудио до 60 МБ или видео (MP4, MOV, WEBM…) до 200 МБ, из него берётся звук; до 10 минут |
 | GET | `/jobs/{id}` | статус, прогресс, этап, готовые дорожки, BPM, тональность |
 | DELETE | `/jobs/{id}` | отменить и удалить |
 | GET | `/jobs/{id}/stems/{vocals,drums,bass,other}.mp3` | дорожка |

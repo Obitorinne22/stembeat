@@ -1,7 +1,7 @@
 """StemBeat API: upload a track, split it into 4 stems with Demucs, return stems + BPM + key.
 
 Endpoints
-  POST   /jobs                       multipart file -> JobInfo
+  POST   /jobs                       multipart file (audio, or a video: its sound is used) -> JobInfo
   GET    /jobs/{id}                  -> JobInfo (poll every ~1.5 s)
   DELETE /jobs/{id}                  cancel + delete files
   GET    /jobs/{id}/stems/{stem}.mp3 -> audio/mpeg; ?pitch=&reverb=&echo=&filter= renders Тон/Эффекты
@@ -48,6 +48,8 @@ app = FastAPI(title="StemBeat API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 ALLOWED_EXT = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus"}
+# A clip from the gallery or a concert recording: ffmpeg takes its sound, the picture is dropped.
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".3gp", ".avi"}
 
 
 @app.get("/health")
@@ -58,8 +60,10 @@ def health() -> dict:
 @app.post("/jobs", response_model=JobInfo)
 async def create_job(file: UploadFile = File(...)) -> JobInfo:
     ext = Path(file.filename or "").suffix.lower()
-    if ext not in ALLOWED_EXT:
-        raise HTTPException(415, "Поддерживаются MP3, M4A, WAV, FLAC, OGG")
+    if ext not in ALLOWED_EXT | VIDEO_EXT:
+        raise HTTPException(415, "Поддерживаются MP3, M4A, WAV, FLAC, OGG и видео MP4, MOV")
+    video = ext in VIDEO_EXT
+    limit = settings.max_video_upload_bytes if video else settings.max_upload_bytes
 
     job_id = uuid.uuid4().hex
     job_dir = settings.data_dir / job_id
@@ -70,10 +74,10 @@ async def create_job(file: UploadFile = File(...)) -> JobInfo:
     with src.open("wb") as out:
         while chunk := await file.read(1 << 20):
             size += len(chunk)
-            if size > settings.max_upload_bytes:
+            if size > limit:
                 out.close()
                 shutil.rmtree(job_dir, ignore_errors=True)
-                raise HTTPException(413, "Файл больше 60 МБ")
+                raise HTTPException(413, f"{'Видео' if video else 'Файл'} больше {limit // (1024 * 1024)} МБ")
             out.write(chunk)
 
     job = store.create(job_id, src)
