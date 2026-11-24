@@ -271,3 +271,36 @@ def test_peaks_for_dj_waves_are_cached(client, monkeypatch):
     client.get(f"/jobs/{job['id']}/peaks")
     assert len(calls) == 4  # second request came from the cache
     assert client.get("/jobs/nope/peaks").status_code == 404
+
+
+def test_video_upload_is_split_like_audio(client):
+    res = client.post("/jobs", files={"file": ("concert.MOV", b"\x00\x00\x00\x18ftypqt", "video/quicktime")})
+    assert res.status_code == 200
+    info = wait_done(client, res.json()["id"])
+    assert info["status"] == "done"
+    assert sorted(info["stems_ready"]) == sorted(["vocals", "drums", "bass", "other"])
+
+
+def test_real_ffmpeg_sound_from_video(tmp_path):
+    """A real MP4 (picture + tone): its sound becomes the WAV; a silent video says so plainly."""
+    import shutil
+    import subprocess
+
+    from app import audio
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg not installed")
+    lavfi = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=2"]
+    clip = tmp_path / "clip.mp4"
+    subprocess.run(
+        [*lavfi, "-f", "lavfi", "-i", "sine=f=440:d=2", "-shortest", "-c:v", "libx264", "-c:a", "aac", str(clip)],
+        check=True,
+    )
+    wav = audio.to_wav(clip, tmp_path / "input.wav")
+    secs = audio.probe_seconds(wav)
+    assert secs and 1.5 < secs < 2.5
+
+    mute = tmp_path / "mute.mp4"
+    subprocess.run([*lavfi, "-c:v", "libx264", str(mute)], check=True)
+    with pytest.raises(audio.UserError, match="нет звука"):
+        audio.to_wav(mute, tmp_path / "mute.wav")

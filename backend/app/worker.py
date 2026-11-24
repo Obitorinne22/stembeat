@@ -56,7 +56,8 @@ def process(job_id: str) -> None:
 
     try:
         job.status = "running"
-        step(0.03, "Слушаем трек")
+        video = job.source.suffix.lower() in (".mp4", ".mov", ".m4v", ".webm", ".mkv", ".3gp", ".avi")
+        step(0.03, "Достаём звук из видео" if video else "Слушаем трек")
         wav = audio.to_wav(job.source, job_dir / "input.wav")
         job.duration = audio.duration(wav)
         if job.duration > settings.max_duration_sec:

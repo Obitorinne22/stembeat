@@ -9,13 +9,20 @@ import { useStore } from './store';
 const POLL_MS = 1500;
 const timers = new Map<string, ReturnType<typeof setInterval>>();
 
-const titleFromFile = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || 'Новый трек';
+const titleFromFile = (name: string) => {
+  const base = name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
+  // Camera names (IMG 1234, VID 2026…, RPReplay…) say nothing: call it what it is.
+  if (/^(img|vid|mov|rpreplay|screen ?recording|trim)\b/i.test(base)) return 'Звук из видео';
+  return base || 'Новый трек';
+};
 
-export async function startProcessing(file: UploadFile, preset: PresetId | null): Promise<string> {
+/** `cover`: a stored cover file name (a frame of the video the track came from). */
+export async function startProcessing(file: UploadFile, preset: PresetId | null, cover?: string): Promise<string> {
   const { addTrack, updateTrack } = useStore.getState();
   const sourceFile = keepSource(file.uri, file.name);
   const demo = !(await serverAvailable());
   const track = addTrack({ title: titleFromFile(file.name), sourceName: file.name, demo, preset, sourceFile });
+  if (cover) updateTrack(track.id, { cover });
 
   if (demo) {
     runDemo(track.id);
