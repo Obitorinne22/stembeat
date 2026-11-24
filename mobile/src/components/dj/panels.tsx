@@ -1,0 +1,493 @@
+// Pop-up panels of the DJ console: pad modes, mixer (EQ / FX), settings, track picker, tempo/BPM
+// and key. Each floats over the console; tapping outside closes it.
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+
+import { compatible, camelotLabel, keyLabel, parseKey, WHEEL } from '@/lib/camelot';
+import {
+  fixBpm,
+  liveBpm,
+  liveKey,
+  loadTrack,
+  matchKey,
+  setEq,
+  setFx,
+  setKeylock,
+  setOption,
+  setPadMode,
+  setRate,
+  setSemi,
+  tapBpm,
+  toggleRecord,
+  trueBpm,
+  useDj,
+  GATE_DIVS,
+  type DeckId,
+  type PadMode,
+} from '@/lib/dj';
+import { coverUri } from '@/lib/files';
+import { useStore, type Track } from '@/lib/store';
+import { pickAndProcess } from '@/lib/upload';
+import { brandFont, stem, studio } from '@/theme';
+import { Glass } from '../Glass';
+import { Knob } from '../Knob';
+import { useTrack } from './parts';
+
+export function Overlay({ onClose, style, children }: { onClose: () => void; style: ViewStyle; children: ReactNode }) {
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Pressable accessibilityLabel="Закрыть" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={onClose} />
+      <Glass island style={[styles.panel, style]}>
+        {children}
+      </Glass>
+    </View>
+  );
+}
+
+export const MODES: { id: PadMode; name: string; short: string; hold?: boolean }[] = [
+  { id: 'cues', name: 'Хот-кью', short: 'ХОТ-КЬЮ' },
+  { id: 'stems', name: 'Стемы', short: 'СТЕМЫ' },
+  { id: 'sampler', name: 'Сэмплер', short: 'СЭМПЛЕР' },
+  { id: 'auto', name: 'Авто-луп', short: 'АВТО-ЛУП' },
+  { id: 'roll', name: 'Луп-ролл', short: 'ЛУП-РОЛЛ', hold: true },
+  { id: 'fx', name: 'Пэд-FX', short: 'ПЭД-FX', hold: true },
+];
+
+export function ModesMenu({ id, onClose, side }: { id: DeckId; onClose: () => void; side: ViewStyle }) {
+  const mode = useDj((s) => s.decks[id].padMode);
+  return (
+    <Overlay onClose={onClose} style={{ width: 240, bottom: 8, ...side }}>
+      {MODES.map((m) => (
+        <Pressable
+          key={m.id}
+          accessibilityRole="button"
+          accessibilityState={{ selected: m.id === mode }}
+          onPress={() => {
+            setPadMode(id, m.id);
+            onClose();
+          }}
+          style={[styles.row, m.id === mode && styles.rowSel]}
+        >
+          <Text style={[styles.rowText, m.id === mode && styles.rowTextSel]}>{m.name}</Text>
+          {m.hold && <Text style={[styles.hint, m.id === mode && { color: '#05050799' }]}>ДЕРЖИ</Text>}
+        </Pressable>
+      ))}
+    </Overlay>
+  );
+}
+
+export function MixerPanel({ id, onClose, side }: { id: DeckId; onClose: () => void; side: ViewStyle }) {
+  const d = useDj((s) => s.decks[id]);
+  const [tab, setTab] = useState<'eq' | 'fx'>('eq');
+  const db = (v: number) => (v >= 0.5 ? '0 дБ' : v < 0.03 ? 'выкл' : `${Math.round(20 * Math.log10(Math.pow(v / 0.5, 1.6)))} дБ`);
+  const filt = (v: number) => (Math.abs(v - 0.5) < 0.03 ? '—' : v < 0.5 ? 'НЧ' : 'ВЧ');
+  return (
+    <Overlay onClose={onClose} style={{ width: 330, bottom: 8, ...side }}>
+      <View style={styles.knobs}>
+        {tab === 'eq' ? (
+          <>
+            <Knob label="ФИЛЬТР" bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
+            <Knob label="НИЗ · БАС" bipolar value={d.eq.low} onChange={(v) => setEq(id, 'low', v)} valueText={db(d.eq.low)} size={46} color={stem.bass} />
+            <Knob label="СЕРЕД" bipolar value={d.eq.mid} onChange={(v) => setEq(id, 'mid', v)} valueText={db(d.eq.mid)} size={46} color={stem.vocals} />
+            <Knob label="ВЕРХ" bipolar value={d.eq.high} onChange={(v) => setEq(id, 'high', v)} valueText={db(d.eq.high)} size={46} color={stem.drums} />
+          </>
+        ) : (
+          <>
+            <Knob label="ГЕЙТ" value={d.fx.gate} onChange={(v) => setFx(id, 'gate', v)} valueText={`${Math.round(d.fx.gate * 100)}%`} size={46} />
+            <Knob
+              label="РИТМ"
+              value={d.fx.rhythm}
+              onChange={(v) => setFx(id, 'rhythm', v)}
+              valueText={['1 доля', '1/2', '1/4'][Math.min(GATE_DIVS.length - 1, Math.floor(d.fx.rhythm * 3))]}
+              size={46}
+            />
+            <Knob
+              label="БРЕЙК"
+              value={d.fx.brake}
+              onChange={(v) => setFx(id, 'brake', v)}
+              valueText={d.fx.brake < 0.34 ? 'медленно' : d.fx.brake < 0.67 ? 'средне' : 'быстро'}
+              size={46}
+            />
+            <Knob label="ФИЛЬТР" bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
+          </>
+        )}
+      </View>
+      <View style={styles.seg}>
+        {(['eq', 'fx'] as const).map((t) => (
+          <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => setTab(t)} style={[styles.segBtn, tab === t && styles.segOn]}>
+            <Text style={[styles.segText, tab === t && { color: studio.textStrong }]}>{t.toUpperCase()}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={styles.note}>
+        {tab === 'eq'
+          ? 'Низ убирает бас, середина вокал и остальное, верх ударные. Влево до упора: полностью.'
+          : 'Гейт рубит звук в ритм. Брейк: скорость остановки на пэде «Брейк».'}
+      </Text>
+    </Overlay>
+  );
+}
+
+export function SettingsPanel({ onClose }: { onClose: () => void }) {
+  const s = useDj();
+  const toggle = (label: string, on: boolean, press: () => void, rec = false) => (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={press} style={[styles.tg, on && styles.tgOn]}>
+      <View style={[styles.dot, on && { backgroundColor: rec ? '#FF4D4D' : studio.textStrong }]} />
+      <Text style={[styles.tgText, on && { color: studio.textStrong }]}>{label}</Text>
+    </Pressable>
+  );
+  const chips = <T,>(label: string, opts: [T, string][], cur: T, set: (v: T) => void) => (
+    <View style={styles.srow}>
+      <Text style={styles.rowText}>{label}</Text>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {opts.map(([v, n]) => (
+          <Pressable key={n} onPress={() => set(v)} style={[styles.chip, v === cur && styles.chipOn]}>
+            <Text style={[styles.chipText, v === cur && { color: studio.onPrimary }]}>{n}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+  return (
+    <Overlay onClose={onClose} style={{ width: 330, top: 8, right: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
+        {toggle('Запись', !!s.recStart, toggleRecord, true)}
+        {toggle('Автоплей', s.autoplay, () => setOption({ autoplay: !s.autoplay }))}
+        {toggle('Квантайз', s.quantize, () => setOption({ quantize: !s.quantize }))}
+      </View>
+      {chips('Бит-сетка', [[true, 'Показать'], [false, 'Скрыть']], s.grid, (v) => setOption({ grid: v }))}
+      {chips('Вид волны', [['stems', 'Стемы'], ['mono', 'Одноцвет']], s.display, (v) => setOption({ display: v as 'stems' | 'mono' }))}
+      {chips('Масштаб волны', [[0, '−'], [1, '1×'], [2, '+']], s.zoom, (v) => setOption({ zoom: v as 0 | 1 | 2 }))}
+    </Overlay>
+  );
+}
+
+export function TrackPicker({ id, onClose, side }: { id: DeckId; onClose: () => void; side: ViewStyle }) {
+  const tracks = useStore((s) => s.tracks);
+  const here = useDj((s) => s.decks[id].trackId);
+  const there = useDj((s) => s.decks[id === 'A' ? 'B' : 'A'].trackId);
+  const list = tracks.filter((t) => t.status === 'done');
+  return (
+    <Overlay onClose={onClose} style={{ width: 340, top: 8, bottom: 8, ...side }}>
+      <Text style={[styles.title, { marginBottom: 6 }]}>ТРЕК НА ДЕКУ {id}</Text>
+      {list.length === 0 && <Text style={styles.note}>В Медиатеке пока нет готовых треков. Загрузи трек, и он появится здесь.</Text>}
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 2 }}>
+        {list.map((t) => (
+          <Pressable
+            key={t.id}
+            accessibilityRole="button"
+            onPress={() => {
+              if (t.id !== here) loadTrack(id, t);
+              onClose();
+            }}
+            style={[styles.trow, t.id === here && styles.rowSel]}
+          >
+            <Cover track={t} size={36} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={[styles.rowText, t.id === here && styles.rowTextSel]}>
+                {t.title}
+              </Text>
+              <Text numberOfLines={1} style={[styles.sub, t.id === here && { color: '#05050799' }]}>
+                {[t.bpm ? `${Math.round(t.bpm)} BPM` : null, parseKey(t.key) ? camelotLabel(parseKey(t.key)!) : null, t.jobId && !t.demo ? 'стемы' : 'оригинал']
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </View>
+            {(t.id === here || t.id === there) && (
+              <Text style={[styles.hint, t.id === here && { color: '#05050799' }]}>НА {t.id === here ? id : id === 'A' ? 'B' : 'A'}</Text>
+            )}
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          // Splitting runs on the upright screens; the console opens again from Студия when it is done.
+          onClose();
+          router.back();
+          setTimeout(() => void pickAndProcess(), 450);
+        }}
+        style={[styles.wide, { marginTop: 8 }]}
+      >
+        <Text style={styles.rowText}>+ Загрузить новый трек</Text>
+      </Pressable>
+    </Overlay>
+  );
+}
+
+/** Square cover, or the four stem colours when the track has none. */
+export function Cover({ track, size }: { track: Track | null; size: number }) {
+  const uri = track ? coverUri(track) : null;
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size * 0.22 }} />;
+  const q = size / 2;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.22, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', opacity: track ? 1 : 0.35 }}>
+      <View style={{ width: q, height: q, backgroundColor: stem.other }} />
+      <View style={{ width: q, height: q, backgroundColor: stem.vocals }} />
+      <View style={{ width: q, height: q, backgroundColor: stem.bass }} />
+      <View style={{ width: q, height: q, backgroundColor: stem.drums }} />
+      <View style={{ position: 'absolute', left: q * 0.62, top: q * 0.62, width: q * 0.76, height: q * 0.76, borderRadius: q, backgroundColor: studio.backgroundBody }} />
+    </View>
+  );
+}
+
+/** A button that steps once on touch and keeps stepping while held. */
+function HoldStep({ label, onStep }: { label: string; onStep: () => void }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  const go = (wait: number) => {
+    timer.current = setTimeout(() => {
+      onStep();
+      go(70);
+    }, wait);
+  };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Темп ${label}`}
+      onPressIn={() => {
+        onStep();
+        go(380);
+      }}
+      onPressOut={stop}
+      style={({ pressed }) => [styles.step, pressed && { backgroundColor: 'rgba(255,255,255,0.16)' }]}
+    >
+      <Text style={styles.stepText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Drag left/right to slow down or speed up: 0.1 BPM every 8 px, like a fine pitch strip. */
+function BpmStrip({ onDrag }: { onDrag: (bpmDelta: number) => void }) {
+  const [dx, setDx] = useState(0);
+  const move = (x: number) => {
+    setDx((v) => v + x);
+    onDrag(x / 80);
+  };
+  const pan = Gesture.Pan()
+    .minDistance(0)
+    .onChange((e) => {
+      scheduleOnRN(move, e.changeX);
+    });
+  const ticks = Array.from({ length: 41 }, (_, i) => i);
+  return (
+    <GestureDetector gesture={pan}>
+      <View style={styles.strip} accessibilityLabel="Тяни влево или вправо, чтобы менять темп">
+        <View style={[styles.stripTicks, { transform: [{ translateX: (((dx % 16) + 16) % 16) - 8 }] }]}>
+          {ticks.map((i) => (
+            <View key={i} style={{ width: 1, height: i % 5 === 0 ? 18 : 9, backgroundColor: 'rgba(255,255,255,0.35)' }} />
+          ))}
+        </View>
+        <View style={styles.stripNeedle} />
+        <Text style={styles.stripHint}>‹ медленнее · тяни · быстрее ›</Text>
+      </View>
+    </GestureDetector>
+  );
+}
+
+export function BpmPanel({ id, onClose, side }: { id: DeckId; onClose: () => void; side: ViewStyle }) {
+  const d = useDj((s) => s.decks[id]);
+  const track = useTrack(d.trackId);
+  const taps = useRef<number[]>([]);
+  const [hit, setHit] = useState(false);
+  const bpm = liveBpm(d, track);
+  const known = !!track?.bpm;
+  const setBpm = (v: number) => {
+    const base = trueBpm(deck0(), track);
+    if (base > 0) setRate(id, v / base);
+  };
+  // Read the deck fresh: a held button steps many times between renders.
+  const deck0 = () => useDj.getState().decks[id];
+  const step = (delta: number) => setBpm(liveBpm(deck0(), track) + delta);
+  const tap = () => {
+    const now = Date.now();
+    taps.current = [...taps.current.filter((x) => now - x < 2500), now];
+    setHit(true);
+    setTimeout(() => setHit(false), 90);
+    const t = taps.current;
+    if (t.length >= 4) tapBpm(id, 60000 / ((t[t.length - 1] - t[0]) / (t.length - 1)));
+  };
+  return (
+    <Overlay onClose={onClose} style={{ width: 320, top: 8, bottom: 8, ...side }}>
+      <ScrollView contentContainerStyle={{ gap: 10 }} showsVerticalScrollIndicator={false}>
+        <Text style={styles.title}>ТЕМП ДЕКИ {id}</Text>
+        {known ? (
+          <>
+            <Text style={styles.big}>
+              {bpm.toFixed(1)}
+              <Text style={styles.bigSub}>  {(d.rate >= 1 ? '+' : '') + ((d.rate - 1) * 100).toFixed(1)}%</Text>
+            </Text>
+            <BpmStrip onDrag={(delta) => setBpm(liveBpm(deck0(), track) + delta)} />
+            <View style={styles.steps}>
+              <HoldStep label="−1" onStep={() => step(-1)} />
+              <HoldStep label="−0.1" onStep={() => step(-0.1)} />
+              <HoldStep label="+0.1" onStep={() => step(0.1)} />
+              <HoldStep label="+1" onStep={() => step(1)} />
+            </View>
+            <Pressable onPress={() => setRate(id, 1)} style={styles.wide}>
+              <Text style={styles.rowText}>Сбросить темп (0%)</Text>
+            </Pressable>
+            <Text style={styles.note}>BPM определился неверно? Исправь сетку: вдвое быстрее, медленнее или отстучи доли (4+ раза).</Text>
+            <View style={styles.steps}>
+              {[
+                ['÷2', 0.5],
+                ['×2', 2],
+                ['Как было', 0],
+              ].map(([n, f]) => (
+                <Pressable key={n} onPress={() => fixBpm(id, f as number)} style={[styles.step, !f && { flex: 2 }]}>
+                  <Text style={styles.stepText}>{n}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : (
+          <Text style={styles.note}>BPM у трека не определился. Отстучи доли пальцем по кнопке TAP (4 раза и больше), и сетка с SYNC заработают.</Text>
+        )}
+        <Pressable accessibilityRole="button" accessibilityLabel="Отстучать темп" onPressIn={tap} style={[styles.tap, hit && { backgroundColor: studio.primary }]}>
+          <Text style={[styles.tapText, hit && { color: studio.onPrimary }]}>TAP</Text>
+        </Pressable>
+      </ScrollView>
+    </Overlay>
+  );
+}
+
+export function KeyPanel({ id, onClose, side }: { id: DeckId; onClose: () => void; side: ViewStyle }) {
+  const d = useDj((s) => s.decks[id]);
+  const oid: DeckId = id === 'A' ? 'B' : 'A';
+  const o = useDj((s) => s.decks[oid]);
+  const track = useTrack(d.trackId);
+  const otrack = useTrack(o.trackId);
+  const k = liveKey(d, track);
+  const ok = liveKey(o, otrack);
+  if (!k)
+    return (
+      <Overlay onClose={onClose} style={{ width: 300, top: 8, ...side }}>
+        <Text style={styles.note}>У этого трека нет тональности. Она появится, когда трек разделится на сервере.</Text>
+      </Overlay>
+    );
+  return (
+    <Overlay onClose={onClose} style={{ width: 320, top: 8, ...side }}>
+      <Text style={styles.title}>ТОНАЛЬНОСТЬ ДЕКИ {id}</Text>
+      <Text style={styles.big}>
+        {camelotLabel(k)}
+        <Text style={styles.bigSub}>
+          {'  '}
+          {keyLabel(k)}
+          {d.semi ? ` · ${d.semi > 0 ? '+' : ''}${d.semi} пт` : ''}
+          {d.rendering ? ' · считаем…' : ''}
+        </Text>
+      </Text>
+      <View style={styles.wheel}>
+        {WHEEL.map((w, i) => {
+          const me = camelotLabel(w) === camelotLabel(k);
+          const them = ok && camelotLabel(w) === camelotLabel(ok);
+          const good = ok && compatible(w, ok);
+          return (
+            <View key={i} style={[styles.wk, good && styles.wkOk, them && { borderColor: stem.other, borderWidth: 2 }, me && styles.wkMe]}>
+              <Text style={[styles.wkText, good && { color: studio.textPrimary }, me && { color: studio.onPrimary }]}>{i + 1}A</Text>
+            </View>
+          );
+        })}
+      </View>
+      <Text style={styles.note}>
+        {ok
+          ? `Дека ${oid}: ${camelotLabel(ok)} (обведена). Светлые ключи сводятся с ней без фальши. Сейчас ${compatible(k, ok) ? 'совместимы' : 'не совместимы'}.`
+          : `На деке ${oid} нет трека с тональностью.`}
+      </Text>
+      <View style={styles.steps}>
+        {[
+          ['−1 пт', -1],
+          ['+1 пт', 1],
+          ['Как было', 0],
+        ].map(([n, x]) => (
+          <Pressable key={n} onPress={() => setSemi(id, x ? d.semi + (x as number) : 0)} style={[styles.step, !x && { flex: 2 }]}>
+            <Text style={styles.stepText}>{n}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Pressable onPress={() => matchKey(id)} style={styles.wide}>
+        <Text style={styles.rowText}>Подогнать к деке {oid}</Text>
+      </Pressable>
+      <View style={styles.srow}>
+        <Text style={[styles.rowText, { flex: 1 }]}>Keylock: тон не меняется от темпа</Text>
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: d.keylock }} onPress={() => setKeylock(id, !d.keylock)} style={[styles.sw, d.keylock && styles.swOn]}>
+          <View style={[styles.swKnob, d.keylock && styles.swKnobOn]} />
+        </Pressable>
+      </View>
+    </Overlay>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { position: 'absolute', borderRadius: 22, padding: 10, gap: 8 },
+  row: { height: 36, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  trow: { height: 50, borderRadius: 12, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowSel: { backgroundColor: studio.primary },
+  rowText: { fontFamily: brandFont.semibold, fontSize: 13.5, color: studio.textPrimary },
+  rowTextSel: { color: studio.onPrimary },
+  sub: { fontFamily: brandFont.regular, fontSize: 11, color: studio.textSecondary },
+  hint: { fontFamily: brandFont.display, fontSize: 10, letterSpacing: 1.5, color: studio.textSecondary },
+  title: { fontFamily: brandFont.display, fontSize: 11, letterSpacing: 2, color: studio.textSecondary },
+  big: { fontFamily: brandFont.numeric, fontSize: 26, color: studio.textStrong, fontVariant: ['tabular-nums'] },
+  bigSub: { fontFamily: brandFont.semibold, fontSize: 12, color: studio.textSecondary },
+  note: { fontFamily: brandFont.regular, fontSize: 11.5, lineHeight: 16, color: studio.textSecondary },
+  knobs: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
+  seg: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.35)' },
+  segBtn: { flex: 1, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: 'rgba(255,255,255,0.14)' },
+  segText: { fontFamily: brandFont.display, fontSize: 13, letterSpacing: 2, color: studio.textSecondary },
+  tg: { flex: 1, height: 56, borderRadius: 14, borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tgOn: { borderColor: 'rgba(255,255,255,0.4)' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: studio.vinylOff },
+  tgText: { fontFamily: brandFont.semibold, fontSize: 12, color: studio.textSecondary },
+  srow: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  chip: { height: 28, paddingHorizontal: 10, borderRadius: 9, borderWidth: 1, borderColor: studio.hairline, justifyContent: 'center' },
+  chipOn: { backgroundColor: studio.primary, borderColor: 'transparent' },
+  chipText: { fontFamily: brandFont.semibold, fontSize: 12, color: studio.textSecondary },
+  steps: { flexDirection: 'row', gap: 6 },
+  step: { flex: 1, height: 36, borderRadius: 11, borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
+  stepText: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 13, color: studio.textPrimary },
+  wide: { height: 36, borderRadius: 11, borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
+  strip: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: studio.outline,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  stripTicks: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+  },
+  stripNeedle: { position: 'absolute', top: 6, bottom: 6, left: '50%', width: 2, marginLeft: -1, backgroundColor: studio.textPrimary, borderRadius: 1 },
+  stripHint: { fontFamily: brandFont.regular, fontSize: 10, color: studio.textSecondary, marginBottom: 3, backgroundColor: 'rgba(5,5,7,0.6)', paddingHorizontal: 6 },
+  tap: { height: 50, borderRadius: 14, borderWidth: 1, borderColor: studio.outline, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  tapText: { fontFamily: brandFont.display, fontSize: 15, letterSpacing: 3, color: studio.textStrong },
+  wheel: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  wk: { width: 46, height: 26, borderRadius: 8, borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
+  wkOk: { borderColor: 'rgba(255,255,255,0.3)' },
+  wkMe: { backgroundColor: studio.primary, borderColor: 'transparent' },
+  wkText: { fontFamily: brandFont.mono, fontSize: 11, color: studio.textMuted },
+  sw: { width: 46, height: 28, borderRadius: 14, backgroundColor: studio.vinylOff, padding: 3 },
+  swOn: { backgroundColor: studio.primary },
+  swKnob: { width: 22, height: 22, borderRadius: 11, backgroundColor: studio.textSecondary },
+  swKnobOn: { backgroundColor: studio.onPrimary, transform: [{ translateX: 18 }] },
+});

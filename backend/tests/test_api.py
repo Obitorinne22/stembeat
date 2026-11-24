@@ -248,3 +248,26 @@ def test_split_tracks_survive_restart(client, tmp_path):
         assert fresh.get(f"/jobs/{job_id}/stems/vocals.mp3").status_code == 200
         assert fresh.get("/jobs/oldjob/stems/bass.mp3").status_code == 200
         assert fresh.get("/jobs/nope").status_code == 404
+
+
+def test_peaks_for_dj_waves_are_cached(client, monkeypatch):
+    from app import audio
+
+    calls = []
+
+    def fake_peaks(path, hop=0.05):
+        calls.append(path.name)
+        return [0, 50, 100]
+
+    monkeypatch.setattr(audio, "peaks", fake_peaks)
+    job = client.post("/jobs", files={"file": ("a.mp3", b"x", "audio/mpeg")}).json()
+    wait_done(client, job["id"])
+    res = client.get(f"/jobs/{job['id']}/peaks")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["hop"] == 0.05
+    assert body["stems"]["drums"] == [0, 50, 100]
+    assert sorted(body["stems"]) == ["bass", "drums", "other", "vocals"]
+    client.get(f"/jobs/{job['id']}/peaks")
+    assert len(calls) == 4  # second request came from the cache
+    assert client.get("/jobs/nope/peaks").status_code == 404

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Play } from 'lucide-react-native';
+import { Disc3, Play } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -117,6 +117,24 @@ export default function Studio() {
           </View>
         </View>
 
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="DJ-пульт: две деки, сведение готовых треков"
+          onPress={() => router.push('/dj')}
+          style={({ pressed }) => ({ marginTop: spacing[2], transform: [{ scale: pressed ? 0.98 : 1 }] })}
+        >
+          <View style={styles.dj}>
+            <Disc3 size={28} color={studio.textPrimary} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>DJ-пульт</Text>
+              <Text style={[type.caption, { fontSize: 12 }]}>
+                {done.length >= 2 ? 'Две деки, стемы, лупы и кроссфейдер' : 'Сначала раздели хотя бы один трек'}
+              </Text>
+            </View>
+            <Play size={14} color={studio.textPrimary} fill={studio.textPrimary} />
+          </View>
+        </Pressable>
+
         {done.length > 0 && (
           <View style={{ marginTop: spacing[6] }}>
             <SectionLabel
@@ -167,4 +185,14 @@ const styles = StyleSheet.create({
   col: { flex: 1, gap: spacing[2] },
   goal: { borderRadius: 22, padding: 14, borderWidth: 1, backgroundColor: CARD_BG, overflow: 'hidden' },
   goalArt: { position: 'absolute', right: 0, bottom: 0 },
+  dj: {
+    borderRadius: 22,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderWidth: 1,
+    borderColor: glass.borderStrong,
+    backgroundColor: CARD_BG,
+  },
 });

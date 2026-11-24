@@ -5,6 +5,7 @@ Endpoints
   GET    /jobs/{id}                  -> JobInfo (poll every ~1.5 s)
   DELETE /jobs/{id}                  cancel + delete files
   GET    /jobs/{id}/stems/{stem}.mp3 -> audio/mpeg; ?pitch=&reverb=&echo=&filter= renders Тон/Эффекты
+  GET    /jobs/{id}/peaks            -> {"hop": s, "stems": {stem: [0..100, ...]}} loudness per stem (DJ waves)
   POST   /jobs/{id}/mix              {"volumes": {...}, "format", "fx": {...}} -> the mixed file
   POST   /takes                      multipart vocal take (Студия) -> {"id", "duration"}
   GET    /takes/{id}.mp3             ?trim_start=&trim_end=&job_id=&<VocalFx> -> the take with effects
@@ -127,6 +128,29 @@ def get_stem(
                 raise HTTPException(500, str(e)) from e
         path = out
     return FileResponse(path, media_type="audio/mpeg", filename=f"{name}.mp3")
+
+
+@app.get("/jobs/{job_id}/peaks")
+def get_peaks(job_id: str) -> dict:
+    """Loudness of each stem every `hop` seconds, for the DJ console's coloured waveforms. Cached."""
+    import json
+
+    job = store.get(job_id)
+    if not job or job.status != "done":
+        raise HTTPException(404, "Трек ещё не разделён")
+    cache = settings.data_dir / job_id / "peaks.json"
+    if cache.exists():
+        return json.loads(cache.read_text())
+    stems_dir = settings.data_dir / job_id / "stems"
+    out = {"hop": audio.PEAK_HOP, "stems": {}}
+    for name in job.stems_ready:
+        try:
+            out["stems"][name] = audio.peaks(stems_dir / f"{name}.mp3")
+        except Exception as e:  # a broken stem should not take the whole console down
+            logging.getLogger("uvicorn.error").warning("peaks failed for %s/%s: %s", job_id, name, e)
+            out["stems"][name] = []
+    cache.write_text(json.dumps(out))
+    return out
 
 
 class FxRequest(BaseModel):
