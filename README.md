@@ -27,7 +27,7 @@ npx expo start          # открыть в Expo Go на телефоне (QR-к
 
 1. Зарегистрироваться на modal.com через GitHub, создать ключ: Settings → API Tokens → New Token.
 2. В GitHub: Settings → Secrets and variables → Actions → два секрета `MODAL_TOKEN_ID` и `MODAL_TOKEN_SECRET`.
-3. Actions → «Deploy backend» → Run workflow (дальше выкладывается сам при каждом изменении `backend/` в main). Адрес сервера виден в итогах запуска: `https://<workspace>--stembeat-api.modal.run`.
+3. Actions → «Deploy backend» → Run workflow (дальше выкладывается сам при каждом изменении `backend/` в main). Адрес сервера виден в итогах запуска: `https://<workspace>--stembeat-api.us-east.modal.run`.
 4. Этот адрес вписать в `mobile/.env` как `EXPO_PUBLIC_API_URL`.
 
 В приложении сервер выбирается так: облако (`EXPO_PUBLIC_API_URL`), если оно задано. В разработке на экране «Проверка» можно переключиться на «Мой ПК» (start-server.bat на компьютере с `npx expo start`), выбор запоминается. Треки, разделённые на одном сервере, другой не знает: для них есть «Разделить заново».

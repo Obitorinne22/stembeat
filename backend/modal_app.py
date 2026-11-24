@@ -8,7 +8,7 @@ Two kinds of containers, both scale to zero:
 
 Deploy: the «Deploy backend» GitHub Action runs `modal deploy backend/modal_app.py` on every push to
 main that touches backend/ (needs the MODAL_TOKEN_ID / MODAL_TOKEN_SECRET repo secrets).
-The app's URL is printed by the deploy: https://<workspace>--stembeat-api.modal.run
+The app's URL is printed by the deploy: https://<workspace>--stembeat-api.us-east.modal.run
 Free tier: no card means no charges (and no GPU), Modal stops jobs when the month's credit is used up.
 """
 

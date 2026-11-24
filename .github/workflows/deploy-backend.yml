@@ -49,7 +49,7 @@ jobs:
       - name: Check that the server answers
         if: steps.key.outputs.ok == 'true'
         run: |
-          url=$(grep -o 'https://[a-z0-9-]*--stembeat-api[a-z0-9-]*\.modal\.run' deploy.log | head -1)
+          url=$(grep -o 'https://[a-z0-9-]*--stembeat-api[a-z0-9.-]*\.modal\.run' deploy.log | head -1)
           if [ -z "$url" ]; then echo "::error::No server URL in the deploy output"; exit 1; fi
           echo "Server: $url"
           echo "### Server: $url" >> "$GITHUB_STEP_SUMMARY"
