@@ -19,16 +19,16 @@ from pathlib import Path
 import modal
 
 HERE = Path(__file__).parent
-FFMPEG = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-linux64-gpl-7.1.tar.xz"
+FFMPEG = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("libsndfile1", "curl", "xz-utils")
-    # Debian's ffmpeg 5 lacks filters the effects use (afir irnorm), so a static 7.1 build.
+    # Debian's ffmpeg 5 lacks filters the effects use (afir irnorm), so a static current build.
     .run_commands(
-        f"curl -fsSL {FFMPEG} | tar -xJ -C /opt",
-        "ln -s /opt/ffmpeg-n7.1-latest-linux64-gpl-7.1/bin/ffmpeg /usr/local/bin/ffmpeg",
-        "ln -s /opt/ffmpeg-n7.1-latest-linux64-gpl-7.1/bin/ffprobe /usr/local/bin/ffprobe",
+        f"mkdir -p /opt/ffmpeg && curl -fsSL {FFMPEG} | tar -xJ -C /opt/ffmpeg --strip-components=1",
+        "ln -s /opt/ffmpeg/bin/ffmpeg /usr/local/bin/ffmpeg && ln -s /opt/ffmpeg/bin/ffprobe /usr/local/bin/ffprobe",
+        "ffmpeg -hide_banner -filters | grep -q afir",
     )
     .pip_install_from_requirements(str(HERE / "requirements.txt"))
     # Bake the model into the image so a cold GPU does not download it first.
