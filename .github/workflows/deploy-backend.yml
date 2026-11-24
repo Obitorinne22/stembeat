@@ -22,6 +22,8 @@ jobs:
     env:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      # Empty: split on CPU (free account without a card). T4: split on a GPU (needs a card on Modal).
+      STEMBEAT_GPU: ${{ vars.STEMBEAT_GPU }}
     steps:
       - uses: actions/checkout@v4
       - name: Check the Modal key

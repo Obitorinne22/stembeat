@@ -3,22 +3,27 @@
 Two kinds of containers, both scale to zero:
   api    CPU only. The same FastAPI app as on the PC (app.main): uploads, job status, stems, Тон/Эффекты,
          export, vocal takes. Files live on the `stembeat-data` volume, so they survive restarts.
-  split  GPU (T4). Wakes only to split a track with Demucs, streams progress back to `api`, returns the
+  split  GPU (T4) or, without a card on the account, 8 CPU cores. Wakes only to split a track with Demucs, streams progress back to `api`, returns the
          four MP3 stems and falls asleep a minute later.
 
 Deploy: the «Deploy backend» GitHub Action runs `modal deploy backend/modal_app.py` on every push to
 main that touches backend/ (needs the MODAL_TOKEN_ID / MODAL_TOKEN_SECRET repo secrets).
 The app's URL is printed by the deploy: https://<workspace>--stembeat-api.modal.run
-Free tier: no card means no charges, Modal stops jobs when the month's credit is used up.
+Free tier: no card means no charges (and no GPU), Modal stops jobs when the month's credit is used up.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import modal
 
 HERE = Path(__file__).parent
+# Modal gives GPUs only to accounts with a payment method. Without one (free $1/month) the split runs
+# on 8 CPU cores: about 2 minutes per track instead of ~30 s. Set the repo variable STEMBEAT_GPU=T4
+# (GitHub → Settings → Secrets and variables → Actions → Variables) once a card is added.
+GPU = os.environ.get("STEMBEAT_GPU") or None
 FFMPEG = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
 
 image = (
@@ -41,7 +46,15 @@ app = modal.App("stembeat", image=image)
 data = modal.Volume.from_name("stembeat-data", create_if_missing=True)
 
 
-@app.function(gpu="T4", timeout=15 * 60, scaledown_window=60, max_containers=2, env={"STEMBEAT_DEVICE": "cuda"})
+@app.function(
+    gpu=GPU,
+    cpu=2.0 if GPU else 8.0,
+    memory=4096 if GPU else 8192,
+    timeout=15 * 60,
+    scaledown_window=60,
+    max_containers=2,
+    env={"STEMBEAT_DEVICE": "cuda" if GPU else "cpu"},
+)
 def split(source: bytes, ext: str):
     """Yields ("progress", 0..1, stage) while splitting, then ("done", meta, {stem: mp3}) or ("error", text)."""
     import queue

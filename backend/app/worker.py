@@ -110,7 +110,7 @@ def _split_remote(job_dir: Path, source: Path, step: Callable[[float, str], None
         # Only the sound goes to the GPU: a clip can be 200 MB, its sound as FLAC a fraction of it.
         step(0.02, "Достаём звук из видео")
         send = audio.to_wav(source, job_dir / "sound.flac")
-    step(0.03, "Будим видеокарту")
+    step(0.03, "Запускаем разделение")
     gen = remote_split(send.read_bytes(), send.suffix.lower())
     try:
         for event in gen:
