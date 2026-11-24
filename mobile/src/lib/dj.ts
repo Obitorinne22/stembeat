@@ -1,0 +1,919 @@
+// DJ console engine: two decks, each playing a track's 4 stems (or the original file when the track
+// has no stems on the server), a crossfader, stem kills, hot cues, loops, rolls, pad effects,
+// tempo/SYNC and key shift. Built on expo-audio, so it runs in Expo Go:
+// - EQ and the filter work on the stems (Низ = бас, Серед = вокал + остальное, Верх = ударные);
+// - the key shift is rendered by the server per stem (?pitch=N), like «Тон» on the track screen;
+// - loops and jumps seek the players, so they are close but not sample-exact;
+// - recording saves the set's tracklist with timestamps (recording the sound needs a native engine).
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { makeMutable } from 'react-native-reanimated';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+import { STEM_ORDER, type StemId } from '@/theme';
+import { API_URL, jobState, stemUrl } from './api';
+import { matchShift, parseKey, shiftKey, type Key } from './camelot';
+import { claimAudio } from './focus';
+import { sourceUri } from './files';
+import { pause as pauseStudio } from './player';
+import { useStore, type Track } from './store';
+
+export type DeckId = 'A' | 'B';
+export const DECKS: DeckId[] = ['A', 'B'];
+export type PadMode = 'cues' | 'stems' | 'sampler' | 'auto' | 'roll' | 'fx';
+export type Peaks = { hop: number; stems: Partial<Record<StemId, number[]>> };
+
+export const LOOP_BEATS = [1, 2, 4, 8, 16];
+export const AUTO_LOOPS = [2, 4, 8, 16];
+export const ROLLS = [
+  { label: '1/4', beats: 0.25 },
+  { label: '1/2', beats: 0.5 },
+  { label: '1', beats: 1 },
+  { label: '2', beats: 2 },
+];
+export const PAD_FX = ['Дроп', 'Свип', 'Гейт', 'Брейк'];
+export const SAMPLE_NAMES = ['Горн', 'Сирена', 'Подъём', 'Дроп'];
+export const GATE_DIVS = [1, 0.5, 0.25]; // beats per gate step: 1 доля, 1/2, 1/4
+/** Tempo fader range, like ±8 on a turntable. */
+export const PITCH_RANGE = 0.08;
+
+export type DeckState = {
+  trackId: string | null;
+  playing: boolean;
+  /** Seconds into the track (updated ~7×/s; the UI extrapolates from djClock). */
+  position: number;
+  duration: number;
+  /** Manual BPM fix: ×2, ÷2 or a tapped value (bpm = track.bpm × mul). */
+  mul: number;
+  rate: number;
+  keylock: boolean;
+  /** Key shift in semitones, rendered by the server. */
+  semi: number;
+  /** The server is rendering the shifted key; the old sound keeps playing. */
+  rendering: boolean;
+  stems: Record<StemId, boolean>;
+  vol: number;
+  eq: { filter: number; low: number; mid: number; high: number };
+  fx: { gate: number; rhythm: number; brake: number };
+  cues: (number | null)[];
+  cuePoint: number;
+  loop: { start: number; beats: number } | null;
+  loopBeats: number;
+  roll: number | null;
+  fxHeld: number | null;
+  braking: boolean;
+  synced: boolean;
+  padMode: PadMode;
+  fMode: 'vol' | 'bpm';
+  /** Stems from the server (true) or the original file (false: no stem kills, no key shift). */
+  hasStems: boolean;
+  peaks: Peaks | null;
+};
+
+const freshDeck = (): DeckState => ({
+  trackId: null,
+  playing: false,
+  position: 0,
+  duration: 0,
+  mul: 1,
+  rate: 1,
+  keylock: true,
+  semi: 0,
+  rendering: false,
+  stems: { vocals: true, drums: true, bass: true, other: true },
+  vol: 0.85,
+  eq: { filter: 0.5, low: 0.5, mid: 0.5, high: 0.5 },
+  fx: { gate: 0, rhythm: 0.5, brake: 0.5 },
+  cues: [null, null, null, null],
+  cuePoint: 0,
+  loop: null,
+  loopBeats: 4,
+  roll: null,
+  fxHeld: null,
+  braking: false,
+  synced: false,
+  padMode: 'cues',
+  fMode: 'vol',
+  hasStems: false,
+  peaks: null,
+});
+
+type DjState = {
+  decks: Record<DeckId, DeckState>;
+  xf: number;
+  quantize: boolean;
+  autoplay: boolean;
+  grid: boolean;
+  display: 'stems' | 'mono';
+  zoom: 0 | 1 | 2;
+  recStart: number | null;
+  toast: { text: string; at: number } | null;
+};
+
+export const useDj = create<DjState>(() => ({
+  decks: { A: freshDeck(), B: freshDeck() },
+  xf: 0.5,
+  quantize: true,
+  autoplay: false,
+  grid: true,
+  display: 'stems',
+  zoom: 1,
+  recStart: null,
+  toast: null,
+}));
+
+/** Remembered per track between sessions: hot cues and the BPM fix. */
+type Memory = { cues: Record<string, (number | null)[]>; mul: Record<string, number>; sets: DjSet[] };
+export type DjSet = { at: number; length: number; tracks: { title: string; deck: DeckId; at: number }[] };
+export const useDjMemory = create<Memory>()(
+  persist(() => ({ cues: {}, mul: {}, sets: [] }) as Memory, {
+    name: 'stembeat-dj',
+    storage: createJSONStorage(() => AsyncStorage),
+  }),
+);
+
+/** Where each deck is, for the UI thread: position at time `t` (Date.now ms), moving at `speed`. */
+export const djClock: Record<DeckId, ReturnType<typeof makeMutable<{ pos: number; speed: number; t: number }>>> = {
+  A: makeMutable({ pos: 0, speed: 0, t: 0 }),
+  B: makeMutable({ pos: 0, speed: 0, t: 0 }),
+};
+/** Output level 0..1 per deck, for the jog glow (estimated from the peaks: expo-audio has no meter). */
+export const djLevel: Record<DeckId, ReturnType<typeof makeMutable<number>>> = { A: makeMutable(0), B: makeMutable(0) };
+
+// ---------------------------------------------------------------------------------------------
+// Players
+
+type Deck = {
+  players: Partial<Record<StemId, AudioPlayer>>;
+  original: AudioPlayer | null;
+  bend: number;
+  brake: number;
+  gateOpen: boolean;
+  rollFrom: { pos: number; at: number } | null;
+  lastSeek: number;
+  jumpTimer: ReturnType<typeof setTimeout> | null;
+  renderSeq: number;
+};
+const live: Record<DeckId, Deck> = {
+  A: { players: {}, original: null, bend: 1, brake: 1, gateOpen: true, rollFrom: null, lastSeek: 0, jumpTimer: null, renderSeq: 0 },
+  B: { players: {}, original: null, bend: 1, brake: 1, gateOpen: true, rollFrom: null, lastSeek: 0, jumpTimer: null, renderSeq: 0 },
+};
+const all = (id: DeckId) => [...Object.values(live[id].players), live[id].original].filter((p): p is AudioPlayer => !!p);
+const lead = (id: DeckId) => live[id].players.drums ?? all(id)[0] ?? null;
+
+let samplers: AudioPlayer[] = [];
+const SAMPLE_FILES = [
+  require('../../assets/dj/horn.wav'),
+  require('../../assets/dj/siren.wav'),
+  require('../../assets/dj/riser.wav'),
+  require('../../assets/dj/drop.wav'),
+];
+
+const deck = (id: DeckId) => useDj.getState().decks[id];
+const other = (id: DeckId): DeckId => (id === 'A' ? 'B' : 'A');
+function patch(id: DeckId, p: Partial<DeckState>) {
+  useDj.setState((s) => ({ decks: { ...s.decks, [id]: { ...s.decks[id], ...p } } }));
+}
+export function toast(text: string) {
+  useDj.setState({ toast: { text, at: Date.now() } });
+}
+export const trackOf = (id: DeckId): Track | null => {
+  const tid = deck(id).trackId;
+  return tid ? (useStore.getState().tracks.find((t) => t.id === tid) ?? null) : null;
+};
+
+/** BPM of the deck's track after the manual fix, and what is playing now. */
+export const trueBpm = (d: DeckState, t: Track | null) => (t?.bpm ?? 0) * d.mul;
+export const liveBpm = (d: DeckState, t: Track | null) => trueBpm(d, t) * d.rate;
+/** The key that sounds now: the track's key, shifted, plus the turntable pitch when keylock is off. */
+export function liveKey(d: DeckState, t: Track | null): Key | null {
+  const k = parseKey(t?.key);
+  if (!k) return null;
+  return shiftKey(k, d.semi + (d.keylock ? 0 : Math.round(12 * Math.log2(d.rate))));
+}
+const beatSec = (d: DeckState, t: Track | null) => {
+  const b = trueBpm(d, t);
+  return b > 30 ? 60 / b : 0.5;
+};
+const offsetOf = (t: Track | null) => t?.beatOffset ?? 0;
+
+let modeSet = false;
+async function ensureMode() {
+  if (modeSet) return;
+  modeSet = true;
+  await setAudioModeAsync({
+    playsInSilentMode: true,
+    shouldPlayInBackground: true,
+    interruptionMode: 'doNotMix',
+    allowsRecording: false,
+    shouldRouteThroughEarpiece: false,
+  });
+}
+
+function release(id: DeckId) {
+  all(id).forEach((p) => {
+    p.pause();
+    p.remove();
+  });
+  live[id].players = {};
+  live[id].original = null;
+}
+
+/** Put a library track on a deck (stops what played there). */
+export function loadTrack(id: DeckId, track: Track) {
+  const was = deck(id);
+  if (was.playing) pauseDeck(id);
+  release(id);
+  const wantsStems = !track.demo && !!track.jobId && track.status === 'done';
+  if (wantsStems) {
+    STEM_ORDER.forEach((s) => {
+      live[id].players[s] = createAudioPlayer(stemUrl(track.jobId!, s), { updateInterval: 100 });
+    });
+  } else {
+    const uri = sourceUri(track);
+    if (uri) live[id].original = createAudioPlayer(uri, { updateInterval: 100 });
+  }
+  const mem = useDjMemory.getState();
+  patch(id, {
+    ...freshDeck(),
+    vol: was.vol,
+    eq: was.eq,
+    fx: was.fx,
+    padMode: was.padMode,
+    fMode: was.fMode,
+    keylock: was.keylock,
+    loopBeats: was.loopBeats,
+    trackId: track.id,
+    duration: track.duration ?? 0,
+    mul: mem.mul[track.id] ?? 1,
+    cues: mem.cues[track.id] ?? [null, null, null, null],
+    hasStems: wantsStems,
+  });
+  djClock[id].value = { pos: 0, speed: 0, t: Date.now() };
+  live[id].bend = 1;
+  live[id].brake = 1;
+  applyRate(id);
+  applyVolumes(id);
+  if (wantsStems) {
+    void checkServer(id, track);
+    void loadPeaks(id, track);
+  }
+  logSet(id, track);
+  ensureTicker();
+}
+
+/** If the server lost the stems, play the original file instead and say so. */
+async function checkServer(id: DeckId, track: Track) {
+  const state = await jobState(track.jobId!);
+  if (state === 'ok' || deck(id).trackId !== track.id) return;
+  release(id);
+  const uri = sourceUri(track);
+  if (uri) live[id].original = createAudioPlayer(uri, { updateInterval: 100 });
+  patch(id, { hasStems: false, peaks: null });
+  applyRate(id);
+  applyVolumes(id);
+  toast(state === 'gone' ? 'Сервер не нашёл стемы трека, играет оригинал' : 'Сервер не отвечает, играет оригинал');
+}
+
+async function loadPeaks(id: DeckId, track: Track) {
+  try {
+    const res = await fetch(`${API_URL}/jobs/${track.jobId}/peaks`);
+    if (!res.ok) return;
+    const peaks = (await res.json()) as Peaks;
+    if (deck(id).trackId === track.id) patch(id, { peaks });
+  } catch {
+    // No peaks: the console draws a stand-in wave.
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Volumes, rate, key
+
+const xfGain = (id: DeckId, xf: number) => {
+  const c = id === 'A' ? Math.cos((xf * Math.PI) / 2) : Math.sin((xf * Math.PI) / 2);
+  return Math.min(1, c / Math.SQRT1_2);
+};
+/** EQ knob → gain: the left half cuts to silence (a kill), the right half stays at full. */
+const eqGain = (v: number) => (v >= 0.5 ? 1 : Math.pow(v / 0.5, 1.6));
+const EQ_BAND: Record<StemId, 'low' | 'mid' | 'high'> = { bass: 'low', vocals: 'mid', other: 'mid', drums: 'high' };
+
+/** Gain of one stem on a deck after stem kills, EQ, filter, pad effects and the gate. */
+export function stemGain(d: DeckState, s: StemId, gateOpen = true) {
+  let g = d.stems[s] ? 1 : 0;
+  if (d.fxHeld === 0 && (s === 'drums' || s === 'bass')) g = 0; // Дроп
+  g *= eqGain(d.eq[EQ_BAND[s]]);
+  const f = d.eq.filter;
+  if (f < 0.47) {
+    // Low-pass feel: the bright stems go first.
+    const k = f / 0.47;
+    if (s === 'drums') g *= Math.pow(k, 1.4);
+    if (s === 'vocals' || s === 'other') g *= Math.pow(k, 0.8);
+  } else if (f > 0.53) {
+    // High-pass feel: the bass goes first, then the kick-heavy drums.
+    const k = 1 - (f - 0.53) / 0.47;
+    if (s === 'bass') g *= Math.pow(k, 1.4);
+    if (s === 'drums') g *= 0.4 + 0.6 * k;
+  }
+  const gate = d.fxHeld === 2 ? 1 : d.fx.gate;
+  if (!gateOpen) g *= 1 - gate;
+  return Math.max(0, Math.min(1, g));
+}
+
+export function applyVolumes(id: DeckId) {
+  const d = deck(id);
+  const base = d.vol * xfGain(id, useDj.getState().xf);
+  const L = live[id];
+  STEM_ORDER.forEach((s) => {
+    const p = L.players[s];
+    if (p) p.volume = base * stemGain(d, s, L.gateOpen);
+  });
+  if (L.original) L.original.volume = base * Math.max(...STEM_ORDER.map((s) => stemGain(d, s, L.gateOpen)));
+}
+
+function applyRate(id: DeckId) {
+  const d = deck(id);
+  const L = live[id];
+  const r = Math.max(0.1, Math.min(2, d.rate * L.bend * L.brake));
+  const keep = d.keylock && L.brake === 1;
+  all(id).forEach((p) => {
+    p.shouldCorrectPitch = keep;
+    p.setPlaybackRate(r, 'high');
+  });
+}
+
+export function setRate(id: DeckId, rate: number) {
+  patch(id, { rate: Math.max(0.5, Math.min(1.5, rate)), synced: false });
+  applyRate(id);
+}
+
+export function setKeylock(id: DeckId, on: boolean) {
+  patch(id, { keylock: on });
+  applyRate(id);
+}
+
+/** Shift the key by re-rendering the stems on the server; swap at the live position when ready. */
+export function setSemi(id: DeckId, semi: number) {
+  const d = deck(id);
+  const t = trackOf(id);
+  if (!t) return;
+  if (!d.hasStems || !t.jobId) {
+    toast('Тон меняется у разделённых треков: нужен сервер');
+    return;
+  }
+  semi = Math.max(-6, Math.min(6, Math.round(semi)));
+  if (semi === d.semi) return;
+  patch(id, { semi, rendering: true });
+  const seq = ++live[id].renderSeq;
+  const next: Partial<Record<StemId, AudioPlayer>> = {};
+  STEM_ORDER.forEach((s) => {
+    next[s] = createAudioPlayer(stemUrl(t.jobId!, s, semi ? `pitch=${semi}` : ''), { updateInterval: 100 });
+  });
+  const started = Date.now();
+  const wait = setInterval(() => {
+    const fresh = Object.values(next) as AudioPlayer[];
+    const stale = seq !== live[id].renderSeq || deck(id).trackId !== t.id;
+    const ready = fresh.every((p) => p.isLoaded);
+    if (stale) {
+      clearInterval(wait);
+      fresh.forEach((p) => p.remove());
+      return;
+    }
+    if (!ready && Date.now() - started < 60000) return;
+    clearInterval(wait);
+    if (!ready) {
+      fresh.forEach((p) => p.remove());
+      patch(id, { rendering: false, semi: d.semi });
+      toast('Сервер не успел пересчитать тон');
+      return;
+    }
+    const at = livePos(id);
+    const wasPlaying = deck(id).playing;
+    const old = all(id);
+    live[id].players = next;
+    applyRate(id);
+    applyVolumes(id);
+    fresh.forEach((p) => p.seekTo(at, 0, 0));
+    if (wasPlaying) fresh.forEach((p) => p.play());
+    old.forEach((p) => {
+      p.pause();
+      p.remove();
+    });
+    patch(id, { rendering: false });
+    toast(semi ? `Тон ${semi > 0 ? '+' : ''}${semi} пт` : 'Тон как в оригинале');
+  }, 150);
+}
+
+/** Shift this deck's key to the nearest one that mixes with the other deck. */
+export function matchKey(id: DeckId) {
+  const d = deck(id);
+  const o = deck(other(id));
+  const mine = parseKey(trackOf(id)?.key);
+  const theirs = liveKey(o, trackOf(other(id)));
+  if (!mine || !theirs) {
+    toast('У одного из треков нет тональности');
+    return;
+  }
+  const extra = d.keylock ? 0 : Math.round(12 * Math.log2(d.rate));
+  const s = matchShift(shiftKey(mine, extra), theirs, d.semi);
+  if (s === null) toast('Не нашлось сдвига в пределах ±6');
+  else if (s === d.semi) toast('Ключи уже совместимы');
+  else setSemi(id, s);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Transport
+
+export function livePos(id: DeckId) {
+  const p = lead(id);
+  if (p && p.isLoaded) return p.currentTime;
+  return deck(id).position;
+}
+
+function publishClock(id: DeckId, pos: number) {
+  const d = deck(id);
+  const L = live[id];
+  djClock[id].value = { pos, speed: d.playing ? d.rate * L.bend * L.brake : 0, t: Date.now() };
+}
+
+export async function playDeck(id: DeckId) {
+  const d = deck(id);
+  if (!d.trackId) return;
+  claimAudio('studio');
+  pauseStudio();
+  await ensureMode();
+  const list = all(id);
+  if (!list.length) {
+    toast('У трека нет звука на телефоне');
+    return;
+  }
+  live[id].brake = 1;
+  applyRate(id);
+  list.forEach((p) => p.seekTo(d.position, 0, 0));
+  list.forEach((p) => p.play());
+  patch(id, { playing: true, braking: false });
+  publishClock(id, d.position);
+  ensureTicker();
+  const o = deck(other(id));
+  const tt = trackOf(id);
+  const to = trackOf(other(id));
+  if (o.playing && !d.synced && Math.abs(liveBpm(o, to) - liveBpm(d, tt)) > 0.05) toast(`Темпы разные. Нажми SYNC на деке ${id}`);
+}
+
+export function pauseDeck(id: DeckId) {
+  const pos = livePos(id);
+  all(id).forEach((p) => p.pause());
+  live[id].brake = 1;
+  patch(id, { playing: false, position: pos, braking: false });
+  applyRate(id);
+  publishClock(id, pos);
+}
+
+export function togglePlay(id: DeckId) {
+  if (deck(id).playing) pauseDeck(id);
+  else void playDeck(id);
+}
+
+export function seekDeck(id: DeckId, seconds: number) {
+  const d = deck(id);
+  const t = Math.max(0, Math.min(seconds, (d.duration || seconds + 1) - 0.05));
+  all(id).forEach((p) => p.seekTo(t, 0, 0));
+  live[id].lastSeek = Date.now();
+  patch(id, { position: t });
+  publishClock(id, t);
+}
+
+/** CUE: on pause it sets the start point, while playing it jumps back there and stops. */
+export function cue(id: DeckId) {
+  const d = deck(id);
+  if (d.playing) {
+    pauseDeck(id);
+    seekDeck(id, d.cuePoint);
+    patch(id, { loop: null });
+    toast(`Дека ${id}: назад к CUE`);
+  } else {
+    patch(id, { cuePoint: d.position });
+    toast(`Дека ${id}: точка CUE поставлена`);
+  }
+}
+
+/** Temporary speed change: the − / + buttons, the jog and the waveform while playing. */
+export function bend(id: DeckId, factor: number) {
+  live[id].bend = Math.max(0.6, Math.min(1.4, factor));
+  applyRate(id);
+  publishClock(id, livePos(id));
+}
+
+/** Jog or waveform moved while paused: move through the track (seeks are throttled). */
+let scrubTimer: ReturnType<typeof setTimeout> | null = null;
+export function scrub(id: DeckId, seconds: number) {
+  const d = deck(id);
+  const t = Math.max(0, Math.min(seconds, d.duration || seconds));
+  patch(id, { position: t });
+  publishClock(id, t);
+  if (scrubTimer) return;
+  scrubTimer = setTimeout(() => {
+    scrubTimer = null;
+    const p = deck(id).position;
+    all(id).forEach((pl) => pl.seekTo(p, 0, 0));
+  }, 60);
+}
+
+export function sync(id: DeckId) {
+  const d = deck(id);
+  const o = deck(other(id));
+  const t = trackOf(id);
+  const to = trackOf(other(id));
+  if (!t?.bpm || !to?.bpm) {
+    toast('Нет BPM у одного из треков');
+    return;
+  }
+  const rate = liveBpm(o, to) / trueBpm(d, t);
+  if (Math.abs(rate - 1) > PITCH_RANGE) toast('Разница больше 8%, темп выставлен всё равно');
+  patch(id, { rate: Math.max(0.5, Math.min(1.5, rate)) });
+  applyRate(id);
+  if (o.playing) {
+    // Phase: put this deck's beats on the other deck's beats.
+    const phase = (pos: number, dd: DeckState, tr: Track) => {
+      const b = beatSec(dd, tr);
+      return ((((pos - offsetOf(tr)) / b) % 1) + 1) % 1;
+    };
+    const mp = livePos(id);
+    let diff = phase(livePos(other(id)), o, to) - phase(mp, deck(id), t);
+    if (diff > 0.5) diff -= 1;
+    if (diff < -0.5) diff += 1;
+    seekDeck(id, mp + diff * beatSec(deck(id), t));
+  }
+  patch(id, { synced: true });
+  toast(`Дека ${id} → ${liveBpm(deck(id), t).toFixed(1)} BPM, доли совпали`);
+}
+
+/** Correct a wrong BPM: ×2, ÷2, or 0 to undo. */
+export function fixBpm(id: DeckId, factor: number) {
+  const d = deck(id);
+  const mul = factor ? d.mul * factor : 1;
+  setMul(id, mul);
+}
+
+export function tapBpm(id: DeckId, bpm: number) {
+  const t = trackOf(id);
+  if (!t?.bpm) return;
+  setMul(id, bpm / (t.bpm * deck(id).rate));
+}
+
+function setMul(id: DeckId, mul: number) {
+  const d = deck(id);
+  patch(id, { mul, synced: false });
+  if (d.trackId) useDjMemory.setState((m) => ({ mul: { ...m.mul, [d.trackId!]: mul } }));
+  const t = trackOf(id);
+  toast(`BPM трека: ${trueBpm(deck(id), t).toFixed(1)}`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cues, loops, pads
+
+function saveCues(id: DeckId, cues: (number | null)[]) {
+  const tid = deck(id).trackId;
+  patch(id, { cues });
+  if (tid) useDjMemory.setState((m) => ({ cues: { ...m.cues, [tid]: cues } }));
+}
+
+/** Seconds until the next beat (for quantized jumps). */
+function toNextBeat(id: DeckId) {
+  const d = deck(id);
+  const t = trackOf(id);
+  const b = beatSec(d, t);
+  const pos = livePos(id);
+  const phase = ((((pos - offsetOf(t)) / b) % 1) + 1) % 1;
+  return ((1 - phase) * b) / (d.rate * live[id].bend);
+}
+
+function quantizedJump(id: DeckId, to: number) {
+  const L = live[id];
+  if (L.jumpTimer) clearTimeout(L.jumpTimer);
+  const d = deck(id);
+  if (!d.playing || !useDj.getState().quantize) {
+    seekDeck(id, to);
+    return;
+  }
+  const wait = toNextBeat(id);
+  // Too close to the beat to make it: jump now (a few ms early sounds tighter than a beat late).
+  if (wait < 0.06) seekDeck(id, to);
+  else L.jumpTimer = setTimeout(() => seekDeck(id, to), (wait - 0.03) * 1000);
+}
+
+function snap(id: DeckId, pos: number) {
+  if (!useDj.getState().quantize) return pos;
+  const t = trackOf(id);
+  const b = beatSec(deck(id), t);
+  const off = offsetOf(t);
+  return Math.max(0, off + Math.round((pos - off) / b) * b);
+}
+
+export function hotCue(id: DeckId, i: number) {
+  const d = deck(id);
+  const c = d.cues[i];
+  if (c != null) {
+    patch(id, { loop: null });
+    quantizedJump(id, c);
+  } else {
+    const at = snap(id, livePos(id));
+    const cues = [...d.cues];
+    cues[i] = at;
+    saveCues(id, cues);
+    toast(`Метка ${i + 1} поставлена`);
+  }
+}
+
+export function clearCue(id: DeckId, i: number) {
+  const cues = [...deck(id).cues];
+  cues[i] = null;
+  saveCues(id, cues);
+  toast(`Метка ${i + 1} стёрта`);
+}
+
+export function setLoop(id: DeckId, beats: number | null) {
+  if (!beats) {
+    patch(id, { loop: null });
+    return;
+  }
+  const t = trackOf(id);
+  const b = beatSec(deck(id), t);
+  const pos = livePos(id);
+  const off = offsetOf(t);
+  const start = useDj.getState().quantize ? Math.max(0, off + Math.floor((pos - off) / b) * b) : pos;
+  patch(id, { loop: { start, beats }, loopBeats: beats });
+  toast(`Дека ${id}: луп ${beatsWord(beats)}`);
+}
+
+export function resizeLoop(id: DeckId, dir: -1 | 1) {
+  const d = deck(id);
+  const i = Math.max(0, Math.min(LOOP_BEATS.length - 1, LOOP_BEATS.indexOf(d.loopBeats) + dir));
+  const beats = LOOP_BEATS[i];
+  patch(id, { loopBeats: beats, loop: d.loop ? { ...d.loop, beats } : null });
+  toast(`Луп: ${beatsWord(beats)}`);
+}
+
+export const beatsWord = (n: number) => `${n} ${n === 1 ? 'доля' : n < 5 ? 'доли' : 'долей'}`;
+
+export function setPadMode(id: DeckId, padMode: PadMode) {
+  patch(id, { padMode });
+}
+
+export function toggleStem(id: DeckId, s: StemId) {
+  const d = deck(id);
+  if (!d.hasStems) toast('Стемы появятся, когда трек разделится на сервере');
+  patch(id, { stems: { ...d.stems, [s]: !d.stems[s] } });
+  applyVolumes(id);
+}
+
+export function padDown(id: DeckId, i: number) {
+  const d = deck(id);
+  switch (d.padMode) {
+    case 'cues':
+      hotCue(id, i);
+      break;
+    case 'stems':
+      toggleStem(id, STEM_ORDER[i]);
+      break;
+    case 'sampler':
+      playSample(i);
+      break;
+    case 'auto': {
+      const beats = AUTO_LOOPS[i];
+      setLoop(id, d.loop && d.loop.beats === beats ? null : beats);
+      break;
+    }
+    case 'roll': {
+      if (!d.playing) return;
+      const pos = livePos(id);
+      live[id].rollFrom = { pos, at: Date.now() };
+      const t = trackOf(id);
+      const b = beatSec(d, t) * ROLLS[i].beats;
+      const off = offsetOf(t);
+      const start = useDj.getState().quantize ? off + Math.floor((pos - off) / b) * b : pos;
+      patch(id, { roll: i, loop: { start: Math.max(0, start), beats: ROLLS[i].beats } });
+      break;
+    }
+    case 'fx':
+      patch(id, { fxHeld: i });
+      if (i === 1) startSweep(id);
+      if (i === 3 && d.playing) patch(id, { braking: true });
+      applyVolumes(id);
+      break;
+  }
+}
+
+export function padUp(id: DeckId, i: number) {
+  const d = deck(id);
+  if (d.padMode === 'roll' && d.roll === i) {
+    const from = live[id].rollFrom;
+    live[id].rollFrom = null;
+    patch(id, { roll: null, loop: null });
+    // Back to where the track would be without the roll.
+    if (from) seekDeck(id, from.pos + ((Date.now() - from.at) / 1000) * d.rate);
+  }
+  if (d.padMode === 'fx' && d.fxHeld === i) {
+    if (i === 1) stopSweep(id);
+    patch(id, { fxHeld: null });
+    applyVolumes(id);
+  }
+}
+
+/** Свип: the filter knob runs to the high-pass side over 8 beats while the pad is held. */
+const sweeps: Partial<Record<DeckId, { timer: ReturnType<typeof setInterval>; was: number }>> = {};
+function startSweep(id: DeckId) {
+  stopSweep(id);
+  const d = deck(id);
+  const was = d.eq.filter;
+  const dur = beatSec(d, trackOf(id)) * 8 * 1000;
+  const t0 = Date.now();
+  const timer = setInterval(() => {
+    const k = Math.min(1, (Date.now() - t0) / dur);
+    patch(id, { eq: { ...deck(id).eq, filter: 0.5 + 0.48 * k } });
+    applyVolumes(id);
+  }, 50);
+  sweeps[id] = { timer, was };
+}
+function stopSweep(id: DeckId) {
+  const s = sweeps[id];
+  if (!s) return;
+  clearInterval(s.timer);
+  patch(id, { eq: { ...deck(id).eq, filter: s.was } });
+  delete sweeps[id];
+  applyVolumes(id);
+}
+
+export function playSample(i: number) {
+  if (!samplers.length) samplers = SAMPLE_FILES.map((f) => createAudioPlayer(f));
+  const p = samplers[i];
+  void ensureMode();
+  p.seekTo(0);
+  p.play();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mixer
+
+export function setXf(v: number) {
+  useDj.setState({ xf: Math.max(0, Math.min(1, v)) });
+  DECKS.forEach(applyVolumes);
+}
+export function setVol(id: DeckId, v: number) {
+  patch(id, { vol: Math.max(0, Math.min(1, v)) });
+  applyVolumes(id);
+}
+export function setEq(id: DeckId, key: keyof DeckState['eq'], v: number) {
+  patch(id, { eq: { ...deck(id).eq, [key]: v } });
+  applyVolumes(id);
+}
+export function setFx(id: DeckId, key: keyof DeckState['fx'], v: number) {
+  patch(id, { fx: { ...deck(id).fx, [key]: v } });
+  applyVolumes(id);
+}
+export function setDeckUi(id: DeckId, p: Partial<Pick<DeckState, 'fMode'>>) {
+  patch(id, p);
+}
+export function setOption(p: Partial<Pick<DjState, 'quantize' | 'autoplay' | 'grid' | 'display' | 'zoom'>>) {
+  useDj.setState(p);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Recording: the set's tracklist with timestamps.
+
+let setLog: DjSet['tracks'] = [];
+function logSet(id: DeckId, track: Track) {
+  const start = useDj.getState().recStart;
+  if (start) setLog.push({ title: track.title, deck: id, at: (Date.now() - start) / 1000 });
+}
+export function toggleRecord() {
+  const start = useDj.getState().recStart;
+  if (!start) {
+    const now = Date.now();
+    useDj.setState({ recStart: now });
+    setLog = [];
+    DECKS.forEach((id) => {
+      const t = trackOf(id);
+      if (t && deck(id).playing) setLog.push({ title: t.title, deck: id, at: 0 });
+    });
+    toast('Запись сета пошла: сохраняем треклист с таймкодами');
+    return;
+  }
+  const set: DjSet = { at: start, length: (Date.now() - start) / 1000, tracks: setLog };
+  useDj.setState({ recStart: null });
+  useDjMemory.setState((m) => ({ sets: [set, ...m.sets].slice(0, 50) }));
+  toast(`Сет сохранён: ${Math.round(set.length / 60)} мин, треков: ${set.tracks.length}`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Clock: loops, rolls, gate, brake, end of track, level for the glow.
+
+let ticker: ReturnType<typeof setInterval> | null = null;
+let lastPublish = 0;
+function ensureTicker() {
+  if (!ticker) ticker = setInterval(tick, 30);
+}
+
+function tick() {
+  const now = Date.now();
+  const publish = now - lastPublish > 140;
+  if (publish) lastPublish = now;
+  DECKS.forEach((id) => {
+    const d = deck(id);
+    const L = live[id];
+    if (!d.trackId) return;
+    if (!d.playing) {
+      djLevel[id].value = djLevel[id].value * 0.85;
+      return;
+    }
+    const t = trackOf(id);
+    const pos = livePos(id);
+    const b = beatSec(d, t);
+    // Loop / roll: jump back from the end (seek 20 ms early to cover the seek delay).
+    if (d.loop && now - L.lastSeek > 120) {
+      const end = d.loop.start + d.loop.beats * b;
+      if (pos >= end - 0.02) seekDeck(id, d.loop.start + Math.max(0, pos - end));
+    }
+    // Brake: slow to a stop.
+    if (d.braking) {
+      L.brake *= 1 - (0.02 + d.fx.brake * 0.07);
+      if (L.brake < 0.08) {
+        pauseDeck(id);
+        L.brake = 1;
+        applyRate(id);
+        return;
+      }
+      applyRate(id);
+    }
+    // Gate: chop the volume on the beat grid.
+    const depth = d.fxHeld === 2 ? 1 : d.fx.gate;
+    if (depth > 0.02) {
+      const div = b * GATE_DIVS[Math.min(2, Math.floor(d.fx.rhythm * 3))];
+      const ph = ((((pos - offsetOf(t)) / div) % 1) + 1) % 1;
+      const open = ph < 0.5;
+      if (open !== L.gateOpen) {
+        L.gateOpen = open;
+        applyVolumes(id);
+      }
+    } else if (!L.gateOpen) {
+      L.gateOpen = true;
+      applyVolumes(id);
+    }
+    // Glow level from the stem peaks under the playhead.
+    const pk = d.peaks;
+    if (pk) {
+      const i = Math.floor(pos / pk.hop);
+      let lv = 0;
+      STEM_ORDER.forEach((s) => {
+        const arr = pk.stems[s];
+        if (arr && arr[i] !== undefined) lv += (arr[i] / 100) * stemGain(d, s);
+      });
+      djLevel[id].value = Math.min(1, (lv / 2.2) * d.vol * xfGain(id, useDj.getState().xf));
+    } else {
+      const ph = ((((pos - offsetOf(t)) / b) % 1) + 1) % 1;
+      djLevel[id].value = Math.max(0, 1 - ph * 3) * 0.7 * d.vol;
+    }
+    // End of track.
+    const dur = lead(id)?.duration || d.duration;
+    if (dur && dur !== d.duration) patch(id, { duration: dur });
+    if (dur && pos >= dur - 0.25) {
+      pauseDeck(id);
+      seekDeck(id, 0);
+      if (useDj.getState().autoplay) {
+        const next = nextTrack(d.trackId);
+        if (next) {
+          loadTrack(id, next);
+          void playDeck(id);
+          toast(`Автоплей: ${next.title} на деке ${id}`);
+        }
+      }
+      return;
+    }
+    if (publish) {
+      patch(id, { position: pos });
+      publishClock(id, pos);
+    }
+  });
+}
+
+function nextTrack(id: string | null): Track | null {
+  const list = useStore.getState().tracks.filter((t) => t.status === 'done');
+  const i = list.findIndex((t) => t.id === id);
+  return list[i + 1] ?? list[0] ?? null;
+}
+
+/** The console closed: stop both decks and free the players. */
+export function closeDj() {
+  DECKS.forEach((id) => {
+    if (deck(id).playing) pauseDeck(id);
+    release(id);
+    if (live[id].jumpTimer) clearTimeout(live[id].jumpTimer);
+    stopSweep(id);
+  });
+  if (ticker) clearInterval(ticker);
+  ticker = null;
+  samplers.forEach((p) => p.remove());
+  samplers = [];
+  if (useDj.getState().recStart) toggleRecord();
+  useDj.setState({ decks: { A: freshDeck(), B: freshDeck() } });
+}

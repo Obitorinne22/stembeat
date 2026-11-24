@@ -205,6 +205,25 @@ def analyze(wav: Path) -> tuple[float | None, str | None, float | None]:
     return (round(bpm, 1) if bpm else None), estimate_key(chroma.tolist()), offset
 
 
+PEAK_HOP = 0.05
+
+
+def peaks(path: Path, hop: float = PEAK_HOP) -> list[int]:
+    """RMS loudness every `hop` seconds, 0..100 (100 = the loudest moment of this stem)."""
+    import librosa
+    import numpy as np
+
+    sr = 4000
+    y, _ = librosa.load(str(path), sr=sr, mono=True)
+    n = int(sr * hop)
+    if y.size < n:
+        return []
+    frames = y[: (y.size // n) * n].reshape(-1, n)
+    rms = np.sqrt((frames.astype(np.float64) ** 2).mean(axis=1))
+    top = float(rms.max()) or 1.0
+    return [int(round(v)) for v in np.clip(rms / top * 100, 0, 100)]
+
+
 def estimate_key(chroma: list[float]) -> str | None:
     import numpy as np
 

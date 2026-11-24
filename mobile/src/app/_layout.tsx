@@ -4,6 +4,7 @@ import { Oswald_400Regular, Oswald_500Medium } from '@expo-google-fonts/oswald';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -37,6 +38,8 @@ export default function RootLayout() {
   useEffect(() => {
     void initAuth();
     resumePending();
+    // The app allows rotation only so the DJ console can go landscape; every other screen stays upright.
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
   }, []);
 
   const ready = (loaded || !!error) && authReady;
@@ -78,6 +81,11 @@ export default function RootLayout() {
               name="studio/[id]"
               // Faders and the timeline need horizontal and vertical drags: close with the chevron.
               options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
+            />
+            <Stack.Screen
+              name="dj"
+              // Landscape console: jogs, waves and faders take every drag, so no swipe-to-close.
+              options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
             />
             <Stack.Screen
               name="mixer/[id]"
