@@ -31,6 +31,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   const set = (patch: Partial<Tools>) => setTools(track.id, patch);
   const rendering = usePlayer((p) => p.rendering);
   const fxFailed = usePlayer((p) => p.fxFailed);
+  const live = usePlayer((p) => p.engine === 'native');
   const server = !track.demo && !!track.jobId;
   const baseBpm = track.bpm ?? 0;
   const bpm = Math.round(baseBpm * t.tempo);
@@ -171,7 +172,13 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             </View>
             {(tool === 'key' || tool === 'fx') && (
               <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
-                {rendering
+                {live
+                  ? tool === 'fx'
+                    ? 'Реверб, эхо и фильтр слышно сразу. Лимит и нормализация применяются при сохранении.'
+                    : t.keepTempo
+                      ? 'Тон меняется сразу, темп остаётся прежним.'
+                      : 'Тон и темп меняются вместе, как на виниле.'
+                  : rendering
                   ? 'Готовлю звук на сервере, несколько секунд…'
                   : fxFailed
                     ? 'Сервер не успел приготовить звук. Сдвинь ползунок ещё раз или проверь, что ПК с сервером включён.'

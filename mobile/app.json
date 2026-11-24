@@ -45,7 +45,19 @@
       "expo-splash-screen",
       "expo-web-browser",
       "expo-apple-authentication",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": true,
+          "iosMicrophonePermission": "Микрофон нужен, чтобы записывать голос в Студии поверх бита.",
+          "androidPermissions": [
+            "android.permission.RECORD_AUDIO",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+          ]
+        }
+      ]
     ],
     "scheme": "stembeat",
     "backgroundColor": "#050507",

@@ -3,6 +3,7 @@
 // Without Supabase keys everything works locally so the app can be tried in Expo Go.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
@@ -180,6 +181,9 @@ export async function resetPassword(email: string) {
 // ---------- Apple ----------
 
 export async function isAppleNativeAvailable() {
+  // A build signed with a free Apple ID (Sideloadly) has no «Sign in with Apple» capability: the
+  // native sheet would fail, so Apple sign-in goes through the web page there.
+  if (Constants.expoConfig?.extra?.sideload) return false;
   return Platform.OS === 'ios' && (await AppleAuthentication.isAvailableAsync());
 }
 
