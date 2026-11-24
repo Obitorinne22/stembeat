@@ -1,19 +1,62 @@
 // Client for the StemBeat backend (FastAPI + Demucs). See backend/README.md for the endpoints.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import type { StemId } from '@/theme';
 
-// EXPO_PUBLIC_API_URL wins. In development the server is looked for on the same computer that runs
-// `npx expo start` (port 8000), so starting the backend there is enough: no settings to edit.
+// Where the separation server is.
+// - Cloud (Modal, GPU): EXPO_PUBLIC_API_URL. Works anywhere, the PC does not need to be on.
+// - «Мой ПК» (development only): start-server.bat on the computer that runs `npx expo start`, port
+//   8000, found by itself from Expo's host address. Chosen in «Проверка» and remembered.
+// The cloud is the default whenever it is configured.
 const devHost = __DEV__ ? Constants.expoConfig?.hostUri?.split(':')[0] : undefined;
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? (devHost ? `http://${devHost}:8000` : 'http://localhost:8000');
+export const CLOUD_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') || null;
+export const PC_URL = devHost ? `http://${devHost}:8000` : __DEV__ ? 'http://localhost:8000' : null;
+
+export type ServerKind = 'cloud' | 'pc';
+const CHOICE_KEY = 'stembeat.server';
+let kind: ServerKind = CLOUD_URL ? 'cloud' : 'pc';
+
+/** The server every request goes to right now. */
+export function apiUrl(): string {
+  return (kind === 'cloud' ? CLOUD_URL : PC_URL) ?? CLOUD_URL ?? PC_URL ?? 'http://localhost:8000';
+}
+
+export function serverKind(): ServerKind {
+  return kind === 'cloud' && CLOUD_URL ? 'cloud' : 'pc';
+}
+
+/** Both servers exist only in development with the cloud configured: then «Проверка» offers a switch. */
+export const canChooseServer = !!CLOUD_URL && !!PC_URL;
+
+export async function chooseServer(next: ServerKind): Promise<void> {
+  kind = next;
+  await AsyncStorage.setItem(CHOICE_KEY, next).catch(() => {});
+}
+
+/** Restores the remembered choice. Call once at start, before the first request. */
+export async function loadServerChoice(): Promise<void> {
+  if (!canChooseServer) return;
+  const saved = await AsyncStorage.getItem(CHOICE_KEY).catch(() => null);
+  if (saved === 'cloud' || saved === 'pc') kind = saved;
+}
+
+/** What to tell the user when the server does not answer, depending on which one it is. */
+export function serverHint(): string {
+  return serverKind() === 'cloud'
+    ? 'Проверь интернет на телефоне. Если интернет есть, облачный сервер мог просыпаться: попробуй ещё раз через минуту.'
+    : 'Проверь, что на компьютере открыто окно start-server.bat, а телефон и компьютер в одной Wi-Fi сети.'
+}
+
+/** A sleeping cloud server takes a few seconds to wake up; the PC answers at once or not at all. */
+const wakeTimeout = () => (serverKind() === 'cloud' ? 25000 : 6000);
 
 export type Probe = { ok: true } | { ok: false; reason: string };
 
 /** Asks the separation server whether it is there, and says in plain words why not. */
-export async function serverProbe(timeoutMs = 6000): Promise<Probe> {
+export async function serverProbe(timeoutMs = wakeTimeout()): Promise<Probe> {
   const ctrl = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -21,7 +64,7 @@ export async function serverProbe(timeoutMs = 6000): Promise<Probe> {
     ctrl.abort();
   }, timeoutMs);
   try {
-    const res = await fetch(`${API_URL}/health`, { signal: ctrl.signal });
+    const res = await fetch(`${apiUrl()}/health`, { signal: ctrl.signal });
     if (res.ok) return { ok: true };
     return { ok: false, reason: `по адресу отвечает другая программа (код ${res.status})` };
   } catch (e) {
@@ -33,7 +76,7 @@ export async function serverProbe(timeoutMs = 6000): Promise<Probe> {
 }
 
 /** True when the separation server answers. Without it new tracks run as a demo. */
-export async function serverAvailable(timeoutMs = 6000): Promise<boolean> {
+export async function serverAvailable(timeoutMs = wakeTimeout()): Promise<boolean> {
   return (await serverProbe(timeoutMs)).ok;
 }
 
@@ -67,7 +110,7 @@ export async function postFile(path: string, file: UploadFile): Promise<Response
   if (Platform.OS === 'web') {
     const body = new FormData();
     body.append('file', { uri: file.uri, name: file.name, type } as unknown as Blob);
-    return fetch(`${API_URL}${path}`, { method: 'POST', body });
+    return fetch(`${apiUrl()}${path}`, { method: 'POST', body });
   }
   // Expo's fetch refuses React Native's { uri } form parts ("Unsupported FormDataPart
   // implementation"), so the multipart body is built here from the file's bytes.
@@ -83,7 +126,7 @@ export async function postFile(path: string, file: UploadFile): Promise<Response
   body.set(head, 0);
   body.set(bytes, head.length);
   body.set(tail, head.length + bytes.length);
-  return fetch(`${API_URL}${path}`, {
+  return fetch(`${apiUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
     body,
@@ -91,17 +134,17 @@ export async function postFile(path: string, file: UploadFile): Promise<Response
 }
 
 export async function getJob(id: string): Promise<JobInfo> {
-  const res = await fetch(`${API_URL}/jobs/${id}`);
+  const res = await fetch(`${apiUrl()}/jobs/${id}`);
   if (!res.ok) throw new Error(await errorText(res));
   return res.json();
 }
 
 /** Whether the server still has a split track: 'gone' when it answers that it does not. */
-export async function jobState(id: string, timeoutMs = 4000): Promise<'ok' | 'gone' | 'offline'> {
+export async function jobState(id: string, timeoutMs = serverKind() === 'cloud' ? 20000 : 4000): Promise<'ok' | 'gone' | 'offline'> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${API_URL}/jobs/${id}`, { signal: ctrl.signal });
+    const res = await fetch(`${apiUrl()}/jobs/${id}`, { signal: ctrl.signal });
     return res.ok ? 'ok' : 'gone';
   } catch {
     return 'offline';
@@ -111,12 +154,12 @@ export async function jobState(id: string, timeoutMs = 4000): Promise<'ok' | 'go
 }
 
 export async function cancelJob(id: string): Promise<void> {
-  await fetch(`${API_URL}/jobs/${id}`, { method: 'DELETE' });
+  await fetch(`${apiUrl()}/jobs/${id}`, { method: 'DELETE' });
 }
 
 /** A stem as the server has it, or rendered with Тон/Эффекты when `color` is set (see colorQuery). */
 export function stemUrl(jobId: string, stemId: StemId, color = '') {
-  return `${API_URL}/jobs/${jobId}/stems/${stemId}.mp3${color ? `?${color}` : ''}`;
+  return `${apiUrl()}/jobs/${jobId}/stems/${stemId}.mp3${color ? `?${color}` : ''}`;
 }
 
 export async function errorText(res: Response) {

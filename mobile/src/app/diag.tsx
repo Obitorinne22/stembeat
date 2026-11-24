@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
 import { SectionLabel } from '@/components/ui';
-import { API_URL, jobState, serverProbe } from '@/lib/api';
+import { apiUrl, canChooseServer, chooseServer, jobState, serverKind, serverProbe, type ServerKind } from '@/lib/api';
 import { playerReport, usePlayer } from '@/lib/player';
 import { effectiveMix, useStore } from '@/lib/store';
 import { GUTTER, spacing, stem, STEM_LABEL, studio, type } from '@/theme';
@@ -25,6 +25,7 @@ export default function Diag() {
   const [why, setWhy] = useState('');
   const [job, setJob] = useState<'wait' | 'ok' | 'gone' | 'offline' | 'none'>('wait');
   const [report, setReport] = useState(playerReport);
+  const [where, setWhere] = useState<ServerKind>(serverKind);
   const jobId = track?.jobId ?? null;
 
   useEffect(() => {
@@ -45,7 +46,15 @@ export default function Diag() {
       clearInterval(net);
       clearInterval(local);
     };
-  }, [jobId]);
+  }, [jobId, where]);
+
+  const pick = (next: ServerKind) => {
+    if (next === where) return;
+    setServer('wait');
+    setWhy('');
+    setJob('wait');
+    void chooseServer(next).then(() => setWhere(next));
+  };
 
   const loaded = track && player.trackId === track.id;
   const mix = track ? effectiveMix(track) : null;
@@ -53,7 +62,10 @@ export default function Diag() {
 
   // One plain sentence: the first thing that is wrong, in the order it has to be fixed.
   let verdict = 'Всё в порядке: дорожки загружены, ползунки должны менять звук.';
-  if (server === 'no') verdict = 'Телефон не видит сервер. Запусти start-server.bat, проверь Wi-Fi и запусти Expo без --tunnel.';
+  if (server === 'no') verdict =
+      where === 'cloud'
+        ? 'Телефон не видит облачный сервер. Проверь интернет и попробуй ещё раз через минуту.'
+        : 'Телефон не видит сервер на ПК. Запусти start-server.bat, проверь Wi-Fi и запусти Expo без --tunnel.';
   else if (!track) verdict = 'Открой трек и зайди сюда с его экрана.';
   else if (track.demo) verdict = 'Трек открыт без разделения (демо): играет оригинал. Нажми «Разделить заново» на экране трека.';
   else if (track.status !== 'done') verdict = 'Трек ещё обрабатывается или обработка не удалась.';
@@ -77,7 +89,25 @@ export default function Diag() {
 
         <SectionLabel>Сервер</SectionLabel>
         <Glass style={styles.card}>
-          <Row k="Адрес" v={API_URL} />
+          {canChooseServer ? (
+            <View style={styles.switch}>
+              {(['cloud', 'pc'] as const).map((k) => (
+                <Pressable
+                  key={k}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: where === k }}
+                  onPress={() => pick(k)}
+                  style={[styles.option, where === k && styles.optionOn]}
+                >
+                  <Text style={[type.bodyStrong, { fontSize: 13, color: where === k ? studio.backgroundBody : studio.textPrimary }]}>
+                    {k === 'cloud' ? 'Облако' : 'Мой ПК'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <Row k="Где" v={where === 'cloud' ? 'облако' : 'компьютер (start-server.bat)'} />
+          <Row k="Адрес" v={apiUrl()} />
           <Row k="Отвечает" v={yesNo(server)} bad={server === 'no'} />
           {why ? <Row k="Причина" v={why} bad /> : null}
         </Glass>
@@ -137,4 +167,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: GUTTER, paddingBottom: spacing[6], gap: spacing[2] },
   card: { borderRadius: 18, padding: 14, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
+  switch: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  option: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.textPrimary },
+  optionOn: { backgroundColor: studio.textPrimary },
 });

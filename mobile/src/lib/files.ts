@@ -4,7 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { STEM_ORDER } from '@/theme';
-import { API_URL } from './api';
+import { apiUrl } from './api';
 import { useAuth } from './auth';
 import { presetById } from './presets';
 import { effectiveMix, toolsOf, type Track, type TrackExport } from './store';
@@ -118,7 +118,7 @@ export async function renderMix(t: Track, format: 'mp3' | 'wav'): Promise<TrackE
 
   const mix = effectiveMix(t);
   const volumes = Object.fromEntries(STEM_ORDER.map((s) => [s, mix[s]]));
-  const res = await fetch(`${API_URL}/jobs/${t.jobId}/mix`, {
+  const res = await fetch(`${apiUrl()}/jobs/${t.jobId}/mix`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ volumes, format, fx: exportFx(toolsOf(t)) }),

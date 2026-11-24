@@ -304,3 +304,46 @@ def test_real_ffmpeg_sound_from_video(tmp_path):
     subprocess.run([*lavfi, "-c:v", "libx264", str(mute)], check=True)
     with pytest.raises(audio.UserError, match="нет звука"):
         audio.to_wav(mute, tmp_path / "mute.wav")
+
+
+def test_split_on_remote_gpu(client):
+    """Cloud mode: the split runs in another container and streams progress, then the stems."""
+    from app import jobs, worker
+
+    seen: list[str] = []
+
+    def fake_remote(source: bytes, ext: str):
+        assert source == b"ID3fake" and ext == ".mp3"
+        yield ("progress", 0.5, "Отделяем бас")
+        meta = {"duration": 200.0, "bpm": 120.0, "key": "C major", "beat_offset": 0.25}
+        yield ("done", meta, {name: name.encode() for name in jobs.STEMS})
+        seen.append("finished")
+
+    worker.remote_split = fake_remote
+    saved: list[bool] = []
+    worker.on_saved = lambda: saved.append(True)
+    try:
+        res = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")})
+        info = wait_done(client, res.json()["id"])
+        assert info["status"] == "done", info
+        assert (info["bpm"], info["key"], info["duration"]) == (120.0, "C major", 200.0)
+        assert client.get(f"/jobs/{info['id']}/stems/bass.mp3").content == b"bass"
+        assert saved == [True]
+    finally:
+        worker.remote_split = None
+        worker.on_saved = None
+
+
+def test_remote_split_error_reaches_the_app(client):
+    from app import worker
+
+    def fake_remote(source: bytes, ext: str):
+        yield ("error", "Трек длиннее 10 минут")
+
+    worker.remote_split = fake_remote
+    try:
+        res = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")})
+        info = wait_done(client, res.json()["id"])
+        assert (info["status"], info["error"]) == ("failed", "Трек длиннее 10 минут")
+    finally:
+        worker.remote_split = None
