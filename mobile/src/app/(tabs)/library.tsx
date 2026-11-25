@@ -1,4 +1,4 @@
-import { Heart, ListMusic, Play, Plus, Share2 } from 'lucide-react-native';
+import { Heart, ListMusic, Play, Plus, Send, Share2 } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -29,7 +29,7 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
   {
     id: 'ready',
     label: 'Готовые',
-    note: 'Сохранённые MP3 и WAV. Нажми на трек, чтобы послушать. Кнопка справа отправляет файл.',
+    note: 'Сохранённые MP3 и WAV. Нажми на трек, чтобы послушать. Справа: выложить на Сцену и отправить файл.',
     filter: (t) => (t.exports?.length ?? 0) > 0,
   },
   {
@@ -210,7 +210,7 @@ export default function Library() {
                   </Text>
                   <Text style={[type.caption, { textAlign: 'center' }]}>
                     {ready
-                      ? 'Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV.'
+                      ? 'Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV. Отсюда его можно выложить на Сцену.'
                       : 'Загрузи трек, и он появится здесь.'}
                   </Text>
                   {!ready && <PillButton label="Загрузить трек" onPress={() => pickAndProcess()} />}
@@ -296,9 +296,23 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
             {title}
           </Text>
           <Text numberOfLines={1} style={[type.mono, { fontSize: 11 }]}>
+            {item.postId ? <Text style={{ color: ON_SCENE }}>НА СЦЕНЕ · </Text> : null}
             {item.label} · {item.format.toUpperCase()} · {timeAgo(item.at)}
           </Text>
         </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={item.postId ? `Открыть на Сцене: ${title}` : `Выложить на Сцену: ${title}`}
+        onPress={() =>
+          item.postId
+            ? router.push({ pathname: '/post/[id]', params: { id: item.postId } })
+            : router.push({ pathname: '/publish/[id]', params: { id: track.id, file: item.file } })
+        }
+        hitSlop={8}
+        style={[styles.exportShare, item.postId && styles.onScene]}
+      >
+        <Send size={17} color={item.postId ? ON_SCENE : studio.textPrimary} />
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`Отправить файл: ${title}`} onPress={share} hitSlop={12} style={styles.exportShare}>
         <Share2 size={18} color={studio.textPrimary} />
@@ -307,7 +321,10 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
   );
 }
 
+const ON_SCENE = '#5BE49B';
+
 const styles = StyleSheet.create({
+  onScene: { borderRadius: 22, backgroundColor: 'rgba(91,228,155,0.12)' },
   exportRow: {
     flexDirection: 'row',
     alignItems: 'center',

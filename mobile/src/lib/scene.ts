@@ -5,7 +5,7 @@ import { useAuth } from './auth';
 import { coverUri, exportUri, renderMix } from './files';
 import { localBytes } from './bytes';
 import { supabase } from './supabase';
-import type { Track } from './store';
+import type { Track, TrackExport } from './store';
 
 export type TracklistItem = { at: number; title: string; artist: string };
 
@@ -220,20 +220,31 @@ export type PublishInput = {
   genre: string;
   openStems: boolean;
   tracklist: TracklistItem[];
+  /** A file already saved in Медиатека → Готовые: it goes up as is, nothing is rendered again. */
+  file?: TrackExport;
 };
+
+export type Published = { postId: string; file: TrackExport; rendered: boolean };
 
 /**
  * Render the current mix to MP3, upload it with the cover and create the post.
  * The audio is the same file «Сохранить» makes, so what you hear is what gets published.
  */
-export async function publish(input: PublishInput, onStage?: (s: string) => void): Promise<string> {
+export async function publish(input: PublishInput, onStage?: (s: string) => void): Promise<Published> {
   const uid = requireUser();
   const { track } = input;
-  onStage?.('Собираю микс');
-  const e = await renderMix(track, 'mp3');
+  let e = input.file && exportUri(input.file) ? input.file : null;
+  const rendered = !e;
+  if (!e) {
+    onStage?.('Собираю микс');
+    e = await renderMix(track, 'mp3');
+  }
   const local = exportUri(e);
   if (!local) throw new SceneError('Файл микса не найден');
-  const ext = e.format === 'wav' ? 'wav' : 'mp3';
+  // A saved file keeps its own type: a demo or a video's sound can be M4A, not MP3.
+  const named = (/\.([a-z0-9]+)$/i.exec(e.file)?.[1] ?? '').toLowerCase();
+  const ext = ['mp3', 'wav', 'm4a', 'aac', 'mp4'].includes(named) ? named : e.format === 'wav' ? 'wav' : 'mp3';
+  const mime: Record<string, string> = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac' };
   const stamp = Date.now().toString(36);
   const audioPath = `${uid}/${stamp}.${ext}`;
 
@@ -241,11 +252,11 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
   const audio = await localBytes(local);
   const up = await db()
     .storage.from('tracks')
-    .upload(audioPath, audio, { contentType: ext === 'wav' ? 'audio/wav' : 'audio/mpeg' });
+    .upload(audioPath, audio, { contentType: mime[ext] });
   if (up.error) throw new SceneError(up.error.message.includes('size') ? 'Файл слишком большой (до 50 МБ)' : 'Не удалось загрузить трек');
 
   let coverPath: string | null = null;
-  const cover = coverUri(track);
+  const cover = (input.file ? coverUri({ cover: input.file.cover }) : null) ?? coverUri(track);
   if (cover) {
     onStage?.('Загружаю обложку');
     coverPath = `${uid}/${stamp}.jpg`;
@@ -277,7 +288,7 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
     if (coverPath) await db().storage.from('covers').remove([coverPath]);
     throw new SceneError('Не удалось опубликовать, попробуй ещё раз');
   }
-  return data.id as string;
+  return { postId: data.id as string, file: e, rendered };
 }
 
 export async function deletePost(post: Post) {

@@ -276,13 +276,15 @@ export default function TrackScreen() {
           >
             <Mic size={17} color={studio.textPrimary} />
           </IconButton>
-          <IconButton
-            label="Выложить на Сцену"
+          {/* A labelled button, not a bare icon: users did not find publishing behind the paper plane. */}
+          <PillButton
+            label="На Сцену"
+            small
+            icon={<Send size={14} color={studio.textPrimary} />}
+            accessibilityLabel="Выложить на Сцену"
             disabled={track.status !== 'done'}
             onPress={() => router.push({ pathname: '/publish/[id]', params: { id: track.id } })}
-          >
-            <Send size={17} color={studio.textPrimary} />
-          </IconButton>
+          />
           <SaveButton track={track} />
         </View>
       </View>
