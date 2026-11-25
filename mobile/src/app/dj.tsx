@@ -181,6 +181,8 @@ function TrackInfo({ id, onPick, onBpm, onKey }: { id: DeckId; onPick: () => voi
   const match = !!k && !!ok && compatible(k, ok);
   const bpm = liveBpm(deck, track);
   const flip = id === 'B';
+  const incomingId = useDj((s) => s.incoming[id]);
+  const incoming = useStore((s) => (incomingId ? s.tracks.find((t) => t.id === incomingId) : undefined));
   const nums = (
     <View style={styles.tnums}>
       <Text style={styles.mono}>{fmtTime(deck.duration || track?.duration || 0)}</Text>
@@ -210,7 +212,15 @@ function TrackInfo({ id, onPick, onBpm, onKey }: { id: DeckId; onPick: () => voi
           </Pressable>
           {nums}
         </View>
-        {track ? <OverviewFor id={id} /> : <View style={{ height: 12 }} />}
+        {incoming ? (
+          <Text numberOfLines={1} style={[styles.mono, flip && { textAlign: 'right' }]}>
+            {`Разделяю «${incoming.title}»: ${Math.round(incoming.progress * 100)}%, ляжет на деку ${id}`}
+          </Text>
+        ) : track ? (
+          <OverviewFor id={id} />
+        ) : (
+          <View style={{ height: 12 }} />
+        )}
       </View>
     </View>
   );

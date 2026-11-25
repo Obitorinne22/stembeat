@@ -32,7 +32,12 @@ type Props = {
   beatOffset?: number | null;
   /** Cover image: fills the centre label, cut to a circle (the stems still show in the glow). */
   cover?: string | null;
+  /** Playback speed (Темп), so the record turns faster or slower with the music. */
+  rate?: number;
 };
+
+/** Stopped: the record coasts down to a slow crawl instead of freezing (deg per second). */
+const IDLE_DPS = 360 / (brandMotion.spinIdleMs / 1000);
 
 const QUADRANT_START: Record<StemId, number> = { vocals: -90, drums: 0, bass: 90, other: 180 };
 // Each glow blob sits toward its quadrant: vocals top, drums right, bass bottom, other left.
@@ -45,9 +50,18 @@ function arc(cx: number, cy: number, r: number, startDeg: number) {
 }
 
 
-export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm, beatOffset, cover }: Props) {
+export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm, beatOffset, cover, rate = 1 }: Props) {
   const reduceMotion = useReducedMotion();
   const spin = useSharedValue(0);
+  const velocity = useSharedValue(IDLE_DPS);
+  // Playing: one turn per bar (4 beats) of the track, so the label swings round in time with the
+  // music; without a BPM, 33 1/3 rpm. Stopped: the record keeps a little momentum and slows to a
+  // crawl; on play it spins up quickly, like a turntable platter (user asked, 2026-11-25).
+  const playDps = bpm && bpm > 40 ? (360 * (bpm / 60) * Math.max(0.25, rate)) / 4 : (360 * 1000) / brandMotion.spinPlayMs;
+  const target = useSharedValue(playing ? playDps : IDLE_DPS);
+  useEffect(() => {
+    target.value = playing ? playDps : IDLE_DPS;
+  }, [playing, playDps, target]);
   const bps = (bpm && bpm > 40 ? bpm : 92) / 60;
   const off = beatOffset ?? 0;
 
@@ -73,13 +87,21 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
     pulse.value = Math.exp(-ph * 5);
   }, false);
 
+  const platter = useFrameCallback((f) => {
+    const dt = Math.min(0.1, (f.timeSincePreviousFrame ?? 16) / 1000);
+    const v = velocity.value;
+    const to = target.value;
+    // Spin-up is quick (~0.25 s), the coast-down slow (~1.5 s), like a real platter.
+    const tau = to > v ? 0.25 : 1.5;
+    const next = v + (to - v) * (1 - Math.exp(-dt / tau));
+    velocity.value = next;
+    spin.value = (spin.value + next * dt) % 360;
+  }, false);
+
   useEffect(() => {
-    cancelAnimation(spin);
-    if (reduceMotion) return;
-    const period = playing ? brandMotion.spinPlayMs : brandMotion.spinIdleMs;
-    spin.value = spin.value % 360;
-    spin.value = withRepeat(withTiming(spin.value + 360, { duration: period, easing: Easing.linear }), -1, false);
-  }, [playing, reduceMotion, spin]);
+    platter.setActive(!reduceMotion);
+    return () => platter.setActive(false);
+  }, [platter, reduceMotion]);
 
   useEffect(() => {
     beatClock.setActive(glow && playing && !reduceMotion);
