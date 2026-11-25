@@ -3,7 +3,7 @@
 // authors, DJ sets, open stems). Picking a chip other than «Всё» shows that feed as a list of cards.
 // What to do with your own track lives in the next tab, «Студия».
 import { router, useFocusEffect } from 'expo-router';
-import { AudioLines, ChevronRight } from 'lucide-react-native';
+import { AudioLines, ChevronRight, Send } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -92,7 +92,7 @@ export default function Home() {
     ) : (
       <EmptyState
         title="Здесь будут новинки"
-        sub="Выложи свой трек: открой его в Студии и нажми «Выложить». Публикуется только своя музыка."
+        sub="Стань первым: выложи свой бит или трек. Публикуется только своя музыка."
       />
     );
 
@@ -134,11 +134,13 @@ export default function Home() {
           {f.new.length === 0 ? (
             <>
               {empty}
+              <PublishBanner />
               <StudioBanner />
             </>
           ) : (
             <View style={{ gap: 28 }}>
               <QuickGrid posts={f.new.slice(0, 6)} />
+              <PublishBanner />
               <Shelf title="Новые релизы" posts={f.new.filter((p) => p.kind === 'track').slice(0, 12)} />
               {f.following.length > 0 && <Shelf title="Из подписок" posts={f.following.slice(0, 12)} />}
               <Authors posts={f.new} />
@@ -278,6 +280,27 @@ function Authors({ posts }: { posts: Post[] }) {
   );
 }
 
+/** The way onto Сцена from Сцена itself: pick a saved file or a studio track and publish it. */
+function PublishBanner() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Выложить свой трек на Сцену"
+      onPress={() => router.push('/publish/pick')}
+      style={({ pressed }) => [styles.banner, styles.publish, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+    >
+      <View style={styles.bannerIcon}>
+        <Send size={20} color={studio.onPrimary} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.tab, { fontSize: 17, letterSpacing: 1, color: studio.textPrimary }]}>Выложить трек</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>Твой бит, трек или DJ-сет на Сцену</Text>
+      </View>
+      <ChevronRight size={20} color={studio.textSecondary} />
+    </Pressable>
+  );
+}
+
 /** Link to the next tab: everything you do with your own track happens in «Студия». */
 function StudioBanner() {
   return (
@@ -353,6 +376,7 @@ const styles = StyleSheet.create({
     borderColor: glass.border,
     backgroundColor: glass.fill,
   },
+  publish: { marginTop: 0, borderColor: glass.borderStrong },
   bannerIcon: {
     width: 44,
     height: 44,
