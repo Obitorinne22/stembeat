@@ -2,9 +2,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FitScroll } from '@/components/FitScroll';
 import { Field, FormError } from '@/components/Form';
 import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { IconButton, PillButton } from '@/components/ui';
@@ -36,7 +37,10 @@ export default function EmailAuth() {
       if (signup) {
         const { needsConfirmation } = await signUpWithEmail(email, password, names);
         if (needsConfirmation) {
-          Alert.alert('Проверь почту', `Мы отправили ссылку на ${email.trim()}. Открой её, чтобы подтвердить аккаунт.`);
+          Alert.alert(
+            'Проверь почту',
+            `Мы отправили ссылку на ${email.trim()}. Открой её на этом телефоне, чтобы подтвердить аккаунт. Письмо может попасть в «Спам».`,
+          );
           setMode('signin');
         }
       } else {
@@ -54,7 +58,10 @@ export default function EmailAuth() {
     setError(null);
     try {
       await resetPassword(email);
-      Alert.alert('Письмо отправлено', 'Открой ссылку из письма, чтобы задать новый пароль.');
+      Alert.alert(
+        'Письмо отправлено',
+        `Открой ссылку из письма на ${email.trim()} на этом телефоне: приложение откроется и попросит новый пароль. Письмо может попасть в «Спам».`,
+      );
     } catch (e) {
       setError((e as Error).message);
     }
@@ -68,11 +75,8 @@ export default function EmailAuth() {
             <ChevronLeft size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: spacing[8], gap: spacing[4] }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={{ gap: spacing[2], marginTop: spacing[4] }}>
+        <FitScroll style={{ paddingHorizontal: GUTTER, paddingBottom: spacing[4], gap: spacing[4] }}>
+          <View style={{ gap: spacing[2], marginTop: spacing[3] }}>
             <Text style={type.display}>{signup ? 'Регистрация' : 'Вход'}</Text>
             <Text style={type.caption}>
               {signup ? 'Почта, пароль, имя и никнейм.' : 'Войди по почте и паролю.'}
@@ -101,7 +105,7 @@ export default function EmailAuth() {
               setError(null);
             }}
             placeholder={signup ? 'Минимум 8 символов' : 'Пароль'}
-            secureTextEntry
+            password
             autoComplete={signup ? 'new-password' : 'current-password'}
             textContentType={signup ? 'newPassword' : 'password'}
             error={tried && password.length < 8 ? 'Минимум 8 символов' : null}
@@ -118,11 +122,14 @@ export default function EmailAuth() {
             />
           )}
 
+          {/* Free space goes here, so the button and links sit at the bottom and nothing scrolls. */}
+          <View style={{ flex: 1 }} />
           <FormError message={error} />
           <PillButton
             label={busy ? 'Подожди…' : signup ? 'Создать аккаунт' : 'Войти'}
             onPress={submit}
             disabled={busy}
+            variant="solid"
             style={{ minHeight: 50 }}
           />
 
@@ -145,7 +152,7 @@ export default function EmailAuth() {
               <Text style={{ color: studio.textPrimary }}>{signup ? 'Войти' : 'Зарегистрироваться'}</Text>
             </Text>
           </Pressable>
-        </ScrollView>
+        </FitScroll>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

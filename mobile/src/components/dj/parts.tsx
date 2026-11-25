@@ -20,6 +20,10 @@ import {
   liveBpm,
   scrub,
   seekDeck,
+  setOption,
+  waveGrab,
+  waveMove,
+  waveRelease,
   useDj,
   type DeckId,
   type DeckState,
@@ -30,7 +34,10 @@ import { useStore, type Track } from '@/lib/store';
 import { brandFont, stem, STEM_ORDER, studio, type StemId } from '@/theme';
 import { useSlider } from '../useSlider';
 
-export const PPS = [40, 70, 110]; // waveform pixels per second at each zoom
+// Waveform pixels per second at each zoom; the top levels show single kicks and snares
+// (user asked for a more detailed wave, 2026-11-25).
+export const PPS = [40, 70, 120, 210, 360];
+export const ZOOM_LABEL = ['½×', '1×', '2×', '3×', '5×'];
 const CHUNK = 360;
 const ORDER: StemId[] = ['bass', 'drums', 'other', 'vocals'];
 
@@ -314,7 +321,7 @@ export function DeckWave({ id, width, height, deck, track }: { id: DeckId; width
   const zoom = useDj((s) => s.zoom);
   const grid = useDj((s) => s.grid);
   const mono = useDj((s) => s.display === 'mono');
-  const pps = PPS[zoom];
+  const pps = PPS[zoom] ?? PPS[2];
   const pos = useDeckPos(id);
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: width / 2 - pos.value * pps }] }));
   const bpm = (track?.bpm ?? 0) * deck.mul;
@@ -327,23 +334,28 @@ export function DeckWave({ id, width, height, deck, track }: { id: DeckId; width
   const chunks: number[] = [];
   for (let i = first; i <= last; i++) chunks.push(i);
 
-  const onDrag = (dx: number) => {
-    const d = useDj.getState().decks[id];
-    if (!d.trackId) return;
-    if (d.playing) bend(id, 1 - dx / (pps * 0.25));
-    else scrub(id, d.position - dx / pps);
+  const onDrag = (dx: number) => waveMove(id, -dx / pps);
+  const onPinch = (scale: number) => {
+    const z = useDj.getState().zoom;
+    const next = scale > 1.25 ? z + 1 : scale < 0.8 ? z - 1 : z;
+    setOption({ zoom: Math.max(0, Math.min(PPS.length - 1, next)) });
   };
-  const onRelease = () => {
-    if (useDj.getState().decks[id].playing) bend(id, 1);
-  };
-  const pan = Gesture.Pan()
+  const drag = Gesture.Pan()
     .minDistance(2)
+    .maxPointers(1)
+    .onStart(() => {
+      scheduleOnRN(waveGrab, id);
+    })
     .onChange((e) => {
       scheduleOnRN(onDrag, e.changeX);
     })
     .onFinalize(() => {
-      scheduleOnRN(onRelease);
+      scheduleOnRN(waveRelease, id);
     });
+  const pinch = Gesture.Pinch().onEnd((e) => {
+    scheduleOnRN(onPinch, e.scale);
+  });
+  const pan = Gesture.Race(pinch, drag);
 
   const beatS = bpm > 30 ? 60 / bpm : 0.5;
   return (
@@ -415,7 +427,7 @@ function TickRow({ id, width, height }: { id: DeckId; width: number; height: num
   const zoom = useDj((s) => s.zoom);
   const deck = useDj((s) => s.decks[id]);
   const track = useTrack(deck.trackId);
-  const pps = PPS[zoom];
+  const pps = PPS[zoom] ?? PPS[2];
   const pos = useDeckPos(id);
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: width / 2 - pos.value * pps }] }));
   const bpm = (track?.bpm ?? 0) * deck.mul;

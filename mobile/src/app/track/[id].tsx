@@ -1,7 +1,7 @@
 // One track screen, fitted to the phone with no scrolling (user asked, 2026-11-09): the record takes
 // whatever height is left after title, presets, transport, stems and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Clapperboard, Heart, Mic, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
+import { ChevronDown, Heart, Mic, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -54,6 +54,8 @@ export default function TrackScreen() {
   // Position changes 4×/s: only the small pieces that show it subscribe to it (PlayedTime, the
   // waveform), so the faders and the record are not re-rendered on every tick.
   const playing = usePlayer((p) => p.playing);
+  // The record turns only while there is sound: no spinning in silence while the stems load.
+  const loadingAudio = usePlayer((p) => p.loading);
   const duration = usePlayer((p) => p.duration);
   const trackId = usePlayer((p) => p.trackId);
   const [sheet, setSheet] = useState<ToolId | null>(null);
@@ -123,8 +125,9 @@ export default function TrackScreen() {
               <Vinyl
                 size={Math.max(96, Math.min(240, area.h - 8, area.w - 40))}
                 mix={mix}
-                playing={isPlaying}
+                playing={isPlaying && !loadingAudio}
                 bpm={track.bpm}
+                rate={tools.tempo}
                 beatOffset={track.beatOffset}
                 cover={coverUri(track)}
               />
@@ -276,20 +279,15 @@ export default function TrackScreen() {
           >
             <Mic size={17} color={studio.textPrimary} />
           </IconButton>
-          <IconButton
-            label="Выложить на Сцену"
+          {/* A labelled button, not a bare icon: users did not find publishing behind the paper plane. */}
+          <PillButton
+            label="На Сцену"
+            small
+            icon={<Send size={14} color={studio.textPrimary} />}
+            accessibilityLabel="Выложить на Сцену"
             disabled={track.status !== 'done'}
             onPress={() => router.push({ pathname: '/publish/[id]', params: { id: track.id } })}
-          >
-            <Send size={17} color={studio.textPrimary} />
-          </IconButton>
-          <IconButton
-            label="Видео для TikTok и Reels"
-            disabled={track.status !== 'done'}
-            onPress={() => router.push({ pathname: '/video/[id]', params: { id: track.id } })}
-          >
-            <Clapperboard size={17} color={studio.textPrimary} />
-          </IconButton>
+          />
           <SaveButton track={track} />
         </View>
       </View>

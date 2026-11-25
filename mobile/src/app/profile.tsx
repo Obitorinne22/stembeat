@@ -12,6 +12,7 @@ import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel } from '@/components/ui';
 import { leaveGuest, saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
+import { deleteAccount } from '@/lib/moderation';
 import { FREE_PER_WEEK, uploadsLeft } from '@/lib/pro';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
@@ -85,6 +86,28 @@ export default function ProfileScreen() {
       { text: 'Выйти', style: 'destructive', onPress: () => void signOut() },
     ]);
 
+  const confirmDelete = () =>
+    Alert.alert(
+      'Удалить аккаунт?',
+      'Профиль, треки на Сцене, плейлисты, лайки и подписки удалятся навсегда. Треки на этом телефоне останутся. Подписку Pro, если она есть, отмени в настройках App Store или Google Play.',
+      [
+        { text: 'Отмена', style: 'cancel' },
+        {
+          text: 'Удалить навсегда',
+          style: 'destructive',
+          onPress: async () => {
+            setBusy(true);
+            try {
+              await deleteAccount();
+            } catch (e) {
+              setBusy(false);
+              Alert.alert('Не получилось', (e as Error).message);
+            }
+          },
+        },
+      ],
+    );
+
   const displayName = [names.firstName, names.lastName].filter(Boolean).join(' ') || 'Твоё имя';
 
   return (
@@ -157,6 +180,11 @@ export default function ProfileScreen() {
             {user?.email ? <Text style={type.mono}>{user.email}</Text> : null}
             <PillButton label="Проверка сервера и звука" variant="outline" onPress={() => router.push('/diag')} />
             <PillButton label="Выйти" variant="outline" onPress={confirmSignOut} />
+            {user && user.provider !== 'demo' ? (
+              <Pressable accessibilityRole="button" onPress={confirmDelete} disabled={busy} style={{ padding: spacing[3] }}>
+                <Text style={[type.caption, { color: '#FF3B5C' }]}>Удалить аккаунт</Text>
+              </Pressable>
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

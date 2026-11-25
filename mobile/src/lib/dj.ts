@@ -112,9 +112,12 @@ type DjState = {
   autoplay: boolean;
   grid: boolean;
   display: 'stems' | 'mono';
-  zoom: 0 | 1 | 2;
+  /** Index into the waveform zoom levels (parts.tsx PPS), 0 = whole phrase .. 4 = single hits. */
+  zoom: number;
   recStart: number | null;
   toast: { text: string; at: number } | null;
+  /** A track uploaded from the console that is still being split: it lands on this deck when done. */
+  incoming: Record<DeckId, string | null>;
 };
 
 export const useDj = create<DjState>(() => ({
@@ -124,10 +127,53 @@ export const useDj = create<DjState>(() => ({
   autoplay: false,
   grid: true,
   display: 'stems',
-  zoom: 1,
+  zoom: 2,
   recStart: null,
   toast: null,
+  incoming: { A: null, B: null },
 }));
+
+/**
+ * «+ Загрузить новый трек» on the console: the upload and the split run while the console stays
+ * open (it used to jump back to the upright screens, user report 2026-11-25); the track loads onto
+ * the deck by itself once its stems are ready.
+ */
+export function expectTrack(id: DeckId, trackId: string) {
+  useDj.setState((s) => ({ incoming: { ...s.incoming, [id]: trackId } }));
+  watchIncoming();
+}
+
+let incomingWatch: (() => void) | null = null;
+function watchIncoming() {
+  if (incomingWatch) return;
+  const check = () => {
+    const { incoming } = useDj.getState();
+    let left = false;
+    DECKS.forEach((id) => {
+      const tid = incoming[id];
+      if (!tid) return;
+      const t = useStore.getState().tracks.find((x) => x.id === tid);
+      if (!t || t.status === 'failed') {
+        useDj.setState((s) => ({ incoming: { ...s.incoming, [id]: null } }));
+        if (t) toast(`Не получилось разделить: ${t.error ?? 'попробуй другой файл'}`);
+        return;
+      }
+      if (t.status === 'done') {
+        useDj.setState((s) => ({ incoming: { ...s.incoming, [id]: null } }));
+        if (!deck(id).playing) loadTrack(id, t);
+        else toast(`«${t.title}» готов: выбери его в списке треков`);
+        return;
+      }
+      left = true;
+    });
+    if (!left) {
+      incomingWatch?.();
+      incomingWatch = null;
+    }
+  };
+  incomingWatch = useStore.subscribe(check);
+  check();
+}
 
 /** Remembered per track between sessions: hot cues and the BPM fix. */
 type Memory = { cues: Record<string, (number | null)[]>; mul: Record<string, number>; sets: DjSet[] };
@@ -265,7 +311,7 @@ export function loadTrack(id: DeckId, track: Track) {
       const uri = sourceUri(track);
       if (uri) urls[ORIGINAL] = uri;
     }
-    startNative(id, c, urls, track);
+    startNative(id, c, urls, track, wantsStems ? sourceUri(track) : null);
   } else if (wantsStems) {
     STEM_ORDER.forEach((s) => {
       live[id].players[s] = createAudioPlayer(stemUrl(track.jobId!, s), { updateInterval: 100 });
@@ -305,11 +351,24 @@ export function loadTrack(id: DeckId, track: Track) {
 }
 
 /** Native: a StemDeck for the deck; decoding runs in the background (play waits for it). */
-function startNative(id: DeckId, c: NonNullable<ReturnType<typeof audioContext>>, urls: Record<string, string>, track: Track) {
+function startNative(
+  id: DeckId,
+  c: NonNullable<ReturnType<typeof audioContext>>,
+  urls: Record<string, string>,
+  track: Track,
+  preview?: string | null,
+) {
   if (!Object.keys(urls).length) return;
   const nd = new StemDeck(c);
   live[id].nd = nd;
-  nd.load(urls).then(
+  // The original sounds at once; the stems take over when they are in (play no longer waits).
+  nd.onPlayable = () => {
+    if (live[id].nd !== nd) return;
+    applyRate(id);
+    applyVolumes(id);
+    applyLoop(id);
+  };
+  nd.load(urls, preview).then(
     () => {
       if (live[id].nd !== nd || deck(id).trackId !== track.id) return;
       if (nd.duration && Math.abs(nd.duration - deck(id).duration) > 0.5) patch(id, { duration: nd.duration });
@@ -346,7 +405,8 @@ async function checkServer(id: DeckId, track: Track) {
 
 async function loadPeaks(id: DeckId, track: Track) {
   try {
-    const res = await fetch(`${apiUrl()}/jobs/${track.jobId}/peaks`);
+    // 10 ms steps: the zoomed-in wave shows single hits (an older server answers with 50 ms).
+    const res = await fetch(`${apiUrl()}/jobs/${track.jobId}/peaks?hop=0.01`);
     if (!res.ok) return;
     const peaks = (await res.json()) as Peaks;
     if (deck(id).trackId === track.id) patch(id, { peaks });
@@ -547,7 +607,7 @@ export async function playDeck(id: DeckId) {
       const seq = ++live[id].playSeq;
       toast('Трек загружается…');
       const started = Date.now();
-      while (!nd.loaded && !nd.failed && Date.now() - started < 30000) {
+      while (!nd.loaded && !nd.failed && Date.now() - started < 120000) {
         await new Promise((r) => setTimeout(r, 100));
         if (seq !== live[id].playSeq || deck(id).trackId !== tid || live[id].nd !== nd) return;
       }
@@ -675,9 +735,9 @@ export function scrub(id: DeckId, seconds: number) {
  * Scratch (native engine): the finger on the record. While it is down the record follows it,
  * forwards and backwards, with the sound of the stems at that speed; let go and it plays on.
  */
-export function scratchStart(id: DeckId) {
+export function scratchStart(id: DeckId): boolean {
   const L = live[id];
-  if (!L.nd || !L.nd.loaded || L.scratch) return;
+  if (!L.nd || !L.nd.loaded || L.scratch) return false;
   L.nd.scratchBegin();
   const timer = setInterval(() => {
     const sc = live[id].scratch;
@@ -692,6 +752,7 @@ export function scratchStart(id: DeckId) {
   }, 25);
   L.scratch = { speed: 0, at: Date.now(), timer };
   publishClock(id, livePos(id));
+  return true;
 }
 
 /** The record turned by `deg` degrees (one turn of the jog is 1.8 s of the track). */
@@ -705,6 +766,30 @@ export function scratchMove(id: DeckId, deg: number) {
   sc.at = now;
   live[id].nd?.scratchTo(sc.speed);
   publishClock(id, livePos(id));
+}
+
+/**
+ * The waveform under a finger. It follows the finger playing or paused (user report, 2026-11-25:
+ * it could not be moved while playing). Native engine: a scratch with sound, the deck plays on from
+ * there when let go. Expo Go: paused it moves through the track, playing it nudges the tempo.
+ */
+const waveHeld: Record<DeckId, boolean> = { A: false, B: false };
+export function waveGrab(id: DeckId) {
+  if (!deck(id).trackId) return;
+  waveHeld[id] = djNative && scratchStart(id);
+}
+export function waveMove(id: DeckId, seconds: number) {
+  const d = deck(id);
+  if (!d.trackId) return;
+  if (waveHeld[id]) scratchMove(id, seconds * 200);
+  else if (d.playing) bend(id, 1 + seconds * 4);
+  else scrub(id, d.position + seconds);
+}
+export function waveRelease(id: DeckId) {
+  if (waveHeld[id]) {
+    waveHeld[id] = false;
+    scratchEnd(id);
+  } else if (deck(id).playing) bend(id, 1);
 }
 
 export function scratchEnd(id: DeckId) {
@@ -1177,5 +1262,7 @@ export function closeDj() {
   samplers.forEach((p) => p.remove());
   samplers = [];
   if (useDj.getState().recStart) toggleRecord();
-  useDj.setState({ decks: { A: freshDeck(), B: freshDeck() } });
+  useDj.setState({ decks: { A: freshDeck(), B: freshDeck() }, incoming: { A: null, B: null } });
+  incomingWatch?.();
+  incomingWatch = null;
 }

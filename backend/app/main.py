@@ -138,21 +138,26 @@ def get_stem(
 
 
 @app.get("/jobs/{job_id}/peaks")
-def get_peaks(job_id: str) -> dict:
-    """Loudness of each stem every `hop` seconds, for the DJ console's coloured waveforms. Cached."""
+def get_peaks(job_id: str, hop: float = audio.PEAK_HOP) -> dict:
+    """Loudness of each stem every `hop` seconds, for the DJ console's coloured waveforms. Cached.
+
+    The console asks for a fine hop (10 ms) so the zoomed-in wave shows single hits.
+    """
     import json
 
     job = store.get(job_id)
     if not job or job.status != "done":
         raise HTTPException(404, "Трек ещё не разделён")
-    cache = settings.data_dir / job_id / "peaks.json"
+    hop = min(0.1, max(0.01, hop))
+    default = abs(hop - audio.PEAK_HOP) < 1e-6
+    cache = settings.data_dir / job_id / ("peaks.json" if default else f"peaks-{round(hop * 1000)}ms.json")
     if cache.exists():
         return json.loads(cache.read_text())
     stems_dir = settings.data_dir / job_id / "stems"
-    out = {"hop": audio.PEAK_HOP, "stems": {}}
+    out = {"hop": hop, "stems": {}}
     for name in job.stems_ready:
         try:
-            out["stems"][name] = audio.peaks(stems_dir / f"{name}.mp3")
+            out["stems"][name] = audio.peaks(stems_dir / f"{name}.mp3", hop)
         except Exception as e:  # a broken stem should not take the whole console down
             logging.getLogger("uvicorn.error").warning("peaks failed for %s/%s: %s", job_id, name, e)
             out["stems"][name] = []

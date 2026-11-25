@@ -19,8 +19,12 @@ const VIDEO_EXT = /\.(mp4|mov|m4v|webm|mkv|3gp|avi)$/i;
 type Picked = UploadFile & { size?: number | null; video: boolean; seconds?: number | null };
 type Source = 'files' | 'gallery';
 
-/** «+» and the goal cards: pick the user's own track (an audio file or a video), split it, open the progress screen. */
-export async function pickAndProcess(preset: PresetId | null = null) {
+/**
+ * «+» and the goal cards: pick the user's own track (an audio file or a video), split it, open the
+ * progress screen. `open: false` (the DJ console) stays on the current screen and returns the new
+ * track's id instead.
+ */
+export async function pickAndProcess(preset: PresetId | null = null, { open = true }: { open?: boolean } = {}): Promise<string | undefined> {
   // Free: a few new tracks a week; the Pro screen explains when the next free one comes.
   if (uploadsLeft() <= 0 && !requirePro('limit')) return;
   const from = await askSource();
@@ -50,7 +54,8 @@ export async function pickAndProcess(preset: PresetId | null = null) {
   const cover = file.video ? await videoCover(file.uri) : undefined;
   const id = await startProcessing({ uri: file.uri, name: file.name, mimeType: file.mimeType }, preset, cover);
   logUpload();
-  router.push({ pathname: '/processing/[id]', params: { id } });
+  if (open) router.push({ pathname: '/processing/[id]', params: { id } });
+  return id;
 }
 
 /** Where the track is: a file (audio or video, from «Файлы») or a video from the photo gallery. */

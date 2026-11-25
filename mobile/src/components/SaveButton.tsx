@@ -1,4 +1,6 @@
 // «Сохранить»: render the current mix to MP3 or WAV, keep it in Медиатека → Готовые, open the share sheet.
+// The same menu leads to «Видео для TikTok» (app/video/[id]): the track screen's top row has no room for one more button.
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
@@ -7,20 +9,32 @@ import { requirePro } from '@/lib/pro';
 import { useStore, type Track } from '@/lib/store';
 import { PillButton } from './ui';
 
-function askFormat(demo: boolean): Promise<'mp3' | 'wav' | null> {
+type Choice = 'mp3' | 'wav' | 'video';
+
+function askFormat(demo: boolean): Promise<Choice | null> {
   if (demo) return Promise.resolve('mp3');
   return new Promise((resolve) => {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
-        { title: 'Сохранить микс', options: ['MP3 (меньше весит)', 'WAV (без сжатия) · Pro', 'Отмена'], cancelButtonIndex: 2 },
-        (i) => resolve(i === 0 ? 'mp3' : i === 1 ? 'wav' : null),
+        {
+          title: 'Сохранить микс',
+          options: ['MP3 (меньше весит)', 'WAV (без сжатия) · Pro', 'Видео для TikTok и Reels', 'Отмена'],
+          cancelButtonIndex: 3,
+        },
+        (i) => resolve(i === 0 ? 'mp3' : i === 1 ? 'wav' : i === 2 ? 'video' : null),
       );
     } else {
-      Alert.alert('Сохранить микс', 'В каком формате?', [
-        { text: 'Отмена', style: 'cancel', onPress: () => resolve(null) },
-        { text: 'WAV · Pro', onPress: () => resolve('wav') },
-        { text: 'MP3', onPress: () => resolve('mp3') },
-      ]);
+      // Android shows at most three buttons: a tap outside the dialog cancels.
+      Alert.alert(
+        'Сохранить микс',
+        'В каком формате?',
+        [
+          { text: 'Видео для TikTok', onPress: () => resolve('video') },
+          { text: 'WAV · Pro', onPress: () => resolve('wav') },
+          { text: 'MP3', onPress: () => resolve('mp3') },
+        ],
+        { cancelable: true, onDismiss: () => resolve(null) },
+      );
     }
   });
 }
@@ -32,6 +46,7 @@ export function SaveButton({ track }: { track: Track }) {
   const save = async () => {
     const format = await askFormat(track.demo);
     if (!format) return;
+    if (format === 'video') return router.push({ pathname: '/video/[id]', params: { id: track.id } });
     if (format === 'wav' && !requirePro('wav')) return;
     setBusy(true);
     try {
