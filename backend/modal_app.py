@@ -5,6 +5,8 @@ Two kinds of containers, both scale to zero:
          export, vocal takes. Files live on the `stembeat-data` volume, so they survive restarts.
   split  GPU (T4) or, without a card on the account, 8 CPU cores. Wakes only to split a track with Demucs, streams progress back to `api`, returns the
          four MP3 stems and falls asleep a minute later.
+  render 4 CPU cores. Wakes only to draw a TikTok / Reels video (app.video) from a cut audio clip,
+         streams progress back and returns the MP4.
 
 Deploy: the «Deploy backend» GitHub Action runs `modal deploy backend/modal_app.py` on every push to
 main that touches backend/ (needs the MODAL_TOKEN_ID / MODAL_TOKEN_SECRET repo secrets).
@@ -38,8 +40,10 @@ image = (
     .pip_install_from_requirements(str(HERE / "requirements.txt"))
     # Bake the model into the image so a cold GPU does not download it first.
     .run_commands("python -c \"from demucs.pretrained import get_model; get_model('htdemucs')\"")
-    .env({"STEMBEAT_CLOUD": "1"})
+    .env({"STEMBEAT_CLOUD": "1", "STEMBEAT_FONTS": "/fonts"})
     .add_local_python_source("app")
+    # Python sources carry only .py files; the video's fonts go in separately.
+    .add_local_dir(str(HERE / "app" / "fonts"), "/fonts")
 )
 
 app = modal.App("stembeat", image=image)
@@ -90,6 +94,45 @@ def split(source: bytes, ext: str):
                 return
 
 
+@app.function(cpu=4.0, memory=2048, timeout=10 * 60, scaledown_window=60, max_containers=2)
+def render(clip: bytes, cover: bytes | None, meta: dict):
+    """Yields ("progress", 0..1) while drawing the video, then ("done", mp4 bytes) or ("error", text)."""
+    import queue
+    import tempfile
+    import threading
+
+    from app import audio, video
+
+    events: queue.Queue[tuple] = queue.Queue()
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "clip.wav"
+        out = Path(tmp) / "video.mp4"
+        src.write_bytes(clip)
+
+        def run() -> None:
+            try:
+                video.render(src, out, video.VideoMeta(**meta), cover, lambda p: events.put(("progress", p)))
+                events.put(("done", out.read_bytes()))
+            except audio.UserError as e:
+                events.put(("error", str(e)))
+            except Exception as e:  # noqa: BLE001 - surfaced to the api container below
+                events.put(("crash", f"{type(e).__name__}: {e}"))
+
+        threading.Thread(target=run, daemon=True).start()
+        last = 0.0
+        while True:
+            event = events.get()
+            if event[0] == "crash":
+                raise RuntimeError(event[1])
+            if event[0] == "progress":
+                if event[1] - last < 0.04:
+                    continue  # ffmpeg reports twice a second; the app polls slower anyway
+                last = event[1]
+            yield event
+            if event[0] in ("done", "error"):
+                return
+
+
 @app.function(
     volumes={"/data": data},
     cpu=1.0,
@@ -103,8 +146,9 @@ def split(source: bytes, ext: str):
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app(label="stembeat-api")
 def api():
-    from app import main, worker
+    from app import clips, main, worker
 
     worker.remote_split = split.remote_gen
+    clips.remote_render = render.remote_gen
     worker.on_saved = data.commit
     return main.app

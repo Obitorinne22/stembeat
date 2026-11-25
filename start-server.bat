@@ -26,10 +26,13 @@ if not exist .venv\Scripts\python.exe (
   echo [StemBeat] Первый запуск: готовлю окружение, это 5-10 минут...
   py -3.13 -m venv .venv || goto :fail
 )
-if not exist .venv\installed.txt (
+rem installed.txt is a copy of the requirements last installed: a new library after an update gets installed too.
+fc /b requirements.txt .venv\installed.txt >nul 2>nul
+if errorlevel 1 (
+  echo [StemBeat] Ставлю библиотеки сервера...
   .venv\Scripts\python -m pip install --upgrade pip || goto :fail
   .venv\Scripts\python -m pip install -r requirements.txt || goto :fail
-  echo ok> .venv\installed.txt
+  copy /y requirements.txt .venv\installed.txt >nul
 )
 
 rem NVIDIA card: swap in the CUDA build of PyTorch once, splitting gets several times faster.
