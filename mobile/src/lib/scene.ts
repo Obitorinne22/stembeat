@@ -68,8 +68,29 @@ function publicUrl(bucket: 'tracks' | 'covers', path: string | null) {
   return db().storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
+let blocked: Set<string> | null = null;
+let blockedFor: string | null = null;
+
+/** Ids of authors the signed-in user blocked (cached; empty for guests or before the migration). */
+export async function blockedIds(): Promise<Set<string>> {
+  const uid = me();
+  if (!uid) return new Set();
+  if (blocked && blockedFor === uid) return blocked;
+  const { data, error } = await db().from('blocks').select('blocked_id').eq('blocker_id', uid);
+  blocked = new Set(error ? [] : (data ?? []).map((b: { blocked_id: string }) => b.blocked_id));
+  blockedFor = uid;
+  return blocked;
+}
+
+export function forgetBlocks() {
+  blocked = null;
+  blockedFor = null;
+}
+
 export async function toPosts(rows: Row[]): Promise<Post[]> {
   const uid = me();
+  const hide = await blockedIds();
+  rows = rows.filter((r) => !r.author || !hide.has(r.author.id));
   let liked = new Set<string>();
   if (uid && rows.length) {
     const { data } = await db()
@@ -145,8 +166,9 @@ export async function search(query: string): Promise<{ people: Author[]; posts: 
     db().from('posts').select(POST_COLS).ilike('title', like(q)).order('like_count', { ascending: false }).limit(20),
   ]);
   if (people.error || posts.error) throw new SceneError('Поиск не сработал, попробуй ещё раз');
+  const hide = await blockedIds();
   return {
-    people: (people.data ?? []).map(
+    people: (people.data ?? []).filter((p: { id: string }) => !hide.has(p.id)).map(
       (p: { id: string; username: string; first_name: string; avatar_url: string | null }) => ({
         id: p.id,
         username: p.username,
@@ -164,6 +186,7 @@ export type ArtistPage = {
   followers: number;
   following: boolean;
   isMe: boolean;
+  blocked: boolean;
 };
 
 export async function fetchArtist(username: string): Promise<ArtistPage | null> {
@@ -188,6 +211,7 @@ export async function fetchArtist(username: string): Promise<ArtistPage | null> 
     followers: followers.count ?? 0,
     following: !!mine.data,
     isMe: uid === p.id,
+    blocked: (await blockedIds()).has(p.id),
   };
 }
 

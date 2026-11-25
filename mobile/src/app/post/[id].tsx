@@ -2,7 +2,7 @@
 // user's reference (a bright shape under a glass card). Sets show their tracklist: tap a line to jump.
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Heart, ListPlus, Pause, Play, Trash2 } from 'lucide-react-native';
+import { ChevronDown, Heart, ListPlus, MoreHorizontal, Pause, Play, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -203,6 +203,20 @@ export default function PostScreen() {
         <IconButton label="Назад" onPress={() => router.back()}>
           <ChevronDown size={18} color={studio.textPrimary} />
         </IconButton>
+        <View style={{ flex: 1 }} />
+        {post.author.id !== myId ? (
+          <IconButton
+            label="Пожаловаться или заблокировать"
+            onPress={() =>
+              router.push({
+                pathname: '/report',
+                params: { postId: post.id, profileId: post.author.id, username: post.author.username },
+              })
+            }
+          >
+            <MoreHorizontal size={18} color={studio.textPrimary} />
+          </IconButton>
+        ) : null}
       </View>
     </View>
   );
