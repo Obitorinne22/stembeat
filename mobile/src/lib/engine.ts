@@ -18,6 +18,7 @@ type Biquad = InstanceType<Api['BiquadFilterNode']>;
 type Panner = InstanceType<Api['StereoPannerNode']>;
 type Delay = InstanceType<Api['DelayNode']>;
 type Convolver = InstanceType<Api['ConvolverNode']>;
+type Shaper = InstanceType<Api['WaveShaperNode']>;
 
 let api: Api | null | undefined;
 
@@ -57,6 +58,10 @@ export type DeckFx = {
   reverb: number;
   /** Echo time in seconds (a dotted 1/8 at the track's BPM sounds musical). */
   echoTime: number;
+  /** «Лимит» 0..1: the output ceiling, -3 dB at 0 up to 0 dB at 1 (as the export's limiter). */
+  limit?: number;
+  /** «Нормализовать громкость»: bring the track to about -14 LUFS, like the exported file. */
+  normalize?: boolean;
 };
 
 export type StripFx = { high: number; low: number; pan: number }; // 0..1, 0.5 = flat / centre
@@ -68,7 +73,7 @@ export const NEUTRAL_CLIP_FX: ClipFx = { gain: 0, low: 0, presence: 0, air: 0, r
 /** A recorded take placed on the track: plays from `offset` in its file at `at` on the track. */
 export type Clip = { id: string; buffer: Buffer; at: number; offset: number; length: number; volume: number; fx: ClipFx };
 
-const NEUTRAL_FX: DeckFx = { filter: 0.5, echo: 0, reverb: 0, echoTime: 0.375 };
+const NEUTRAL_FX: DeckFx = { filter: 0.5, echo: 0, reverb: 0, echoTime: 0.375, limit: 1, normalize: false };
 
 type Strip = { buffer: Buffer | null; source: Source | null; low: Biquad; high: Biquad; pan: Panner; gain: Gain };
 type ClipChain = {
@@ -105,6 +110,13 @@ export class StemDeck<K extends string = string> {
   private convolver: Convolver;
   private master: Gain;
   private clipBus: Gain;
+  /** Normalize: make-up gain measured from the loaded stems. */
+  private loud: Gain;
+  private limiter: Shaper;
+  private ceiling = -1;
+  /** Gain that brings the loaded stems to about -14 LUFS (1 until they are measured). */
+  private normGain = 1;
+  private fx: DeckFx = NEUTRAL_FX;
   private rate = 1;
   private cents = 0;
   private playing = false;
@@ -161,7 +173,14 @@ export class StemDeck<K extends string = string> {
     this.reverbSend.connect(this.convolver);
     this.convolver.connect(this.master);
     this.clipBus.connect(this.master);
-    this.master.connect(c.destination);
+    // Master → normalize gain → soft limiter → out. The limiter also keeps four loud stems
+    // from clipping the phone's output.
+    this.loud = c.createGain();
+    this.limiter = c.createWaveShaper();
+    this.limiter.oversample = '2x';
+    this.master.connect(this.loud);
+    this.loud.connect(this.limiter);
+    this.limiter.connect(c.destination);
     this.setFx(NEUTRAL_FX);
   }
 
@@ -176,7 +195,9 @@ export class StemDeck<K extends string = string> {
         this.strip(id).buffer = buffers[i];
       });
       this.duration = Math.max(0, ...buffers.map((b) => b.duration));
+      this.normGain = normalizeGain(buffers);
       this.loaded = true;
+      this.setFx(this.fx);
       if (this.playing) this.start(this.anchorPos);
     } catch (e) {
       this.failed = e instanceof Error ? e.message : String(e);
@@ -424,6 +445,13 @@ export class StemDeck<K extends string = string> {
     this.feedback.gain.setTargetAtTime(0.25 + fx.echo * 0.35, now, 0.03);
     this.delay.delayTime.setTargetAtTime(Math.min(1.9, Math.max(0.05, fx.echoTime)), now, 0.05);
     this.reverbSend.gain.setTargetAtTime(fx.reverb * 0.9, now, 0.03);
+    this.fx = fx;
+    this.loud.gain.setTargetAtTime(fx.normalize ? this.normGain : 1, now, 0.05);
+    const ceiling = 10 ** ((-3 * (1 - (fx.limit ?? 1))) / 20);
+    if (Math.abs(ceiling - this.ceiling) > 0.001) {
+      this.ceiling = ceiling;
+      this.limiter.curve = limiterCurve(ceiling);
+    }
   }
 
   // -------------------------------------------------------------------------------------------
@@ -573,6 +601,56 @@ export function decodeCached(uri: string): Promise<Buffer> {
     if (decoded.size > 24) decoded.delete(decoded.keys().next().value as string);
   }
   return p;
+}
+
+/**
+ * A soft limiter as a wave-shaper curve: straight up to 70% of the ceiling, then bends smoothly
+ * so peaks never pass the ceiling (input beyond ±1 stays at the curve's ends).
+ */
+function limiterCurve(ceiling: number): Float32Array<ArrayBuffer> {
+  const n = 2049;
+  const curve = new Float32Array(n);
+  const knee = 0.7 * ceiling;
+  const room = ceiling - knee;
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    const a = Math.abs(x);
+    const y = a <= knee ? a : knee + room * Math.tanh((a - knee) / room);
+    curve[i] = Math.sign(x) * y;
+  }
+  return curve;
+}
+
+/**
+ * Make-up gain that brings the stems played together to about -14 LUFS (≈ -16 dBFS RMS for
+ * music), like loudnorm on the export. Measured on 160 short slices, not the whole file, so a
+ * long track costs a few milliseconds and no big copies.
+ */
+function normalizeGain(buffers: Buffer[]): number {
+  const length = Math.min(...buffers.map((b) => b.length));
+  if (!buffers.length || !Number.isFinite(length) || length < 4096) return 1;
+  const slice = 1024;
+  const slices = 160;
+  const chunk = new Float32Array(slice);
+  const sum = new Float32Array(slice);
+  let energy = 0;
+  let count = 0;
+  for (let k = 0; k < slices; k++) {
+    const at = Math.floor(((k + 0.5) / slices) * (length - slice));
+    sum.fill(0);
+    buffers.forEach((b) => {
+      for (let ch = 0; ch < Math.min(2, b.numberOfChannels); ch++) {
+        b.copyFromChannel(chunk, ch, at);
+        const w = 1 / Math.min(2, b.numberOfChannels);
+        for (let i = 0; i < slice; i++) sum[i] += chunk[i] * w;
+      }
+    });
+    for (let i = 0; i < slice; i++) energy += sum[i] * sum[i];
+    count += slice;
+  }
+  const rms = Math.sqrt(energy / count);
+  if (rms < 1e-4) return 1;
+  return Math.max(0.4, Math.min(3, 0.16 / rms));
 }
 
 /** A stereo noise tail that decays like a room: the reverb's impulse response. */

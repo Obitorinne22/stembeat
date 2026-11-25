@@ -114,6 +114,8 @@ export async function setRecordingMode(on: boolean) {
 function release() {
   deck?.dispose();
   deck = null;
+  // A new deck starts neutral: let applySound() set its effects again.
+  lastSound = '';
   all().forEach((p) => p.remove());
   players = {};
   original = null;
@@ -217,6 +219,7 @@ async function checkStems(track: Track) {
   const t = currentTrack() ?? track;
   applyMix(effectiveMix(t));
   applyTempo(toolsOf(t));
+  applySound(t);
   if (wasPlaying) void play();
 }
 
@@ -322,12 +325,19 @@ function applySound(track: Track) {
   if (!deck) return;
   const tools = toolsOf(track);
   const strips = stripsOf(track);
-  const key = JSON.stringify([tools.fx, strips, track.bpm]);
+  const key = JSON.stringify([tools.fx, tools.normalize, strips, track.bpm]);
   if (key === lastSound) return;
   lastSound = key;
   // Echo on a dotted eighth of the beat, so it lands in time.
   const beat = track.bpm ? 60 / track.bpm : 0.5;
-  deck.setFx({ filter: tools.fx.filter, echo: tools.fx.echo, reverb: tools.fx.reverb, echoTime: beat * 0.75 });
+  deck.setFx({
+    filter: tools.fx.filter,
+    echo: tools.fx.echo,
+    reverb: tools.fx.reverb,
+    echoTime: beat * 0.75,
+    limit: tools.fx.limit,
+    normalize: tools.normalize,
+  });
   STEM_ORDER.forEach((id) => deck!.setStrip(id, strips[id]));
 }
 

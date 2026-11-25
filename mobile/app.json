@@ -38,7 +38,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Нужен доступ к фото, чтобы поставить аватар профиля.",
+          "photosPermission": "Нужен доступ к фото и видео: для аватара и обложек, и чтобы достать звук из видео.",
           "cameraPermission": false
         }
       ],

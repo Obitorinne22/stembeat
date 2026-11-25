@@ -174,7 +174,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
               <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
                 {live
                   ? tool === 'fx'
-                    ? 'Реверб, эхо и фильтр слышно сразу. Лимит и нормализация применяются при сохранении.'
+                    ? 'Все эффекты слышно сразу, так же будет звучать сохранённый файл.'
                     : t.keepTempo
                       ? 'Тон меняется сразу, темп остаётся прежним.'
                       : 'Тон и темп меняются вместе, как на виниле.'

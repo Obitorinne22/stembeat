@@ -6,6 +6,7 @@ and tests can stub them.
 
 from __future__ import annotations
 
+import functools
 import subprocess
 from pathlib import Path
 from typing import Callable
@@ -80,6 +81,35 @@ def mix(stems: dict[str, tuple[Path, float]], dst: Path, bitrate: str, fx: "Fx |
     return dst
 
 
+
+@functools.cache
+def _afir_norm() -> str:
+    """How afir levels the room: `irnorm` since ffmpeg 7, `gtype` before. A PC with an older
+    ffmpeg (start-server.bat) failed every reverb render with the new option."""
+    res = subprocess.run(["ffmpeg", "-hide_banner", "-h", "filter=afir"], capture_output=True, text=True)
+    return "irnorm=2" if "irnorm" in res.stdout else "gtype=rms"
+
+
+def room_reverb(head: str, amount: float, wet: float, post: str, dst: str) -> str:
+    """filter_complex text: the chain `head` (it starts with an input label), then a real reverb
+    and `post`, into [dst]. The reverb convolves with a generated room (decaying stereo pink
+    noise): a comb of echoes sounds metallic and thin. The room grows with the amount: 0.8 s to
+    2.8 s. Same sound for the track's stems and the studio's vocals."""
+    rt = 0.8 + 2.0 * amount
+    decay = f"exp(-6.91*t/{rt:.2f})"
+    room = (
+        f"anoisesrc=d={rt:.2f}:c=pink:r=44100:a=0.5:seed=3[rvl];"
+        f"anoisesrc=d={rt:.2f}:c=pink:r=44100:a=0.5:seed=11[rvr];"
+        f"[rvl][rvr]join=inputs=2:channel_layout=stereo,aeval='val(0)*{decay}|val(1)*{decay}',"
+        f"lowpass=f=7000,adelay=20|20[rvir]"
+    )
+    return (
+        f"{room};{head},aformat=channel_layouts=stereo,asplit[rvd][rvs];"
+        f"[rvs][rvir]afir={_afir_norm()}[rvw];"
+        f"[rvd][rvw]amix=inputs=2:weights='1 {wet * amount:.3f}':normalize=0:duration=first,{post}[{dst}]"
+    )
+
+
 class Fx:
     """Тон and Эффекты from the app. Neutral values leave the audio untouched."""
 
@@ -130,21 +160,7 @@ class Fx:
         post = ",".join(self.master() if master else ["alimiter=limit=0.98"])
         if self.reverb <= 0.01:
             return f"[{src}]{pre},{post}[{dst}]"
-        r = self.reverb
-        rt = 0.8 + 2.0 * r
-        decay = f"exp(-6.91*t/{rt:.2f})"
-        room = (
-            f"anoisesrc=d={rt:.2f}:c=pink:r=44100:a=0.5:seed=3[rvl];"
-            f"anoisesrc=d={rt:.2f}:c=pink:r=44100:a=0.5:seed=11[rvr];"
-            f"[rvl][rvr]join=inputs=2:channel_layout=stereo,aeval='val(0)*{decay}|val(1)*{decay}',"
-            f"lowpass=f=7000,adelay=20|20[rvir]"
-        )
-        wet = 0.45 * r
-        return (
-            f"{room};[{src}]{pre},aformat=channel_layouts=stereo,asplit[rvd][rvs];"
-            f"[rvs][rvir]afir=irnorm=2[rvw];"
-            f"[rvd][rvw]amix=inputs=2:weights='1 {wet:.3f}':normalize=0:duration=first,{post}[{dst}]"
-        )
+        return room_reverb(f"[{src}]{pre}", self.reverb, 0.45, post, dst)
 
     def any(self) -> bool:
         """True when the stem sounds different from the plain one."""

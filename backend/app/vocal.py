@@ -14,7 +14,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from .audio import NOTES, UserError, _cut, _ffmpeg, probe_seconds
+from .audio import NOTES, UserError, _cut, _ffmpeg, probe_seconds, room_reverb
 
 SR = 44100
 
@@ -71,11 +71,8 @@ class VocalFx(BaseModel):
         if self.echo > 0.01:
             ms = 60000 / bpm * 0.75 if bpm and 40 < bpm < 250 else 375
             f.append(f"aecho=0.85:0.9:{ms:.0f}|{2 * ms:.0f}:{0.5 * self.echo:.3f}|{0.25 * self.echo:.3f}")
-        if self.reverb > 0.01:
-            r = self.reverb
-            f.append(f"aecho=0.8:0.88:37|59|89|131|181|241:{0.42*r:.3f}|{0.36*r:.3f}|{0.3*r:.3f}|{0.24*r:.3f}|{0.18*r:.3f}|{0.12*r:.3f}")
-        if self.gain:
-            f.append(f"volume={self.gain:.1f}dB")
+        # Reverb comes after this chain (render() convolves with a room, like the live engine),
+        # and the gain after that, so «Громче» does not change how big the room sounds.
         return f
 
 
@@ -213,7 +210,7 @@ def render(take_dir: Path, take: Take, bpm: float | None, key: str | None, ext: 
     if not raw.exists():
         raise UserError("Дубль не найден на сервере")
     end = take.trim_end
-    tag = f"{take.fx.key()}-{take.trim_start:.2f}-{end or 0:.2f}-{key or ''}-{round(bpm or 0)}"
+    tag = f"r2-{take.fx.key()}-{take.trim_start:.2f}-{end or 0:.2f}-{key or ''}-{round(bpm or 0)}"
     out = take_dir / f"fx-{hashlib.sha1(tag.encode()).hexdigest()[:12]}.{ext}"
     if out.exists():
         return out
@@ -248,8 +245,13 @@ def render(take_dir: Path, take: Take, bpm: float | None, key: str | None, ext: 
     tmp = out.with_name(out.stem + ".part" + out.suffix)
     if length > 0:
         chain.append("apad")
+    post = f"volume={fx.gain:.1f}dB" if fx.gain else "anull"
+    if fx.reverb > 0.01:
+        graph = room_reverb(f"[0:a]{','.join(chain)}", fx.reverb, 0.5, post, "out")
+    else:
+        graph = f"[0:a]{','.join(chain + [post])}[out]"
     _ffmpeg(
-        "-i", str(source), "-af", ",".join(chain), *_cut(length + tail if length > 0 else None),
+        "-i", str(source), "-filter_complex", graph, "-map", "[out]", *_cut(length + tail if length > 0 else None),
         "-ar", str(SR), "-ac", "2", *codec, str(tmp),
     )
     tmp.replace(out)
