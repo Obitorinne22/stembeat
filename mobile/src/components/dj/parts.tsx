@@ -11,6 +11,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import {
   bend,
+  djNative,
+  scratchEnd,
+  scratchMove,
+  scratchStart,
   djClock,
   djLevel,
   liveBpm,
@@ -60,6 +64,8 @@ function arc(c: number, r: number, from: number, to: number) {
  * The record: grooves, a stem-coloured label ring (or the track's cover), a white needle mark and a
  * glow from the cover or the stems. Turn it with a finger: paused it moves through the track,
  * playing it pushes the tempo for a moment. The readout in the middle does not turn.
+ * With the native engine the record itself scratches (forwards and backwards, playing or paused);
+ * the outer edge still nudges the tempo / moves through the track.
  */
 export function Jog({
   id,
@@ -94,11 +100,21 @@ export function Jog({
   const onRelease = () => {
     if (useDj.getState().decks[id].playing) bend(id, 1);
   };
+  const onScratchStart = () => {
+    if (useDj.getState().decks[id].trackId) scratchStart(id);
+  };
   const last = useSharedValue(0);
+  /** The finger came down on the record (scratch), not on its edge. */
+  const scratching = useSharedValue(false);
   const pan = Gesture.Pan()
     .minDistance(1)
     .onBegin((e) => {
       last.value = (Math.atan2(e.y - c, e.x - c) * 180) / Math.PI;
+      scratching.value = djNative && Math.hypot(e.x - c, e.y - c) < c * 0.82;
+    })
+    .onStart(() => {
+      // Only once the finger moves, so a tap on the readout stays a tap.
+      if (scratching.value) scheduleOnRN(onScratchStart);
     })
     .onUpdate((e) => {
       const a = (Math.atan2(e.y - c, e.x - c) * 180) / Math.PI;
@@ -106,10 +122,14 @@ export function Jog({
       if (d > 180) d -= 360;
       if (d < -180) d += 360;
       last.value = a;
-      scheduleOnRN(onTurn, d);
+      if (scratching.value) scheduleOnRN(scratchMove, id, d);
+      else scheduleOnRN(onTurn, d);
     })
     .onFinalize(() => {
-      scheduleOnRN(onRelease);
+      if (scratching.value) {
+        scratching.value = false;
+        scheduleOnRN(scratchEnd, id);
+      } else scheduleOnRN(onRelease);
     });
 
   const grooves = useMemo(() => {

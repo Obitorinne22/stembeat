@@ -1,9 +1,11 @@
 // Студия: vocal takes recorded over a track, their effects and the final mix.
-// Recording and playback run on the phone (expo-audio, works in Expo Go). Effects, «Автотюн» and the
-// mix are rendered by the server (backend/app/vocal.py), so no native audio engine is needed.
+// Recording and playback run on the phone (expo-audio in Expo Go, the native engine in the StemBeat
+// build, where EQ / reverb / echo / «Рация» also play live: liveFxOf). The other effects, «Автотюн» and the
+// final mix are rendered by the server (backend/app/vocal.py).
 import { File, Paths } from 'expo-file-system';
 
 import { STEM_ORDER } from '@/theme';
+import type { ClipFx } from './engine';
 import { apiUrl, errorText, postFile } from './api';
 import { useAuth } from './auth';
 import { dir, safeName } from './files';
@@ -211,4 +213,16 @@ export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Prom
   const file = new File(dir('exports'), `${base} ${Date.now().toString(36)}.${format}`);
   file.write(new Uint8Array(await res.arrayBuffer()));
   return { file: file.name, format, at: Date.now(), label: 'Студия' };
+}
+
+/** Parts of VocalFx only the server can do (noise reduction, compressor, de-esser, double, tune). */
+const SERVER_ONLY: (keyof VocalFx)[] = ['clean', 'comp', 'deess', 'double', 'tune', 'pitch'];
+
+/**
+ * Native engine: the take's effects the phone plays live, or null when some need the server
+ * (then the server's preview, which has everything, plays instead).
+ */
+export function liveFxOf(fx: VocalFx): ClipFx | null {
+  if (SERVER_ONLY.some((key) => fx[key] !== NEUTRAL_FX[key])) return null;
+  return { gain: fx.gain, low: fx.low, presence: fx.presence, air: fx.air, reverb: fx.reverb, echo: fx.echo, radio: fx.radio };
 }
