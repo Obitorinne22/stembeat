@@ -1,7 +1,6 @@
 // Pop-up panels of the DJ console: pad modes, mixer (EQ / FX), settings, track picker, tempo/BPM
 // and key. Each floats over the console; tapping outside closes it.
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -26,6 +25,7 @@ import {
   trueBpm,
   useDj,
   GATE_DIVS,
+  expectTrack,
   type DeckId,
   type PadMode,
 } from '@/lib/dj';
@@ -35,7 +35,7 @@ import { pickAndProcess } from '@/lib/upload';
 import { brandFont, stem, studio } from '@/theme';
 import { Glass } from '../Glass';
 import { Knob } from '../Knob';
-import { useTrack } from './parts';
+import { PPS, useTrack, ZOOM_LABEL } from './parts';
 
 export function Overlay({ onClose, style, children }: { onClose: () => void; style: ViewStyle; children: ReactNode }) {
   return (
@@ -161,7 +161,21 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       </View>
       {chips('Бит-сетка', [[true, 'Показать'], [false, 'Скрыть']], s.grid, (v) => setOption({ grid: v }))}
       {chips('Вид волны', [['stems', 'Стемы'], ['mono', 'Одноцвет']], s.display, (v) => setOption({ display: v as 'stems' | 'mono' }))}
-      {chips('Масштаб волны', [[0, '−'], [1, '1×'], [2, '+']], s.zoom, (v) => setOption({ zoom: v as 0 | 1 | 2 }))}
+      <View style={styles.srow}>
+        <Text style={styles.rowText}>Масштаб волны</Text>
+        <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+          <Pressable accessibilityLabel="Мельче" onPress={() => setOption({ zoom: Math.max(0, s.zoom - 1) })} style={[styles.chip, s.zoom === 0 && { opacity: 0.4 }]}>
+            <Text style={styles.chipText}>−</Text>
+          </Pressable>
+          <View style={[styles.chip, styles.chipOn]}>
+            <Text style={[styles.chipText, { color: studio.onPrimary }]}>{ZOOM_LABEL[s.zoom] ?? '1×'}</Text>
+          </View>
+          <Pressable accessibilityLabel="Крупнее" onPress={() => setOption({ zoom: Math.min(PPS.length - 1, s.zoom + 1) })} style={[styles.chip, s.zoom === PPS.length - 1 && { opacity: 0.4 }]}>
+            <Text style={styles.chipText}>+</Text>
+          </Pressable>
+        </View>
+      </View>
+      <Text style={styles.note}>Или сведи и разведи два пальца на волне.</Text>
     </Overlay>
   );
 }
@@ -206,10 +220,11 @@ export function TrackPicker({ id, onClose, side }: { id: DeckId; onClose: () => 
       <Pressable
         accessibilityRole="button"
         onPress={() => {
-          // Splitting runs on the upright screens; the console opens again from Студия when it is done.
+          // The console stays open: the track splits in the background and lands on this deck.
           onClose();
-          router.back();
-          setTimeout(() => void pickAndProcess(), 450);
+          void pickAndProcess(null, { open: false }).then((tid) => {
+            if (tid) expectTrack(id, tid);
+          });
         }}
         style={[styles.wide, { marginTop: 8 }]}
       >
@@ -315,46 +330,65 @@ export function BpmPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
     const t = taps.current;
     if (t.length >= 4) tapBpm(id, 60000 / ((t[t.length - 1] - t[0]) / (t.length - 1)));
   };
+  // Fills the console's height in two columns, so nothing is cut off at the bottom and nothing
+  // scrolls (user report, 2026-11-25).
+  const tapButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Отстучать темп"
+      onPressIn={tap}
+      style={[styles.tap, { flex: 1, height: undefined, minHeight: 44 }, hit && { backgroundColor: studio.primary }]}
+    >
+      <Text style={[styles.tapText, hit && { color: studio.onPrimary }]}>TAP</Text>
+    </Pressable>
+  );
   return (
-    <Overlay onClose={onClose} style={{ width: 320, top: 8, bottom: 8, ...side }}>
-      <ScrollView contentContainerStyle={{ gap: 10 }} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>ТЕМП ДЕКИ {id}</Text>
-        {known ? (
-          <>
-            <Text style={styles.big}>
-              {bpm.toFixed(1)}
-              <Text style={styles.bigSub}>  {(d.rate >= 1 ? '+' : '') + ((d.rate - 1) * 100).toFixed(1)}%</Text>
-            </Text>
-            <BpmStrip onDrag={(delta) => setBpm(liveBpm(deck0(), track) + delta)} />
-            <View style={styles.steps}>
-              <HoldStep label="−1" onStep={() => step(-1)} />
-              <HoldStep label="−0.1" onStep={() => step(-0.1)} />
-              <HoldStep label="+0.1" onStep={() => step(0.1)} />
-              <HoldStep label="+1" onStep={() => step(1)} />
-            </View>
-            <Pressable onPress={() => setRate(id, 1)} style={styles.wide}>
-              <Text style={styles.rowText}>Сбросить темп (0%)</Text>
-            </Pressable>
-            <Text style={styles.note}>BPM определился неверно? Исправь сетку: вдвое быстрее, медленнее или отстучи доли (4+ раза).</Text>
-            <View style={styles.steps}>
-              {[
-                ['÷2', 0.5],
-                ['×2', 2],
-                ['Как было', 0],
-              ].map(([n, f]) => (
-                <Pressable key={n} onPress={() => fixBpm(id, f as number)} style={[styles.step, !f && { flex: 2 }]}>
-                  <Text style={styles.stepText}>{n}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </>
-        ) : (
-          <Text style={styles.note}>BPM у трека не определился. Отстучи доли пальцем по кнопке TAP (4 раза и больше), и сетка с SYNC заработают.</Text>
-        )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Отстучать темп" onPressIn={tap} style={[styles.tap, hit && { backgroundColor: studio.primary }]}>
-          <Text style={[styles.tapText, hit && { color: studio.onPrimary }]}>TAP</Text>
-        </Pressable>
-      </ScrollView>
+    <Overlay onClose={onClose} style={{ top: 8, bottom: 8, left: '9%', right: '9%', padding: 14 }}>
+      <View style={{ flex: 1, flexDirection: 'row', gap: 14 }}>
+        <View style={{ flex: 1, gap: 8 }}>
+          <Text style={styles.title}>ТЕМП ДЕКИ {id}</Text>
+          {known ? (
+            <>
+              <Text style={styles.big}>
+                {bpm.toFixed(1)}
+                <Text style={styles.bigSub}>  {(d.rate >= 1 ? '+' : '') + ((d.rate - 1) * 100).toFixed(1)}%</Text>
+              </Text>
+              <BpmStrip onDrag={(delta) => setBpm(liveBpm(deck0(), track) + delta)} />
+              <View style={styles.steps}>
+                <HoldStep label="−1" onStep={() => step(-1)} />
+                <HoldStep label="−0.1" onStep={() => step(-0.1)} />
+                <HoldStep label="+0.1" onStep={() => step(0.1)} />
+                <HoldStep label="+1" onStep={() => step(1)} />
+              </View>
+              <View style={{ flex: 1 }} />
+              <Pressable onPress={() => setRate(id, 1)} style={styles.wide}>
+                <Text style={styles.rowText}>Сбросить темп (0%)</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Text style={styles.note}>BPM у трека не определился. Отстучи доли пальцем по кнопке TAP (4 раза и больше), и сетка с SYNC заработают.</Text>
+          )}
+        </View>
+        <View style={{ flex: 1, gap: 8 }}>
+          {known && (
+            <>
+              <Text style={styles.note}>BPM определился неверно? Исправь сетку: вдвое быстрее, медленнее или отстучи доли (4+ раза).</Text>
+              <View style={styles.steps}>
+                {[
+                  ['÷2', 0.5],
+                  ['×2', 2],
+                  ['Как было', 0],
+                ].map(([n, f]) => (
+                  <Pressable key={n} onPress={() => fixBpm(id, f as number)} style={[styles.step, !f && { flex: 2 }]}>
+                    <Text style={styles.stepText}>{n}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
+          {tapButton}
+        </View>
+      </View>
     </Overlay>
   );
 }

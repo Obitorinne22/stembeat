@@ -2,11 +2,12 @@ import { JetBrainsMono_400Regular, JetBrainsMono_600SemiBold } from '@expo-googl
 import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { Oswald_400Regular, Oswald_500Medium } from '@expo-google-fonts/oswald';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -16,6 +17,44 @@ import { resumePending } from '@/lib/jobs';
 import { studio } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/**
+ * A screen that throws while drawing used to leave a plain black screen (user report, 2026-11-25).
+ * Now it says what broke and lets the user go on; the text helps find the cause from a screenshot.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  const btn = { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 } as const;
+  return (
+    <View style={{ flex: 1, backgroundColor: studio.backgroundBody, justifyContent: 'center', padding: 28, gap: 14 }}>
+      <Text style={{ color: studio.textPrimary, fontSize: 22, fontWeight: '700' }}>Что-то пошло не так</Text>
+      <Text style={{ color: studio.textSecondary, fontSize: 15, lineHeight: 21 }}>
+        Экран не смог открыться. Твои треки на месте. Сделай скриншот этого экрана, если ошибка повторится.
+      </Text>
+      <Text selectable style={{ color: studio.textSecondary, fontSize: 12, fontFamily: 'Courier' }} numberOfLines={6}>
+        {error.message}
+      </Text>
+      <Pressable onPress={() => void retry()} style={[btn, { backgroundColor: studio.primary }]}>
+        <Text style={{ color: studio.onPrimary, fontSize: 16, fontWeight: '600' }}>Попробовать снова</Text>
+      </Pressable>
+      <Pressable
+        onPress={() => {
+          try {
+            router.dismissTo('/');
+          } catch {
+            void retry();
+          }
+        }}
+        style={[btn, { borderWidth: 1, borderColor: studio.outline }]}
+      >
+        <Text style={{ color: studio.textPrimary, fontSize: 16 }}>На главную</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -69,11 +108,13 @@ export default function RootLayout() {
             <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="processing/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
-            <Stack.Screen name="pro" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="pro" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="diag" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="report" options={{ presentation: 'modal' }} />
             <Stack.Screen name="artist/[username]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="post/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="publish/[id]" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="publish/pick" options={{ presentation: 'modal' }} />
             <Stack.Screen name="ready/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="collection/[id]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="collection/edit" options={{ presentation: 'modal' }} />

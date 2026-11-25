@@ -247,7 +247,7 @@ def peaks(path: Path, hop: float = PEAK_HOP) -> list[int]:
     import librosa
     import numpy as np
 
-    sr = 4000
+    sr = 8000
     y, _ = librosa.load(str(path), sr=sr, mono=True)
     n = int(sr * hop)
     if y.size < n:

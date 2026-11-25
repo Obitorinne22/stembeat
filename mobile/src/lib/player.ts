@@ -37,8 +37,10 @@ type PlayerState = {
   problem: 'gone' | 'offline' | null;
   /** 'native': the engine plays, every tool is live. 'expo': Expo Go players (server-side FX). */
   engine: 'native' | 'expo';
-  /** The native engine is still downloading / decoding the stems. */
+  /** The native engine has nothing to play yet (downloading / decoding); the record waits. */
   loading: boolean;
+  /** The original plays while the stems are still loading: the faders do nothing yet. */
+  stemsPending: boolean;
 };
 
 export const usePlayer = create<PlayerState>(() => ({
@@ -52,6 +54,7 @@ export const usePlayer = create<PlayerState>(() => ({
   problem: null,
   engine: audioContext() ? 'native' : 'expo',
   loading: false,
+  stemsPending: false,
 }));
 
 let players: Partial<Record<StemId, AudioPlayer>> = {};
@@ -142,7 +145,7 @@ export function load(track: Track) {
     if (wantsStems) {
       const urls: Record<string, string> = {};
       STEM_ORDER.forEach((id) => (urls[id] = stemUrl(track.jobId!, id)));
-      startDeck(deck, urls, track);
+      startDeck(deck, urls, track, sourceUri(track));
       void checkStems(track);
     } else {
       const uri = sourceUri(track);
@@ -177,20 +180,26 @@ export function load(track: Track) {
   lastSound = '';
 }
 
-/** Native engine: decode in the background; play() started meanwhile begins once it is ready. */
-function startDeck(d: StemDeck, urls: Record<string, string>, track: Track) {
-  usePlayer.setState({ loading: true });
+/**
+ * Native engine: decode in the background; play() started meanwhile begins once it is ready.
+ * `preview`: the original file, which sounds within a second while the stems still load.
+ */
+function startDeck(d: StemDeck, urls: Record<string, string>, track: Track, preview?: string | null) {
+  usePlayer.setState({ loading: true, stemsPending: !!preview });
   d.onEnded = () => finished();
-  d.load(urls).then(
+  d.onPlayable = () => {
+    if (deck === d) usePlayer.setState({ loading: false });
+  };
+  d.load(urls, preview).then(
     () => {
       if (deck !== d) return;
-      usePlayer.setState({ loading: false, duration: d.duration || usePlayer.getState().duration });
+      usePlayer.setState({ loading: false, stemsPending: false, duration: d.duration || usePlayer.getState().duration });
       if (track.duration == null || Math.abs(track.duration - d.duration) > 1)
         useStore.getState().updateTrack(track.id, { duration: d.duration });
     },
     () => {
       if (deck !== d) return;
-      usePlayer.setState({ loading: false });
+      usePlayer.setState({ loading: false, stemsPending: false });
     },
   );
 }
@@ -493,7 +502,7 @@ export function closePlayer() {
   pause();
   release();
   resetLoop();
-  usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, fxFailed: false, problem: null, loading: false });
+  usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, fxFailed: false, problem: null, loading: false, stemsPending: false });
   useStore.getState().setNowPlaying(null);
 }
 

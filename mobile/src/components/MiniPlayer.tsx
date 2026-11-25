@@ -27,6 +27,7 @@ export function MiniPlayer() {
   const processing = useStore((s) => s.tracks.find((t) => t.status === 'queued' || t.status === 'running'));
   const current = useStore((s) => s.tracks.find((t) => t.id === s.nowPlayingId));
   const playing = usePlayer((s) => s.playing);
+  const loadingAudio = usePlayer((s) => s.loading);
   const loadedId = usePlayer((s) => s.trackId);
   const owner = useAudioFocus((s) => s.owner);
   const scenePost = useScenePlayer((s) => s.post);
@@ -100,7 +101,7 @@ export function MiniPlayer() {
           </>
         ) : (
           <>
-            <Vinyl size={44} mix={effectiveMix(t)} glow={false} playing={playing} cover={coverUri(t)} />
+            <Vinyl size={44} mix={effectiveMix(t)} glow={false} playing={playing && !loadingAudio} cover={coverUri(t)} />
             <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
               <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
                 {t.title}

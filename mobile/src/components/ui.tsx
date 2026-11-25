@@ -51,7 +51,8 @@ export function PillButton({ label, onPress, variant = 'primary', icon, disabled
           />
         </>
       )}
-      {icon}
+      {/* In a View so the icon stacks above the blur layers on every platform (bare SVG did not on web). */}
+      {icon ? <View>{icon}</View> : null}
       <Text
         style={[
           type.button,

@@ -4,7 +4,7 @@
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Pause, Pencil, Play, Share2, SkipBack, SkipForward } from 'lucide-react-native';
+import { ChevronDown, Pause, Pencil, Play, Send, Share2, SkipBack, SkipForward } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -179,6 +179,18 @@ export default function ReadyPlayer() {
             <SkipForward size={30} color={studio.textPrimary} fill={studio.textPrimary} />
           </Pressable>
         </View>
+
+        {/* Saved files are what people publish: the way to Сцена is right under the player. */}
+        <PillButton
+          label={e.postId ? 'Открыть на Сцене' : 'Выложить на Сцену'}
+          icon={<Send size={16} color={e.postId ? '#5BE49B' : studio.textPrimary} />}
+          style={{ alignSelf: 'stretch' }}
+          onPress={() => {
+            player.pause();
+            if (e.postId) router.push({ pathname: '/post/[id]', params: { id: e.postId } });
+            else router.push({ pathname: '/publish/[id]', params: { id: t.id, file: e.file } });
+          }}
+        />
       </View>
 
       {edit && (

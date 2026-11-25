@@ -1,24 +1,22 @@
-// First screen for signed-out users: the record, one line of value, and three ways in.
+// First screen for signed-out users: the logo, one line of value, and three ways in. Fits one screen.
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { LogoSlot } from '@/components/AppHeader';
+import { LogoPlaceholder } from '@/components/AppHeader';
 import { FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
 import { AUTH_DEMO, continueAsGuest, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
 import { GUTTER, spacing, studio, type } from '@/theme';
-
-const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
 
 export default function Welcome() {
   const [appleNative, setAppleNative] = useState(false);
   const [busy, setBusy] = useState<null | 'apple' | 'google'>(null);
   const [error, setError] = useState<string | null>(null);
+  const { height } = useWindowDimensions();
 
   useEffect(() => {
     isAppleNativeAvailable().then(setAppleNative);
@@ -38,12 +36,9 @@ export default function Welcome() {
 
   return (
     <SafeAreaView style={{ flex: 1, paddingHorizontal: GUTTER }}>
-      <View style={{ paddingTop: spacing[2] }}>
-        <LogoSlot />
-      </View>
-
+      {/* Logo goes here once it is drawn. Until then an empty, clearly marked slot. */}
       <View style={styles.hero}>
-        <Vinyl size={240} mix={FULL} playing bpm={92} />
+        <LogoPlaceholder size={Math.min(180, Math.round(height * 0.2))} />
       </View>
 
       <View style={{ gap: spacing[2] }}>
@@ -51,47 +46,50 @@ export default function Welcome() {
         <Text style={type.caption}>Вокал, ударные, бас и остальное за минуту. Сделай бит, минус или акапеллу.</Text>
       </View>
 
-      <View style={{ flex: 1 }} />
-
-      <View style={{ gap: spacing[2], paddingBottom: spacing[4] }}>
+      <View style={{ gap: spacing[3], paddingTop: spacing[6], paddingBottom: spacing[3] }}>
         <FormError message={error} />
-        {appleNative ? (
-          <AppleAuthentication.AppleAuthenticationButton
-            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-            cornerRadius={999}
-            style={{ height: 50 }}
-            onPress={run('apple', signInWithApple)}
-          />
-        ) : (
-          <PillButton
-            label={busy === 'apple' ? 'Подожди…' : 'Продолжить с Apple'}
-            icon={<AppleIcon color={studio.onPrimary} />}
-            onPress={run('apple', signInWithApple)}
-            disabled={busy !== null}
-            style={{ minHeight: 50 }}
-          />
-        )}
         <PillButton
           label={busy === 'google' ? 'Подожди…' : 'Продолжить с Google'}
-          variant="outline"
+          variant="solid"
           icon={<GoogleIcon />}
           onPress={run('google', signInWithGoogle)}
           disabled={busy !== null}
-          style={{ minHeight: 50 }}
+          style={styles.button}
         />
+        {appleNative ? (
+          // Apple's own button (black), with a light outline so it reads on the dark background.
+          <View style={styles.appleFrame}>
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={999}
+              style={{ height: 50 }}
+              onPress={run('apple', signInWithApple)}
+            />
+          </View>
+        ) : (
+          <PillButton
+            label={busy === 'apple' ? 'Подожди…' : 'Продолжить с Apple'}
+            variant="outline"
+            icon={<AppleIcon color={studio.textPrimary} />}
+            onPress={run('apple', signInWithApple)}
+            disabled={busy !== null}
+            style={styles.button}
+          />
+        )}
         <PillButton
           label="Регистрация по почте"
           variant="outline"
           onPress={() => router.push({ pathname: '/email', params: { mode: 'signup' } })}
           disabled={busy !== null}
-          style={{ minHeight: 50 }}
+          style={styles.button}
         />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push({ pathname: '/email', params: { mode: 'signin' } })}
-            style={{ padding: spacing[3], paddingLeft: 0 }}
+            hitSlop={8}
+            style={{ paddingVertical: spacing[2] }}
           >
             <Text style={type.caption}>
               Есть аккаунт? <Text style={{ color: studio.textPrimary }}>Войти</Text>
@@ -101,14 +99,15 @@ export default function Welcome() {
             accessibilityRole="button"
             accessibilityHint="Треки сохранятся на телефоне, делиться ими можно после входа"
             onPress={continueAsGuest}
-            style={{ padding: spacing[3], paddingRight: 0 }}
+            hitSlop={8}
+            style={{ paddingVertical: spacing[2] }}
           >
             <Text style={[type.caption, { color: studio.textPrimary }]}>Без аккаунта</Text>
           </Pressable>
         </View>
-        <Text style={[type.caption, { fontSize: 11, textAlign: 'center', color: studio.textMuted }]}>
-          Продолжая, ты принимаешь условия и политику конфиденциальности. Загружай только треки, на которые у тебя есть
-          права.
+        <Text style={[type.caption, { fontSize: 11, lineHeight: 15, textAlign: 'center', color: studio.textMuted }]}>
+          Продолжая, ты принимаешь условия и политику конфиденциальности.{'\n'}Загружай только треки, на которые у тебя
+          есть права.
           {AUTH_DEMO ? '\nДемо-режим: Supabase ещё не подключён, вход локальный.' : ''}
         </Text>
       </View>
@@ -139,5 +138,8 @@ function GoogleIcon() {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', marginTop: spacing[8], marginBottom: spacing[8] },
+  // The logo takes all the free height and sits in its middle, so the screen never scrolls.
+  hero: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 52 },
+  appleFrame: { borderRadius: 999, borderWidth: 1, borderColor: '#FFFFFF59', overflow: 'hidden' },
 });

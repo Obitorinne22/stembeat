@@ -12,6 +12,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { localBytes } from './bytes';
+import { setPlan } from './pro';
 import { supabase } from './supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -113,10 +114,12 @@ async function fetchProfile(id: string): Promise<Profile | null> {
   if (!supabase) return null;
   const { data } = await supabase
     .from('profiles')
-    .select('first_name,last_name,username,bio,avatar_url')
+    .select('first_name,last_name,username,bio,avatar_url,is_staff')
     .eq('id', id)
     .maybeSingle();
   if (!data) return null;
+  // Team accounts (developer, testers) get Pro for free; set in the database, see is_staff.
+  if (data.is_staff) setPlan('pro');
   return {
     firstName: data.first_name,
     lastName: data.last_name ?? '',
@@ -157,6 +160,11 @@ export async function signUpWithEmail(
     },
   });
   if (error) throw new AuthError(translate(error.message));
+  // Supabase answers «ok» for an address that already has an account (so nobody can probe emails)
+  // and sends no letter. It gives that away by returning a user with no identities.
+  if (data.user && (data.user.identities?.length ?? 0) === 0) {
+    throw new AuthError('Эта почта уже зарегистрирована. Войди или нажми «Забыл пароль»');
+  }
   return { needsConfirmation: !data.session };
 }
 
@@ -189,7 +197,13 @@ export async function isAppleNativeAvailable() {
 
 export async function signInWithApple() {
   if (!supabase) return demoSocial('apple');
-  if (!(await isAppleNativeAvailable())) return signInWithOAuth('apple');
+  if (isSideloadBuild()) {
+    throw new AuthError('Вход через Apple заработает в версии из App Store. Пока войди через Google или по почте');
+  }
+  if (!(await isAppleNativeAvailable())) {
+    if (!(await providerEnabled('apple'))) throw new AuthError('Вход через Apple ещё не включён. Пока войди по почте');
+    return signInWithOAuth('apple');
+  }
 
   // Apple returns a hashed nonce in the token; Supabase checks it against the raw one.
   const rawNonce = Crypto.randomUUID();
@@ -219,8 +233,28 @@ export async function signInWithApple() {
 
 export async function signInWithGoogle() {
   if (!supabase) return demoSocial('google');
+  if (!(await providerEnabled('google'))) {
+    throw new AuthError('Вход через Google ещё не включён на сервере. Пока войди по почте');
+  }
   return signInWithOAuth('google');
 }
+
+/** Whether a sign-in provider is switched on in Supabase (so we never open a browser page with a raw error). */
+export async function providerEnabled(provider: 'google' | 'apple'): Promise<boolean> {
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return false;
+  try {
+    const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+    const json = (await res.json()) as { external?: Record<string, boolean> };
+    return !!json.external?.[provider];
+  } catch {
+    return true; // offline or odd answer: let the real sign-in report the problem
+  }
+}
+
+/** A build installed with a free Apple ID (Sideloadly) cannot use «Sign in with Apple» at all. */
+export const isSideloadBuild = () => !!Constants.expoConfig?.extra?.sideload;
 
 async function signInWithOAuth(provider: 'google' | 'apple') {
   if (!supabase) return;
@@ -236,6 +270,27 @@ async function signInWithOAuth(provider: 'google' | 'apple') {
   if (!code) throw new AuthError('Вход не завершён, попробуй ещё раз');
   const { error: exErr } = await supabase.auth.exchangeCodeForSession(code);
   if (exErr) throw new AuthError(translate(exErr.message));
+}
+
+/** Opened from a link in an email (password reset, sign-up confirmation): turn its code into a session. */
+export async function finishEmailLink(code: string): Promise<{ recovery: boolean }> {
+  if (!supabase) return { recovery: false };
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error) {
+    // The same link opened twice, or on another phone: the session may already be there.
+    const { data: s } = await supabase.auth.getSession();
+    if (s.session) return { recovery: false };
+    throw new AuthError('Ссылка устарела или открыта не на этом телефоне. Запроси письмо ещё раз');
+  }
+  // supabase-js returns redirectType at runtime ("recovery" for a password reset) but does not type it.
+  return { recovery: (data as { redirectType?: string | null }).redirectType === 'recovery' };
+}
+
+export async function setNewPassword(password: string) {
+  if (password.length < 8) throw new AuthError('Пароль: минимум 8 символов');
+  if (!supabase) return;
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw new AuthError(translate(error.message));
 }
 
 function redirectUri() {
@@ -305,6 +360,7 @@ function translate(msg: string) {
   const m = msg.toLowerCase();
   if (m.includes('invalid login credentials')) return 'Неверная почта или пароль';
   if (m.includes('already registered')) return 'Эта почта уже зарегистрирована. Войди или восстанови пароль';
+  if (m.includes('same password') || m.includes('should be different')) return 'Новый пароль совпадает со старым';
   if (m.includes('email not confirmed')) return 'Подтверди почту: ссылка в письме';
   if (m.includes('password')) return 'Пароль слишком простой';
   if (m.includes('rate limit')) return 'Слишком много попыток, подожди минуту';

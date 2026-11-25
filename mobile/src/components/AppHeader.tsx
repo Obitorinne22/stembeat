@@ -8,6 +8,23 @@ import { useStore } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { Avatar } from './ui';
 
+/**
+ * Big empty slot for the logo (welcome, Pro): a dashed rounded square with a quiet caption, so it
+ * is obvious that something goes here. Swap for the real logo once Илья draws it.
+ */
+export function LogoPlaceholder({ size = 140, caption = true }: { size?: number; caption?: boolean }) {
+  return (
+    <View
+      accessibilityLabel="Место для логотипа"
+      style={[styles.logo, { width: size, height: size, borderRadius: size * 0.24, alignItems: 'center', justifyContent: 'center' }]}
+    >
+      {caption && size >= 90 ? (
+        <Text style={[type.label, { fontSize: 10, color: '#FFFFFF59', textAlign: 'center' }]}>{'ТУТ БУДЕТ\nЛОГОТИП'}</Text>
+      ) : null}
+    </View>
+  );
+}
+
 /** Logo and name are still being drawn by the founder: keep the slot, don't hardcode a brand. */
 export function LogoSlot() {
   return (

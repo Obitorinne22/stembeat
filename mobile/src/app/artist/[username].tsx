@@ -1,6 +1,6 @@
 // An author's public page on Сцена: nickname as the signature, followers, follow button, releases.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, MoreHorizontal } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { useTopInset } from '@/components/useTopInset';
 import { Avatar, IconButton, PillButton } from '@/components/ui';
 import { fetchUserCollections, type Collection } from '@/lib/collections';
 import { plural } from '@/lib/format';
+import { setBlocked } from '@/lib/moderation';
 import { fetchArtist, setFollowing, type ArtistPage, type Post } from '@/lib/scene';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
@@ -55,6 +56,17 @@ export default function Artist() {
     }
   };
 
+  const unblock = async () => {
+    if (!page) return;
+    try {
+      await setBlocked(page.author.id, false);
+      const fresh = await fetchArtist(username);
+      if (fresh) setPage(fresh);
+    } catch (e) {
+      Alert.alert('Не получилось', (e as Error).message);
+    }
+  };
+
   const replace = (p: Post) => setPage((pg) => (pg ? { ...pg, posts: pg.posts.map((x) => (x.id === p.id ? p : x)) } : pg));
   const colTab = tab === 'album' || tab === 'playlist';
   const posts = page && !colTab ? page.posts.filter((p) => tab === 'all' || p.kind === tab) : [];
@@ -85,6 +97,8 @@ export default function Artist() {
               </View>
               {page.isMe ? (
                 <PillButton label="Редактировать профиль" variant="outline" onPress={() => router.push('/profile')} />
+              ) : page.blocked ? (
+                <PillButton label="Разблокировать" variant="outline" onPress={unblock} style={{ alignSelf: 'stretch' }} />
               ) : (
                 <PillButton
                   label={page.following ? 'Ты подписан' : 'Подписаться'}
@@ -130,6 +144,17 @@ export default function Artist() {
         <IconButton label="Назад" onPress={() => router.back()}>
           <ChevronLeft size={20} color={studio.textPrimary} />
         </IconButton>
+        <View style={{ flex: 1 }} />
+        {page && !page.isMe ? (
+          <IconButton
+            label="Пожаловаться или заблокировать"
+            onPress={() =>
+              router.push({ pathname: '/report', params: { profileId: page.author.id, username: page.author.username } })
+            }
+          >
+            <MoreHorizontal size={18} color={studio.textPrimary} />
+          </IconButton>
+        ) : null}
       </View>
     </View>
   );

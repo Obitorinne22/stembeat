@@ -1,8 +1,9 @@
 // After Apple/Google sign-in (or an email sign-up without a profile yet): name, optional last name, nickname.
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FitScroll } from '@/components/FitScroll';
 import { FormError } from '@/components/Form';
 import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { PillButton } from '@/components/ui';
@@ -38,21 +39,25 @@ export default function Onboarding() {
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: spacing[8], gap: spacing[4] }}
-          keyboardShouldPersistTaps="handled"
-        >
+        <FitScroll style={{ paddingHorizontal: GUTTER, paddingBottom: spacing[4], gap: spacing[4] }}>
           <View style={{ gap: spacing[2], marginTop: spacing[10] }}>
             <Text style={type.display}>Как тебя{'\n'}называть?</Text>
             <Text style={type.caption}>Имя и никнейм увидят другие, когда ты поделишься треком.</Text>
           </View>
           <ProfileFields value={names} onChange={setNames} showErrors={tried} />
+          <View style={{ flex: 1 }} />
           <FormError message={error} />
-          <PillButton label={busy ? 'Подожди…' : 'Готово'} onPress={submit} disabled={busy} style={{ minHeight: 50 }} />
+          <PillButton
+            label={busy ? 'Подожди…' : 'Готово'}
+            variant="solid"
+            onPress={submit}
+            disabled={busy}
+            style={{ minHeight: 50 }}
+          />
           <Pressable accessibilityRole="button" onPress={signOut} style={{ alignSelf: 'center', padding: spacing[2] }}>
             <Text style={type.caption}>Выйти</Text>
           </Pressable>
-        </ScrollView>
+        </FitScroll>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

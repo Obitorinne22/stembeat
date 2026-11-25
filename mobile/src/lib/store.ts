@@ -56,6 +56,8 @@ export type TrackExport = {
   /** Own name and cover of the saved file (Медиатека → Готовые); the track's are used when missing. */
   title?: string;
   cover?: string;
+  /** Set once this file is on «Сцена»: the post id, so the app shows «На Сцене» and opens the post. */
+  postId?: string;
 };
 
 type State = {

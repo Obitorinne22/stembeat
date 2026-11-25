@@ -6,6 +6,7 @@
 // live key shift (tempo kept), a filter, echo and reverb, per-stem gain / EQ / pan. Nothing waits
 // for the server any more: the sound changes while the finger moves.
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import type * as AudioApi from 'react-native-audio-api';
 
@@ -73,6 +74,8 @@ export const NEUTRAL_CLIP_FX: ClipFx = { gain: 0, low: 0, presence: 0, air: 0, r
 /** A recorded take placed on the track: plays from `offset` in its file at `at` on the track. */
 export type Clip = { id: string; buffer: Buffer; at: number; offset: number; length: number; volume: number; fx: ClipFx };
 
+const PREVIEW = '__preview';
+
 const NEUTRAL_FX: DeckFx = { filter: 0.5, echo: 0, reverb: 0, echoTime: 0.375, limit: 1, normalize: false };
 
 type Strip = { buffer: Buffer | null; source: Source | null; low: Biquad; high: Biquad; pan: Panner; gain: Gain };
@@ -132,6 +135,8 @@ export class StemDeck<K extends string = string> {
   duration = 0;
   loaded = false;
   failed: string | null = null;
+  /** Called once the deck can make sound (the preview or the stems are decoded). */
+  onPlayable: (() => void) | null = null;
   /** Called when the end of the stems is reached while playing. */
   onEnded: (() => void) | null = null;
 
@@ -184,25 +189,102 @@ export class StemDeck<K extends string = string> {
     this.setFx(NEUTRAL_FX);
   }
 
-  /** Decode the stems (URLs or file:// paths). Resolves once all are in memory. */
-  async load(urls: Partial<Record<K, string>>) {
-    const a = nativeAudio()!;
+  /**
+   * Decode the stems (URLs or file:// paths). Resolves once all are in memory.
+   *
+   * `preview`: a local file of the whole track (the user's original). It decodes in about a second,
+   * so play() sounds right away; the stems take over at the same spot once they are downloaded and
+   * decoded. Before this the record spun in silence for a long time (user report, 2026-11-25).
+   */
+  async load(urls: Partial<Record<K, string>>, preview?: string | null) {
     const entries = Object.entries(urls) as [K, string][];
     entries.forEach(([id]) => this.strip(id));
+    const stems = Promise.all(entries.map(([, url]) => localCopy(url).then((uri) => this.decode(uri))));
+    if (preview) {
+      this.decode(preview).then(
+        (buf) => {
+          if (this.loaded || this.disposed) return;
+          this.previewStrip().buffer = buf;
+          this.duration = buf.duration;
+          this.loaded = true;
+          this.previewing = true;
+          if (this.playing) this.start(this.anchorPos);
+          this.onPlayable?.();
+        },
+        () => {},
+      );
+    }
     try {
-      const buffers = await Promise.all(entries.map(([, url]) => a.decodeAudioData(url)));
+      const buffers = await stems;
+      if (this.disposed) return;
+      const at = this.position;
       entries.forEach(([id], i) => {
         this.strip(id).buffer = buffers[i];
       });
       this.duration = Math.max(0, ...buffers.map((b) => b.duration));
       this.normGain = normalizeGain(buffers);
+      const first = !this.loaded;
+      this.dropPreview();
       this.loaded = true;
       this.setFx(this.fx);
-      if (this.playing) this.start(this.anchorPos);
+      if (this.playing) this.start(at);
+      if (first) this.onPlayable?.();
     } catch (e) {
       this.failed = e instanceof Error ? e.message : String(e);
       throw e;
     }
+  }
+
+  /** The original file plays while the stems load. */
+  private previewing = false;
+  private disposed = false;
+  private gains = new Map<string, number>();
+
+  get isPreviewing() {
+    return this.previewing;
+  }
+
+  /**
+   * Decode at the context's own sample rate. Without it the buffer kept the file's rate (44.1 kHz)
+   * while the engine plays at the phone's (48 kHz): every track sounded ~9% fast and high.
+   */
+  private decode(uri: string) {
+    return this.c.decodeAudioData(uri);
+  }
+
+  private previewStrip(): Strip {
+    const s = this.strip(PREVIEW as K);
+    s.gain.gain.value = this.previewLevel();
+    return s;
+  }
+
+  /** The original stands in for the mix: as loud as the loudest stem (all off = silence). */
+  private previewLevel() {
+    let g = 0;
+    let any = false;
+    this.gains.forEach((v, id) => {
+      if (id === PREVIEW) return;
+      any = true;
+      g = Math.max(g, v);
+    });
+    return any ? g : 1;
+  }
+
+  private dropPreview() {
+    const s = this.strips.get(PREVIEW as K);
+    if (!s) return;
+    if (s.source) {
+      s.source.onended = null;
+      try {
+        s.source.stop();
+      } catch {
+        // already stopped
+      }
+      s.source.disconnect();
+    }
+    s.gain.disconnect();
+    this.strips.delete(PREVIEW as K);
+    this.previewing = false;
   }
 
   private strip(id: K): Strip {
@@ -399,8 +481,11 @@ export class StemDeck<K extends string = string> {
   }
 
   setGain(id: K, v: number) {
+    this.gains.set(id, v);
     const s = this.strips.get(id);
     if (s) s.gain.gain.setTargetAtTime(v, this.c.currentTime, 0.015);
+    const p = this.strips.get(PREVIEW as K);
+    if (p && id !== PREVIEW) p.gain.gain.setTargetAtTime(this.previewLevel(), this.c.currentTime, 0.015);
   }
 
   setMaster(v: number) {
@@ -578,6 +663,7 @@ export class StemDeck<K extends string = string> {
   }
 
   dispose() {
+    this.disposed = true;
     this.playing = false;
     this.scratching = false;
     this.stopSources();
@@ -595,7 +681,8 @@ const decoded = new Map<string, Promise<Buffer>>();
 export function decodeCached(uri: string): Promise<Buffer> {
   let p = decoded.get(uri);
   if (!p) {
-    p = nativeAudio()!.decodeAudioData(uri);
+    // At the context's rate, or the take plays fast and high (see StemDeck.decode).
+    p = audioContext()!.decodeAudioData(uri);
     p.catch(() => decoded.delete(uri));
     decoded.set(uri, p);
     if (decoded.size > 24) decoded.delete(decoded.keys().next().value as string);
@@ -651,6 +738,31 @@ function normalizeGain(buffers: Buffer[]): number {
   const rms = Math.sqrt(energy / count);
   if (rms < 1e-4) return 1;
   return Math.max(0.4, Math.min(3, 0.16 / rms));
+}
+
+/**
+ * Stems from the server are kept in the phone's cache: the first open downloads them once (native,
+ * straight to a file), every later open of the track (player, DJ, studio) starts from disk.
+ * Local paths pass through.
+ */
+async function localCopy(url: string): Promise<string> {
+  if (!/^https?:/i.test(url)) return url;
+  const m = /\/jobs\/([^/]+)\/stems\/([^/?]+)/.exec(url);
+  if (!m) return url;
+  try {
+    const dir = new Directory(Paths.cache, 'stems', m[1]);
+    if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+    const file = new File(dir, m[2]);
+    if (file.exists && (file.size ?? 0) > 1024) return file.uri;
+    const part = new File(dir, `${m[2]}.part`);
+    if (part.exists) part.delete();
+    await File.downloadFileAsync(url, part, { idempotent: true });
+    part.move(file);
+    return file.uri;
+  } catch {
+    // No room or no file system: stream it the old way.
+    return url;
+  }
 }
 
 /** A stereo noise tail that decays like a room: the reverb's impulse response. */
