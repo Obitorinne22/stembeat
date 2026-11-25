@@ -1,16 +1,18 @@
-// Pro: what you get, three plans (year first, with the trial), one big button. Opened from the «Pro»
+// Pro: one still full screen (no scrolling): the record with the logo slot, what you get, the plans
+// (year first, with the trial), one big button. Opened from the «Pro»
 // pill, the profile, and when a Free limit is hit (the reason is said at the top).
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass, glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { Vinyl } from '@/components/Vinyl';
 import { FREE_PER_WEEK, nextFreeAt, setPlan, type ProReason } from '@/lib/pro';
-import { buy, PLANS, restore, type PlanId } from '@/lib/purchases';
+import { buy, PLANS, restore, TRIAL_DAYS, type PlanId } from '@/lib/purchases';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 
@@ -35,11 +37,16 @@ const REASONS: Record<ProReason, (next: number | null) => string> = {
 export default function ProScreen() {
   const { reason } = useLocalSearchParams<{ reason?: ProReason }>();
   const top = useTopInset();
+  const bottom = useSafeAreaInsets().bottom;
+  const { height } = useWindowDimensions();
   const plan = useStore((s) => s.plan);
   const [pick, setPick] = useState<PlanId>('year');
   const [busy, setBusy] = useState(false);
   const why = reason && REASONS[reason] ? REASONS[reason](nextFreeAt()) : '';
   const chosen = PLANS.find((p) => p.id === pick)!;
+  // Everything has to fit one screen: shorter phones get a smaller record and no perk subtitles.
+  const compact = height < 760;
+  const disc = Math.round(Math.min(150, height * (compact ? 0.13 : 0.16)));
 
   const go = async () => {
     setBusy(true);
@@ -51,99 +58,122 @@ export default function ProScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: studio.backgroundSheet }}>
-      <ScrollView contentContainerStyle={{ paddingTop: top + spacing[3], paddingHorizontal: GUTTER, paddingBottom: 40, gap: 16 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-          <IconButton label="Закрыть" onPress={() => router.back()}>
-            <X size={18} color={studio.textPrimary} />
-          </IconButton>
-        </View>
+    <View style={[styles.screen, { paddingTop: top + spacing[2], paddingBottom: Math.max(bottom, spacing[3]) }]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <IconButton label="Закрыть" onPress={() => router.back()}>
+          <X size={18} color={studio.textPrimary} />
+        </IconButton>
+      </View>
 
-        <View style={{ alignItems: 'center', gap: 10 }}>
-          <Vinyl size={150} mix={FULL} playing />
-          <Text style={[type.display, { fontSize: 40, lineHeight: 44, textAlign: 'center', marginTop: 8 }]}>STEMBEAT PRO</Text>
-          {why ? (
-            <Text style={[type.body, { textAlign: 'center', color: stem.drums }]}>{why}</Text>
-          ) : (
-            <Text style={[type.caption, { textAlign: 'center' }]}>Всё, чтобы делать биты и минусы без оглядки.</Text>
-          )}
+      {/* Record with the logo slot on its label; takes the free height so the screen never scrolls. */}
+      <View style={styles.hero}>
+        <View style={{ width: disc, height: disc, alignItems: 'center', justifyContent: 'center' }}>
+          <Vinyl size={disc} mix={FULL} playing />
+          <View pointerEvents="none" style={[styles.labelSlot, { width: disc * 0.38, height: disc * 0.38, borderRadius: disc * 0.19 }]}>
+            <Text style={[type.label, { fontSize: 8, color: '#FFFFFF73' }]}>ЛОГО</Text>
+          </View>
         </View>
+        <Text style={[type.display, { fontSize: compact ? 34 : 40, lineHeight: compact ? 38 : 44, textAlign: 'center' }]}>
+          STEMBEAT PRO
+        </Text>
+        {why ? (
+          <Text style={[type.caption, { textAlign: 'center', color: stem.drums }]}>{why}</Text>
+        ) : (
+          <Text style={[type.caption, { textAlign: 'center' }]}>Всё, чтобы делать биты и минусы без оглядки.</Text>
+        )}
+      </View>
 
-        {plan === 'pro' ? (
+      {plan === 'pro' ? (
+        <View style={{ gap: spacing[3] }}>
           <Glass strong glow style={styles.active}>
             <Text style={[type.title, { fontSize: 22 }]}>Pro уже включён</Text>
-            <Text style={type.caption}>Спасибо! Все возможности открыты.</Text>
+            <Text style={[type.caption, { textAlign: 'center' }]}>Спасибо! Все возможности открыты.</Text>
             {__DEV__ ? (
               <PillButton label="Вернуть Free (для теста)" variant="outline" small onPress={() => setPlan('free')} />
             ) : null}
           </Glass>
-        ) : (
-          <>
-            <View style={{ gap: 12 }}>
-              {PERKS.map((p) => (
-                <View key={p.title} style={styles.perk}>
-                  <View style={styles.tick}>
-                    <Check size={14} color={studio.onPrimary} strokeWidth={3} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[type.bodyStrong, { fontSize: 15 }]}>{p.title}</Text>
-                    <Text style={[type.caption, { fontSize: 12 }]}>{p.sub}</Text>
-                  </View>
+          <PillButton label="Готово" variant="solid" onPress={() => router.back()} style={{ minHeight: 52 }} />
+        </View>
+      ) : (
+        <View style={{ gap: compact ? 10 : 14 }}>
+          <View style={{ gap: compact ? 8 : 10 }}>
+            {PERKS.map((p) => (
+              <View key={p.title} style={styles.perk}>
+                <View style={styles.tick}>
+                  <Check size={13} color={studio.onPrimary} strokeWidth={3} />
                 </View>
-              ))}
-            </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.bodyStrong, { fontSize: 15 }]}>{p.title}</Text>
+                  {!compact && <Text style={[type.caption, { fontSize: 12 }]}>{p.sub}</Text>}
+                </View>
+              </View>
+            ))}
+          </View>
 
-            <View style={{ gap: 10 }}>
-              {PLANS.map((p) => {
-                const on = p.id === pick;
-                return (
-                  <Pressable
-                    key={p.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
-                    accessibilityLabel={`${p.title}, ${p.price} ${p.per}`}
-                    onPress={() => setPick(p.id)}
-                    style={[styles.plan, on && styles.planOn]}
-                  >
-                    <View style={[styles.radio, on && styles.radioOn]} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[type.bodyStrong, { fontSize: 16 }]}>{p.title}</Text>
-                      {p.note ? <Text style={[type.caption, { fontSize: 12 }]}>{p.note}</Text> : null}
+          <View style={{ gap: 8, marginTop: 6 }}>
+            {PLANS.map((p) => {
+              const on = p.id === pick;
+              return (
+                <Pressable
+                  key={p.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${p.title}, ${p.price} ${p.per}`}
+                  onPress={() => setPick(p.id)}
+                  style={[styles.plan, compact && { paddingVertical: 11 }, on && styles.planOn]}
+                >
+                  <View style={[styles.radio, on && styles.radioOn]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[type.bodyStrong, { fontSize: 16 }]}>{p.title}</Text>
+                    {p.note ? <Text style={[type.caption, { fontSize: 12 }]}>{p.note}</Text> : null}
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={[type.num, { fontSize: 16 }]}>{p.price}</Text>
+                    <Text style={[type.caption, { fontSize: 11 }]}>{p.per}</Text>
+                  </View>
+                  {p.badge ? (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{p.badge}</Text>
                     </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[type.num, { fontSize: 16 }]}>{p.price}</Text>
-                      <Text style={[type.caption, { fontSize: 11 }]}>{p.per}</Text>
-                    </View>
-                    {p.badge ? (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{p.badge}</Text>
-                      </View>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
 
-            <PillButton
-              label={busy ? 'Подожди…' : pick === 'year' ? 'Попробовать 3 дня бесплатно' : `Оформить за ${chosen.price}`}
-              onPress={go}
-              disabled={busy}
-              style={{ minHeight: 54 }}
-            />
+          <PillButton
+            label={busy ? 'Подожди…' : pick === 'year' ? `Попробовать ${TRIAL_DAYS} дней бесплатно` : `Оформить за ${chosen.price}`}
+            variant="solid"
+            onPress={go}
+            disabled={busy}
+            style={{ minHeight: 52 }}
+          />
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <Text style={[type.caption, { fontSize: 11, textAlign: 'center' }]}>
-              {pick === 'year' ? `Потом ${chosen.price} в год. ` : ''}Отменить можно в любой момент в настройках App Store.
+              {pick === 'year' ? `Потом ${chosen.price} в год. ` : ''}Отмена в любой момент.
             </Text>
-            <Pressable accessibilityRole="button" onPress={restore} hitSlop={8} style={{ alignSelf: 'center' }}>
-              <Text style={[type.caption, { fontSize: 13, textDecorationLine: 'underline' }]}>Восстановить покупки</Text>
+            <Pressable accessibilityRole="button" onPress={restore} hitSlop={8}>
+              <Text style={[type.caption, { fontSize: 11, textDecorationLine: 'underline' }]}>Восстановить покупки</Text>
             </Pressable>
-          </>
-        )}
-      </ScrollView>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: studio.backgroundBody, paddingHorizontal: GUTTER, gap: spacing[2] },
+  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 0 },
+  labelSlot: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: studio.backgroundBody,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#FFFFFF59',
+  },
   active: { borderRadius: 22, padding: 18, gap: 8, alignItems: 'center' },
   perk: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tick: {

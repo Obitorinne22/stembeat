@@ -1,4 +1,6 @@
-import { Text, TextInput, View } from 'react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { brandFont, studio, type } from '@/theme';
 
@@ -8,12 +10,15 @@ type FieldProps = React.ComponentProps<typeof TextInput> & {
   hint?: string;
   error?: string | null;
   optional?: boolean;
+  /** Password field with an eye button that shows or hides what was typed. */
+  password?: boolean;
 };
 
 export const ERROR_COLOR = '#FF8FB4';
 
 /** Labelled text input on the v3 tokens: outline, uppercase label, pink error line. */
-export function Field({ label, prefix, hint, error, optional, style, ...input }: FieldProps) {
+export function Field({ label, prefix, hint, error, optional, password, style, ...input }: FieldProps) {
+  const [shown, setShown] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -41,7 +46,19 @@ export function Field({ label, prefix, hint, error, optional, style, ...input }:
             input.multiline && { minHeight: 72, textAlignVertical: 'top' },
             style,
           ]}
+          {...(password ? { secureTextEntry: !shown, autoCapitalize: 'none' as const, autoCorrect: false } : null)}
         />
+        {password && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shown ? 'Скрыть пароль' : 'Показать пароль'}
+            hitSlop={10}
+            onPress={() => setShown((v) => !v)}
+            style={{ paddingLeft: 8, paddingVertical: 8 }}
+          >
+            {shown ? <EyeOff size={18} color={studio.textSecondary} /> : <Eye size={18} color={studio.textSecondary} />}
+          </Pressable>
+        )}
       </View>
       {error ? (
         <Text style={[type.caption, { fontSize: 12, color: ERROR_COLOR }]}>{error}</Text>
