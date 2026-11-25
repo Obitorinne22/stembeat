@@ -108,7 +108,7 @@ export default function RootLayout() {
             <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="processing/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
-            <Stack.Screen name="pro" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="pro" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="diag" options={{ presentation: 'modal' }} />
             <Stack.Screen name="report" options={{ presentation: 'modal' }} />
             <Stack.Screen name="artist/[username]" options={{ animation: 'slide_from_right' }} />
