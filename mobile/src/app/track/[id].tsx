@@ -54,6 +54,8 @@ export default function TrackScreen() {
   // Position changes 4×/s: only the small pieces that show it subscribe to it (PlayedTime, the
   // waveform), so the faders and the record are not re-rendered on every tick.
   const playing = usePlayer((p) => p.playing);
+  // The record turns only while there is sound: no spinning in silence while the stems load.
+  const loadingAudio = usePlayer((p) => p.loading);
   const duration = usePlayer((p) => p.duration);
   const trackId = usePlayer((p) => p.trackId);
   const [sheet, setSheet] = useState<ToolId | null>(null);
@@ -123,8 +125,9 @@ export default function TrackScreen() {
               <Vinyl
                 size={Math.max(96, Math.min(240, area.h - 8, area.w - 40))}
                 mix={mix}
-                playing={isPlaying}
+                playing={isPlaying && !loadingAudio}
                 bpm={track.bpm}
+                rate={tools.tempo}
                 beatOffset={track.beatOffset}
                 cover={coverUri(track)}
               />

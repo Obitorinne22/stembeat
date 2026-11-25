@@ -2,6 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { File } from 'expo-file-system';
+import { FileSystemSessionType, FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 
 import type { StemId } from '@/theme';
@@ -111,6 +112,20 @@ export async function postFile(path: string, file: UploadFile): Promise<Response
     const body = new FormData();
     body.append('file', { uri: file.uri, name: file.name, type } as unknown as Blob);
     return fetch(`${apiUrl()}${path}`, { method: 'POST', body });
+  }
+  // Native upload straight from the file: the bytes never enter JavaScript, so a long WAV or a
+  // video cannot run the app out of memory (a crash on upload showed as a black screen, 2026-11-25).
+  try {
+    const res = await uploadAsync(`${apiUrl()}${path}`, file.uri, {
+      httpMethod: 'POST',
+      uploadType: FileSystemUploadType.MULTIPART,
+      fieldName: 'file',
+      mimeType: type,
+      sessionType: FileSystemSessionType.FOREGROUND,
+    });
+    return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json' } });
+  } catch {
+    // Not available: build the body in JavaScript as before.
   }
   // Expo's fetch refuses React Native's { uri } form parts ("Unsupported FormDataPart
   // implementation"), so the multipart body is built here from the file's bytes.
