@@ -10,6 +10,9 @@ Endpoints
   POST   /takes                      multipart vocal take (Студия) -> {"id", "duration"}
   GET    /takes/{id}.mp3             ?trim_start=&trim_end=&job_id=&<VocalFx> -> the take with effects
   POST   /studio/mix                 {"job_id", "volumes", "takes": [...], "format"} -> beat + vocals
+  POST   /jobs/{id}/video            multipart: options (JSON VideoRequest) + optional cover -> {"id", "status", ...}
+  GET    /videos/{vid}               -> {"id", "status", "progress", "error"} (poll)
+  GET    /videos/{vid}.mp4           -> the vertical video for TikTok / Reels
   GET    /health
 """
 
@@ -21,13 +24,13 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from pydantic import BaseModel, Field
 
-from . import audio, vocal
+from . import audio, clips, video, vocal
 from .config import settings
 from .jobs import STEMS, JobInfo, store
 from .worker import worker
@@ -317,3 +320,77 @@ def studio_mix(req: StudioMixRequest) -> FileResponse:
         raise HTTPException(400, str(e)) from e
     media = "audio/wav" if req.format == "wav" else "audio/mpeg"
     return FileResponse(out, media_type=media, filename=f"stembeat-studio.{req.format}")
+
+
+# ------------------------------------------------------------------ Видео для TikTok / Reels
+
+
+class VideoRequest(BaseModel):
+    volumes: dict[str, float] = Field(default_factory=dict)
+    fx: FxRequest | None = None
+    start: float = 0.0  # seconds into the track
+    length: float = 30.0  # 5..60 s
+    title: str = ""
+    label: str | None = None
+    author: str | None = None
+
+
+MAX_COVER_BYTES = 8 * 1024 * 1024
+
+
+@app.post("/jobs/{job_id}/video")
+async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile | None = File(None)) -> dict:
+    """Starts rendering the vertical video of the user's mix; poll GET /videos/{vid}."""
+    job = store.get(job_id)
+    if not job or job.status != "done":
+        raise HTTPException(404, "Трек ещё не готов")
+    try:
+        req = VideoRequest.model_validate_json(options or "{}")
+    except ValueError as e:
+        raise HTTPException(400, "Неверные настройки видео") from e
+    stems_dir = settings.data_dir / job_id / "stems"
+    volumes = {s: max(0.0, min(1.5, float(req.volumes.get(s, 1.0)))) for s in STEMS}
+    if all(v <= 0 for v in volumes.values()):
+        raise HTTPException(400, "Все дорожки выключены")
+    stems = {s: (stems_dir / f"{s}.mp3", volumes[s]) for s in STEMS}
+    cover_bytes = None
+    if cover is not None:
+        cover_bytes = await cover.read(MAX_COVER_BYTES + 1)
+        if len(cover_bytes) > MAX_COVER_BYTES:
+            cover_bytes = None  # too big for a cover: the video goes without it
+    fx = audio.Fx(**req.fx.model_dump(), bpm=job.bpm) if req.fx else None
+    meta = video.VideoMeta(
+        title=req.title.strip()[:120] or "Без названия",
+        label=(req.label or "").strip()[:40] or None,
+        author=(req.author or "").strip().lstrip("@")[:40] or None,
+        bpm=job.bpm,
+        key=job.key,
+        beat_offset=job.beat_offset,
+        mix=volumes,
+        start=max(0.0, float(req.start)),
+    )
+    length = max(5.0, min(video.MAX_SECONDS, float(req.length)))
+    return clips.start(stems, fx, meta, length, cover_bytes).info()
+
+
+def _clip_id(vid: str) -> str:
+    if not vid.isalnum() or len(vid) > 40:
+        raise HTTPException(404, "Видео не найдено")
+    return vid
+
+
+@app.get("/videos/{vid}.mp4")
+def get_video_file(vid: str) -> FileResponse:
+    p = clips.path(_clip_id(vid))
+    clip = clips.get(vid)
+    if not p.exists() or (clip and clip.status != "done"):
+        raise HTTPException(404, "Видео не найдено")
+    return FileResponse(p, media_type="video/mp4", filename="stembeat.mp4")
+
+
+@app.get("/videos/{vid}")
+def get_video(vid: str) -> dict:
+    clip = clips.get(_clip_id(vid))
+    if not clip:
+        raise HTTPException(404, "Видео не найдено, начни заново")
+    return clip.info()

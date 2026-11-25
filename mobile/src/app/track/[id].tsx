@@ -1,7 +1,7 @@
 // One track screen, fitted to the phone with no scrolling (user asked, 2026-11-09): the record takes
 // whatever height is left after title, presets, transport, stems and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Heart, Mic, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
+import { ChevronDown, Clapperboard, Heart, Mic, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -282,6 +282,13 @@ export default function TrackScreen() {
             onPress={() => router.push({ pathname: '/publish/[id]', params: { id: track.id } })}
           >
             <Send size={17} color={studio.textPrimary} />
+          </IconButton>
+          <IconButton
+            label="Видео для TikTok и Reels"
+            disabled={track.status !== 'done'}
+            onPress={() => router.push({ pathname: '/video/[id]', params: { id: track.id } })}
+          >
+            <Clapperboard size={17} color={studio.textPrimary} />
           </IconButton>
           <SaveButton track={track} />
         </View>
