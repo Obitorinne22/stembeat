@@ -10,7 +10,7 @@ import { create } from 'zustand';
 import { STEM_ORDER, type StemId } from '@/theme';
 import { jobState, stemUrl } from './api';
 import { anchorBeat } from './beat';
-import { audioContext, StemDeck } from './engine';
+import { audioContext, StemDeck, type Clip } from './engine';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
@@ -62,6 +62,10 @@ let original: AudioPlayer | null = null;
 const all = () => [...Object.values(players), original].filter((p): p is AudioPlayer => !!p);
 /** Native engine: the stems (or 'original') of the loaded track on one clock. */
 let deck: StemDeck | null = null;
+/** The deck plays the stems (true) or the original file (false). */
+let deckStems = false;
+/** Студия: takes scheduled on the deck's clock (kept across deck reloads). */
+let clips: Clip[] = [];
 const ORIGINAL = 'original';
 let ticker: ReturnType<typeof setInterval> | null = null;
 let demoClock: { startedAt: number; offset: number } | null = null;
@@ -120,7 +124,10 @@ export function load(track: Track) {
   const s = usePlayer.getState();
   const wantsStems = !track.demo && !!track.jobId && track.status === 'done';
   // Already loaded, unless it was loaded before its stems were ready, or after they failed.
-  if (s.trackId === track.id && (!wantsStems || Object.keys(players).length > 0)) return;
+  const ready = audioContext()
+    ? !!deck && deckStems === (wantsStems && !s.problem)
+    : !wantsStems || Object.keys(players).length > 0;
+  if (s.trackId === track.id && ready) return;
   pause();
   release();
   resetLoop();
@@ -128,6 +135,8 @@ export function load(track: Track) {
   const c = audioContext();
   if (c) {
     deck = new StemDeck(c);
+    deck.setClips(clips);
+    deckStems = wantsStems;
     if (wantsStems) {
       const urls: Record<string, string> = {};
       STEM_ORDER.forEach((id) => (urls[id] = stemUrl(track.jobId!, id)));
@@ -199,6 +208,8 @@ async function checkStems(track: Track) {
   const c = audioContext();
   if (c) {
     deck = new StemDeck(c);
+    deck.setClips(clips);
+    deckStems = false;
     if (uri) startDeck(deck, { [ORIGINAL]: uri }, track);
     deck.seek(at);
   } else if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
@@ -401,6 +412,16 @@ export async function play() {
   await ensureMode();
   const s = usePlayer.getState();
   if (!s.trackId) return;
+  // The DJ console freed the engine's memory: decode this track again, from where it was.
+  if (audioContext() && !deck) {
+    const t = currentTrack();
+    if (t) {
+      const at = s.position;
+      usePlayer.setState({ trackId: null });
+      load(t);
+      usePlayer.setState({ position: at });
+    }
+  }
   const list = all();
   if (deck) {
     deck.play(s.position);
@@ -426,6 +447,36 @@ export function pause() {
 }
 
 registerStop('studio', () => pause());
+
+/**
+ * The DJ console needs the memory for its own decks: pause and drop the decoded stems, keep the
+ * track in the mini-player. play() decodes them again.
+ */
+export function releaseForDj() {
+  if (!deck) return;
+  pause();
+  deck.dispose();
+  deck = null;
+}
+
+/** Студия (native engine): takes that play on the beat's clock, with their live effects. */
+export function setClips(list: Clip[]) {
+  clips = list;
+  deck?.setClips(list);
+}
+
+export function setClipVolume(id: string, volume: number) {
+  clips = clips.map((k) => (k.id === id ? { ...k, volume } : k));
+  deck?.setClipVolume(id, volume);
+}
+
+/** Native engine: the scheduled output latency, for placing a recording on the beat. */
+export function outputLatency() {
+  const c = audioContext();
+  if (!c) return 0;
+  const v = (c as unknown as { outputLatency?: number; baseLatency?: number });
+  return (v.outputLatency ?? 0) + (v.baseLatency ?? 0);
+}
 
 /** The mini-player's cross: stop, let the audio go and hide the pill. The track stays in the library. */
 export function closePlayer() {

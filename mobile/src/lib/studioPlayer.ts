@@ -1,9 +1,12 @@
 // Plays the studio's takes in time with the beat (the track's own player, lib/player). One player per
 // take; a 100 ms clock starts, stops and re-syncs each take against the beat's live position.
 // Good enough to hear the result; the exact mix comes from the server (lib/studio renderStudioMix).
+// With the native engine the takes are decoded and scheduled on the beat's own clock instead
+// (sample-exact), and EQ / reverb / echo / «Рация» are applied live (TakeSource.fx).
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 
-import { livePosition, usePlayer } from './player';
+import { decodeCached, nativeAudio, NEUTRAL_CLIP_FX, type Clip, type ClipFx } from './engine';
+import { livePosition, setClipVolume, setClips, usePlayer } from './player';
 
 export type TakeSource = {
   id: string;
@@ -15,6 +18,8 @@ export type TakeSource = {
   /** How long it plays, seconds (rendered previews include the reverb/echo tail). */
   length: number;
   volume: number;
+  /** Native engine: effects the phone applies live (the file itself is the raw take). */
+  fx?: ClipFx;
 };
 
 type Slot = { src: TakeSource; player: AudioPlayer; active: boolean; seekedAt: number };
@@ -23,7 +28,25 @@ let slots: Record<string, Slot> = {};
 let clock: ReturnType<typeof setInterval> | null = null;
 
 /** Replace the set of takes that play. Players are kept when their file did not change. */
+let clipSeq = 0;
+
 export function setTakeSources(list: TakeSource[]) {
+  if (nativeAudio()) {
+    const seq = ++clipSeq;
+    void Promise.all(
+      list.map(async (src): Promise<Clip | null> => {
+        try {
+          const buffer = await decodeCached(src.uri);
+          return { id: src.id, buffer, at: src.at, offset: src.fileOffset, length: src.length, volume: src.volume, fx: src.fx ?? NEUTRAL_CLIP_FX };
+        } catch {
+          return null;
+        }
+      }),
+    ).then((clips) => {
+      if (seq === clipSeq) setClips(clips.filter((k): k is Clip => !!k));
+    });
+    return;
+  }
   const next: Record<string, Slot> = {};
   list.forEach((src) => {
     const old = slots[src.id];
@@ -49,6 +72,7 @@ export function setTakeSources(list: TakeSource[]) {
 
 /** Live volume while a take's fader is dragged. */
 export function setTakeVolume(id: string, volume: number) {
+  if (nativeAudio()) return setClipVolume(id, volume);
   const s = slots[id];
   if (s) s.player.volume = volume;
 }
@@ -82,6 +106,8 @@ function tick() {
 
 /** The studio closed: stop and free every take player. */
 export function releaseTakes() {
+  clipSeq++;
+  if (nativeAudio()) setClips([]);
   if (clock) clearInterval(clock);
   clock = null;
   Object.values(slots).forEach((s) => {

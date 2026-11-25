@@ -1,7 +1,8 @@
 // Студия: record vocals over the track (its current mix is the beat), keep several takes, trim and
 // move them, put effects on them (clean-up, compressor, EQ, reverb, echo, doubling, «Автотюн»), and
 // «Свести» everything into one file in Медиатека → Готовые.
-// Recording and playback work in Expo Go. Effects are rendered by the server, so they need it running.
+// Recording and playback work in Expo Go (effects rendered by the server). In the StemBeat build the
+// native engine records, keeps takes on the beat and plays EQ / reverb / echo / «Рация» live.
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -23,6 +24,7 @@ import {
   formatTime,
   livePosition,
   load,
+  outputLatency,
   pause,
   play,
   seek,
@@ -31,6 +33,7 @@ import {
   setStudioOpen,
   usePlayer,
 } from '@/lib/player';
+import { nativeAudio } from '@/lib/engine';
 import { requirePro } from '@/lib/pro';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import {
@@ -38,6 +41,7 @@ import {
   fxOf,
   hasFx,
   keepTake,
+  liveFxOf,
   NEUTRAL_FX,
   presetFx,
   renderPreview,
@@ -54,6 +58,7 @@ import {
 } from '@/lib/studio';
 import { releaseTakes, setTakeSources, setTakeVolume, type TakeSource } from '@/lib/studioPlayer';
 import { playbackRate } from '@/lib/tools';
+import { VoiceRecorder } from '@/lib/voiceRecorder';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 
 const REC = stem.vocals;
@@ -99,6 +104,11 @@ export default function StudioScreen() {
   const rec = useAudioRecorderState(recorder, 100);
   const [recording, setRecording] = useState<{ at: number } | null>(null);
   const levels = useRef<number[]>([]);
+  /** Native engine: its recorder (in Expo Go the expo-audio one above records). */
+  const voice = useRef<VoiceRecorder | null>(null);
+  const [nativeRec, setNativeRec] = useState({ level: 0, seconds: 0 });
+  const recLevel = nativeAudio() ? nativeRec.level : Math.max(0, Math.min(1, ((rec.metering ?? -60) + 60) / 60));
+  const recSeconds = nativeAudio() ? nativeRec.seconds : rec.durationMillis / 1000;
   const [selected, setSelected] = useState<string | null>(null);
   const [fine, setFine] = useState(false);
   const [mixing, setMixing] = useState(false);
@@ -107,6 +117,8 @@ export default function StudioScreen() {
   const [busy, setBusy] = useState<Record<string, string | null>>({});
 
   const takes = useMemo(() => track?.takes ?? [], [track?.takes]);
+  /** The native engine plays EQ / reverb / echo / «Рация» itself, without the server. */
+  const live = !!nativeAudio();
   const sel = takes.find((k) => k.id === selected) ?? null;
 
   useEffect(() => {
@@ -123,17 +135,36 @@ export default function StudioScreen() {
   const beatLevel = track?.studioBeat ?? 1;
   useEffect(() => setBeatGain(beatLevel), [beatLevel]);
 
+  // Native recorder: sample its level every 100 ms for the meter and the take's waveform.
+  useEffect(() => {
+    if (!recording || !voice.current) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const v = voice.current;
+      if (!v) return;
+      const level = v.takeLevel();
+      levels.current.push(level);
+      setNativeRec({ level, seconds: (Date.now() - started) / 1000 });
+    }, 100);
+    return () => clearInterval(timer);
+  }, [recording]);
+
   // Loudness while recording, for the take's waveform and the meter.
   useEffect(() => {
-    if (!recording || !rec.isRecording) return;
+    if (!recording || !rec.isRecording || voice.current) return;
     const db = rec.metering ?? -60;
     levels.current.push(Math.max(0, Math.min(1, (db + 60) / 60)));
   }, [rec.durationMillis]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Effects: ask the server for each take's preview a moment after its settings stop changing.
   const keys = useMemo(
-    () => (track ? takes.filter((k) => hasFx(fxOf(k))).map((k) => [k, renderKey(track, k)] as const) : []),
-    [takes, track],
+    () =>
+      track
+        ? takes
+            .filter((k) => hasFx(fxOf(k)) && !(live && liveFxOf(fxOf(k))))
+            .map((k) => [k, renderKey(track, k)] as const)
+        : [],
+    [takes, track, live],
   );
   useEffect(() => {
     if (!track) return;
@@ -168,6 +199,13 @@ export default function StudioScreen() {
       if (!k.on || k.trimEnd <= k.trimStart) return;
       const fx = fxOf(k);
       const pv = previews[k.id];
+      const liveFx = live ? liveFxOf(fx) : null;
+      if (liveFx) {
+        const uri = takeUri(k);
+        if (uri)
+          list.push({ id: k.id, uri, fileOffset: k.trimStart, at: takeIn(k), length: k.trimEnd - k.trimStart + tailOf(fx), volume: k.volume, fx: liveFx });
+        return;
+      }
       if (hasFx(fx) && pv && pv.key === renderKey(track, k)) {
         list.push({ id: k.id, uri: pv.uri, fileOffset: 0, at: takeIn(k), length: k.trimEnd - k.trimStart + tailOf(fx), volume: k.volume });
         return;
@@ -176,7 +214,7 @@ export default function StudioScreen() {
       if (uri) list.push({ id: k.id, uri, fileOffset: k.trimStart, at: takeIn(k), length: k.trimEnd - k.trimStart, volume: k.volume });
     });
     setTakeSources(list);
-  }, [takes, previews, track]);
+  }, [takes, previews, track, live]);
 
   if (!track) {
     return (
@@ -199,15 +237,34 @@ export default function StudioScreen() {
     }
     try {
       await setRecordingMode(true);
+      levels.current = [];
+      if (nativeAudio()) {
+        // Native: start the recorder, then the beat, and place the take by both latencies.
+        const v = new VoiceRecorder();
+        await v.start();
+        const t0 = Date.now();
+        voice.current = v;
+        if (track.status === 'done') load(track);
+        await play();
+        // The file starts at t0; the singer hears the beat late (output) and the mic is late (input).
+        const rate = playbackRate(toolsOf(track));
+        const sinceStart = (Date.now() - t0) / 1000;
+        const late = v.inputLatency + outputLatency();
+        setNativeRec({ level: 0, seconds: 0 });
+        setRecording({ at: livePosition() - (sinceStart + late) * rate });
+        setSelected(null);
+        return;
+      }
       await recorder.prepareToRecordAsync();
       if (track.status === 'done') load(track);
       await play();
       recorder.record();
-      levels.current = [];
       setRecording({ at: livePosition() });
       setSelected(null);
     } catch (e) {
       pause();
+      voice.current?.dispose();
+      voice.current = null;
       Alert.alert('Не получилось начать запись', (e as Error).message);
     }
   };
@@ -217,10 +274,22 @@ export default function StudioScreen() {
     const at = recording.at;
     setRecording(null);
     try {
-      const seconds = (recorder.getStatus().durationMillis || rec.durationMillis) / 1000;
-      await recorder.stop();
-      pause();
-      const uri = recorder.uri;
+      let seconds: number;
+      let uri: string | null;
+      const v = voice.current;
+      if (v) {
+        voice.current = null;
+        const out = await v.stop();
+        v.dispose();
+        pause();
+        uri = out?.uri ?? null;
+        seconds = out?.seconds || nativeRec.seconds;
+      } else {
+        seconds = (recorder.getStatus().durationMillis || rec.durationMillis) / 1000;
+        await recorder.stop();
+        pause();
+        uri = recorder.uri;
+      }
       if (!uri || seconds < 0.3) return;
       const n = takes.length + 1;
       const take: StudioTake = {
@@ -231,7 +300,8 @@ export default function StudioScreen() {
         recordedAt: at,
         nudge: 0,
         duration: seconds,
-        trimStart: 0,
+        // A take can start a moment before the beat (latency): that bit is trimmed off.
+        trimStart: Math.min(seconds, Math.max(0, -at)),
         trimEnd: seconds,
         volume: 1,
         on: true,
@@ -241,7 +311,7 @@ export default function StudioScreen() {
       };
       addTake(track.id, take);
       setSelected(take.id);
-      seek(at);
+      seek(Math.max(0, at));
     } catch (e) {
       Alert.alert('Запись не сохранилась', (e as Error).message);
     }
@@ -318,7 +388,7 @@ export default function StudioScreen() {
           selected={selected}
           onSelect={setSelected}
           recording={recording}
-          recSeconds={rec.durationMillis / 1000}
+          recSeconds={recSeconds}
         />
 
         {!takes.length && !recording ? (
@@ -410,7 +480,7 @@ export default function StudioScreen() {
                 <View
                   style={[
                     styles.meterFill,
-                    { width: `${Math.round(Math.max(0, Math.min(1, ((rec.metering ?? -60) + 60) / 60)) * 100)}%` },
+                    { width: `${Math.round(recLevel * 100)}%` },
                   ]}
                 />
               </View>

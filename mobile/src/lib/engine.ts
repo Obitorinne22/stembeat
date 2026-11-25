@@ -61,18 +61,42 @@ export type DeckFx = {
 
 export type StripFx = { high: number; low: number; pan: number }; // 0..1, 0.5 = flat / centre
 
+/** Студия: what the phone does to a take live (the rest of VocalFx is rendered by the server). */
+export type ClipFx = { gain: number; low: number; presence: number; air: number; reverb: number; echo: number; radio: boolean };
+export const NEUTRAL_CLIP_FX: ClipFx = { gain: 0, low: 0, presence: 0, air: 0, reverb: 0, echo: 0, radio: false };
+
+/** A recorded take placed on the track: plays from `offset` in its file at `at` on the track. */
+export type Clip = { id: string; buffer: Buffer; at: number; offset: number; length: number; volume: number; fx: ClipFx };
+
 const NEUTRAL_FX: DeckFx = { filter: 0.5, echo: 0, reverb: 0, echoTime: 0.375 };
 
 type Strip = { buffer: Buffer | null; source: Source | null; low: Biquad; high: Biquad; pan: Panner; gain: Gain };
+type ClipChain = {
+  clip: Clip;
+  source: Source | null;
+  input: Gain;
+  low: Biquad;
+  presence: Biquad;
+  air: Biquad;
+  radio: Biquad;
+  out: Gain;
+  echo: Gain;
+  reverb: Gain;
+};
 
 /**
  * Several stems (or one file) on one clock. Buffer sources cannot be restarted, so every play/seek
- * makes fresh sources that start together at the same context time and offset.
+ * makes fresh sources that start together at the same context time and offset. Studio takes
+ * (clips) are scheduled on the same clock, so they sit exactly on the beat.
  */
 export class StemDeck<K extends string = string> {
   private readonly c: Ctx;
   private strips = new Map<K, Strip>();
+  private clips = new Map<string, ClipChain>();
   private bus: Gain;
+  private eqLow: Biquad;
+  private eqMid: Biquad;
+  private eqHigh: Biquad;
   private filter: Biquad;
   private echoSend: Gain;
   private delay: Delay;
@@ -80,10 +104,16 @@ export class StemDeck<K extends string = string> {
   private reverbSend: Gain;
   private convolver: Convolver;
   private master: Gain;
+  private clipBus: Gain;
   private rate = 1;
   private cents = 0;
   private playing = false;
-  /** Track position at `anchorTime` (context seconds); the position moves at `rate` from there. */
+  /** Scratch: the sources run without time-stretch at the finger's speed (can be < 0). */
+  private scratching = false;
+  private scratchSpeed = 0;
+  private scratchResume = false;
+  private loop: { start: number; end: number } | null = null;
+  /** Track position at `anchorTime` (context seconds); the position moves at `speed` from there. */
   private anchorPos = 0;
   private anchorTime = 0;
   private gen = 0;
@@ -96,9 +126,20 @@ export class StemDeck<K extends string = string> {
   constructor(c: Ctx) {
     this.c = c;
     this.bus = c.createGain();
+    this.eqLow = c.createBiquadFilter();
+    this.eqLow.type = 'lowshelf';
+    this.eqLow.frequency.value = 250;
+    this.eqMid = c.createBiquadFilter();
+    this.eqMid.type = 'peaking';
+    this.eqMid.frequency.value = 1000;
+    this.eqMid.Q.value = 0.7;
+    this.eqHigh = c.createBiquadFilter();
+    this.eqHigh.type = 'highshelf';
+    this.eqHigh.frequency.value = 4000;
     this.filter = c.createBiquadFilter();
     this.filter.type = 'allpass';
     this.master = c.createGain();
+    this.clipBus = c.createGain();
     this.echoSend = c.createGain();
     this.delay = c.createDelay(2);
     this.feedback = c.createGain();
@@ -106,7 +147,10 @@ export class StemDeck<K extends string = string> {
     this.convolver = c.createConvolver();
     this.convolver.buffer = impulse(c, 2.4, 3);
 
-    this.bus.connect(this.filter);
+    this.bus.connect(this.eqLow);
+    this.eqLow.connect(this.eqMid);
+    this.eqMid.connect(this.eqHigh);
+    this.eqHigh.connect(this.filter);
     this.filter.connect(this.master);
     this.filter.connect(this.echoSend);
     this.echoSend.connect(this.delay);
@@ -116,6 +160,7 @@ export class StemDeck<K extends string = string> {
     this.filter.connect(this.reverbSend);
     this.reverbSend.connect(this.convolver);
     this.convolver.connect(this.master);
+    this.clipBus.connect(this.master);
     this.master.connect(c.destination);
     this.setFx(NEUTRAL_FX);
   }
@@ -163,11 +208,24 @@ export class StemDeck<K extends string = string> {
     return this.playing;
   }
 
+  /** How fast the position moves now: the tempo, or the finger while scratching. */
+  private get speed() {
+    return this.scratching ? this.scratchSpeed : this.rate;
+  }
+
   /** Where playback is, in track seconds. */
   get position() {
     if (!this.playing || !this.loaded) return this.anchorPos;
-    const p = this.anchorPos + (this.c.currentTime - this.anchorTime) * this.rate;
+    let p = this.anchorPos + (this.c.currentTime - this.anchorTime) * this.speed;
+    const l = this.loop;
+    if (l && !this.scratching && this.anchorPos < l.end && p >= l.end) p = l.start + ((p - l.start) % (l.end - l.start));
+    p = Math.max(0, p);
     return this.duration ? Math.min(p, this.duration) : p;
+  }
+
+  private reanchor() {
+    this.anchorPos = this.position;
+    this.anchorTime = this.c.currentTime;
   }
 
   private start(at: number) {
@@ -180,15 +238,21 @@ export class StemDeck<K extends string = string> {
     let first = true;
     this.strips.forEach((s) => {
       if (!s.buffer) return;
-      const src = this.c.createBufferSource({ pitchCorrection: true });
+      // Scratching plays the plain buffer (it can go backwards); otherwise time-stretch keeps the key.
+      const src = this.c.createBufferSource({ pitchCorrection: !this.scratching });
       src.buffer = s.buffer;
-      src.playbackRate.value = this.rate;
-      src.detune.value = this.cents;
+      src.playbackRate.value = this.speed;
+      if (!this.scratching) src.detune.value = this.cents;
+      if (this.loop && !this.scratching) {
+        src.loop = true;
+        src.loopStart = this.loop.start;
+        src.loopEnd = this.loop.end;
+      }
       src.connect(s.low);
       if (first) {
         first = false;
         src.onended = () => {
-          if (gen !== this.gen || !this.playing) return;
+          if (gen !== this.gen || !this.playing || this.scratching) return;
           this.playing = false;
           this.anchorPos = this.duration;
           this.onEnded?.();
@@ -197,20 +261,28 @@ export class StemDeck<K extends string = string> {
       src.start(when, offset);
       s.source = src;
     });
+    if (!this.scratching) this.scheduleClips(offset, when);
   }
 
   private stopSources() {
     this.gen++;
-    this.strips.forEach((s) => {
-      if (!s.source) return;
-      s.source.onended = null;
+    const kill = (src: Source | null) => {
+      if (!src) return;
+      src.onended = null;
       try {
-        s.source.stop();
+        src.stop();
       } catch {
         // already stopped
       }
-      s.source.disconnect();
+      src.disconnect();
+    };
+    this.strips.forEach((s) => {
+      kill(s.source);
       s.source = null;
+    });
+    this.clips.forEach((ch) => {
+      kill(ch.source);
+      ch.source = null;
     });
   }
 
@@ -237,18 +309,72 @@ export class StemDeck<K extends string = string> {
   /** Tempo: playback speed with the pitch kept (time-stretch). */
   setRate(rate: number) {
     if (rate === this.rate) return;
-    this.anchorPos = this.position;
-    this.anchorTime = this.c.currentTime;
+    this.reanchor();
     this.rate = rate;
-    this.strips.forEach((s) => s.source?.playbackRate.setValueAtTime(rate, this.c.currentTime));
+    if (this.scratching) return;
+    const now = this.c.currentTime;
+    this.strips.forEach((s) => s.source?.playbackRate.setValueAtTime(rate, now));
+    this.clips.forEach((ch) => ch.source?.playbackRate.setValueAtTime(rate, now));
   }
 
   /** Key: pitch shift in semitones with the tempo kept. */
   setPitch(semitones: number) {
-    const cents = semitones * 100;
+    const cents = Math.max(-4800, Math.min(4800, semitones * 100));
     if (cents === this.cents) return;
     this.cents = cents;
+    if (this.scratching) return;
     this.strips.forEach((s) => s.source?.detune.setValueAtTime(cents, this.c.currentTime));
+  }
+
+  /** A loop on the track (seconds), sample-exact; null ends it and playback runs on. */
+  setLoop(start: number | null, end?: number) {
+    const next = start != null && end != null && end - start > 0.01 ? { start, end } : null;
+    if (JSON.stringify(next) === JSON.stringify(this.loop)) return;
+    this.reanchor();
+    this.loop = next;
+    this.strips.forEach((s) => {
+      if (!s.source) return;
+      if (next) {
+        s.source.loopStart = next.start;
+        s.source.loopEnd = next.end;
+      }
+      s.source.loop = !!next;
+    });
+  }
+
+  /** Scratch: the finger takes the record. While held the deck moves only with `scratchTo`. */
+  scratchBegin() {
+    if (!this.loaded || this.scratching) return;
+    void this.c.resume();
+    this.scratchResume = this.playing;
+    const at = this.position;
+    this.scratching = true;
+    this.scratchSpeed = 0;
+    this.playing = true;
+    this.start(at);
+  }
+
+  /** The finger's speed in track seconds per second (negative = backwards). */
+  scratchTo(speed: number) {
+    if (!this.scratching) return;
+    this.reanchor();
+    this.scratchSpeed = Math.max(-4, Math.min(4, speed));
+    const now = this.c.currentTime;
+    this.strips.forEach((s) => s.source?.playbackRate.setTargetAtTime(this.scratchSpeed, now, 0.008));
+  }
+
+  /** Let go: the record plays on (if it was playing) from where the finger left it. */
+  scratchEnd() {
+    if (!this.scratching) return;
+    const at = this.position;
+    this.scratching = false;
+    this.scratchSpeed = 0;
+    if (this.scratchResume) this.start(at);
+    else {
+      this.stopSources();
+      this.playing = false;
+      this.anchorPos = at;
+    }
   }
 
   setGain(id: K, v: number) {
@@ -268,6 +394,14 @@ export class StemDeck<K extends string = string> {
     s.low.gain.setTargetAtTime((fx.low - 0.5) * 24, now, 0.02);
     s.high.gain.setTargetAtTime((fx.high - 0.5) * 24, now, 0.02);
     s.pan.pan.setTargetAtTime((fx.pan - 0.5) * 2, now, 0.02);
+  }
+
+  /** DJ: the deck's 3-band EQ in dB (a kill is about -50 dB). */
+  setEq(low: number, mid: number, high: number) {
+    const now = this.c.currentTime;
+    this.eqLow.gain.setTargetAtTime(low, now, 0.015);
+    this.eqMid.gain.setTargetAtTime(mid, now, 0.015);
+    this.eqHigh.gain.setTargetAtTime(high, now, 0.015);
   }
 
   setFx(fx: DeckFx) {
@@ -292,14 +426,153 @@ export class StemDeck<K extends string = string> {
     this.reverbSend.gain.setTargetAtTime(fx.reverb * 0.9, now, 0.03);
   }
 
+  // -------------------------------------------------------------------------------------------
+  // Студия: takes on the beat's clock, with live EQ / reverb / echo / «Рация».
+
+  /** Replace the takes that play. Chains are kept for ids that stay (no clicks while editing). */
+  setClips(list: Clip[]) {
+    const keep = new Set(list.map((k) => k.id));
+    this.clips.forEach((ch, id) => {
+      if (keep.has(id)) return;
+      if (ch.source) {
+        ch.source.onended = null;
+        try {
+          ch.source.stop();
+        } catch {
+          // already stopped
+        }
+      }
+      ch.out.disconnect();
+      ch.echo.disconnect();
+      ch.reverb.disconnect();
+      this.clips.delete(id);
+    });
+    let moved = false;
+    list.forEach((clip) => {
+      const ch = this.clips.get(clip.id);
+      if (!ch) {
+        this.clips.set(clip.id, this.clipChain(clip));
+        moved = true;
+        return;
+      }
+      if (ch.clip.buffer !== clip.buffer || ch.clip.at !== clip.at || ch.clip.offset !== clip.offset || ch.clip.length !== clip.length)
+        moved = true;
+      ch.clip = clip;
+      this.applyClip(ch);
+    });
+    // A take moved or appeared while playing: re-schedule just the takes.
+    if (moved && this.playing && this.loaded && !this.scratching) {
+      this.clips.forEach((ch) => {
+        if (!ch.source) return;
+        ch.source.onended = null;
+        try {
+          ch.source.stop();
+        } catch {
+          // already stopped
+        }
+        ch.source.disconnect();
+        ch.source = null;
+      });
+      this.scheduleClips(this.position, this.c.currentTime + 0.03);
+    }
+  }
+
+  setClipVolume(id: string, volume: number) {
+    const ch = this.clips.get(id);
+    if (!ch) return;
+    ch.clip = { ...ch.clip, volume };
+    this.applyClip(ch);
+  }
+
+  private clipChain(clip: Clip): ClipChain {
+    const c = this.c;
+    const input = c.createGain();
+    const low = c.createBiquadFilter();
+    low.type = 'lowshelf';
+    low.frequency.value = 200;
+    const presence = c.createBiquadFilter();
+    presence.type = 'peaking';
+    presence.frequency.value = 3500;
+    presence.Q.value = 0.9;
+    const air = c.createBiquadFilter();
+    air.type = 'highshelf';
+    air.frequency.value = 10000;
+    const radio = c.createBiquadFilter();
+    radio.type = 'allpass';
+    const out = c.createGain();
+    const echo = c.createGain();
+    const reverb = c.createGain();
+    input.connect(low);
+    low.connect(presence);
+    presence.connect(air);
+    air.connect(radio);
+    radio.connect(out);
+    out.connect(this.clipBus);
+    radio.connect(echo);
+    echo.connect(this.delay);
+    radio.connect(reverb);
+    reverb.connect(this.convolver);
+    const ch: ClipChain = { clip, source: null, input, low, presence, air, radio, out, echo, reverb };
+    this.applyClip(ch);
+    return ch;
+  }
+
+  private applyClip(ch: ClipChain) {
+    const now = this.c.currentTime;
+    const fx = ch.clip.fx;
+    ch.input.gain.setTargetAtTime(ch.clip.volume * 10 ** (fx.gain / 20), now, 0.015);
+    ch.low.gain.setTargetAtTime(fx.low, now, 0.02);
+    ch.presence.gain.setTargetAtTime(fx.presence, now, 0.02);
+    ch.air.gain.setTargetAtTime(fx.air, now, 0.02);
+    if (fx.radio) {
+      ch.radio.type = 'bandpass';
+      ch.radio.frequency.value = 1600;
+      ch.radio.Q.value = 1.1;
+    } else ch.radio.type = 'allpass';
+    ch.echo.gain.setTargetAtTime(fx.echo * 0.6, now, 0.03);
+    ch.reverb.gain.setTargetAtTime(fx.reverb * 0.8, now, 0.03);
+  }
+
+  /** Start every take that is still ahead of (or under) `at`, `when` being `at` in context time. */
+  private scheduleClips(at: number, when: number) {
+    this.clips.forEach((ch) => {
+      const k = ch.clip;
+      const into = at - k.at;
+      if (into >= k.length) return;
+      const src = this.c.createBufferSource({ pitchCorrection: true });
+      src.buffer = k.buffer;
+      src.playbackRate.value = this.rate;
+      src.connect(ch.input);
+      const skip = Math.max(0, into);
+      src.start(when + Math.max(0, -into) / this.rate, k.offset + skip, k.length - skip);
+      ch.source = src;
+    });
+  }
+
   dispose() {
     this.playing = false;
+    this.scratching = false;
     this.stopSources();
     this.onEnded = null;
     this.master.disconnect();
     this.strips.forEach((s) => s.gain.disconnect());
     this.strips.clear();
+    this.clips.forEach((ch) => ch.out.disconnect());
+    this.clips.clear();
   }
+}
+
+/** Decoded files by URI, so the studio does not decode a take again on every edit. */
+const decoded = new Map<string, Promise<Buffer>>();
+export function decodeCached(uri: string): Promise<Buffer> {
+  let p = decoded.get(uri);
+  if (!p) {
+    p = nativeAudio()!.decodeAudioData(uri);
+    p.catch(() => decoded.delete(uri));
+    decoded.set(uri, p);
+    if (decoded.size > 24) decoded.delete(decoded.keys().next().value as string);
+  }
+  return p;
 }
 
 /** A stereo noise tail that decays like a room: the reverb's impulse response. */
