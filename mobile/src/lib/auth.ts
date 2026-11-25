@@ -114,12 +114,11 @@ async function fetchProfile(id: string): Promise<Profile | null> {
   if (!supabase) return null;
   const { data } = await supabase
     .from('profiles')
-    .select('first_name,last_name,username,bio,avatar_url,is_staff')
+    .select('first_name,last_name,username,bio,avatar_url')
     .eq('id', id)
     .maybeSingle();
   if (!data) return null;
-  // Team accounts (developer, testers) get Pro for free; set in the database, see is_staff.
-  if (data.is_staff) setPlan('pro');
+  void applyStaffPlan(id);
   return {
     firstName: data.first_name,
     lastName: data.last_name ?? '',
@@ -127,6 +126,16 @@ async function fetchProfile(id: string): Promise<Profile | null> {
     bio: data.bio ?? '',
     avatarUrl: data.avatar_url,
   };
+}
+
+/**
+ * Team accounts (developer, testers) get Pro for free: profiles.is_staff, set in the database.
+ * Asked separately so a database without that column yet never breaks loading the profile.
+ */
+async function applyStaffPlan(id: string) {
+  if (!supabase) return;
+  const { data, error } = await supabase.from('profiles').select('is_staff').eq('id', id).maybeSingle();
+  if (!error && data?.is_staff) setPlan('pro');
 }
 
 // ---------- email + password ----------
