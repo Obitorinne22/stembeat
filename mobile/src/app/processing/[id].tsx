@@ -1,19 +1,29 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown } from 'lucide-react-native';
+import { Check, ChevronDown } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ProgressRing } from '@/components/ProgressRing';
-import { StemProgress } from '@/components/StemProgress';
+import { SplitWave } from '@/components/SplitWave';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
 import { cancelJob } from '@/lib/api';
 import { deleteTrackFiles } from '@/lib/files';
 import { stopTracking } from '@/lib/jobs';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, STEM_ORDER, studio, type } from '@/theme';
+import { formatTime } from '@/lib/player';
+import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
+
+/** The concept's steps, for when the server sends no stage text. */
+const STEPS: [number, string][] = [
+  [0, 'Слушаем трек'],
+  [15, 'Отделяем вокал'],
+  [40, 'Достаём ударные'],
+  [65, 'Вытаскиваем бас'],
+  [85, 'Собираем остальное'],
+  [100, 'Готово'],
+];
+const stepFor = (pct: number) => STEPS.filter(([at]) => pct >= at).pop()?.[1] ?? STEPS[0][1];
 
 export default function Processing() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,10 +41,6 @@ export default function Processing() {
   const failed = track.status === 'failed';
   const pct = Math.round(track.progress * 100);
   const ready = new Set(track.stemsReady);
-  const labelMix = Object.fromEntries(STEM_ORDER.map((s) => [s, ready.has(s) ? 1 : 0])) as Record<
-    (typeof STEM_ORDER)[number],
-    number
-  >;
 
   const cancel = () => {
     stopTracking(track.id);
@@ -50,34 +56,46 @@ export default function Processing() {
         <IconButton label="Свернуть, обработка продолжится" onPress={() => router.back()}>
           <ChevronDown size={18} color={studio.textPrimary} />
         </IconButton>
-        <Text style={type.label}>Обработка</Text>
+        <Text style={[type.tab, { letterSpacing: 3, color: studio.textPrimary }]}>Разделяем</Text>
         <View style={{ width: 44 }} />
       </View>
 
-      <View style={{ alignItems: 'center', marginTop: 22 }}>
-        {/* The neon line runs right along the record's edge (user asked, 2026-11-09). */}
-        <ProgressRing size={240} progress={track.progress} failed={failed}>
-          <Vinyl size={220} mix={labelMix} playing={!failed} glow={false} />
-        </ProgressRing>
-      </View>
-
-      <View style={{ alignItems: 'center', marginTop: spacing[5] }}>
-        <Text style={[type.tab, { fontSize: 18, letterSpacing: 2, color: studio.textPrimary }]}>
-          {failed ? 'Не получилось' : track.stage}
+      {/* Concept: the title, one white wave that splits into the 4 stem waves behind the progress
+          line, then the big percent and the current step. */}
+      <View style={{ marginTop: 28, gap: 4 }}>
+        <Text numberOfLines={2} style={[type.display, { fontSize: 30, lineHeight: 34 }]}>
+          {track.title}
         </Text>
-        {!failed && <Text style={[type.num, { fontSize: 22, marginTop: 4 }]}>{pct}%</Text>}
-        <Text numberOfLines={2} style={[type.mono, { marginTop: spacing[2], textAlign: 'center' }]}>
-          {failed ? track.error ?? 'Попробуй другой файл' : track.title}
+        <Text style={[type.caption, { fontSize: 12 }]}>
+          {track.sourceName}
+          {track.duration ? ` · ${formatTime(track.duration)}` : ''}
         </Text>
       </View>
 
-      <View style={styles.list}>
-        <StemProgress
-          progress={track.progress}
-          ready={track.stemsReady}
-          failed={failed}
-          running={track.status === 'running'}
-        />
+      <View style={{ flex: 1, minHeight: 160, maxHeight: 280, justifyContent: 'center', marginTop: spacing[4] }}>
+        <SplitWave progress={failed ? 0 : track.progress} height={220} seed={track.id} failed={failed} />
+      </View>
+
+      <View style={styles.status}>
+        <Text style={[type.display, { fontSize: 44, lineHeight: 50 }]}>{failed ? '×' : `${pct}%`}</Text>
+        <Text numberOfLines={2} style={[type.caption, { flex: 1, textAlign: 'right', fontSize: 13 }]}>
+          {failed ? (track.error ?? 'Не получилось. Попробуй другой файл') : track.stage || stepFor(pct)}
+        </Text>
+      </View>
+
+      {/* Which stems are ready: names in their colors, dim until done. */}
+      <View style={styles.stems}>
+        {STEM_ORDER.map((s) => {
+          const ok = ready.has(s);
+          return (
+            <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              {ok ? <Check size={12} color={stem[s]} strokeWidth={3} /> : null}
+              <Text style={[type.tab, { fontSize: 12, letterSpacing: 1, color: ok ? stem[s] : studio.textMuted }]}>
+                {STEM_LABEL[s]}
+              </Text>
+            </View>
+          );
+        })}
       </View>
 
       <View style={{ flex: 1 }} />
@@ -94,6 +112,7 @@ export default function Processing() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing[2] },
-  list: { marginTop: 22 },
+  status: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing[3] },
+  stems: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing[3], marginBottom: spacing[4] },
   actions: { flexDirection: 'row', gap: spacing[2], paddingBottom: spacing[4] },
 });
