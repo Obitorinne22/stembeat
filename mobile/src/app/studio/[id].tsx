@@ -61,7 +61,8 @@ import { playbackRate } from '@/lib/tools';
 import { VoiceRecorder } from '@/lib/voiceRecorder';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 
-const REC = stem.vocals;
+// Record = the one signal red (Hella Sound).
+const REC = studio.red;
 
 type Param = { key: keyof VocalFx; label: string; min: number; max: number; step: number; unit: string };
 
@@ -824,11 +825,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: REC,
-    shadowColor: REC,
-    shadowOpacity: 0.8,
-    shadowRadius: 14,
+    borderWidth: 3,
+    borderColor: studio.textPrimary,
   },
-  recBtnOn: { backgroundColor: '#E0245E' },
+  recBtnOn: { backgroundColor: '#B51D22' },
   meter: { width: 90, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF1F', overflow: 'hidden' },
   meterFill: { height: '100%', backgroundColor: REC },
 });

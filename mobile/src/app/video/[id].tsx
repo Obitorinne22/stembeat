@@ -8,6 +8,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton, Segmented } from '@/components/ui';
+import { Wordmark } from '@/components/Wordmark';
 import { Vinyl } from '@/components/Vinyl';
 import { useAuth } from '@/lib/auth';
 import { coverUri } from '@/lib/files';
@@ -15,7 +16,7 @@ import { formatTime, livePosition, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, useStore } from '@/lib/store';
 import { downloadVideo, shareVideo, startVideo, videoStatus, VIDEO_LENGTHS, type VideoLength } from '@/lib/video';
-import { brandFont, GUTTER, spacing, stem, STEM_ORDER, studio, type } from '@/theme';
+import { brandFont, GUTTER, spacing, studio, type } from '@/theme';
 
 type From = 'start' | 'here';
 
@@ -102,10 +103,7 @@ export default function VideoExport() {
       {/* What the video looks like: the same layout as the server draws, scaled down. */}
       <View style={styles.frame} accessibilityLabel={`Превью видео: пластинка и название ${track.title}`}>
         <View style={styles.mark}>
-          {STEM_ORDER.map((s) => (
-            <View key={s} style={[styles.dot, { backgroundColor: stem[s] }]} />
-          ))}
-          <Text style={styles.markText}>STEMBEAT</Text>
+          <Wordmark size={12} />
         </View>
         <View style={{ marginTop: 26 }}>
           <Vinyl size={150} mix={mix} cover={cover} bpm={track.bpm} beatOffset={track.beatOffset} />
@@ -155,7 +153,7 @@ export default function VideoExport() {
         )}
       </View>
 
-      {blocked ? <Text style={[type.caption, { textAlign: 'center', color: stem.vocals }]}>{blocked}</Text> : null}
+      {blocked ? <Text style={[type.caption, { textAlign: 'center', color: studio.red }]}>{blocked}</Text> : null}
 
       {uri && !busy ? (
         <View style={{ gap: 10 }}>

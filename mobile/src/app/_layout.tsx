@@ -11,6 +11,7 @@ import { Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SplashOverlay } from '@/components/SplashOverlay';
 import { initAuth, useAuth } from '@/lib/auth';
 import { loadServerChoice } from '@/lib/api';
 import { resumePending } from '@/lib/jobs';
@@ -140,6 +141,7 @@ export default function RootLayout() {
             />
           </Stack.Protected>
         </Stack>
+        <SplashOverlay />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

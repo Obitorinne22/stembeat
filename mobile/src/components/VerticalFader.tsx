@@ -78,9 +78,6 @@ export function VerticalFader({
               height: height / SEG - 3,
               borderRadius: 1,
               backgroundColor: c,
-              shadowColor: c,
-              shadowOpacity: on ? 0.9 : 0,
-              shadowRadius: 4,
             }}
           />
         );
