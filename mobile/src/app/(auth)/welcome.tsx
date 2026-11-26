@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { LogoPlaceholder } from '@/components/AppHeader';
+import { Wordmark } from '@/components/Wordmark';
 import { FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
 import { AUTH_DEMO, continueAsGuest, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
@@ -36,9 +37,10 @@ export default function Welcome() {
 
   return (
     <SafeAreaView style={{ flex: 1, paddingHorizontal: GUTTER }}>
-      {/* Logo goes here once it is drawn. Until then an empty, clearly marked slot. */}
+      {/* The Hella Sound mask with its jack, the mouth EQ jumping, and the wordmark under it. */}
       <View style={styles.hero}>
-        <LogoPlaceholder size={Math.min(180, Math.round(height * 0.2))} />
+        <LogoPlaceholder size={Math.min(150, Math.round(height * 0.15))} />
+        <Wordmark size={30} />
       </View>
 
       <View style={{ gap: spacing[2] }}>
@@ -139,7 +141,7 @@ function GoogleIcon() {
 
 const styles = StyleSheet.create({
   // The logo takes all the free height and sits in its middle, so the screen never scrolls.
-  hero: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
   button: { minHeight: 52 },
   appleFrame: { borderRadius: 999, borderWidth: 1, borderColor: '#FFFFFF59', overflow: 'hidden' },
 });

@@ -223,7 +223,7 @@ function Shelf({ title, sub, posts }: { title: string; sub?: string; posts: Post
           >
             <View style={styles.cover}>
               <PostCover post={p} size={p.coverUrl ? TILE : TILE * 0.8} radius={p.coverUrl ? 10 : TILE} />
-              {p.kind === 'set' ? <Badge label="СЕТ" color={stem.bass} /> : p.openStems ? <Badge label="СТЕМЫ" color="#5BE49B" /> : null}
+              {p.kind === 'set' ? <Badge label="СЕТ" color={stem.bass} /> : p.openStems ? <Badge label="СТЕМЫ" color="#E3262B" /> : null}
             </View>
             <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
               {p.title}
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: glass.fillStrong,
   },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#5BE49B' },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#E3262B' },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   cover: {
     width: TILE,

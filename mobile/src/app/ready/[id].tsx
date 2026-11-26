@@ -183,7 +183,7 @@ export default function ReadyPlayer() {
         {/* Saved files are what people publish: the way to Сцена is right under the player. */}
         <PillButton
           label={e.postId ? 'Открыть на Сцене' : 'Выложить на Сцену'}
-          icon={<Send size={16} color={e.postId ? '#5BE49B' : studio.textPrimary} />}
+          icon={<Send size={16} color={e.postId ? '#E3262B' : studio.textPrimary} />}
           style={{ alignSelf: 'stretch' }}
           onPress={() => {
             player.pause();
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#17171C',
+    backgroundColor: '#161616',
     shadowColor: '#000',
     shadowOpacity: 0.5,
     shadowRadius: 24,

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Disc3, Play } from 'lucide-react-native';
+import { Disc3, Play, Plus } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,7 +7,8 @@ import { AppHeader } from '@/components/AppHeader';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
 import { Glass, glass } from '@/components/Glass';
-import { SectionLabel } from '@/components/ui';
+import { Mask } from '@/components/Mask';
+import { SectionLabel, Tape } from '@/components/ui';
 import { CARD_BG, PresetArt, type ArtKind } from '@/components/PresetArt';
 import { Vinyl } from '@/components/Vinyl';
 import { coverUri } from '@/lib/files';
@@ -45,6 +46,7 @@ export default function Studio() {
           >
             <Glass strong glow style={styles.continue}>
             <Vinyl size={112} mix={effectiveMix(last)} cover={coverUri(last)} />
+            {last.bpm ? <Tape label={`${Math.round(last.bpm)} BPM`} red rotate={4} style={styles.bpmTape} /> : null}
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={type.label}>Продолжить</Text>
               <Text numberOfLines={2} style={[type.title, { fontSize: 24, lineHeight: 28 }]}>
@@ -61,15 +63,20 @@ export default function Studio() {
             </Glass>
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => pickAndProcess()}>
-            <Glass strong glow style={styles.continue}>
-            <Vinyl size={112} mix={{ vocals: 1, drums: 1, bass: 1, other: 1 }} />
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={type.label}>Начни здесь</Text>
-              <Text style={[type.title, { fontSize: 24, lineHeight: 28 }]}>Загрузи свой трек</Text>
-              <Text style={[type.caption, { fontSize: 12 }]}>Через минуту разложим его на вокал, ударные, бас и остальное.</Text>
+          // «Разбери трек» box from the concept: a paper frame, the mask peeking in from the corner.
+          <Pressable accessibilityRole="button" accessibilityLabel="Разбери трек: загрузить файл" onPress={() => pickAndProcess()}>
+            <View style={styles.drop}>
+              <View style={styles.dropMask} pointerEvents="none">
+                <Mask width={118} cable={false} />
+              </View>
+              <Text style={[type.display, { fontSize: 34, lineHeight: 36, maxWidth: '62%' }]}>Разбери трек</Text>
+              <Text style={[type.caption, { fontSize: 12, maxWidth: '58%' }]}>Вокал, ударные, бас и остальное отдельно</Text>
+              <View style={styles.dropBtn}>
+                <Plus size={14} color={studio.onPrimary} strokeWidth={3} />
+                <Text style={[type.button, { color: studio.onPrimary }]}>Загрузить</Text>
+              </View>
+              <Tape label="за минуту" red rotate={-3} style={styles.dropTape} />
             </View>
-            </Glass>
           </Pressable>
         )}
 
@@ -90,7 +97,7 @@ export default function Studio() {
                       onPress={() => pickAndProcess(g.preset === 'nodrums' ? null : g.preset)}
                       style={({ pressed }) => [
                         styles.goal,
-                        { height: c.tall ? 196 : 104, borderColor: `${c.color}99`, transform: [{ scale: pressed ? 0.97 : 1 }] },
+                        { height: c.tall ? 196 : 104, transform: [{ scale: pressed ? 0.97 : 1 }] },
                       ]}
                     >
                       <View style={styles.goalArt}>
@@ -160,7 +167,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE },
   continue: {
     marginTop: 18,
-    borderRadius: 22,
+    borderRadius: 6,
     padding: spacing[4],
     flexDirection: 'row',
     alignItems: 'center',
@@ -178,21 +185,43 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     // Already on a glass card, so a tinted pill instead of a second blur layer.
     backgroundColor: glass.fillStrong,
-    borderWidth: 1,
-    borderColor: glass.borderStrong,
+    borderWidth: 1.5,
+    borderColor: studio.textPrimary,
   },
+  bpmTape: { position: 'absolute', left: spacing[4] + 60, top: spacing[4] + 82 },
+  drop: {
+    marginTop: 18,
+    borderWidth: 2,
+    borderColor: studio.textPrimary,
+    padding: 16,
+    gap: 10,
+    overflow: 'hidden',
+    backgroundColor: studio.backgroundBody,
+  },
+  dropMask: { position: 'absolute', right: -14, top: -4, transform: [{ rotate: '8deg' }] },
+  dropBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: studio.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+  },
+  dropTape: { position: 'absolute', right: 12, bottom: 14 },
   grid: { flexDirection: 'row', gap: spacing[2] },
   col: { flex: 1, gap: spacing[2] },
-  goal: { borderRadius: 22, padding: 14, borderWidth: 1, backgroundColor: CARD_BG, overflow: 'hidden' },
+  goal: { borderRadius: 6, padding: 14, borderWidth: 1.5, borderColor: studio.outline, backgroundColor: CARD_BG, overflow: 'hidden' },
   goalArt: { position: 'absolute', right: 0, bottom: 0 },
   dj: {
-    borderRadius: 22,
+    borderRadius: 6,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    borderWidth: 1,
-    borderColor: glass.borderStrong,
+    borderWidth: 2,
+    borderColor: studio.textPrimary,
     backgroundColor: CARD_BG,
   },
 });

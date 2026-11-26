@@ -80,13 +80,13 @@ export function Knob({
           <Defs>
             <RadialGradient id={gid} cx="35%" cy="28%" r="75%">
               <Stop offset="0" stopColor="#44444D" />
-              <Stop offset="0.58" stopColor="#1C1C22" />
+              <Stop offset="0.58" stopColor="#161616" />
               <Stop offset="1" stopColor="#111115" />
             </RadialGradient>
           </Defs>
           <Path d={arcPath(c, r, START, START + 270)} stroke="#FFFFFF1A" strokeWidth={3} fill="none" strokeLinecap="round" />
           <AnimatedPath animatedProps={arcProps} stroke={color} strokeWidth={3} fill="none" strokeLinecap="round" />
-          <Circle cx={c} cy={c} r={size / 2} fill={`url(#${gid})`} stroke="#0B0B0E" strokeWidth={2} />
+          <Circle cx={c} cy={c} r={size / 2} fill={`url(#${gid})`} stroke="#121212" strokeWidth={2} />
           <AnimatedLine
             animatedProps={pointerProps}
             stroke={studio.textPrimary}

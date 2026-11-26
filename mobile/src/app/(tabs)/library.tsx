@@ -321,7 +321,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
   );
 }
 
-const ON_SCENE = '#5BE49B';
+const ON_SCENE = '#E3262B';
 
 const styles = StyleSheet.create({
   onScene: { borderRadius: 22, backgroundColor: 'rgba(91,228,155,0.12)' },

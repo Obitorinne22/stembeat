@@ -164,7 +164,7 @@ export function PostCard({
               </Text>
             </Pressable>
             {post.kind === 'set' ? <Tag label="сет" color={stem.bass} /> : null}
-            {post.openStems ? <Tag label="стемы" color="#5BE49B" /> : null}
+            {post.openStems ? <Tag label="стемы" color="#E3262B" /> : null}
             <Text style={[type.caption, { fontSize: 12, marginLeft: 'auto' }]}>{timeAgo(Date.parse(post.createdAt))}</Text>
           </View>
 

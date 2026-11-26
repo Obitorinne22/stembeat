@@ -73,7 +73,7 @@ export function ModesMenu({ id, onClose, side }: { id: DeckId; onClose: () => vo
           style={[styles.row, m.id === mode && styles.rowSel]}
         >
           <Text style={[styles.rowText, m.id === mode && styles.rowTextSel]}>{m.name}</Text>
-          {m.hold && <Text style={[styles.hint, m.id === mode && { color: '#05050799' }]}>ДЕРЖИ</Text>}
+          {m.hold && <Text style={[styles.hint, m.id === mode && { color: '#0A0A0A99' }]}>ДЕРЖИ</Text>}
         </Pressable>
       ))}
     </Overlay>
@@ -136,7 +136,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const s = useDj();
   const toggle = (label: string, on: boolean, press: () => void, rec = false) => (
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={press} style={[styles.tg, on && styles.tgOn]}>
-      <View style={[styles.dot, on && { backgroundColor: rec ? '#FF4D4D' : studio.textStrong }]} />
+      <View style={[styles.dot, on && { backgroundColor: rec ? '#E3262B' : studio.textStrong }]} />
       <Text style={[styles.tgText, on && { color: studio.textStrong }]}>{label}</Text>
     </Pressable>
   );
@@ -205,14 +205,14 @@ export function TrackPicker({ id, onClose, side }: { id: DeckId; onClose: () => 
               <Text numberOfLines={1} style={[styles.rowText, t.id === here && styles.rowTextSel]}>
                 {t.title}
               </Text>
-              <Text numberOfLines={1} style={[styles.sub, t.id === here && { color: '#05050799' }]}>
+              <Text numberOfLines={1} style={[styles.sub, t.id === here && { color: '#0A0A0A99' }]}>
                 {[t.bpm ? `${Math.round(t.bpm)} BPM` : null, parseKey(t.key) ? camelotLabel(parseKey(t.key)!) : null, t.jobId && !t.demo ? 'стемы' : 'оригинал']
                   .filter(Boolean)
                   .join(' · ')}
               </Text>
             </View>
             {(t.id === here || t.id === there) && (
-              <Text style={[styles.hint, t.id === here && { color: '#05050799' }]}>НА {t.id === here ? id : id === 'A' ? 'B' : 'A'}</Text>
+              <Text style={[styles.hint, t.id === here && { color: '#0A0A0A99' }]}>НА {t.id === here ? id : id === 'A' ? 'B' : 'A'}</Text>
             )}
           </Pressable>
         ))}

@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[2],
     paddingHorizontal: spacing[2],
   },
-  panel: { backgroundColor: '#0B0B0E', borderWidth: 1, borderColor: '#FFFFFF14', borderRadius: 16 },
+  panel: { backgroundColor: '#121212', borderWidth: 1, borderColor: '#FFFFFF14', borderRadius: 16 },
   transport: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   clock: { fontFamily: 'Manrope_700Bold', fontSize: 24, fontVariant: ['tabular-nums'], color: studio.textPrimary },
   console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 18 },

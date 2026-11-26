@@ -1,11 +1,12 @@
-// Shared building blocks on the v3 tokens. Screens use these instead of styling buttons themselves.
+// Shared building blocks on the Hella Sound tokens. Screens use these instead of styling buttons themselves.
 import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { size as touch, spacing, stem, studio, type } from '@/theme';
+import { brandFont, size as touch, spacing, stem, studio, type } from '@/theme';
 import { glass } from './Glass';
+import { MaskAvatar } from './Mask';
 
 type PillProps = {
   label: string;
@@ -160,43 +161,73 @@ export function SectionLabel({ children, right }: { children: string; right?: Re
   );
 }
 
-/** Profile avatar: photo if set, otherwise the initial inside a thin 4-stem ring (as in the mockups). */
+/**
+ * Profile avatar: the photo in a thin paper ring, or by default a mini Hella Sound mask on a disc in a
+ * stem color picked from the name (concept v3, 2026-11-26).
+ */
 export function Avatar({ uri, name, diameter = 36 }: { uri: string | null; name: string; diameter?: number }) {
-  const ring = Math.max(2, Math.round(diameter / 18));
-  const inner = diameter - ring * 2;
-  const initial = (name.trim()[0] ?? '♪').toUpperCase();
+  if (!uri) return <MaskAvatar diameter={diameter} seed={name} />;
+  const ring = Math.max(1.5, Math.round(diameter / 32));
   return (
-    <View style={{ width: diameter, height: diameter, borderRadius: diameter / 2, overflow: 'hidden' }}>
-      <View style={StyleSheet.absoluteFill}>
-        <View style={{ flex: 1, flexDirection: 'row' }}>
-          <View style={{ flex: 1, backgroundColor: stem.other }} />
-          <View style={{ flex: 1, backgroundColor: stem.vocals }} />
-        </View>
-        <View style={{ flex: 1, flexDirection: 'row' }}>
-          <View style={{ flex: 1, backgroundColor: stem.bass }} />
-          <View style={{ flex: 1, backgroundColor: stem.drums }} />
-        </View>
-      </View>
-      <View
+    <View
+      style={{
+        width: diameter,
+        height: diameter,
+        borderRadius: diameter / 2,
+        overflow: 'hidden',
+        borderWidth: ring,
+        borderColor: studio.textPrimary,
+        backgroundColor: studio.panel,
+      }}
+    >
+      <Image source={{ uri }} style={{ flex: 1 }} contentFit="cover" transition={200} />
+    </View>
+  );
+}
+
+/**
+ * Tape sticker from the zine: a slightly tilted strip of paper (or red) tape with an uppercase label,
+ * used for BPM and short tags on covers.
+ */
+export function Tape({
+  label,
+  red,
+  rotate = -2,
+  size = 12,
+  style,
+}: {
+  label: string;
+  red?: boolean;
+  rotate?: number;
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View
+      style={[
+        {
+          alignSelf: 'flex-start',
+          backgroundColor: red ? studio.red : studio.textPrimary,
+          paddingHorizontal: Math.round(size * 0.7),
+          paddingVertical: Math.round(size * 0.18),
+          transform: [{ rotate: `${rotate}deg` }],
+        },
+        style,
+      ]}
+    >
+      <Text
+        numberOfLines={1}
         style={{
-          position: 'absolute',
-          left: ring,
-          top: ring,
-          width: inner,
-          height: inner,
-          borderRadius: inner / 2,
-          backgroundColor: studio.backgroundBody,
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
+          fontFamily: brandFont.headingSemi,
+          fontSize: size,
+          lineHeight: Math.round(size * 1.35),
+          letterSpacing: size * 0.06,
+          textTransform: 'uppercase',
+          color: red ? studio.onRed : studio.onPrimary,
         }}
       >
-        {uri ? (
-          <Image source={{ uri }} style={{ width: inner, height: inner }} contentFit="cover" transition={200} />
-        ) : (
-          <Text style={[type.tab, { fontSize: inner * 0.45, letterSpacing: 0, color: studio.textPrimary }]}>{initial}</Text>
-        )}
-      </View>
+        {label}
+      </Text>
     </View>
   );
 }

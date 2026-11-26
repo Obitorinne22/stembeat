@@ -94,7 +94,7 @@ export default function PostScreen() {
         <Glass strong glow={playing} intensity={60} style={styles.panel}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {post.kind === 'set' ? <Tag label="диджей-сет" color={stem.bass} /> : null}
-            {post.openStems ? <Tag label="открытые стемы" color="#5BE49B" /> : null}
+            {post.openStems ? <Tag label="открытые стемы" color="#E3262B" /> : null}
             {post.genre ? <Tag label={post.genre} /> : null}
           </View>
           <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{post.title}</Text>

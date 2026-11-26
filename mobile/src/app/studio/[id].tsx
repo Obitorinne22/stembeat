@@ -453,7 +453,7 @@ export default function StudioScreen() {
         ) : null}
       </ScrollView>
 
-      <Glass strong island glow style={styles.transport}>
+      <Glass strong island style={styles.transport}>
         <View style={styles.transportRow}>
           <IconButton label="В начало" disabled={!!recording} onPress={() => seek(0)}>
             <SkipBack size={16} color={studio.textPrimary} />

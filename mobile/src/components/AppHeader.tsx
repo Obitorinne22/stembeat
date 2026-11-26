@@ -1,4 +1,4 @@
-// Top row on tab screens: logo slot on the left, Pro pill and the profile avatar on the right (like Spotify).
+// Top row on tab screens: HELLA SOUND wordmark on the left, Pro pill and the profile avatar on the right (like Spotify).
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,32 +6,25 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
+import { Mask } from './Mask';
 import { Avatar } from './ui';
+import { Wordmark } from './Wordmark';
 
 /**
- * Big empty slot for the logo (welcome, Pro): a dashed rounded square with a quiet caption, so it
- * is obvious that something goes here. Swap for the real logo once Илья draws it.
+ * The logo spot on welcome and Pro: the Hella Sound mask with its jack (it used to be an empty slot
+ * until the logo was drawn). `size` is the mask width; the EQ mouth jumps when `live`.
  */
-export function LogoPlaceholder({ size = 140, caption = true }: { size?: number; caption?: boolean }) {
+export function LogoPlaceholder({ size = 140, live = true }: { size?: number; caption?: boolean; live?: boolean }) {
   return (
-    <View
-      accessibilityLabel="Место для логотипа"
-      style={[styles.logo, { width: size, height: size, borderRadius: size * 0.24, alignItems: 'center', justifyContent: 'center' }]}
-    >
-      {caption && size >= 90 ? (
-        <Text style={[type.label, { fontSize: 10, color: '#FFFFFF59', textAlign: 'center' }]}>{'ТУТ БУДЕТ\nЛОГОТИП'}</Text>
-      ) : null}
+    <View accessibilityLabel="Hella Sound" style={{ alignItems: 'center' }}>
+      <Mask width={size} live={live} />
     </View>
   );
 }
 
-/** Logo and name are still being drawn by the founder: keep the slot, don't hardcode a brand. */
+/** Top-left of the tab screens: the HELLA SOUND wordmark. */
 export function LogoSlot() {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityLabel="Логотип">
-      <View style={styles.logo} />
-    </View>
-  );
+  return <Wordmark size={22} />;
 }
 
 export function ProfileButton() {
@@ -53,7 +46,7 @@ export function AppHeader({ title, actions }: { title?: string; actions?: ReactN
         {plan === 'free' && !title && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="StemBeat Pro"
+            accessibilityLabel="Hella Sound Pro"
             style={styles.pro}
             onPress={() => router.push({ pathname: '/pro', params: { reason: 'header' } })}
           >
@@ -68,6 +61,5 @@ export function AppHeader({ title, actions }: { title?: string; actions?: ReactN
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  logo: { width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: '#FFFFFF59' },
-  pro: { borderWidth: 1, borderColor: '#FFFFFF33', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+  pro: { borderWidth: 1.5, borderColor: studio.outline, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
 });

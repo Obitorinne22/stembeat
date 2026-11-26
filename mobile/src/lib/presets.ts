@@ -17,7 +17,9 @@ export const GOALS: { preset: PresetId | 'nodrums'; title: string; sub: string; 
   { preset: 'beat', title: 'Бит', sub: 'Убираем вокал', mix: PRESETS[1].mix },
   { preset: 'minus', title: 'Минус', sub: 'Вокал тихо, для пения', mix: PRESETS[2].mix },
   { preset: 'acapella', title: 'Акапелла', sub: 'Только голос', mix: PRESETS[3].mix },
-  { preset: 'nodrums', title: 'Без барабанов', sub: 'Для барабанщика', mix: { vocals: 1, drums: 0, bass: 1, other: 1 } },
+  // Was «Без барабанов» (Hella Sound concept drops the drums preset): opens the track with the full
+  // mix and no preset, so the user builds their own on the console.
+  { preset: 'nodrums', title: 'Свой микс', sub: 'Сам решишь, что оставить', mix: { vocals: 1, drums: 1, bass: 1, other: 1 } },
 ];
 
 export function presetById(id: PresetId) {

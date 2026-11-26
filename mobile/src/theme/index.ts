@@ -1,4 +1,4 @@
-// StemBeat v3 theme: near-black, white UI, color only from the 4 stems.
+// Hella Sound theme («ксерокс-зин»): toner black, paper white, one signal red; stems keep their colors.
 // Base scales come from the Astryx Neutral port in ./tokens.ts. Screens never use raw hex values.
 import type { TextStyle } from 'react-native';
 import { brandFont, brandMotion, brandType, spacing, stem, studio } from './tokens';
@@ -20,22 +20,22 @@ export const GUTTER = spacing[6];
 /** Text presets. Oswald = uppercase display, Manrope = text and numbers (tabular digits). */
 export const type = {
   display: {
-    fontFamily: brandFont.display,
+    fontFamily: brandFont.heading,
     ...brandType.display,
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
     color: studio.textPrimary,
   },
   title: {
-    fontFamily: brandFont.display,
+    fontFamily: brandFont.heading,
     fontSize: 28,
     lineHeight: 32,
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
     color: studio.textPrimary,
   },
   button: {
-    fontFamily: brandFont.display,
+    fontFamily: brandFont.headingSemi,
     fontSize: 13,
     letterSpacing: 2,
     textTransform: 'uppercase',

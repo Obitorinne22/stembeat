@@ -182,7 +182,7 @@ export default function ProfileScreen() {
             <PillButton label="Выйти" variant="outline" onPress={confirmSignOut} />
             {user && user.provider !== 'demo' ? (
               <Pressable accessibilityRole="button" onPress={confirmDelete} disabled={busy} style={{ padding: spacing[3] }}>
-                <Text style={[type.caption, { color: '#FF3B5C' }]}>Удалить аккаунт</Text>
+                <Text style={[type.caption, { color: '#E3262B' }]}>Удалить аккаунт</Text>
               </Pressable>
             ) : null}
           </View>

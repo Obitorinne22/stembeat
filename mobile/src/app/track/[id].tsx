@@ -292,7 +292,7 @@ export default function TrackScreen() {
         </View>
       </View>
 
-      <Glass strong island glow style={styles.tools}>
+      <Glass strong island style={styles.tools}>
         {/* No flex: 1 here: inside an auto-height island it collapsed the row to zero height (v0.7 bug). */}
         <View accessibilityRole="toolbar" style={{ flexDirection: 'row' }}>
           {/* «Пульт» leads the island, filled white so it reads as the main tool. */}

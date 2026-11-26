@@ -1,26 +1,28 @@
 // Frosted-glass surface for buttons, islands, the mini-player and cards: blur of what is behind, a faint
 // tint, a light top sheen and an edge that is brighter on top (light catching the rim).
-// `glow` adds a very soft halo in the stem colors around the outline, like the record's glow
-// (user asked, 2026-11-09: «небольшое свечение по контуру, совсем небольшое, как от винила»).
+// Hella Sound (2026-11-26): no neon. `glow` now means a plain paper outline (a zine frame), with no
+// colored halo or shadow; the islands keep their cool grey glass as before.
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 
-import { stem } from '@/theme';
+import { studio } from '@/theme';
+
+const paper = studio.textPrimary;
 
 export const glass = {
   // Cards and chips: a cool grey (user, 2026-11-09: dark glass on every card is too much).
-  fill: 'rgba(196,210,238,0.09)',
+  fill: 'rgba(237,235,230,0.07)',
   // Islands and pills: a dark smoky tint, not grey (user, 2026-11-09: «цвет островков серый»).
-  fillStrong: 'rgba(14,14,20,0.58)',
+  fillStrong: 'rgba(14,14,14,0.66)',
   // Menu islands (tab bar, mini-player, track tools): grey again as at first, in a cooler shade
   // (user, 2026-11-10: «островки в сером цвете как раньше, только оттенок поменяй»).
   fillIsland: 'rgba(168,184,222,0.17)',
-  fillDark: 'rgba(10,10,14,0.55)',
-  border: 'rgba(255,255,255,0.16)',
-  borderStrong: 'rgba(255,255,255,0.28)',
+  fillDark: 'rgba(10,10,10,0.6)',
+  border: 'rgba(237,235,230,0.16)',
+  borderStrong: 'rgba(237,235,230,0.3)',
 } as const;
 
 // Style keys that shape the content inside the glass; everything else (size, margins, flex) stays on
@@ -74,13 +76,7 @@ export function Glass({
     <View
       style={[
         outer as ViewStyle,
-        glow && {
-          shadowColor: stem.bass,
-          shadowOpacity: 0.32,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 0 },
-          backgroundColor: island ? 'rgba(12,12,16,0.12)' : 'rgba(12,12,16,0.35)',
-        },
+        glow && !island && { backgroundColor: 'rgba(10,10,10,0.35)' },
       ]}
     >
       <View
@@ -105,7 +101,7 @@ export function Glass({
         {/* Sheen: light falls on the top half of the glass. */}
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(255,255,255,0.10)', 'rgba(255,255,255,0)']}
+          colors={['rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 0.6 }}
           style={StyleSheet.absoluteFill}
@@ -118,12 +114,6 @@ export function Glass({
                 <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.1} />
                 <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.2} />
               </SvgGradient>
-              <SvgGradient id={`${gid}c`} x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor={stem.vocals} />
-                <Stop offset="0.35" stopColor={stem.drums} />
-                <Stop offset="0.7" stopColor={stem.bass} />
-                <Stop offset="1" stopColor={stem.other} />
-              </SvgGradient>
             </Defs>
             {glow && (
               <Rect
@@ -133,8 +123,8 @@ export function Glass({
                 height={box.h - edge}
                 rx={r}
                 fill="none"
-                stroke={`url(#${gid}c)`}
-                strokeOpacity={0.42}
+                stroke={paper}
+                strokeOpacity={island ? 0.5 : 0.9}
                 strokeWidth={edge * 2}
               />
             )}

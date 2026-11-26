@@ -253,7 +253,7 @@ function Center({ onClose }: { onClose: () => void }) {
         <Text style={styles.wordmark}>STEMBEAT</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Запись сета" onPress={toggleRecord} style={[styles.rec, !!rec && styles.recOn]}>
-        <View style={[styles.recDot, !!rec && { backgroundColor: '#FF4D4D' }]} />
+        <View style={[styles.recDot, !!rec && { backgroundColor: '#E3262B' }]} />
         <Text style={[styles.mono, { fontSize: 10, color: rec ? studio.textStrong : studio.textSecondary }]}>
           {rec ? `REC ${fmtTime(Math.max(0, now - rec) / 1000)}` : 'ЗАПИСЬ'}
         </Text>
@@ -487,15 +487,15 @@ const styles = StyleSheet.create({
   waves: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#07070A', borderWidth: 1, borderColor: studio.hairline },
   hair: { height: 1, backgroundColor: studio.hairline },
   playhead: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: studio.textStrong, shadowColor: '#FFF', shadowOpacity: 0.7, shadowRadius: 5 },
-  vb: { width: 50, height: 34, borderRadius: 12, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
+  vb: { width: 50, height: 34, borderRadius: 12, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
   vbText: { fontFamily: brandFont.display, fontSize: 10, letterSpacing: 1, lineHeight: 13, color: studio.textMuted },
-  nudge: { width: 25, height: 26, borderRadius: 8, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
+  nudge: { width: 25, height: 26, borderRadius: 8, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
   nudgeText: { fontFamily: brandFont.semibold, fontSize: 16, color: studio.textPrimary },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 8, justifyContent: 'flex-end' },
   trow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   prow: { flexDirection: 'row', justifyContent: 'space-between' },
   grp: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rb: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
+  rb: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   rbText: { fontFamily: brandFont.display, fontSize: 11, letterSpacing: 1.2, color: studio.textPrimary },
   lit: { borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'rgba(255,255,255,0.12)' },
   play: { backgroundColor: studio.primary, borderColor: 'transparent' },
@@ -504,14 +504,14 @@ const styles = StyleSheet.create({
   bar: { width: 4, height: 15, borderRadius: 1, backgroundColor: studio.onPrimary },
   mixBtn: { width: 50, height: 44, borderRadius: 16, backgroundColor: 'rgba(168,184,222,0.17)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   mixOn: { backgroundColor: studio.primary, borderColor: 'transparent', shadowColor: '#FFF', shadowOpacity: 0.4, shadowRadius: 10 },
-  loopctl: { height: 44, flexDirection: 'row', alignItems: 'center', borderRadius: 22, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.outline, paddingHorizontal: 2 },
+  loopctl: { height: 44, flexDirection: 'row', alignItems: 'center', borderRadius: 22, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.outline, paddingHorizontal: 2 },
   arr: { width: 20, height: 40, alignItems: 'center', justifyContent: 'center' },
   arrText: { fontFamily: brandFont.semibold, fontSize: 18, color: studio.textSecondary },
   lc: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', gap: 1 },
   lcOn: { backgroundColor: studio.primary },
   lcText: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 12, color: studio.textPrimary, lineHeight: 14 },
   pads: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: 16, borderWidth: 1, borderColor: studio.hairline, backgroundColor: 'rgba(255,255,255,0.025)' },
-  mode: { width: 58, height: 46, borderRadius: 12, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
+  mode: { width: 58, height: 46, borderRadius: 12, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
   modeTop: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 1.2, color: studio.textSecondary },
   modeName: { fontFamily: brandFont.display, fontSize: 9.5, letterSpacing: 0.8, color: studio.textStrong },
   pad: { width: 56, height: 46, borderRadius: 12, borderWidth: 1, borderColor: studio.hairline, backgroundColor: '#111215', alignItems: 'center', justifyContent: 'center', gap: 1 },

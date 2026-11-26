@@ -107,7 +107,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
     <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 6, spacing[3]) }]}>
       <MiniPlayer />
       <View style={styles.row}>
-        <Glass strong island glow style={styles.island}>
+        <Glass strong island style={styles.island}>
           <GestureDetector gesture={pan}>
           <View style={styles.tabs} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
             {slot > 0 && <Animated.View style={[styles.highlight, { width: slot }, highlight]} />}
