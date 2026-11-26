@@ -35,6 +35,7 @@ import { pickAndProcess } from '@/lib/upload';
 import { brandFont, stem, studio } from '@/theme';
 import { Glass } from '../Glass';
 import { Knob } from '../Knob';
+import { XeroxCover } from '../Scene';
 import { PPS, useTrack, ZOOM_LABEL } from './parts';
 
 export function Overlay({ onClose, style, children }: { onClose: () => void; style: ViewStyle; children: ReactNode }) {
@@ -237,15 +238,11 @@ export function TrackPicker({ id, onClose, side }: { id: DeckId; onClose: () => 
 /** Square cover, or the four stem colours when the track has none. */
 export function Cover({ track, size }: { track: Track | null; size: number }) {
   const uri = track ? coverUri(track) : null;
-  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size * 0.22 }} />;
-  const q = size / 2;
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size * 0.12 }} />;
+  // Xerox halftone from the track id (Hella Sound), dim while the deck is empty.
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.22, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', opacity: track ? 1 : 0.35 }}>
-      <View style={{ width: q, height: q, backgroundColor: stem.other }} />
-      <View style={{ width: q, height: q, backgroundColor: stem.vocals }} />
-      <View style={{ width: q, height: q, backgroundColor: stem.bass }} />
-      <View style={{ width: q, height: q, backgroundColor: stem.drums }} />
-      <View style={{ position: 'absolute', left: q * 0.62, top: q * 0.62, width: q * 0.76, height: q * 0.76, borderRadius: q, backgroundColor: studio.backgroundBody }} />
+    <View style={{ opacity: track ? 1 : 0.35 }}>
+      <XeroxCover seed={track?.id ?? 'empty'} size={size} radius={size * 0.12} />
     </View>
   );
 }
