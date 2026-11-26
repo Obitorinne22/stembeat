@@ -187,18 +187,16 @@ function MaskEq({
   levels?: number[];
 }) {
   const reduce = useReducedMotion();
-  const [lv, setLv] = useState<number[]>(levels ?? EQ_IDLE);
+  const [jump, setJump] = useState<number[]>(EQ_IDLE);
   const run = live && !reduce;
+  const lv = run ? jump : (levels ?? EQ_IDLE);
   // Eighth notes of the track when its tempo is known, else the concept's 160 ms.
   const step = bpm && bpm > 40 ? Math.max(110, Math.min(400, 30000 / bpm)) : 160;
   useEffect(() => {
-    if (!run) {
-      setLv(levels ?? EQ_IDLE);
-      return;
-    }
-    const t = setInterval(() => setLv(EQ_IDLE.map(() => 1 + Math.floor(Math.random() * 4))), step);
+    if (!run) return;
+    const t = setInterval(() => setJump(EQ_IDLE.map(() => 1 + Math.floor(Math.random() * 4))), step);
     return () => clearInterval(t);
-  }, [run, step, levels]);
+  }, [run, step]);
   const dots = useMemo(() => EQX.flatMap((x, c) => [0, 1, 2, 3].map((k) => ({ x, c, k }))), []);
   return (
     <Svg width={width} height={height} viewBox={viewBox} style={{ position: 'absolute' }}>
