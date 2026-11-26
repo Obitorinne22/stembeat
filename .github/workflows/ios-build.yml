@@ -45,10 +45,8 @@ jobs:
       - run: npm ci
       - name: Generate the native project
         run: npx expo prebuild --platform ios --clean --no-install
-      - uses: actions/cache@v4
-        with:
-          path: mobile/ios/Pods
-          key: pods-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json') }}
+      # No Pods cache: a restored Pods/ skips react-native-audio-api's prepare_command, so its
+      # opus/vorbis xcframeworks are not linked and the build fails with "symbol(s) not found".
       - name: Install pods
         working-directory: mobile/ios
         run: pod install
