@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
   wordmark: { fontFamily: brandFont.display, fontSize: 15, letterSpacing: 3, color: studio.textStrong },
   closeBtn: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   rec: { height: 20, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: studio.outline },
-  recOn: { borderColor: 'rgba(255,77,77,0.6)' },
+  recOn: { borderColor: studio.red },
   recDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: studio.textMuted },
   gear: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   waves: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#07070A', borderWidth: 1, borderColor: studio.hairline },

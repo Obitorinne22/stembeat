@@ -1,4 +1,4 @@
-# Как поставить StemBeat на iPhone без Mac (бесплатно)
+# Как поставить Hella Sound на iPhone без Mac (бесплатно)
 
 Сборку делает GitHub на своём Mac, ставишь её с ПК на Windows через Sideloadly
 с обычным Apple ID. Платный аккаунт разработчика ($99) не нужен.
@@ -13,14 +13,14 @@
 
 ## Каждый раз, когда выходит новая сборка
 
-1. Скачай файл `StemBeat.ipa` (ссылку пришлёт Claude, или GitHub → Actions →
-   «iOS build» → последний запуск → Artifacts). Это zip, внутри `StemBeat.ipa`.
+1. Скачай файл `HellaSound.ipa` (ссылку пришлёт Claude, или GitHub → Actions →
+   «iOS build» → последний запуск → Artifacts). Это zip, внутри `HellaSound.ipa`.
 2. Подключи iPhone к ПК кабелем, на телефоне нажми «Доверять».
-3. Открой Sideloadly, перетащи `StemBeat.ipa` в окно, впиши свой Apple ID,
+3. Открой Sideloadly, перетащи `HellaSound.ipa` в окно, впиши свой Apple ID,
    нажми **Start**, введи пароль Apple ID (и код, если придёт).
 4. На iPhone: Настройки → Основные → VPN и управление устройством → твой
    Apple ID → **Доверять**.
-5. Открывай StemBeat с рабочего стола.
+5. Открывай Hella Sound с рабочего стола.
 
 ## Что важно знать
 

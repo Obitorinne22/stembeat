@@ -324,7 +324,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
 const ON_SCENE = '#E3262B';
 
 const styles = StyleSheet.create({
-  onScene: { borderRadius: 22, backgroundColor: 'rgba(91,228,155,0.12)' },
+  onScene: { borderRadius: 22, backgroundColor: 'rgba(227,38,43,0.14)' },
   exportRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,6 @@
 // Building blocks for «Сцена»: cover, post card, author row, filter chips.
-// Cards are glass laid over a blurred copy of the cover, so the glass has light behind it to frost
-// (the user's reference: a frosted panel over a bright shape).
+// Cards are glass laid over a blurred copy of the cover (or a plain panel without one). Hella Sound:
+// no colored blobs, covers without a picture are xerox halftones with the mask.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Heart, ListMusic, Lock, Pause, Play } from 'lucide-react-native';
@@ -12,16 +12,42 @@ import { clock, setLiked, type Author, type Post } from '@/lib/scene';
 import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, stem, studio, type } from '@/theme';
 import { Glass, glass } from './Glass';
+import { Halftone, halftoneFor } from './Halftone';
+import { Mask } from './Mask';
 import { Avatar } from './ui';
-import { Vinyl } from './Vinyl';
 
-const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
-
-export function PostCover({ post, size, radius = 12 }: { post: Pick<Post, 'coverUrl'>; size: number; radius?: number }) {
+/**
+ * A post's cover, or (without a picture) a xerox halftone with the mini mask, picked from the post's
+ * id so each one keeps its own look (Hella Sound, 2026-11-26).
+ */
+export function PostCover({
+  post,
+  size,
+  radius = 4,
+}: {
+  post: Pick<Post, 'coverUrl'> & { id?: string; title?: string };
+  size: number;
+  radius?: number;
+}) {
   return post.coverUrl ? (
     <Image source={{ uri: post.coverUrl }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" transition={200} />
   ) : (
-    <Vinyl size={size} mix={FULL} glow={false} />
+    <XeroxCover seed={post.id ?? post.title ?? ''} size={size} radius={radius} />
+  );
+}
+
+export function XeroxCover({ seed, size, radius = 4 }: { seed: string; size: number; radius?: number }) {
+  const kind = halftoneFor(seed);
+  return (
+    <Halftone
+      kind={kind}
+      width={size}
+      height={size}
+      scale={size < 80 ? 0.8 : 1}
+      style={{ borderRadius: Math.min(radius, size / 2), alignItems: 'center', justifyContent: 'center' }}
+    >
+      {size >= 40 ? <Mask width={size * 0.5} cable={false} grain={size >= 120} /> : null}
+    </Halftone>
   );
 }
 
@@ -144,10 +170,7 @@ export function PostCard({
         {post.coverUrl ? (
           <Image source={{ uri: post.coverUrl }} style={styles.cardBg} contentFit="cover" transition={200} blurRadius={40} />
         ) : (
-          <View style={[styles.cardBg, { opacity: 0.5 }]}>
-            <View style={[styles.blob, { backgroundColor: stem.bass, left: -30, top: -20 }]} />
-            <View style={[styles.blob, { backgroundColor: stem.vocals, right: -40, bottom: -50 }]} />
-          </View>
+          <View style={[styles.cardBg, { backgroundColor: studio.panel }]} />
         )}
         <Glass dark={!!post.coverUrl} style={styles.card} glow={current}>
           <View style={styles.cardHead}>
@@ -234,7 +257,7 @@ export function CollectionCard({ item, width }: { item: Collection; width: numbe
         {item.coverUrl ? (
           <Image source={{ uri: item.coverUrl }} style={{ width, height: width }} contentFit="cover" transition={200} />
         ) : (
-          <Vinyl size={width * 0.78} mix={FULL} glow={false} />
+          <XeroxCover seed={item.id} size={width} radius={0} />
         )}
         <View style={styles.cKind}>
           <Text style={styles.tagText}>{item.kind === 'album' ? 'АЛЬБОМ' : 'ПЛЕЙЛИСТ'}</Text>
@@ -258,7 +281,7 @@ export function CollectionCard({ item, width }: { item: Collection; width: numbe
 export function EmptyState({ title, sub, action }: { title: string; sub: string; action?: React.ReactNode }) {
   return (
     <View style={{ alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 }}>
-      <Vinyl size={96} mix={FULL} />
+      <Mask width={84} cable={false} />
       <Text style={[type.title, { fontSize: 22, lineHeight: 26, textAlign: 'center', marginTop: 8 }]}>{title}</Text>
       <Text style={[type.caption, { textAlign: 'center' }]}>{sub}</Text>
       {action}
@@ -308,10 +331,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: glass.fillStrong,
   },
-  cardWrap: { borderRadius: 22, overflow: 'hidden' },
+  cardWrap: { borderRadius: 8, overflow: 'hidden' },
   cardBg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transform: [{ scale: 1.4 }], opacity: 0.55, overflow: 'hidden' },
-  blob: { position: 'absolute', width: 160, height: 160, borderRadius: 80, opacity: 0.35 },
-  card: { borderRadius: 22, padding: 12, gap: 10 },
+  card: { borderRadius: 8, padding: 12, gap: 10 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardBody: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
