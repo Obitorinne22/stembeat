@@ -9,14 +9,14 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useW
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfileButton } from '@/components/AppHeader';
-import { glass } from '@/components/Glass';
 import { Chips, EmptyState, PostCard, PostCover } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
-import { Avatar } from '@/components/ui';
+import { Avatar, Tape } from '@/components/ui';
+import { Wordmark } from '@/components/Wordmark';
 import { useAuth } from '@/lib/auth';
 import { fetchFeed, sceneAvailable, type Author, type FeedTab, type Post } from '@/lib/scene';
 import { useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, spacing, stem, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type } from '@/theme';
 
 type Filter = 'all' | 'tracks' | FeedTab;
 
@@ -110,11 +110,13 @@ export default function Home() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      {/* Concept top bar: the wordmark and the avatar, the filter chips under them. */}
       <View style={styles.top}>
+        <Wordmark size={22} />
         <ProfileButton />
-        <View style={{ flex: 1 }}>
-          <Chips options={FILTERS} value={filter} onChange={setFilter} bleed={false} />
-        </View>
+      </View>
+      <View style={styles.chips}>
+        <Chips options={FILTERS} value={filter} onChange={setFilter} />
       </View>
       {filter !== 'all' ? (
         // A feed can be 40 cards with blurred covers: a virtualized list keeps scrolling smooth.
@@ -222,8 +224,12 @@ function Shelf({ title, sub, posts }: { title: string; sub?: string; posts: Post
             style={({ pressed }) => [{ width: TILE, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
           >
             <View style={styles.cover}>
-              <PostCover post={p} size={p.coverUrl ? TILE : TILE * 0.8} radius={p.coverUrl ? 10 : TILE} />
-              {p.kind === 'set' ? <Badge label="СЕТ" color={stem.bass} /> : p.openStems ? <Badge label="СТЕМЫ" color="#5BE49B" /> : null}
+              <PostCover post={p} size={TILE} radius={0} />
+              {/* Tape stickers like the concept: BPM on paper, set / open stems on red. */}
+              <View style={styles.tapes}>
+                {p.kind === 'set' ? <Tape label="Сет" red size={10} /> : p.openStems ? <Tape label="Стемы" red size={10} /> : null}
+                {p.bpm ? <Tape label={`${Math.round(p.bpm)} BPM`} size={10} rotate={2} /> : null}
+              </View>
             </View>
             <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
               {p.title}
@@ -234,14 +240,6 @@ function Shelf({ title, sub, posts }: { title: string; sub?: string; posts: Post
           </Pressable>
         ))}
       </ScrollView>
-    </View>
-  );
-}
-
-function Badge({ label, color }: { label: string; color: string }) {
-  return (
-    <View style={[styles.badge, { borderColor: `${color}AA` }]}>
-      <Text style={[styles.badgeText, { color }]}>{label}</Text>
     </View>
   );
 }
@@ -326,11 +324,13 @@ const styles = StyleSheet.create({
   top: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingLeft: GUTTER,
+    justifyContent: 'space-between',
+    paddingHorizontal: GUTTER,
     paddingTop: spacing[2],
-    paddingBottom: spacing[3],
+    minHeight: 44,
   },
+  chips: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: spacing[3] },
+  tapes: { position: 'absolute', left: 6, bottom: 8, gap: 4 },
   content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickTile: {
@@ -339,48 +339,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingRight: 10,
-    borderRadius: 8,
+    borderRadius: 6,
     overflow: 'hidden',
-    backgroundColor: glass.fillStrong,
+    backgroundColor: studio.panel,
   },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#5BE49B' },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: studio.red },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   cover: {
     width: TILE,
     height: TILE,
-    borderRadius: 10,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: glass.fill,
+    backgroundColor: studio.panel,
   },
-  badge: {
-    position: 'absolute',
-    left: 8,
-    top: 8,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-  },
-  badgeText: { fontFamily: 'Manrope_700Bold', fontSize: 10, letterSpacing: 0.6 },
   banner: {
     marginTop: spacing[2],
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     padding: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: glass.border,
-    backgroundColor: glass.fill,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: studio.outline,
+    backgroundColor: studio.panel,
   },
-  publish: { marginTop: 0, borderColor: glass.borderStrong },
+  publish: { marginTop: 0, borderWidth: 2, borderColor: studio.textPrimary, backgroundColor: studio.backgroundBody },
   bannerIcon: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 4,
     backgroundColor: studio.primary,
     alignItems: 'center',
     justifyContent: 'center',

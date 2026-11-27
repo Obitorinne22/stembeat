@@ -1,6 +1,6 @@
 import { JetBrainsMono_400Regular, JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono';
 import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
-import { Oswald_400Regular, Oswald_500Medium } from '@expo-google-fonts/oswald';
+import { Oswald_400Regular, Oswald_500Medium, Oswald_600SemiBold, Oswald_700Bold } from '@expo-google-fonts/oswald';
 import { useFonts } from 'expo-font';
 import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -11,6 +11,7 @@ import { Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SplashOverlay } from '@/components/SplashOverlay';
 import { initAuth, useAuth } from '@/lib/auth';
 import { loadServerChoice } from '@/lib/api';
 import { resumePending } from '@/lib/jobs';
@@ -60,6 +61,8 @@ export default function RootLayout() {
   const [loaded, error] = useFonts({
     Oswald_400Regular,
     Oswald_500Medium,
+    Oswald_600SemiBold,
+    Oswald_700Bold,
     Manrope_500Medium,
     Manrope_600SemiBold,
     Manrope_700Bold,
@@ -138,6 +141,7 @@ export default function RootLayout() {
             />
           </Stack.Protected>
         </Stack>
+        <SplashOverlay />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -11,6 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BeatTicks, Crossfader, DeckWave, DjFader, fmtTime, Jog, Overview, useTrack } from '@/components/dj/parts';
 import { BpmPanel, Cover, KeyPanel, MixerPanel, MODES, ModesMenu, SettingsPanel, TrackPicker } from '@/components/dj/panels';
+import { Mask } from '@/components/Mask';
+import { Wordmark } from '@/components/Wordmark';
 import { camelotLabel, compatible } from '@/lib/camelot';
 import {
   AUTO_LOOPS,
@@ -85,10 +87,16 @@ export default function DjScreen() {
   const BOTTOM = 112;
   const midH = Math.max(140, innerH - TOP - BOTTOM - 10);
   const side = 52;
-  const jog = Math.min(midH - 4, innerW * 0.25);
-  const waveW = innerW - 2 * side - 2 * jog - 4 * 8;
-  const ticksH = 20;
-  const rowH = (midH - ticksH - 2) / 2;
+  // Hella Sound layout (concept, 2026-11-26): the long volume/tempo faders run down both edges, the
+  // two waves go full width on top between them, and under the waves sit the two jogs with the mask
+  // (the master meter: its mouth jumps while a deck plays) between them.
+  const waveW = innerW - 2 * side - 2 * 8;
+  const wavesH = Math.round(Math.min(110, Math.max(64, midH * 0.4)));
+  const ticksH = 12;
+  const rowH = (wavesH - ticksH - 2) / 2;
+  const jogRowH = midH - wavesH - 6;
+  const maskW = Math.min(96, Math.max(48, jogRowH * 0.62));
+  const jog = Math.max(80, Math.min(jogRowH, (waveW - maskW - 24) / 2));
   const xfW = Math.max(110, innerW - 2 * 300 - 20);
   const sideA: ViewStyle = { left: 8 };
   const sideB: ViewStyle = { right: 8 };
@@ -108,18 +116,23 @@ export default function DjScreen() {
         </View>
 
         {/* Decks and waveforms */}
-        <View style={{ height: midH, marginTop: 5, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ height: midH, marginTop: 5, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
           <Side id="A" height={midH} />
-          <DeckJog id="A" size={jog} onBpm={() => setPanel({ kind: 'bpm', id: 'A' })} />
-          <View style={[styles.waves, { width: waveW, height: midH }]}>
-            <DeckWaveFor id="A" width={waveW - 2} height={rowH} />
-            <View style={styles.hair} />
-            <BeatTicks width={waveW - 2} height={ticksH} />
-            <View style={styles.hair} />
-            <DeckWaveFor id="B" width={waveW - 2} height={rowH} />
-            <View pointerEvents="none" style={[styles.playhead, { left: (waveW - 2) / 2 - 1 }]} />
+          <View style={{ width: waveW, height: midH, gap: 6 }}>
+            <View style={[styles.waves, { width: waveW, height: wavesH }]}>
+              <DeckWaveFor id="A" width={waveW - 2} height={rowH} />
+              <View style={styles.hair} />
+              <BeatTicks width={waveW - 2} height={ticksH} />
+              <View style={styles.hair} />
+              <DeckWaveFor id="B" width={waveW - 2} height={rowH} />
+              <View pointerEvents="none" style={[styles.playhead, { left: (waveW - 2) / 2 - 1 }]} />
+            </View>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <DeckJog id="A" size={jog} onBpm={() => setPanel({ kind: 'bpm', id: 'A' })} />
+              <MasterMask width={maskW} />
+              <DeckJog id="B" size={jog} onBpm={() => setPanel({ kind: 'bpm', id: 'B' })} />
+            </View>
           </View>
-          <DeckJog id="B" size={jog} onBpm={() => setPanel({ kind: 'bpm', id: 'B' })} />
           <Side id="B" height={midH} />
         </View>
 
@@ -155,6 +168,21 @@ export default function DjScreen() {
         )}
         <Toast />
       </View>
+    </View>
+  );
+}
+
+const SILENT = [0, 0, 0, 0, 0];
+
+/** The mask between the jogs: its mouth is the master meter, jumping only while a deck plays. */
+function MasterMask({ width }: { width: number }) {
+  const playing = useDj((s) => s.decks.A.playing || s.decks.B.playing);
+  const bpm = useDj((s) => (s.decks.A.playing ? s.decks.A : s.decks.B.playing ? s.decks.B : null));
+  const a = useTrack(bpm?.trackId ?? null);
+  return (
+    <View style={{ alignItems: 'center', gap: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Mask width={width} cable={false} live={playing} bpm={bpm ? liveBpm(bpm, a) : null} levels={playing ? undefined : SILENT} />
+      <Text style={styles.masterLabel}>МАСТЕР</Text>
     </View>
   );
 }
@@ -250,10 +278,10 @@ function Center({ onClose }: { onClose: () => void }) {
         <Pressable accessibilityRole="button" accessibilityLabel="Закрыть пульт" onPress={onClose} hitSlop={8} style={styles.closeBtn}>
           <X size={14} color={studio.textPrimary} />
         </Pressable>
-        <Text style={styles.wordmark}>STEMBEAT</Text>
+        <Wordmark size={16} />
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Запись сета" onPress={toggleRecord} style={[styles.rec, !!rec && styles.recOn]}>
-        <View style={[styles.recDot, !!rec && { backgroundColor: '#FF4D4D' }]} />
+        <View style={[styles.recDot, !!rec && { backgroundColor: '#E3262B' }]} />
         <Text style={[styles.mono, { fontSize: 10, color: rec ? studio.textStrong : studio.textSecondary }]}>
           {rec ? `REC ${fmtTime(Math.max(0, now - rec) / 1000)}` : 'ЗАПИСЬ'}
         </Text>
@@ -481,40 +509,41 @@ const styles = StyleSheet.create({
   wordmark: { fontFamily: brandFont.display, fontSize: 15, letterSpacing: 3, color: studio.textStrong },
   closeBtn: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   rec: { height: 20, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: studio.outline },
-  recOn: { borderColor: 'rgba(255,77,77,0.6)' },
+  recOn: { borderColor: studio.red },
   recDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: studio.textMuted },
   gear: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  waves: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#07070A', borderWidth: 1, borderColor: studio.hairline },
+  waves: { borderRadius: 8, overflow: 'hidden', backgroundColor: '#0E0E0E', borderWidth: 1, borderColor: studio.hairline },
   hair: { height: 1, backgroundColor: studio.hairline },
-  playhead: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: studio.textStrong, shadowColor: '#FFF', shadowOpacity: 0.7, shadowRadius: 5 },
-  vb: { width: 50, height: 34, borderRadius: 12, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
+  playhead: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: studio.red },
+  masterLabel: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
+  vb: { width: 50, height: 34, borderRadius: 12, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
   vbText: { fontFamily: brandFont.display, fontSize: 10, letterSpacing: 1, lineHeight: 13, color: studio.textMuted },
-  nudge: { width: 25, height: 26, borderRadius: 8, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
+  nudge: { width: 25, height: 26, borderRadius: 8, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
   nudgeText: { fontFamily: brandFont.semibold, fontSize: 16, color: studio.textPrimary },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 8, justifyContent: 'flex-end' },
   trow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   prow: { flexDirection: 'row', justifyContent: 'space-between' },
   grp: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rb: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
+  rb: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   rbText: { fontFamily: brandFont.display, fontSize: 11, letterSpacing: 1.2, color: studio.textPrimary },
-  lit: { borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'rgba(255,255,255,0.12)' },
+  lit: { borderColor: studio.textPrimary, backgroundColor: 'rgba(237,235,230,0.14)' },
   play: { backgroundColor: studio.primary, borderColor: 'transparent' },
-  playOn: { shadowColor: '#FFF', shadowOpacity: 0.45, shadowRadius: 10 },
+  playOn: {},
   tri: { width: 0, height: 0, marginLeft: 3, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 13, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: studio.onPrimary },
   bar: { width: 4, height: 15, borderRadius: 1, backgroundColor: studio.onPrimary },
   mixBtn: { width: 50, height: 44, borderRadius: 16, backgroundColor: 'rgba(168,184,222,0.17)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  mixOn: { backgroundColor: studio.primary, borderColor: 'transparent', shadowColor: '#FFF', shadowOpacity: 0.4, shadowRadius: 10 },
-  loopctl: { height: 44, flexDirection: 'row', alignItems: 'center', borderRadius: 22, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.outline, paddingHorizontal: 2 },
+  mixOn: { backgroundColor: studio.primary, borderColor: 'transparent' },
+  loopctl: { height: 44, flexDirection: 'row', alignItems: 'center', borderRadius: 22, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.outline, paddingHorizontal: 2 },
   arr: { width: 20, height: 40, alignItems: 'center', justifyContent: 'center' },
   arrText: { fontFamily: brandFont.semibold, fontSize: 18, color: studio.textSecondary },
   lc: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', gap: 1 },
   lcOn: { backgroundColor: studio.primary },
   lcText: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 12, color: studio.textPrimary, lineHeight: 14 },
-  pads: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: 16, borderWidth: 1, borderColor: studio.hairline, backgroundColor: 'rgba(255,255,255,0.025)' },
-  mode: { width: 58, height: 46, borderRadius: 12, backgroundColor: '#16171B', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
+  pads: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: 8, borderWidth: 1, borderColor: studio.hairline, backgroundColor: '#0E0E0E' },
+  mode: { width: 58, height: 46, borderRadius: 6, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
   modeTop: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 1.2, color: studio.textSecondary },
   modeName: { fontFamily: brandFont.display, fontSize: 9.5, letterSpacing: 0.8, color: studio.textStrong },
-  pad: { width: 56, height: 46, borderRadius: 12, borderWidth: 1, borderColor: studio.hairline, backgroundColor: '#111215', alignItems: 'center', justifyContent: 'center', gap: 1 },
+  pad: { width: 56, height: 46, borderRadius: 6, borderWidth: 1.5, borderColor: studio.hairline, backgroundColor: '#121212', alignItems: 'center', justifyContent: 'center', gap: 1 },
   padX: {
     position: 'absolute',
     top: 3,
@@ -530,6 +559,6 @@ const styles = StyleSheet.create({
   },
   padText: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 11.5, color: studio.textMuted, fontVariant: ['tabular-nums'] },
   padSub: { fontFamily: brandFont.semibold, fontSize: 8.5, letterSpacing: 0.4, textTransform: 'uppercase', color: studio.textMuted },
-  toast: { position: 'absolute', top: 52, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(237,237,240,0.95)' },
+  toast: { position: 'absolute', top: 52, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: studio.primary },
   toastText: { fontFamily: brandFont.semibold, fontSize: 12, color: studio.onPrimary },
 });

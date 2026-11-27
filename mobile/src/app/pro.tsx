@@ -1,4 +1,4 @@
-// Pro: one still full screen (no scrolling): the record with the logo slot, what you get, the plans
+// Pro: one still full screen (no scrolling): the Hella Sound mask, what you get, the plans
 // (year first, with the trial), one big button. Opened from the «Pro»
 // pill, the profile, and when a Free limit is hit (the reason is said at the top).
 import { router, useLocalSearchParams } from 'expo-router';
@@ -9,14 +9,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass, glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
-import { IconButton, PillButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
+import { Mask } from '@/components/Mask';
+import { IconButton, PillButton, Tape } from '@/components/ui';
+import { Wordmark } from '@/components/Wordmark';
 import { FREE_PER_WEEK, nextFreeAt, setPlan, type ProReason } from '@/lib/pro';
 import { buy, PLANS, restore, TRIAL_DAYS, type PlanId } from '@/lib/purchases';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, stem, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type } from '@/theme';
 
-const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
 
 const PERKS = [
   { title: 'Без лимита треков', sub: `В Free ${FREE_PER_WEEK} новых трека в неделю` },
@@ -67,17 +67,15 @@ export default function ProScreen() {
 
       {/* Record with the logo slot on its label; takes the free height so the screen never scrolls. */}
       <View style={styles.hero}>
-        <View style={{ width: disc, height: disc, alignItems: 'center', justifyContent: 'center' }}>
-          <Vinyl size={disc} mix={FULL} playing />
-          <View pointerEvents="none" style={[styles.labelSlot, { width: disc * 0.38, height: disc * 0.38, borderRadius: disc * 0.19 }]}>
-            <Text style={[type.label, { fontSize: 8, color: '#FFFFFF73' }]}>ЛОГО</Text>
-          </View>
+        <View style={{ height: disc, alignItems: 'center', justifyContent: 'center' }}>
+          <Mask width={disc * 0.62} live />
         </View>
-        <Text style={[type.display, { fontSize: compact ? 34 : 40, lineHeight: compact ? 38 : 44, textAlign: 'center' }]}>
-          STEMBEAT PRO
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Wordmark size={compact ? 34 : 40} />
+          <Tape label="Pro" red rotate={-4} size={compact ? 16 : 18} />
+        </View>
         {why ? (
-          <Text style={[type.caption, { textAlign: 'center', color: stem.drums }]}>{why}</Text>
+          <Text style={[type.caption, { textAlign: 'center', color: studio.red }]}>{why}</Text>
         ) : (
           <Text style={[type.caption, { textAlign: 'center' }]}>Всё, чтобы делать биты и минусы без оглядки.</Text>
         )}
@@ -165,15 +163,6 @@ export default function ProScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: studio.backgroundBody, paddingHorizontal: GUTTER, gap: spacing[2] },
   hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 0 },
-  labelSlot: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: studio.backgroundBody,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#FFFFFF59',
-  },
   active: { borderRadius: 22, padding: 18, gap: 8, alignItems: 'center' },
   perk: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tick: {
@@ -201,10 +190,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -9,
     right: 16,
-    borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    backgroundColor: stem.drums,
+    backgroundColor: studio.red,
+    transform: [{ rotate: '-3deg' }],
   },
-  badgeText: { fontFamily: 'Manrope_700Bold', fontSize: 11, color: '#000' },
+  badgeText: { fontFamily: 'Oswald_600SemiBold', fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: studio.onRed },
 });

@@ -96,7 +96,7 @@ export const safeName = (s: string) =>
   s
     .replace(/[\\/:*?"<>|]+/g, ' ')
     .trim()
-    .slice(0, 60) || 'StemBeat';
+    .slice(0, 60) || 'Hella Sound';
 
 /**
  * Render the current mix to a file. With the server: the stems are mixed there at the user's volumes.

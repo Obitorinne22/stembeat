@@ -195,7 +195,7 @@ export default function EditCollection() {
               {isPublic ? 'Появится в твоём профиле и в поиске.' : 'Только для тебя: в Медиатеке.'}
             </Text>
           </View>
-          <Switch value={isPublic} onValueChange={setIsPublic} trackColor={{ true: '#5BE49B' }} />
+          <Switch value={isPublic} onValueChange={setIsPublic} trackColor={{ true: '#E3262B' }} />
         </Glass>
 
         <PillButton

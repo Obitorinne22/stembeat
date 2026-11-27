@@ -102,7 +102,7 @@ export async function downloadVideo(id: string, t: Track): Promise<string> {
       // still open in the share sheet: deleted next time
     }
   });
-  const file = new File(folder, `${safeName(t.title)} StemBeat ${Date.now().toString(36)}.mp4`);
+  const file = new File(folder, `${safeName(t.title)} Hella Sound ${Date.now().toString(36)}.mp4`);
   await file.write(bytes);
   return file.uri;
 }

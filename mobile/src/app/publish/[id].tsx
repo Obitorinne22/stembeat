@@ -181,7 +181,7 @@ export default function Publish() {
                   <Text style={[type.bodyStrong, { fontSize: 15 }]}>Открытые стемы</Text>
                   <Text style={[type.caption, { fontSize: 12 }]}>Другие смогут взять дорожки для своей версии</Text>
                 </View>
-                <Switch value={openStems} onValueChange={setOpenStems} trackColor={{ true: '#5BE49B' }} />
+                <Switch value={openStems} onValueChange={setOpenStems} trackColor={{ true: '#E3262B' }} />
               </View>
             )}
 
@@ -213,7 +213,7 @@ export default function Publish() {
                 accessibilityRole="link"
                 onPress={() => router.replace({ pathname: '/post/[id]', params: { id: saved.postId! } })}
               >
-                <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: '#5BE49B' }]}>
+                <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: '#E3262B' }]}>
                   Этот файл уже на Сцене. Открыть публикацию
                 </Text>
               </Pressable>
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
     backgroundColor: glass.fill,
   },
   cover: { width: 76, height: 76, borderRadius: 14 },
-  coverEmpty: { backgroundColor: '#17171C', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  coverEmpty: { backgroundColor: '#161616', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   titleInput: {
     color: studio.textPrimary,
     fontFamily: brandFont.semibold,

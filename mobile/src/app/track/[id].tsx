@@ -1,5 +1,6 @@
-// One track screen, fitted to the phone with no scrolling (user asked, 2026-11-09): the record takes
-// whatever height is left after title, presets, transport, stems and the tools island.
+// One track screen, fitted to the phone with no scrolling (user asked, 2026-11-09): the art (Hella Sound:
+// paper frame, mask with the EQ mouth) takes whatever height is left after title, presets, transport,
+// stem lanes and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Heart, Mic, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -12,10 +13,11 @@ import { SaveButton } from '@/components/SaveButton';
 import { ToolSheet, type ToolId } from '@/components/ToolSheet';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
 import { useTopInset } from '@/components/useTopInset';
-import { IconButton, PillButton, Segmented, SectionLabel } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
+import { TrackArt } from '@/components/TrackArt';
+import { IconButton, PillButton, SectionLabel } from '@/components/ui';
 import { Waveform } from '@/components/Waveform';
 import { useAuth } from '@/lib/auth';
+import { camelotLabel, parseKey } from '@/lib/camelot';
 import { coverUri } from '@/lib/files';
 import { resplit } from '@/lib/jobs';
 import { closePlayer, formatTime, liveVolume, load, seek, toggle, usePlayer } from '@/lib/player';
@@ -108,9 +110,11 @@ export default function TrackScreen() {
   const isPlaying = isLoaded && playing;
   const mix = effectiveMix(track);
   const tools = toolsOf(track);
-  const meta = [track.bpm ? `${Math.round(track.bpm * tools.tempo)} BPM` : null, transposeKey(track.key, tools.key)]
-    .filter(Boolean)
-    .join(' · ');
+  const bpmNow = track.bpm ? Math.round(track.bpm * tools.tempo) : null;
+  const keyNow = transposeKey(track.key, tools.key);
+  const parsed = parseKey(keyNow);
+  const cam = parsed ? camelotLabel(parsed) : null;
+  const meta = [bpmNow ? `${bpmNow} BPM` : null, keyNow].filter(Boolean).join(' · ');
 
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1 }}>
@@ -122,14 +126,12 @@ export default function TrackScreen() {
         >
           {area.h > 0 && (
             <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'} onPress={toggle}>
-              <Vinyl
-                size={Math.max(96, Math.min(240, area.h - 8, area.w - 40))}
-                mix={mix}
-                playing={isPlaying && !loadingAudio}
-                bpm={track.bpm}
-                rate={tools.tempo}
-                beatOffset={track.beatOffset}
+              <TrackArt
+                width={area.w}
+                height={Math.max(96, Math.min(300, area.h - 4))}
                 cover={coverUri(track)}
+                playing={isPlaying && !loadingAudio}
+                bpm={track.bpm ? track.bpm * tools.tempo : null}
               />
             </Pressable>
           )}
@@ -175,12 +177,29 @@ export default function TrackScreen() {
             onPress={() => router.push({ pathname: '/diag', params: { id: track.id } })}
             hitSlop={6}
           >
-            <Text style={type.mono}>
-              {meta ? `${meta} · ` : ''}
-              <PlayedTime live={isLoaded} />
-              {` / ${formatTime(track.duration ?? duration)}`}
-              {track.demo ? ' · демо' : ''}
-            </Text>
+            {/* Zine boxes: BPM on red, key and Camelot outlined, then the time. */}
+            <View style={styles.meta}>
+              {bpmNow ? (
+                <View style={[styles.metaBox, styles.metaRed]}>
+                  <Text style={styles.metaText}>{bpmNow} BPM</Text>
+                </View>
+              ) : null}
+              {keyNow ? (
+                <View style={styles.metaBox}>
+                  <Text style={styles.metaText}>{keyNow}</Text>
+                </View>
+              ) : null}
+              {cam ? (
+                <View style={styles.metaBox}>
+                  <Text style={styles.metaText}>{cam}</Text>
+                </View>
+              ) : null}
+              <Text style={type.mono}>
+                <PlayedTime live={isLoaded} />
+                {` / ${formatTime(track.duration ?? duration)}`}
+                {track.demo ? ' · демо' : ''}
+              </Text>
+            </View>
           </Pressable>
           {noStems ? (
             <View accessibilityRole="alert" style={styles.warn}>
@@ -204,13 +223,19 @@ export default function TrackScreen() {
           ) : null}
         </View>
 
+        {/* Concept chips: the presets, then «Свой микс» (lit when the faders match no preset; opens the
+            console to build one). */}
         <View style={{ marginTop: 10 }}>
-          <Segmented
-            accessibilityLabel="Пресет"
-            options={PRESETS.map((p) => ({ id: p.id, label: p.label }))}
-            value={track.preset}
-            onChange={(p) => setPreset(track.id, p)}
-          />
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {PRESETS.map((p) => (
+              <Chip key={p.id} label={p.label} on={track.preset === p.id} onPress={() => setPreset(track.id, p.id)} />
+            ))}
+            <Chip
+              label="Свой микс"
+              on={track.preset === null}
+              onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
+            />
+          </View>
         </View>
 
         <View style={styles.transport}>
@@ -233,18 +258,14 @@ export default function TrackScreen() {
             const level = track.mix[s];
             return (
               <View key={s} style={styles.stemRow}>
-                <View
-                  style={[
-                    styles.dot,
-                    silent
-                      ? { borderWidth: 1, borderColor: '#FFFFFF40' }
-                      : { backgroundColor: stem[s], shadowColor: stem[s], shadowOpacity: 0.9, shadowRadius: 6 },
-                  ]}
-                />
-                <Text style={[type.bodyStrong, { width: 82, color: silent ? studio.textSecondary : studio.textPrimary }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[type.tab, { width: 84, fontSize: 14, letterSpacing: 1, color: silent ? studio.textMuted : stem[s] }]}
+                >
                   {STEM_LABEL[s]}
                 </Text>
                 <Fader
+                  seed={`${track.id}-${s}`}
                   accessibilityLabel={`Громкость: ${STEM_LABEL[s]}`}
                   value={level}
                   color={stem[s]}
@@ -292,7 +313,7 @@ export default function TrackScreen() {
         </View>
       </View>
 
-      <Glass strong island glow style={styles.tools}>
+      <Glass strong island style={styles.tools}>
         {/* No flex: 1 here: inside an auto-height island it collapsed the row to zero height (v0.7 bug). */}
         <View accessibilityRole="toolbar" style={{ flexDirection: 'row' }}>
           {/* «Пульт» leads the island, filled white so it reads as the main tool. */}
@@ -345,6 +366,26 @@ export default function TrackScreen() {
   );
 }
 
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[styles.chip, on && { backgroundColor: studio.primary, borderColor: studio.primary }]}
+    >
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+        style={[type.bodyStrong, { fontSize: 12, letterSpacing: -0.1, color: on ? studio.onPrimary : studio.textPrimary }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function MS({ label, on, a11y, onPress }: { label: string; on: boolean; a11y: string; onPress: () => void }) {
   return (
     <Pressable
@@ -370,8 +411,8 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: `${stem.drums}88`,
-    backgroundColor: `${stem.drums}1F`,
+    borderColor: studio.red,
+    backgroundColor: `${studio.red}1F`,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
   top: {
@@ -387,12 +428,25 @@ const styles = StyleSheet.create({
   recordArea: { flex: 1, minHeight: 96, alignItems: 'center', justifyContent: 'center' },
   transport: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: spacing[2] },
   stemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 42 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 },
+  metaBox: { borderWidth: 1.5, borderColor: studio.textPrimary, paddingHorizontal: 7, paddingVertical: 1 },
+  metaRed: { backgroundColor: studio.red, borderColor: studio.red },
+  metaText: { fontFamily: 'Oswald_500Medium', fontSize: 13, letterSpacing: 0.5, textTransform: 'uppercase', color: studio.textPrimary },
+  chip: {
+    flexGrow: 1,
+    flexShrink: 1,
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: studio.outline,
+  },
   ms: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
+    width: 32,
+    height: 32,
+    borderRadius: 4,
+    borderWidth: 1.5,
     borderColor: studio.outline,
     alignItems: 'center',
     justifyContent: 'center',

@@ -6,7 +6,7 @@ import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Path, Rect } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import {
@@ -16,7 +16,6 @@ import {
   scratchMove,
   scratchStart,
   djClock,
-  djLevel,
   liveBpm,
   scrub,
   seekDeck,
@@ -32,6 +31,7 @@ import {
 import { coverUri } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
 import { brandFont, stem, STEM_ORDER, studio, type StemId } from '@/theme';
+import { HalftoneDefs } from '../Halftone';
 import { useSlider } from '../useSlider';
 
 // Waveform pixels per second at each zoom; the top levels show single kicks and snares
@@ -61,12 +61,6 @@ export const fmtTime = (s: number, tenths = false) => {
 
 // ---------------------------------------------------------------------------------------------
 
-function arc(c: number, r: number, from: number, to: number) {
-  const a = (from * Math.PI) / 180;
-  const b = (to * Math.PI) / 180;
-  return `M${c},${c} L${c + r * Math.cos(a)},${c + r * Math.sin(a)} A${r},${r} 0 0 1 ${c + r * Math.cos(b)},${c + r * Math.sin(b)} Z`;
-}
-
 /**
  * The record: grooves, a stem-coloured label ring (or the track's cover), a white needle mark and a
  * glow from the cover or the stems. Turn it with a finger: paused it moves through the track,
@@ -88,15 +82,10 @@ export function Jog({
   onBpm: () => void;
 }) {
   const pos = useDeckPos(id);
-  const level = djLevel[id];
   const cover = track ? coverUri(track) : null;
   const c = size / 2;
 
   const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${(pos.value * 200) % 360}deg` }] }));
-  const glow = useAnimatedStyle(() => ({
-    opacity: 0.3 + level.value * 0.6,
-    transform: [{ scale: 1 + level.value * 0.1 }],
-  }));
 
   const onTurn = (deg: number) => {
     const d = useDj.getState().decks[id];
@@ -139,10 +128,16 @@ export function Jog({
       } else scheduleOnRN(onRelease);
     });
 
-  const grooves = useMemo(() => {
-    const out: number[] = [];
-    for (let r = c * 0.74; r < c - 2; r += 2.2) out.push(r);
-    return out;
+  // Hella Sound jog: a plain platter with a paper rim and a ring of scratch ticks, no glow.
+  const ticks = useMemo(() => {
+    const out: string[] = [];
+    const r1 = c * 0.8;
+    const r2 = c * 0.93;
+    for (let a = 0; a < 360; a += 8) {
+      const t = (a * Math.PI) / 180;
+      out.push(`M${c + r1 * Math.cos(t)},${c + r1 * Math.sin(t)} L${c + r2 * Math.cos(t)},${c + r2 * Math.sin(t)}`);
+    }
+    return out.join(' ');
   }, [c]);
   const ring = size * 0.72;
   const elapsed = deck.position;
@@ -152,50 +147,35 @@ export function Jog({
 
   return (
     <View style={{ width: size, height: size }}>
-      {/* Glow: the cover blurred, or the four stem colours. */}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, glow]}>
-        {cover ? (
-          <Image source={{ uri: cover }} blurRadius={28} style={{ position: 'absolute', left: -size * 0.06, top: -size * 0.06, width: size * 1.12, height: size * 1.12, borderRadius: size }} />
-        ) : (
-          <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ scale: 1.15 }] }}>
-            <Defs>
-              {STEM_ORDER.map((s) => (
-                <RadialGradient key={s} id={`g${id}${s}`} cx="50%" cy="50%" r="50%">
-                  <Stop offset="0" stopColor={deck.stems[s] ? stem[s] : studio.vinylOff} stopOpacity={0.75} />
-                  <Stop offset="1" stopColor={deck.stems[s] ? stem[s] : studio.vinylOff} stopOpacity={0} />
-                </RadialGradient>
-              ))}
-            </Defs>
-            {STEM_ORDER.map((s, i) => {
-              const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][i];
-              return <Circle key={s} cx={c + dx * c * 0.32} cy={c + dy * c * 0.32} r={c * 0.75} fill={`url(#g${id}${s})`} />;
-            })}
-          </Svg>
-        )}
-      </Animated.View>
-
       <GestureDetector gesture={pan}>
         <View style={{ width: size, height: size }} accessible accessibilityLabel={`Винил деки ${id}`} accessibilityHint="Крути, чтобы перемотать или подтолкнуть темп">
           <Animated.View style={[{ width: size, height: size }, spin]}>
             <Svg width={size} height={size}>
-              <Circle cx={c} cy={c} r={c - 1} fill={studio.vinylBase} stroke="#FFFFFF14" />
-              {grooves.map((r) => (
-                <Circle key={r} cx={c} cy={c} r={r} stroke={studio.vinylGroove} strokeWidth={1} fill="none" />
-              ))}
-              {!cover &&
-                STEM_ORDER.map((s, i) => (
-                  <Path key={s} d={arc(c, ring / 2, -90 + i * 90, i * 90)} fill={deck.stems[s] ? stem[s] : studio.vinylOff} />
-                ))}
-              <Rect x={c - 2} y={2} width={4} height={size * 0.16} rx={2} fill={studio.textStrong} />
+              <Defs>
+                <HalftoneDefs id={`ht${id}`} kind={id === 'A' ? 'ink' : 'paper'} />
+              </Defs>
+              <Circle cx={c} cy={c} r={c - 1.5} fill="#121212" stroke={studio.textPrimary} strokeOpacity={0.85} strokeWidth={2} />
+              <Path d={ticks} stroke={studio.textPrimary} strokeOpacity={0.6} strokeWidth={2} />
+              {!cover && (
+                <Circle
+                  cx={c}
+                  cy={c}
+                  r={ring / 2}
+                  fill={`url(#ht${id})`}
+                  stroke={studio.textPrimary}
+                  strokeOpacity={0.5}
+                  strokeWidth={1}
+                />
+              )}
+              <Rect x={c - 2.5} y={3} width={5} height={size * 0.17} rx={2.5} fill={studio.red} />
             </Svg>
             {cover && (
               <>
-                <Image source={{ uri: cover }} style={[styles.abs, { width: size, height: size, borderRadius: c, opacity: 0.18 }]} />
                 <Image
                   source={{ uri: cover }}
                   style={[styles.abs, { left: c - ring / 2, top: c - ring / 2, width: ring, height: ring, borderRadius: ring / 2 }]}
                 />
-                <View style={[styles.abs, { left: c - 2, top: 2, width: 4, height: size * 0.16, borderRadius: 2, backgroundColor: studio.textStrong }]} />
+                <View style={[styles.abs, { left: c - 2.5, top: 3, width: 5, height: size * 0.17, borderRadius: 2.5, backgroundColor: studio.red }]} />
               </>
             )}
           </Animated.View>
@@ -204,7 +184,7 @@ export function Jog({
             pointerEvents="box-none"
             style={[
               styles.readout,
-              { left: size * 0.21, top: size * 0.21, width: size * 0.58, height: size * 0.58, borderRadius: size, backgroundColor: cover ? 'rgba(8,8,11,0.55)' : 'rgba(8,8,11,0.86)' },
+              { left: size * 0.21, top: size * 0.21, width: size * 0.58, height: size * 0.58, borderRadius: size, backgroundColor: cover ? 'rgba(10,10,10,0.7)' : 'rgba(10,10,10,0.82)' },
             ]}
           >
             <Text style={styles.rdLabel}>BPM</Text>
@@ -554,7 +534,7 @@ export function Crossfader({ value, onChange, width }: { value: number; onChange
 
 const styles = StyleSheet.create({
   abs: { position: 'absolute', left: 0, top: 0 },
-  readout: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#FFFFFF1F' },
+  readout: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#EDEBE633' },
   rdLabel: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
   rdBig: { fontFamily: brandFont.numeric, color: studio.textStrong, fontVariant: ['tabular-nums'], letterSpacing: -1 },
   rdSmall: { fontFamily: brandFont.mono, fontSize: 9.5, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
@@ -574,12 +554,12 @@ const styles = StyleSheet.create({
   tag: { position: 'absolute', left: 6, top: 4, fontFamily: brandFont.display, fontSize: 10, letterSpacing: 1.5, color: studio.textSecondary },
   empty: { position: 'absolute', alignSelf: 'center', top: '40%', fontFamily: brandFont.regular, fontSize: 12, color: studio.textMuted, left: 0, right: 0, textAlign: 'center' },
   cueTip: { position: 'absolute', top: 0, left: -4, width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
-  slot: { position: 'absolute', top: 4, width: 14, borderRadius: 7, backgroundColor: '#0F1013', borderWidth: 1, borderColor: '#FFFFFF14' },
-  cap: { position: 'absolute', top: 0, width: 40, height: 22, borderRadius: 7, backgroundColor: '#DADADF', alignItems: 'center', justifyContent: 'center' },
-  capLine: { width: 22, height: 2, backgroundColor: '#05050788' },
-  xfTrack: { height: 22, borderRadius: 11, backgroundColor: '#0F1013', borderWidth: 1, borderColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
+  slot: { position: 'absolute', top: 4, width: 14, borderRadius: 7, backgroundColor: '#111111', borderWidth: 1, borderColor: '#FFFFFF14' },
+  cap: { position: 'absolute', top: 0, width: 40, height: 22, borderRadius: 4, backgroundColor: studio.textPrimary, alignItems: 'center', justifyContent: 'center' },
+  capLine: { width: 22, height: 2, backgroundColor: '#0A0A0A88' },
+  xfTrack: { height: 22, borderRadius: 11, backgroundColor: '#111111', borderWidth: 1, borderColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
   xfMid: { width: 1, height: 14, backgroundColor: studio.textSecondary },
   xfEnd: { position: 'absolute', top: -2, fontFamily: brandFont.display, fontSize: 9, letterSpacing: 1.5, color: studio.textMuted },
-  xfCap: { position: 'absolute', left: 0, top: 3, width: 26, height: 34, borderRadius: 8, backgroundColor: '#DADADF', alignItems: 'center', justifyContent: 'center' },
-  xfLine: { width: 2, height: 18, backgroundColor: '#05050788' },
+  xfCap: { position: 'absolute', left: 0, top: 3, width: 26, height: 34, borderRadius: 4, backgroundColor: studio.red, alignItems: 'center', justifyContent: 'center' },
+  xfLine: { width: 2, height: 18, backgroundColor: '#0A0A0A88' },
 });

@@ -139,6 +139,6 @@ const styles = StyleSheet.create({
     backgroundColor: glass.fill,
   },
   cover: { width: 48, height: 48, borderRadius: 10 },
-  coverEmpty: { backgroundColor: '#17171C', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  coverEmpty: { backgroundColor: '#161616', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[3], paddingHorizontal: GUTTER * 2 },
 });

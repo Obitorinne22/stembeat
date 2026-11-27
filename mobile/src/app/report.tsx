@@ -12,7 +12,7 @@ import { askBlock, REASONS, report, type ReportReason } from '@/lib/moderation';
 import { me } from '@/lib/scene';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
-const DANGER = '#FF3B5C';
+const DANGER = '#E3262B';
 
 export default function ReportScreen() {
   const { postId, profileId, username } = useLocalSearchParams<{ postId?: string; profileId?: string; username?: string }>();

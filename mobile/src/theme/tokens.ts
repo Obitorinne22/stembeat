@@ -238,27 +238,32 @@ export const shadow = {
 export const themes = { light: lightColors as ThemeColors, dark: darkColors };
 
 // ---------------------------------------------------------------------------
-// StemBeat v3 brand layer (2026-11-09): "mesmerizing but minimal".
-// Near-black, white UI, color only from the 4 stems. No lime accent.
-// Mockups: https://claude.ai/artifact/WVzMhcUJdWsGXEMuErgntX
+// Hella Sound brand layer (2026-11-26): «ксерокс-зин». Toner black, paper white and ONE signal red.
+// No neon, no colored shadows; grain only on the mask itself. Stems keep their old colors.
+// Concept: https://claude.ai/artifact/6NZJwbNPP2eepsXFHByVXN
 // ---------------------------------------------------------------------------
 
 export const studio = {
-  backgroundBody: '#050507',
-  backgroundSheet: '#0D0D10',
-  textPrimary: '#EDEDF0',
-  textStrong: '#FFFFFF',
-  textSecondary: '#8C8C96',
-  textMuted: '#6A6A74',
-  hairline: '#FFFFFF14',   // separators between rows
-  outline: '#FFFFFF26',    // outlined buttons, icon buttons
-  // Primary action = white pill with dark text. There is no colored accent.
-  primary: '#EDEDF0',
-  onPrimary: '#050507',
-  // Vinyl
-  vinylBase: '#0B0B0E',
-  vinylGroove: '#1A1A1F',
-  vinylOff: '#26262C',     // label quadrant of a muted stem
+  backgroundBody: '#0A0A0A', // toner black
+  backgroundSheet: '#111111',
+  panel: '#141414',          // cards, tiles, wave lanes
+  panelRaised: '#1C1C1C',
+  textPrimary: '#EDEBE6',    // paper
+  textStrong: '#F7F5F0',
+  textSecondary: '#9B9890',
+  textMuted: '#66645F',
+  hairline: '#EDEBE61A',     // separators between rows
+  outline: '#EDEBE638',      // outlined buttons, icon buttons
+  // Primary action = paper pill with black text.
+  primary: '#EDEBE6',
+  onPrimary: '#0A0A0A',
+  // The one accent: tape stickers, BPM, playhead, record dot, danger.
+  red: '#E3262B',
+  onRed: '#EDEBE6',
+  // Platter
+  vinylBase: '#121212',
+  vinylGroove: '#1A1A1A',
+  vinylOff: '#262626',
 } as const;
 
 // Stem colors: the only color in the app (vinyl label, glow, stem dots, fader fills).
@@ -271,7 +276,9 @@ export const stem = {
 
 // Fonts: npx expo install @expo-google-fonts/oswald @expo-google-fonts/manrope @expo-google-fonts/jetbrains-mono
 export const brandFont = {
-  display: 'Oswald_500Medium',     // headings, tabs, buttons: UPPERCASE, letterSpacing 1.5-2
+  display: 'Oswald_500Medium',     // tabs, buttons: UPPERCASE, letterSpacing 1.5-2
+  heading: 'Oswald_700Bold',       // screen titles and the wordmark (zine posters)
+  headingSemi: 'Oswald_600SemiBold',
   regular: 'Manrope_500Medium',
   semibold: 'Manrope_600SemiBold',
   mono: 'Manrope_600SemiBold', // BPM, key, time: clean sans with tabular digits (user asked, 2026-11-09)

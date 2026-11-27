@@ -1,4 +1,4 @@
-# Builds the StemBeat iPhone app (.ipa) on a GitHub Mac, without a paid Apple account.
+# Builds the Hella Sound iPhone app (.ipa) on a GitHub Mac, without a paid Apple account.
 # The .ipa is unsigned: install it from a Windows PC with Sideloadly and a free Apple ID
 # (docs/install-iphone.md). A free Apple ID signs the app for 7 days; then install it again.
 #
@@ -54,9 +54,13 @@ jobs:
         working-directory: mobile/ios
         run: |
           set -o pipefail
+          # The Xcode project is named after the app («Hella Sound» -> HellaSound); find it instead of
+          # hardcoding, so a rename does not break the build.
+          WS=$(ls -d *.xcworkspace | head -n 1)
+          echo "Workspace: $WS"
           xcodebuild \
-            -workspace StemBeat.xcworkspace \
-            -scheme StemBeat \
+            -workspace "$WS" \
+            -scheme "${WS%.xcworkspace}" \
             -configuration "$CONFIGURATION" \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -67,11 +71,11 @@ jobs:
         run: |
           APP=$(ls -d ios/build/Build/Products/"$CONFIGURATION"-iphoneos/*.app | head -n 1)
           rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
-          zip -qry StemBeat.ipa Payload
-          ls -lh StemBeat.ipa
-          echo "### StemBeat.ipa ($CONFIGURATION) is ready: download it below under Artifacts" >> "$GITHUB_STEP_SUMMARY"
+          zip -qry HellaSound.ipa Payload
+          ls -lh HellaSound.ipa
+          echo "### HellaSound.ipa ($CONFIGURATION) is ready: download it below under Artifacts" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: StemBeat-ipa-${{ env.CONFIGURATION }}
-          path: mobile/StemBeat.ipa
+          name: HellaSound-ipa-${{ env.CONFIGURATION }}
+          path: mobile/HellaSound.ipa
           retention-days: 14

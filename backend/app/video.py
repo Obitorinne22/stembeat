@@ -1,8 +1,8 @@
-"""Vertical video for TikTok / Reels / Shorts: the StemBeat record spinning to the user's mix.
+"""Vertical video for TikTok / Reels / Shorts: the Hella Sound record spinning to the user's mix.
 
 1080x1920, 30 fps, H.264 + AAC, up to 60 s. Same look as the app: near-black, the record with its
 4-quarter stem label (or the cover), stem-colored glow that pulses on the track's beat, the title in
-Oswald, a thin waveform and progress line, and the StemBeat wordmark.
+Oswald, a thin waveform and progress line, and the HELLA SOUND wordmark (red S).
 
 Pillow draws the still layers (and one beat of the glow pulse) once; ffmpeg spins the record,
 loops the pulse, draws the waveform and encodes.
@@ -39,10 +39,14 @@ STEMS = ("vocals", "drums", "bass", "other")
 STEM_COLOR = {"vocals": "#FF4D8D", "drums": "#FFB020", "bass": "#7C5CFF", "other": "#3DD6FF"}
 QUADRANT_START = {"vocals": -90, "drums": 0, "bass": 90, "other": 180}
 BLOB_OFFSET = {"vocals": (0, -1), "drums": (1, 0), "bass": (0, 1), "other": (-1, 0)}
-BG = (5, 5, 7)
-VINYL_BASE = (11, 11, 14)
-VINYL_GROOVE = (26, 26, 31)
-TEXT2 = (140, 140, 150)
+# Hella Sound palette (2026-11-26): toner black, paper white, one signal red; no neon glow.
+BG = (10, 10, 10)
+VINYL_BASE = (18, 18, 18)
+VINYL_GROOVE = (26, 26, 26)
+PAPER = (237, 235, 230)
+RED = (227, 38, 43)
+TEXT2 = (155, 152, 144)
+NEON_GLOW = False  # the old stem-colored glow behind the record
 
 
 @dataclass
@@ -91,6 +95,8 @@ def background(cover: Image.Image | None) -> Image.Image:
 
 
 def glow(meta: VideoMeta) -> Image.Image:
+    if not NEON_GLOW:
+        return Image.new("RGBA", (GLOW // 4, GLOW // 4), (0, 0, 0, 0))
     """Four soft stem-colored blobs, each toward its quarter, as bright as the stem is loud."""
     s = GLOW // 4  # drawn small, blurred, scaled up by ffmpeg
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
@@ -116,7 +122,7 @@ def record(meta: VideoMeta, cover: Image.Image | None) -> Image.Image:
     c = n / 2
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.ellipse((0, 0, n - 1, n - 1), fill=(*VINYL_BASE, 255), outline=(255, 255, 255, 31), width=2 * k)
+    d.ellipse((0, 0, n - 1, n - 1), fill=(*VINYL_BASE, 255), outline=(*PAPER, 215), width=4 * k)
     label_r = n * 0.18
     gr = c - 10 * k
     while gr > label_r + 14 * k:
@@ -144,6 +150,9 @@ def record(meta: VideoMeta, cover: Image.Image | None) -> Image.Image:
     d.ellipse((c - ring, c - ring, c + ring, c + ring), outline=(255, 255, 255, 20), width=k)
     hole = n * 0.018
     d.ellipse((c - hole, c - hole, c + hole, c + hole), fill=(*BG, 255), outline=(255, 255, 255, 51), width=k)
+    # Red needle mark at the rim, turning with the record (as on the app's platters).
+    nw = 6 * k
+    d.rounded_rectangle((c - nw, 8 * k, c + nw, 8 * k + n * 0.15), radius=nw, fill=(*RED, 255))
     return img.resize((VINYL, VINYL), Image.LANCZOS)
 
 
@@ -191,15 +200,15 @@ def foreground(meta: VideoMeta) -> Image.Image:
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    # Wordmark: four stem dots + STEMBEAT, top centre.
-    mark = _font("Oswald_500Medium.ttf", 40)
-    words_w = sum(d.textlength(ch, font=mark) for ch in "STEMBEAT") + 7 * 9
-    dots_w = 4 * 12 + 3 * 7
-    x0 = W / 2 - (dots_w + 18 + words_w) / 2
-    for i, stem in enumerate(STEMS):
-        cx = x0 + 6 + i * 19
-        d.ellipse((cx - 6, 158 - 6, cx + 6, 158 + 6), fill=_rgb(STEM_COLOR[stem]))
-    _spaced(d, (x0 + dots_w + 18, 173), "STEMBEAT", mark, (255, 255, 255, 235), 9, anchor_center=False)
+    # Wordmark: HELLA SOUND, top centre, the S of SOUND in red.
+    mark = _font("Oswald_500Medium.ttf", 52)
+    text = "HELLA SOUND"
+    sp = 4
+    widths = [d.textlength(ch, font=mark) for ch in text]
+    x = W / 2 - (sum(widths) + sp * (len(text) - 1)) / 2
+    for i, (ch, w) in enumerate(zip(text, widths)):
+        d.text((x, 178), ch, font=mark, fill=(*(RED if i == 6 else PAPER), 255), anchor="ls")
+        x += w + sp
 
     # Sheen: two soft diagonal light bands that stay still while the record turns under them.
     sheen = Image.new("L", (VINYL, VINYL), 0)
@@ -222,7 +231,7 @@ def foreground(meta: VideoMeta) -> Image.Image:
     title_font = _font("Oswald_500Medium.ttf", 82)
     lines = _wrap(d, (meta.title or "Без названия").upper(), title_font, W - 200, 2)
     for ln in lines:
-        _spaced(d, (W / 2, y), ln, title_font, (255, 255, 255, 255), 3)
+        _spaced(d, (W / 2, y), ln, title_font, (*PAPER, 255), 3)
         y += 92
 
     # Chip (preset) + author.

@@ -61,7 +61,8 @@ import { playbackRate } from '@/lib/tools';
 import { VoiceRecorder } from '@/lib/voiceRecorder';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 
-const REC = stem.vocals;
+// Record = the one signal red (Hella Sound).
+const REC = studio.red;
 
 type Param = { key: keyof VocalFx; label: string; min: number; max: number; step: number; unit: string };
 
@@ -232,7 +233,7 @@ export default function StudioScreen() {
   const startRecording = async () => {
     const perm = await requestRecordingPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Нет доступа к микрофону', 'Разреши микрофон для StemBeat (или Expo Go) в Настройках телефона.');
+      Alert.alert('Нет доступа к микрофону', 'Разреши микрофон для Hella Sound (или Expo Go) в Настройках телефона.');
       return;
     }
     try {
@@ -453,7 +454,7 @@ export default function StudioScreen() {
         ) : null}
       </ScrollView>
 
-      <Glass strong island glow style={styles.transport}>
+      <Glass strong island style={styles.transport}>
         <View style={styles.transportRow}>
           <IconButton label="В начало" disabled={!!recording} onPress={() => seek(0)}>
             <SkipBack size={16} color={studio.textPrimary} />
@@ -800,8 +801,8 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: `${stem.drums}88`,
-    backgroundColor: `${stem.drums}1F`,
+    borderColor: studio.red,
+    backgroundColor: `${studio.red}1F`,
   },
   panel: { borderRadius: 20, padding: 14, gap: spacing[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40 },
@@ -824,11 +825,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: REC,
-    shadowColor: REC,
-    shadowOpacity: 0.8,
-    shadowRadius: 14,
+    borderWidth: 3,
+    borderColor: studio.textPrimary,
   },
-  recBtnOn: { backgroundColor: '#E0245E' },
+  recBtnOn: { backgroundColor: '#B51D22' },
   meter: { width: 90, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF1F', overflow: 'hidden' },
   meterFill: { height: '100%', backgroundColor: REC },
 });

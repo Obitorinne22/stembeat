@@ -66,7 +66,7 @@ export function VerticalFader({
       <View style={{ position: 'absolute', left: 19, top: 0, width: 6, height, borderRadius: 3, backgroundColor: '#000' }} />
       {Array.from({ length: SEG }, (_, j) => {
         const on = SEG - j <= lit;
-        const c = on ? (j < 2 ? '#FFFFFF' : color) : '#18181D';
+        const c = on ? (j < 2 ? '#FFFFFF' : color) : '#161616';
         return (
           <View
             key={j}
@@ -78,9 +78,6 @@ export function VerticalFader({
               height: height / SEG - 3,
               borderRadius: 1,
               backgroundColor: c,
-              shadowColor: c,
-              shadowOpacity: on ? 0.9 : 0,
-              shadowRadius: 4,
             }}
           />
         );
@@ -106,7 +103,7 @@ export function VerticalFader({
           elevation: 6,
         }, capStyle]}
       >
-        <View style={{ width: 22, height: 2, backgroundColor: '#1A1A1F' }} />
+        <View style={{ width: 22, height: 2, backgroundColor: '#161616' }} />
         <View style={{ width: 22, height: 2, backgroundColor: color }} />
       </Animated.View>
     </View>

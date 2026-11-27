@@ -87,7 +87,7 @@ export function Waveform({
           style={{ height: 40, justifyContent: 'center' }}
         >
           <View pointerEvents="none" style={styles.bars}>
-            {row('#FFFFFF33')}
+            {row('#EDEBE633')}
           </View>
           {/* Played part: the same bars in white, revealed up to the playhead on the UI thread. */}
           <Animated.View pointerEvents="none" style={[styles.played, playedStyle]}>
@@ -116,10 +116,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 2,
-    backgroundColor: studio.textStrong,
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
+    backgroundColor: studio.red,
   },
   knob: { position: 'absolute', left: 0, backgroundColor: studio.textStrong },
 });

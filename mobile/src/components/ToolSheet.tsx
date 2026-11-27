@@ -206,7 +206,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: '#050507B3' },
+  backdrop: { flex: 1, backgroundColor: '#0A0A0AB3' },
   sheet: {
     backgroundColor: studio.backgroundSheet,
     borderTopWidth: 1,

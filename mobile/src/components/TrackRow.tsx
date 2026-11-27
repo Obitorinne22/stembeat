@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   action: {
     flex: 1,
     borderRadius: 14,
-    backgroundColor: '#FF3B5C',
+    backgroundColor: '#E3262B',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,

@@ -43,7 +43,7 @@ export function MiniPlayer() {
         accessibilityLabel={`Открыть ${p.title}`}
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
       >
-        <Glass strong glow={scene.playing} style={styles.pill}>
+        <Glass strong style={styles.pill}>
           {p.coverUrl ? (
             <Image source={{ uri: p.coverUrl }} style={{ width: 44, height: 44, borderRadius: 10 }} contentFit="cover" transition={200} />
           ) : (
@@ -65,9 +65,13 @@ export function MiniPlayer() {
             style={styles.play}
           >
             {scene.playing ? (
-              <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+              <View style={styles.playDisc}>
+                <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+              </View>
             ) : (
-              <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+              <View style={styles.playDisc}>
+                <Play size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+              </View>
             )}
           </Pressable>
           {!scene.playing && <Close onPress={closeScene} />}
@@ -118,9 +122,13 @@ export function MiniPlayer() {
               style={styles.play}
             >
               {playing ? (
-                <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+                <View style={styles.playDisc}>
+                <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+              </View>
               ) : (
-                <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+                <View style={styles.playDisc}>
+                <Play size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+              </View>
               )}
             </Pressable>
             {!playing && <Close onPress={closePlayer} />}
@@ -172,6 +180,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing[3],
   },
   play: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  // Concept: a paper disc with a black glyph.
+  playDisc: { width: 34, height: 34, borderRadius: 17, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
   close: { width: 36, height: 44, marginLeft: -spacing[2], alignItems: 'center', justifyContent: 'center' },
   track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2 },
   line: { height: 2, backgroundColor: studio.textPrimary, opacity: 0.8 },

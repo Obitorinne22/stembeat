@@ -1,14 +1,17 @@
-// Art for the «Что сделать с треком» cards: one solid shape in the card's stem color with a trail
-// of outlined copies behind it, like a figure leaving an echo (user asked for cards in this
-// spirit instead of small records, 2026-11-10). The icon inside says what stays in the track.
-import { AudioLines, Drum, Guitar, MicVocal, type LucideIcon } from 'lucide-react-native';
+// Art for the «Что сделать с треком» cards. Hella Sound (2026-11-26): the same shapes, now printed
+// like a xerox zine: a solid shape in the card's stem color, a misregistered halftone copy over it
+// with a paper outline, no neon echo trail. The icon inside says what stays in the track.
+import { AudioLines, Drum, MicVocal, SlidersVertical, type LucideIcon } from 'lucide-react-native';
+import { useId } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Path, Rect } from 'react-native-svg';
+
+import { studio } from '@/theme';
+import { HalftoneDefs } from './Halftone';
 
 export type ArtKind = 'beat' | 'minus' | 'acapella' | 'nodrums';
 
-export const CARD_BG = '#1A1A1F';
-const INK = '#131317';
+export const CARD_BG = studio.panel;
 
 type Spec = {
   Icon: LucideIcon;
@@ -42,7 +45,7 @@ const SPECS: Record<ArtKind, Spec> = {
     shape: (p) => <Rect x={-36} y={-48} width={72} height={96} rx={36} strokeWidth={1.5} {...p} />,
   },
   nodrums: {
-    Icon: Guitar,
+    Icon: SlidersVertical,
     step: [9, 8],
     shape: (p) => <Rect x={-40} y={-40} width={80} height={80} rx={22} strokeWidth={1.5} transform="rotate(45)" {...p} />,
   },
@@ -59,30 +62,28 @@ type Props = {
   right?: boolean;
 };
 
-export function PresetArt({ kind, color, width, height, scale = 1, echoes = 8, right }: Props) {
+export function PresetArt({ kind, color, width, height, scale = 1, right }: Props) {
   const { Icon, shape } = SPECS[kind];
-  const raw = SPECS[kind].step;
-  // On short cards the trail runs steeply down so it stays clear of the text.
-  const step = right ? [-4, 10] : raw;
-  // The solid shape sits toward the side its trail runs away from.
+  const pid = `p${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const step = right ? [-4, 10] : SPECS[kind].step;
   const cx = step[0] < 0 ? width - 58 * scale : 58 * scale;
-  const cy = 54 * scale;
-  const icon = 46 * scale;
+  const cy = 54 * scale + (right ? 0 : 18 * scale);
+  const icon = 40 * scale;
+  // The solid copy sits a few points off, like a second pass through the copier.
+  const off = 7 * scale;
   return (
     <View pointerEvents="none" style={{ width, height }}>
       <Svg width={width} height={height}>
-        {Array.from({ length: echoes }, (_, k) => {
-          const i = echoes - k;
-          return (
-            <G key={i} transform={`translate(${cx + step[0] * i * scale} ${cy + step[1] * i * scale}) scale(${scale})`}>
-              {shape({ fill: CARD_BG, stroke: color })}
-            </G>
-          );
-        })}
-        <G transform={`translate(${cx} ${cy}) scale(${scale})`}>{shape({ fill: color, stroke: color })}</G>
+        <Defs>
+          <HalftoneDefs id={pid} kind="ink" tint={color} scale={Math.max(0.8, scale)} />
+        </Defs>
+        <G transform={`translate(${cx + off} ${cy + off}) scale(${scale})`}>{shape({ fill: color, stroke: color })}</G>
+        <G transform={`translate(${cx} ${cy}) scale(${scale})`}>
+          {shape({ fill: `url(#${pid})`, stroke: studio.textPrimary })}
+        </G>
       </Svg>
       <View style={{ position: 'absolute', left: cx - icon / 2, top: cy - icon / 2 }}>
-        <Icon size={icon} color={INK} strokeWidth={1.75} />
+        <Icon size={icon} color={studio.textPrimary} strokeWidth={2} />
       </View>
     </View>
   );

@@ -1,7 +1,7 @@
-// The hero record: grooves, a still sheen, a 4-quadrant stem label and a stem-colored glow.
-// Playing: spins at 1.8 s/turn and all glow blobs and the ring pulse together on the track's beat,
-// locked to the player position via lib/beat. Idle: slow spin and breathing glow. Reduce Motion off.
-// TODO: drive the blobs from live per-stem levels once the native player exposes metering.
+// The record / platter, Hella Sound style (2026-11-26): no neon glow. A plain black platter with a
+// paper rim, a ring of scratch ticks, a red needle mark that turns with it and the 4-quadrant stem
+// label (or the cover) in the middle. Playing: spins in time with the track and a thin paper ring
+// leaves it on every beat (locked to the player via lib/beat). Reduce Motion stops all of it.
 import { memo, useEffect, useId, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -35,6 +35,9 @@ type Props = {
   /** Playback speed (Темп), so the record turns faster or slower with the music. */
   rate?: number;
 };
+
+/** Hella Sound has no neon: the old stem-colored glow blobs stay off (kept for a quick revert). */
+const STEM_GLOW = false;
 
 /** Stopped: the record coasts down to a slow crawl instead of freezing (deg per second). */
 const IDLE_DPS = 360 / (brandMotion.spinIdleMs / 1000);
@@ -116,8 +119,19 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
     const inner = size * 0.2;
     const outer = c - Math.max(2, size * 0.03);
     const step = Math.max(1.6, size / 110);
-    for (let r = inner; r < outer; r += step) grooves.push(r);
-    return { c, grooves, labelR: size * 0.18, hole: Math.max(1.5, size * 0.0175) };
+    for (let r = inner; r < outer * 0.8; r += step * 2.2) grooves.push(r);
+    // Scratch ring: short paper ticks around the edge (only where they are big enough to read).
+    const ticks: string[] = [];
+    const rim = Math.max(1, size * 0.012);
+    if (size >= 80) {
+      const r1 = outer * 0.86;
+      const r2 = outer * 0.95;
+      for (let a = 0; a < 360; a += 8) {
+        const t = (a * Math.PI) / 180;
+        ticks.push(`M${c + r1 * Math.cos(t)},${c + r1 * Math.sin(t)} L${c + r2 * Math.cos(t)},${c + r2 * Math.sin(t)}`);
+      }
+    }
+    return { c, grooves, ticks, rim, tickW: Math.max(1, size * 0.008), labelR: size * 0.18, hole: Math.max(1.5, size * 0.0175) };
   }, [size]);
 
   const sheenId = `sheen${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -127,7 +141,7 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
 
   return (
     <View style={{ width: size, height: size }} accessibilityRole="image" accessibilityLabel="Пластинка трека">
-      {glow &&
+      {STEM_GLOW &&
         STEM_ORDER.map((id) => (
           <GlowBlob
             key={id}
@@ -145,12 +159,29 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
 
       <Animated.View style={[StyleSheet.absoluteFill, spinStyle]}>
         <Svg width={size} height={size}>
-          <Circle cx={disc.c} cy={disc.c} r={disc.c - 0.5} fill={studio.vinylBase} stroke="#FFFFFF1F" strokeWidth={1} />
+          <Circle
+            cx={disc.c}
+            cy={disc.c}
+            r={disc.c - disc.rim / 2}
+            fill={studio.vinylBase}
+            stroke={studio.textPrimary}
+            strokeOpacity={0.85}
+            strokeWidth={disc.rim}
+          />
           <G>
             {disc.grooves.map((r, i) => (
               <Circle key={i} cx={disc.c} cy={disc.c} r={r} fill="none" stroke={studio.vinylGroove} strokeWidth={0.6} />
             ))}
           </G>
+          {disc.ticks.length > 0 && (
+            <Path d={disc.ticks.join(' ')} stroke={studio.textPrimary} strokeOpacity={0.5} strokeWidth={disc.tickW} />
+          )}
+          <Path
+            d={`M${disc.c},${disc.rim + 1} L${disc.c},${disc.c - disc.labelR - size * 0.06}`}
+            stroke={studio.red}
+            strokeWidth={Math.max(1.5, size * 0.022)}
+            strokeLinecap="round"
+          />
           {cover ? (
             <>
               <Defs>
@@ -182,7 +213,7 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
               />
             ) : null,
           )}
-          <Circle cx={disc.c} cy={disc.c} r={disc.labelR + Math.max(1, size * 0.012)} fill="none" stroke="#FFFFFF14" strokeWidth={1} />
+          <Circle cx={disc.c} cy={disc.c} r={disc.labelR + Math.max(1, size * 0.012)} fill="none" stroke={studio.textPrimary} strokeOpacity={0.3} strokeWidth={1} />
           <Circle cx={disc.c} cy={disc.c} r={disc.hole} fill={studio.backgroundBody} stroke="#FFFFFF33" strokeWidth={0.75} />
         </Svg>
       </Animated.View>
@@ -192,10 +223,10 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
         <Defs>
           <LinearGradient id={sheenId} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0.18" stopColor="#FFFFFF" stopOpacity={0} />
-            <Stop offset="0.3" stopColor="#FFFFFF" stopOpacity={0.12} />
+            <Stop offset="0.3" stopColor="#FFFFFF" stopOpacity={0.06} />
             <Stop offset="0.42" stopColor="#FFFFFF" stopOpacity={0} />
             <Stop offset="0.6" stopColor="#FFFFFF" stopOpacity={0} />
-            <Stop offset="0.72" stopColor="#FFFFFF" stopOpacity={0.07} />
+            <Stop offset="0.72" stopColor="#FFFFFF" stopOpacity={0.04} />
             <Stop offset="0.84" stopColor="#FFFFFF" stopOpacity={0} />
           </LinearGradient>
         </Defs>
@@ -287,7 +318,7 @@ function Ripple({ size, phase }: { size: number; phase: SharedValue<number> }) {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: 1, borderColor: `${stem.drums}80` }, style]}
+      style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: 1, borderColor: `${studio.textPrimary}66` }, style]}
     />
   );
 }
