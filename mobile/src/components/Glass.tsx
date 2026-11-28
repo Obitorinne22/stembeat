@@ -21,6 +21,8 @@ export const glass = {
   // (user, 2026-11-10: «островки в сером цвете как раньше, только оттенок поменяй»).
   fillIsland: 'rgba(168,184,222,0.17)',
   fillDark: 'rgba(10,10,10,0.6)',
+  // Track tools panel: a shade of black instead of the blue-grey island (user, 2026-11-28).
+  fillInk: 'rgba(7,7,7,0.92)',
   border: 'rgba(237,235,230,0.16)',
   borderStrong: 'rgba(237,235,230,0.3)',
 } as const;
@@ -49,6 +51,7 @@ export function Glass({
   style,
   strong,
   dark,
+  ink,
   island,
   glow,
   intensity = 30,
@@ -57,6 +60,7 @@ export function Glass({
   style?: StyleProp<ViewStyle>;
   strong?: boolean;
   dark?: boolean;
+  ink?: boolean;
   island?: boolean;
   glow?: boolean;
   intensity?: number;
@@ -94,7 +98,7 @@ export function Glass({
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: dark ? glass.fillDark : island ? glass.fillIsland : strong ? glass.fillStrong : glass.fill,
+              backgroundColor: ink ? glass.fillInk : dark ? glass.fillDark : island ? glass.fillIsland : strong ? glass.fillStrong : glass.fill,
             },
           ]}
         />
