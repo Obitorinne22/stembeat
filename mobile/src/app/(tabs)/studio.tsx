@@ -97,6 +97,7 @@ export default function Studio() {
                       onPress={() => pickAndProcess(g.preset === 'nodrums' ? null : g.preset)}
                       style={({ pressed }) => [
                         styles.goal,
+                        { borderColor: c.color },
                         { height: c.tall ? 196 : 104, transform: [{ scale: pressed ? 0.97 : 1 }] },
                       ]}
                     >
@@ -212,7 +213,7 @@ const styles = StyleSheet.create({
   dropTape: { position: 'absolute', right: 12, bottom: 14 },
   grid: { flexDirection: 'row', gap: spacing[2] },
   col: { flex: 1, gap: spacing[2] },
-  goal: { borderRadius: 6, padding: 14, borderWidth: 1.5, borderColor: studio.outline, backgroundColor: CARD_BG, overflow: 'hidden' },
+  goal: { borderRadius: 16, padding: 14, borderWidth: 1.5, borderColor: studio.outline, backgroundColor: CARD_BG, overflow: 'hidden' },
   goalArt: { position: 'absolute', right: 0, bottom: 0 },
   dj: {
     borderRadius: 6,

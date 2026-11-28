@@ -1,20 +1,19 @@
-// The Hella Sound mask logo, drawn as an LED sign of dots (user, 2026-11-28: the old raster-looking
-// mask was rejected, «логотип надо доработать и поменять везде»). The grid is hand-drawn in
-// lib/maskDots.ts (LOGO_GRID) so it reads even as a tiny icon; the app icons are rendered from the same
-// grid by scripts/make-icons.mjs. Paper dots for the face, a red sound wave on the forehead, the mouth
-// is a 5-column EQ of red dots that jumps while music plays, and a dotted 3.5 mm jack on top.
+// The Hella Sound mask logo as a halftone of dots, the same drawing as the track art (user, 2026-11-28:
+// the old raster-looking mask was rejected; of three dot variants they picked C, «полутон»). Dot size
+// follows the light on the plastic, holes and eyes are missing dots, a red sound wave on the forehead,
+// the mouth is a 5-column EQ of red dots that jumps while music plays, and a dotted 3.5 mm jack on top.
+// The app icons come from the same geometry (scripts/make-icons.mjs, LOGO=C).
 import { memo, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import { LOGO_COLS, LOGO_ROWS, logoDots, type Dot } from '@/lib/maskDots';
+import { buildMaskDots, type Dot } from '@/lib/maskDots';
 import { stem, studio } from '@/theme';
 
 const P = studio.textPrimary;
 const RED = studio.red;
 const SLOT = '#262626';
-const TAB = '#6d6b66';
 export const EQ_IDLE = [2, 4, 3, 4, 2];
 
 type Props = {
@@ -43,23 +42,11 @@ export function maskHeight(width: number, cable = true) {
 
 function layout(width: number, cable: boolean) {
   const height = maskHeight(width, cable);
-  const pitch = (width * 0.84) / LOGO_COLS;
-  const x0 = (width - pitch * LOGO_COLS) / 2;
-  const y0 = cable ? height - pitch * LOGO_ROWS - (height - pitch * LOGO_ROWS) * 0.08 : (height - pitch * LOGO_ROWS) / 2;
-  const dots = logoDots(pitch, x0, y0);
-  // Dotted jack above the forehead: housing (3 wide × 2), plug (2), red tip, then the cable up.
-  const jack: Dot[] = [];
-  const tip: Dot[] = [];
-  if (cable) {
-    const cx = x0 + (LOGO_COLS / 2) * pitch;
-    const row = (k: number) => y0 - (k + 0.5) * pitch;
-    const r = pitch * 0.42;
-    [-1, 0, 1].forEach((d) => [0, 1].forEach((k) => jack.push({ x: cx + d * pitch, y: row(k), r })));
-    jack.push({ x: cx, y: row(2), r }, { x: cx, y: row(3), r });
-    tip.push({ x: cx, y: row(4), r });
-    for (let k = 5; row(k) > -pitch; k++) jack.push({ x: cx, y: row(k), r: pitch * 0.22 });
-  }
-  return { height, dots, jack, tip };
+  const scale = width / 400;
+  // About 30 dots across the face; never more than ~24 per width on tiny masks (avatars).
+  const pitch = Math.max(scale * 10, width / 40);
+  const m = buildMaskDots({ width, height, scale, cx: width / 2, top: (60 - (cable ? -30 : 40)) * scale, pitch, cable });
+  return { height, dots: { paper: m.dots, red: m.wave, eq: m.eq }, jack: m.jack, tip: m.jackTip };
 }
 
 export const Mask = memo(function Mask({ width, cable = true, live, bpm, levels, color = P, accent = RED }: Props) {
@@ -80,9 +67,6 @@ export const Mask = memo(function Mask({ width, cable = true, live, bpm, levels,
         ))}
         {art.dots.paper.map((d, k) => (
           <Circle key={k} cx={d.x} cy={d.y} r={d.r} fill={color} />
-        ))}
-        {art.dots.tabs.map((d, k) => (
-          <Circle key={`s${k}`} cx={d.x} cy={d.y} r={d.r} fill={TAB} />
         ))}
         {art.dots.red.map((d, k) => (
           <Circle key={`r${k}`} cx={d.x} cy={d.y} r={d.r} fill={accent} />

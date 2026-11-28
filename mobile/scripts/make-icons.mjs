@@ -92,7 +92,7 @@ if (args[0] === '--sheet') {
   await page.screenshot({ path: args[1] ?? 'logo-variants.png', fullPage: true });
   await browser.close();
 } else {
-  const v = VARIANTS[process.env.LOGO ?? 'A'];
+  const v = VARIANTS[process.env.LOGO ?? 'C'];
   const iconBg = v.bg ?? INK;
   await render(
     [
