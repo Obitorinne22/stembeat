@@ -124,8 +124,17 @@ export async function postFile(path: string, file: UploadFile): Promise<Response
       sessionType: FileSystemSessionType.FOREGROUND,
     });
     return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json' } });
-  } catch {
-    // Not available: build the body in JavaScript as before.
+  } catch (e) {
+    // Not available: build the body in JavaScript as before, but only for small files. A big one
+    // copied into JavaScript twice ran the phone out of memory and closed the app.
+    const size = (() => {
+      try {
+        return new File(file.uri).size ?? 0;
+      } catch {
+        return 0;
+      }
+    })();
+    if (size > 25 * 1024 * 1024) throw new Error(`Не удалось отправить файл: ${(e as Error)?.message ?? 'ошибка загрузки'}`);
   }
   // Expo's fetch refuses React Native's { uri } form parts ("Unsupported FormDataPart
   // implementation"), so the multipart body is built here from the file's bytes.

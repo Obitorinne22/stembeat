@@ -11,19 +11,21 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import {
   bend,
+  djDur,
+  djGrabOn,
+  djGrabPos,
   djNative,
-  scratchEnd,
-  scratchMove,
-  scratchStart,
   djClock,
   liveBpm,
   scrub,
+  scrubBase,
   seekDeck,
   setOption,
   waveGrab,
-  waveMove,
   waveRelease,
+  waveTo,
   useDj,
+  useDjPos,
   type DeckId,
   type DeckState,
   type Peaks,
@@ -41,15 +43,56 @@ export const ZOOM_LABEL = ['½×', '1×', '2×', '3×', '5×'];
 const CHUNK = 360;
 const ORDER: StemId[] = ['bass', 'drums', 'other', 'vocals'];
 
-/** The deck's position (seconds), extrapolated every frame on the UI thread. */
+/** Where the deck is right now on the UI thread (from the last published clock). */
+function clockPos(c: { pos: number; speed: number; t: number }) {
+  'worklet';
+  return Math.max(0, c.pos + ((Date.now() - c.t) / 1000) * c.speed);
+}
+
+/**
+ * The deck's position (seconds) every frame on the UI thread: under a finger exactly where the
+ * finger put it, otherwise extrapolated from the clock.
+ */
 export function useDeckPos(id: DeckId) {
   const pos = useSharedValue(0);
   const clock = djClock[id];
+  const on = djGrabOn[id];
+  const at = djGrabPos[id];
   useFrameCallback(() => {
-    const c = clock.value;
-    pos.value = c.pos + ((Date.now() - c.t) / 1000) * c.speed;
+    pos.value = on.value ? at.value : clockPos(clock.value);
   });
   return pos;
+}
+
+/** A finger takes the deck (UI thread): returns the position it holds. */
+function grab(id: DeckId) {
+  'worklet';
+  const p = djGrabOn[id].value ? djGrabPos[id].value : clockPos(djClock[id].value);
+  djGrabPos[id].value = p;
+  djGrabOn[id].value = true;
+  return p;
+}
+
+/** Hold the deck at `t` track seconds (UI thread). */
+function holdAt(id: DeckId, t: number) {
+  'worklet';
+  djGrabPos[id].value = t;
+  djGrabOn[id].value = true;
+}
+
+/** The finger is off: the deck follows its clock again. */
+function letGo(id: DeckId) {
+  djGrabOn[id].value = false;
+}
+
+/** The finger moved the held deck by `dt` track seconds (UI thread). */
+function moveGrab(id: DeckId, dt: number) {
+  'worklet';
+  const dur = djDur[id].value;
+  let p = djGrabPos[id].value + dt;
+  p = Math.max(0, dur > 0 ? Math.min(p, dur) : p);
+  djGrabPos[id].value = p;
+  return p;
 }
 
 export const fmtTime = (s: number, tenths = false) => {
@@ -91,17 +134,15 @@ export function Jog({
     const d = useDj.getState().decks[id];
     if (!d.trackId) return;
     if (d.playing) bend(id, 1 + deg / 25);
-    else scrub(id, d.position + deg / 200);
+    else scrub(id, scrubBase(id) + deg / 200);
   };
   const onRelease = () => {
     if (useDj.getState().decks[id].playing) bend(id, 1);
   };
-  const onScratchStart = () => {
-    if (useDj.getState().decks[id].trackId) scratchStart(id);
-  };
   const last = useSharedValue(0);
   /** The finger came down on the record (scratch), not on its edge. */
   const scratching = useSharedValue(false);
+  const held = useSharedValue(false);
   const pan = Gesture.Pan()
     .minDistance(1)
     .onBegin((e) => {
@@ -109,8 +150,12 @@ export function Jog({
       scratching.value = djNative && Math.hypot(e.x - c, e.y - c) < c * 0.82;
     })
     .onStart(() => {
-      // Only once the finger moves, so a tap on the readout stays a tap.
-      if (scratching.value) scheduleOnRN(onScratchStart);
+      // Only once the finger moves, so a tap on the readout stays a tap. The record turns with the
+      // finger on the UI thread right away; the sound catches up on the JS side.
+      if (scratching.value) {
+        held.value = true;
+        scheduleOnRN(waveGrab, id, grab(id));
+      }
     })
     .onUpdate((e) => {
       const a = (Math.atan2(e.y - c, e.x - c) * 180) / Math.PI;
@@ -118,14 +163,15 @@ export function Jog({
       if (d > 180) d -= 360;
       if (d < -180) d += 360;
       last.value = a;
-      if (scratching.value) scheduleOnRN(scratchMove, id, d);
-      else scheduleOnRN(onTurn, d);
+      if (held.value) scheduleOnRN(waveTo, id, moveGrab(id, d / 200));
+      else if (!scratching.value) scheduleOnRN(onTurn, d);
     })
     .onFinalize(() => {
-      if (scratching.value) {
-        scratching.value = false;
-        scheduleOnRN(scratchEnd, id);
-      } else scheduleOnRN(onRelease);
+      if (held.value) {
+        held.value = false;
+        scheduleOnRN(waveRelease, id, djGrabPos[id].value);
+      } else if (!scratching.value) scheduleOnRN(onRelease);
+      scratching.value = false;
     });
 
   // Hella Sound jog: a plain platter with a paper rim and a ring of scratch ticks, no glow.
@@ -140,8 +186,6 @@ export function Jog({
     return out.join(' ');
   }, [c]);
   const ring = size * 0.72;
-  const elapsed = deck.position;
-  const remain = Math.max(0, (deck.duration || track?.duration || 0) - elapsed);
   const bpm = liveBpm(deck, track);
   const pct = (deck.rate - 1) * 100;
 
@@ -197,8 +241,7 @@ export function Jog({
             <Text style={styles.rdSmall}>
               {(pct >= 0 ? '+' : '') + pct.toFixed(1)}%   <Text style={{ color: studio.textSecondary }}>±8</Text>
             </Text>
-            <Text style={[styles.rdSmall, { color: studio.textSecondary, marginTop: 2 }]}>{fmtTime(elapsed, true)}</Text>
-            <Text style={styles.rdRemain}>−{fmtTime(remain, true)}</Text>
+            <JogTime id={id} duration={deck.duration || track?.duration || 0} />
             {(deck.loop || deck.roll !== null) && (
               <Text style={styles.loopFlag}>{deck.roll !== null ? 'РОЛЛ' : `ЛУП ${deck.loop!.beats}`}</Text>
             )}
@@ -206,6 +249,18 @@ export function Jog({
         </View>
       </GestureDetector>
     </View>
+  );
+}
+
+/** Elapsed / remaining in the record's middle: the only part that redraws with the position. */
+function JogTime({ id, duration }: { id: DeckId; duration: number }) {
+  const tenths = useDjPos((s) => Math.floor(s[id] * 10));
+  const elapsed = tenths / 10;
+  return (
+    <>
+      <Text style={[styles.rdSmall, { color: studio.textSecondary, marginTop: 2 }]}>{fmtTime(elapsed, true)}</Text>
+      <Text style={styles.rdRemain}>−{fmtTime(Math.max(0, duration - elapsed), true)}</Text>
+    </>
   );
 }
 
@@ -308,29 +363,35 @@ export function DeckWave({ id, width, height, deck, track }: { id: DeckId; width
   const off = track?.beatOffset ?? 0;
   const seed = useMemo(() => (track ? track.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0) % 10 : 0), [track]);
   const duration = deck.duration || track?.duration || 0;
-  const center = deck.position * pps;
-  const first = Math.max(0, Math.floor((center - width) / CHUNK));
-  const last = Math.max(first, Math.floor((center + width) / CHUNK));
+  // Re-draw only when the playhead enters another chunk, not on every position tick.
+  const at = useDjPos((s) => Math.floor((s[id] * pps) / CHUNK));
+  const span = Math.ceil(width / CHUNK) + 1;
+  const first = Math.max(0, at - span);
+  const last = Math.max(first, at + span);
   const chunks: number[] = [];
   for (let i = first; i <= last; i++) chunks.push(i);
 
-  const onDrag = (dx: number) => waveMove(id, -dx / pps);
   const onPinch = (scale: number) => {
     const z = useDj.getState().zoom;
     const next = scale > 1.25 ? z + 1 : scale < 0.8 ? z - 1 : z;
     setOption({ zoom: Math.max(0, Math.min(PPS.length - 1, next)) });
   };
+  // The wave moves with the finger on the UI thread; the sound follows from JS.
+  const dragging = useSharedValue(false);
   const drag = Gesture.Pan()
     .minDistance(2)
     .maxPointers(1)
     .onStart(() => {
-      scheduleOnRN(waveGrab, id);
+      dragging.value = true;
+      scheduleOnRN(waveGrab, id, grab(id));
     })
     .onChange((e) => {
-      scheduleOnRN(onDrag, e.changeX);
+      if (dragging.value) scheduleOnRN(waveTo, id, moveGrab(id, -e.changeX / pps));
     })
     .onFinalize(() => {
-      scheduleOnRN(waveRelease, id);
+      if (!dragging.value) return;
+      dragging.value = false;
+      scheduleOnRN(waveRelease, id, djGrabPos[id].value);
     });
   const pinch = Gesture.Pinch().onEnd((e) => {
     scheduleOnRN(onPinch, e.scale);
@@ -413,12 +474,12 @@ function TickRow({ id, width, height }: { id: DeckId; width: number; height: num
   const bpm = (track?.bpm ?? 0) * deck.mul;
   const off = track?.beatOffset ?? 0;
   // Re-plan the ticks every couple of seconds of travel, not every position update.
-  const seg = Math.floor(deck.position / 2);
+  const seg = useDjPos((s) => Math.floor(s[id] / 2));
   const path = useMemo(() => {
     if (!track || bpm < 30) return { beats: '', bars: '', x0: 0, w: 1 };
     const b = 60 / bpm;
-    const t0 = Math.max(0, deck.position - width / pps);
-    const t1 = deck.position + width / pps;
+    const t0 = Math.max(0, seg * 2 - width / pps - 2);
+    const t1 = seg * 2 + width / pps + 4;
     let beats = '';
     let bars = '';
     for (let k = Math.ceil((t0 - off) / b); off + k * b < t1; k++) {
@@ -428,7 +489,6 @@ function TickRow({ id, width, height }: { id: DeckId; width: number; height: num
       else beats += `M${x},4v${height - 8}`;
     }
     return { beats, bars, x0: t0 * pps, w: (t1 - t0) * pps };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, bpm, off, pps, width, height, seg]);
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
@@ -468,16 +528,22 @@ export function Overview({ id, width, height, deck }: { id: DeckId; width: numbe
     }
     return out;
   }, [width, deck.peaks, deck.stems, duration]);
-  const go = (x: number) => {
-    if (useDj.getState().decks[id].trackId) seekDeck(id, Math.max(0, Math.min(1, x / width)) * duration);
+  // The playhead follows the finger on the UI thread; the deck seeks once on release (a seek per
+  // frame restarted all four stems 60 times a second).
+  const go = (t: number) => {
+    if (useDj.getState().decks[id].trackId) seekDeck(id, t);
+    letGo(id);
   };
   const g = Gesture.Pan()
     .minDistance(0)
     .onBegin((e) => {
-      scheduleOnRN(go, e.x);
+      holdAt(id, Math.max(0, Math.min(1, e.x / width)) * duration);
     })
     .onChange((e) => {
-      scheduleOnRN(go, e.x);
+      holdAt(id, Math.max(0, Math.min(1, e.x / width)) * duration);
+    })
+    .onFinalize(() => {
+      scheduleOnRN(go, djGrabPos[id].value);
     });
   const d = bars.map((a, i) => `M${i * 2.5},${((1 - a) * height) / 2}v${Math.max(1, a * height)}`).join('');
   return (

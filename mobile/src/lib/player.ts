@@ -11,6 +11,7 @@ import { STEM_ORDER, type StemId } from '@/theme';
 import { jobState, stemUrl } from './api';
 import { anchorBeat } from './beat';
 import { audioContext, StemDeck, type Clip } from './engine';
+import { markAudio, onLowMemory } from './crashlog';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
@@ -117,6 +118,7 @@ export async function setRecordingMode(on: boolean) {
 function release() {
   deck?.dispose();
   deck = null;
+  markAudio('');
   // A new deck starts neutral: let applySound() set its effects again.
   lastSound = '';
   all().forEach((p) => p.remove());
@@ -142,6 +144,7 @@ export function load(track: Track) {
     deck = new StemDeck(c);
     deck.setClips(clips);
     deckStems = wantsStems;
+    markAudio(wantsStems ? 'плеер: дорожки' : 'плеер: оригинал');
     if (wantsStems) {
       const urls: Record<string, string> = {};
       STEM_ORDER.forEach((id) => (urls[id] = stemUrl(track.jobId!, id)));
@@ -476,7 +479,13 @@ export function releaseForDj() {
   pause();
   deck.dispose();
   deck = null;
+  markAudio('');
 }
+
+// iOS is short of memory: a paused track gives back its decoded stems (play() decodes them again).
+onLowMemory(() => {
+  if (!usePlayer.getState().playing) releaseForDj();
+});
 
 /** Студия (native engine): takes that play on the beat's clock, with their live effects. */
 export function setClips(list: Clip[]) {

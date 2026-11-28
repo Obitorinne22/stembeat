@@ -18,6 +18,7 @@ import { STEM_ORDER, type StemId } from '@/theme';
 import { apiUrl, jobState, stemUrl } from './api';
 import { audioContext, nativeAudio, StemDeck } from './engine';
 import { matchShift, parseKey, shiftKey, type Key } from './camelot';
+import { markAudio } from './crashlog';
 import { claimAudio } from './focus';
 import { sourceUri } from './files';
 import { pause as pauseStudio, releaseForDj } from './player';
@@ -190,6 +191,27 @@ export const djClock: Record<DeckId, ReturnType<typeof makeMutable<{ pos: number
   A: makeMutable({ pos: 0, speed: 0, t: 0 }),
   B: makeMutable({ pos: 0, speed: 0, t: 0 }),
 };
+/**
+ * A finger holds the deck (the waveform, the record or the overview): the UI thread draws it
+ * exactly where the finger is (`grabPos`, track seconds), the sound follows from the JS side.
+ * Before, every move went to JS and back before anything moved, so the waves dragged behind the
+ * finger and stuttered (user report, 2026-11-28).
+ */
+export const djGrabOn: Record<DeckId, ReturnType<typeof makeMutable<boolean>>> = { A: makeMutable(false), B: makeMutable(false) };
+export const djGrabPos: Record<DeckId, ReturnType<typeof makeMutable<number>>> = { A: makeMutable(0), B: makeMutable(0) };
+/** Track length per deck for the UI thread (keeps a dragged wave inside the track). */
+export const djDur: Record<DeckId, ReturnType<typeof makeMutable<number>>> = { A: makeMutable(0), B: makeMutable(0) };
+
+/**
+ * Where the decks are, for the readouts (a few times a second). Kept apart from useDj: a position
+ * tick in the deck state re-drew the whole console 14 times a second, which made the jogs and
+ * waves lag while playing.
+ */
+export const useDjPos = create<Record<DeckId, number>>(() => ({ A: 0, B: 0 }));
+function setPos(id: DeckId, pos: number) {
+  if (useDjPos.getState()[id] !== pos) useDjPos.setState({ [id]: pos } as Partial<Record<DeckId, number>>);
+}
+
 /** Output level 0..1 per deck, for the jog glow (estimated from the peaks: expo-audio has no meter). */
 export const djLevel: Record<DeckId, ReturnType<typeof makeMutable<number>>> = { A: makeMutable(0), B: makeMutable(0) };
 
@@ -212,7 +234,7 @@ type Deck = {
   /** Native engine: the deck's stems (or the original file as 'original'). */
   nd: StemDeck | null;
   /** Scratch on the jog: the finger's speed and when it last moved. */
-  scratch: { speed: number; at: number; timer: ReturnType<typeof setInterval> } | null;
+  scratch: { speed: number; target: number; timer: ReturnType<typeof setInterval> } | null;
 };
 const blank = (): Deck => ({
   players: {},
@@ -246,6 +268,8 @@ const deck = (id: DeckId) => useDj.getState().decks[id];
 const other = (id: DeckId): DeckId => (id === 'A' ? 'B' : 'A');
 function patch(id: DeckId, p: Partial<DeckState>) {
   useDj.setState((s) => ({ decks: { ...s.decks, [id]: { ...s.decks[id], ...p } } }));
+  if (p.position !== undefined) setPos(id, p.position);
+  if (p.duration !== undefined) djDur[id].value = p.duration;
 }
 export function toast(text: string) {
   useDj.setState({ toast: { text, at: Date.now() } });
@@ -361,6 +385,7 @@ function startNative(
   if (!Object.keys(urls).length) return;
   const nd = new StemDeck(c);
   live[id].nd = nd;
+  markAudio(`DJ: ${DECKS.filter((d) => d === id || live[d].nd).join('+')}`);
   // The original sounds at once; the stems take over when they are in (play no longer waits).
   nd.onPlayable = () => {
     if (live[id].nd !== nd) return;
@@ -595,6 +620,7 @@ function publishClock(id: DeckId, pos: number) {
 }
 
 export async function playDeck(id: DeckId) {
+  if (scrubbing[id].timer) flushScrub(id);
   const d = deck(id);
   if (!d.trackId) return;
   claimAudio('studio');
@@ -715,92 +741,138 @@ export function bend(id: DeckId, factor: number) {
   publishClock(id, livePos(id));
 }
 
-/** Jog or waveform moved while paused: move through the track (seeks are throttled). */
-let scrubTimer: ReturnType<typeof setTimeout> | null = null;
+/** Jog or waveform moved while paused: move through the track (seeks and redraws are throttled). */
+const scrubbing: Record<DeckId, { pos: number; at: number; timer: ReturnType<typeof setTimeout> | null }> = {
+  A: { pos: 0, at: 0, timer: null },
+  B: { pos: 0, at: 0, timer: null },
+};
 export function scrub(id: DeckId, seconds: number) {
   const d = deck(id);
   const t = Math.max(0, Math.min(seconds, d.duration || seconds));
-  patch(id, { position: t });
+  const s = scrubbing[id];
+  s.pos = t;
+  s.at = Date.now();
   publishClock(id, t);
-  if (scrubTimer) return;
-  scrubTimer = setTimeout(() => {
-    scrubTimer = null;
-    const p = deck(id).position;
-    live[id].nd?.seek(p);
-    all(id).forEach((pl) => pl.seekTo(p, 0, 0));
-  }, 60);
+  if (!s.timer) s.timer = setTimeout(() => flushScrub(id), 80);
+}
+/** Where a scrub is now: the latest finger position, or the deck's position when not scrubbing. */
+export function scrubBase(id: DeckId) {
+  const s = scrubbing[id];
+  return s.timer || Date.now() - s.at < 400 ? s.pos : deck(id).position;
+}
+function flushScrub(id: DeckId) {
+  const s = scrubbing[id];
+  if (s.timer) clearTimeout(s.timer);
+  s.timer = null;
+  live[id].nd?.seek(s.pos);
+  all(id).forEach((pl) => pl.seekTo(s.pos, 0, 0));
+  patch(id, { position: s.pos });
 }
 
 /**
  * Scratch (native engine): the finger on the record. While it is down the record follows it,
  * forwards and backwards, with the sound of the stems at that speed; let go and it plays on.
  */
-export function scratchStart(id: DeckId): boolean {
+export function scratchStart(id: DeckId, from?: number): boolean {
   const L = live[id];
   if (!L.nd || !L.nd.loaded || L.scratch) return false;
   L.nd.scratchBegin();
-  const timer = setInterval(() => {
-    const sc = live[id].scratch;
-    if (!sc) return;
-    // The finger stopped: the record stops under it.
-    if (Date.now() - sc.at > 45) {
-      sc.speed *= 0.4;
-      if (Math.abs(sc.speed) < 0.02) sc.speed = 0;
-      live[id].nd?.scratchTo(sc.speed);
-      publishClock(id, livePos(id));
-    }
-  }, 25);
-  L.scratch = { speed: 0, at: Date.now(), timer };
-  publishClock(id, livePos(id));
+  const at = from ?? livePos(id);
+  L.scratch = { speed: 0, target: at, timer: setInterval(() => steer(id), 16) };
+  publishClock(id, at);
   return true;
+}
+
+/**
+ * The record chases the finger: its speed is set so the sound reaches the finger's spot in about
+ * 40 ms, and a still finger stops it. The sound cannot drift away from what is on screen.
+ */
+function steer(id: DeckId) {
+  const sc = live[id].scratch;
+  const nd = live[id].nd;
+  if (!sc || !nd) return;
+  const err = sc.target - nd.position;
+  let speed = Math.abs(err) < 0.004 ? 0 : err / 0.04;
+  speed = Math.max(-4, Math.min(4, speed));
+  if (Math.abs(speed - sc.speed) < 0.01) return;
+  sc.speed = speed;
+  nd.scratchTo(speed);
+}
+
+/** The finger moved the record / wave to `pos` (track seconds). */
+export function scratchTo(id: DeckId, pos: number) {
+  const sc = live[id].scratch;
+  if (!sc) return;
+  const dur = deck(id).duration || live[id].nd?.duration || pos;
+  sc.target = Math.max(0, Math.min(pos, dur));
+  steer(id);
 }
 
 /** The record turned by `deg` degrees (one turn of the jog is 1.8 s of the track). */
 export function scratchMove(id: DeckId, deg: number) {
   const sc = live[id].scratch;
-  if (!sc) return;
-  const now = Date.now();
-  const dt = Math.max(0.008, Math.min(0.08, (now - sc.at) / 1000));
-  const inst = deg / 200 / dt;
-  sc.speed = sc.speed * 0.45 + inst * 0.55;
-  sc.at = now;
-  live[id].nd?.scratchTo(sc.speed);
-  publishClock(id, livePos(id));
+  if (sc) scratchTo(id, sc.target + deg / 200);
 }
 
 /**
- * The waveform under a finger. It follows the finger playing or paused (user report, 2026-11-25:
- * it could not be moved while playing). Native engine: a scratch with sound, the deck plays on from
- * there when let go. Expo Go: paused it moves through the track, playing it nudges the tempo.
+ * The waveform (or the scratch area of the record) under a finger, at track position `pos` that
+ * the UI thread already draws. Native engine: a scratch with sound, the deck plays on from there
+ * when let go. Expo Go: paused it moves through the track, playing it nudges the tempo.
  */
-const waveHeld: Record<DeckId, boolean> = { A: false, B: false };
-export function waveGrab(id: DeckId) {
-  if (!deck(id).trackId) return;
-  waveHeld[id] = djNative && scratchStart(id);
-}
-export function waveMove(id: DeckId, seconds: number) {
+const waveHeld: Record<DeckId, 'scratch' | 'scrub' | 'bend' | null> = { A: null, B: null };
+const waveLast: Record<DeckId, number> = { A: 0, B: 0 };
+export function waveGrab(id: DeckId, pos: number) {
   const d = deck(id);
-  if (!d.trackId) return;
-  if (waveHeld[id]) scratchMove(id, seconds * 200);
-  else if (d.playing) bend(id, 1 + seconds * 4);
-  else scrub(id, d.position + seconds);
+  waveLast[id] = pos;
+  if (!d.trackId) {
+    waveHeld[id] = null;
+    djGrabOn[id].value = false;
+    return;
+  }
+  if (djNative && scratchStart(id, pos)) waveHeld[id] = 'scratch';
+  else if (d.playing) {
+    // The tempo nudge moves with the clock, not with the finger.
+    waveHeld[id] = 'bend';
+    djGrabOn[id].value = false;
+  } else waveHeld[id] = 'scrub';
 }
-export function waveRelease(id: DeckId) {
-  if (waveHeld[id]) {
-    waveHeld[id] = false;
-    scratchEnd(id);
-  } else if (deck(id).playing) bend(id, 1);
+export function waveTo(id: DeckId, pos: number) {
+  const mode = waveHeld[id];
+  const delta = pos - waveLast[id];
+  waveLast[id] = pos;
+  if (mode === 'scratch') scratchTo(id, pos);
+  else if (mode === 'scrub') scrub(id, pos);
+  else if (mode === 'bend') bend(id, 1 + delta * 4);
+}
+export function waveRelease(id: DeckId, pos: number) {
+  const mode = waveHeld[id];
+  waveHeld[id] = null;
+  if (mode === 'scratch') scratchEnd(id, pos);
+  else if (mode === 'scrub') {
+    scrub(id, pos);
+    flushScrub(id);
+  } else if (mode === 'bend') bend(id, 1);
+  djGrabOn[id].value = false;
+}
+/** Waveform, legacy relative form (seconds moved): kept for callers that drag by a delta. */
+export function waveMove(id: DeckId, seconds: number) {
+  waveTo(id, waveLast[id] + seconds);
 }
 
-export function scratchEnd(id: DeckId) {
+export function scratchEnd(id: DeckId, at?: number) {
   const L = live[id];
-  if (!L.scratch) return;
+  if (!L.scratch) {
+    djGrabOn[id].value = false;
+    return;
+  }
+  const target = at ?? L.scratch.target;
   stopScratchTimer(id);
-  L.nd?.scratchEnd();
+  L.nd?.scratchEnd(target);
   const pos = livePos(id);
   patch(id, { position: pos });
   live[id].lastSeek = Date.now();
   publishClock(id, pos);
+  djGrabOn[id].value = false;
 }
 
 function stopScratchTimer(id: DeckId) {
@@ -1151,7 +1223,7 @@ function tick() {
     if (!d.trackId) return;
     if (L.scratch) {
       // The finger has the record: only the position moves.
-      if (publish) patch(id, { position: livePos(id) });
+      if (publish) setPos(id, livePos(id));
       return;
     }
     if (!d.playing) {
@@ -1236,7 +1308,7 @@ function tick() {
       return;
     }
     if (publish) {
-      patch(id, { position: pos });
+      setPos(id, pos);
       publishClock(id, pos);
     }
   });
