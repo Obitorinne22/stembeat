@@ -51,7 +51,8 @@ export type Track = {
 
 export type TrackExport = {
   file: string;
-  format: 'mp3' | 'wav';
+  /** m4a / mp4: a recorded DJ set's sound and its screen video. */
+  format: 'mp3' | 'wav' | 'm4a' | 'mp4';
   at: number;
   label: string;
   /** Own name and cover of the saved file (Медиатека → Готовые); the track's are used when missing. */

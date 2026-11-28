@@ -139,12 +139,16 @@ export async function renderMix(t: Track, format: 'mp3' | 'wav'): Promise<TrackE
   return { file: file.name, format, at: Date.now(), label };
 }
 
-/** Open the system share sheet: «Сохранить в Файлы», AirDrop, Telegram… */
-export async function shareFile(uri: string, format: 'mp3' | 'wav') {
+const SHARE: Record<TrackExport['format'], { mimeType: string; UTI: string; title: string }> = {
+  mp3: { mimeType: 'audio/mpeg', UTI: 'public.mp3', title: 'Сохранить трек' },
+  wav: { mimeType: 'audio/wav', UTI: 'com.microsoft.waveform-audio', title: 'Сохранить трек' },
+  m4a: { mimeType: 'audio/mp4', UTI: 'public.mpeg-4-audio', title: 'Сохранить сет' },
+  mp4: { mimeType: 'video/mp4', UTI: 'public.mpeg-4', title: 'Поделиться видео' },
+};
+
+/** Open the system share sheet: «Сохранить в Файлы», AirDrop, Telegram, TikTok… */
+export async function shareFile(uri: string, format: TrackExport['format']) {
   if (!(await Sharing.isAvailableAsync())) throw new Error('На этом устройстве нельзя поделиться файлом');
-  await Sharing.shareAsync(uri, {
-    mimeType: format === 'wav' ? 'audio/wav' : 'audio/mpeg',
-    UTI: format === 'wav' ? 'com.microsoft.waveform-audio' : 'public.mp3',
-    dialogTitle: 'Сохранить трек',
-  });
+  const k = SHARE[format] ?? SHARE.mp3;
+  await Sharing.shareAsync(uri, { mimeType: k.mimeType, UTI: k.UTI, dialogTitle: k.title });
 }

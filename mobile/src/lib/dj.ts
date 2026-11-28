@@ -10,6 +10,7 @@
 // - recording saves the set's tracklist with timestamps (recording the sound needs a native engine).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { Alert } from 'react-native';
 import { makeMutable } from 'react-native-reanimated';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -22,7 +23,9 @@ import { markAudio } from './crashlog';
 import { claimAudio } from './focus';
 import { sourceUri } from './files';
 import { pause as pauseStudio, releaseForDj } from './player';
+import { offerSet, saveSet } from './setSave';
 import { useStore, type Track } from './store';
+import { SetRecorder } from '../../modules/set-recorder';
 
 export type DeckId = 'A' | 'B';
 export const DECKS: DeckId[] = ['A', 'B'];
@@ -116,6 +119,8 @@ type DjState = {
   /** Index into the waveform zoom levels (parts.tsx PPS), 0 = whole phrase .. 4 = single hits. */
   zoom: number;
   recStart: number | null;
+  /** The running recording writes sound (SetRecorder), not only the tracklist. */
+  recSound: boolean;
   toast: { text: string; at: number } | null;
   /** A track uploaded from the console that is still being split: it lands on this deck when done. */
   incoming: Record<DeckId, string | null>;
@@ -130,6 +135,7 @@ export const useDj = create<DjState>(() => ({
   display: 'stems',
   zoom: 2,
   recStart: null,
+  recSound: false,
   toast: null,
   incoming: { A: null, B: null },
 }));
@@ -178,7 +184,13 @@ function watchIncoming() {
 
 /** Remembered per track between sessions: hot cues and the BPM fix. */
 type Memory = { cues: Record<string, (number | null)[]>; mul: Record<string, number>; sets: DjSet[] };
-export type DjSet = { at: number; length: number; tracks: { title: string; deck: DeckId; at: number }[] };
+export type DjSet = {
+  at: number;
+  length: number;
+  tracks: { title: string; deck: DeckId; at: number }[];
+  /** The Медиатека track holding the set's sound and video, when they were recorded. */
+  trackId?: string;
+};
 export const useDjMemory = create<Memory>()(
   persist(() => ({ cues: {}, mul: {}, sets: [] }) as Memory, {
     name: 'stembeat-dj',
@@ -1294,30 +1306,90 @@ export function setOption(p: Partial<Pick<DjState, 'quantize' | 'autoplay' | 'gr
 }
 
 // ---------------------------------------------------------------------------------------------
-// Recording: the set's tracklist with timestamps.
+// Recording: the set's sound (and the screen for a TikTok video) through the SetRecorder module,
+// plus the tracklist with timestamps. Without the module (Expo Go) only the tracklist is kept.
 
 let setLog: DjSet['tracks'] = [];
+let recBusy = false;
 function logSet(id: DeckId, track: Track) {
   const start = useDj.getState().recStart;
   if (start) setLog.push({ title: track.title, deck: id, at: (Date.now() - start) / 1000 });
 }
+const recorderReady = () => {
+  try {
+    return !!SetRecorder?.isAvailable();
+  } catch {
+    return false;
+  }
+};
+
+function beginSet(withSound: boolean) {
+  const now = Date.now();
+  useDj.setState({ recStart: now, recSound: withSound });
+  setLog = [];
+  DECKS.forEach((id) => {
+    const t = trackOf(id);
+    if (t && deck(id).playing) setLog.push({ title: t.title, deck: id, at: 0 });
+  });
+}
+
+async function startSetCapture(withVideo: boolean) {
+  if (recBusy || !SetRecorder) return;
+  recBusy = true;
+  try {
+    // iOS asks once «Разрешить запись экрана?»; the set starts when the user allows it.
+    await SetRecorder.start(withVideo);
+    beginSet(true);
+    toast(withVideo ? 'Запись пошла: звук и видео экрана' : 'Запись сета пошла');
+  } catch (e) {
+    toast((e as Error).message || 'Не получилось начать запись');
+  } finally {
+    recBusy = false;
+  }
+}
+
 export function toggleRecord() {
   const start = useDj.getState().recStart;
   if (!start) {
-    const now = Date.now();
-    useDj.setState({ recStart: now });
-    setLog = [];
-    DECKS.forEach((id) => {
-      const t = trackOf(id);
-      if (t && deck(id).playing) setLog.push({ title: t.title, deck: id, at: 0 });
-    });
-    toast('Запись сета пошла: сохраняем треклист с таймкодами');
+    if (recBusy) return;
+    if (!recorderReady()) {
+      beginSet(false);
+      toast('Запись сета пошла: сохраняем треклист с таймкодами');
+      return;
+    }
+    Alert.alert('Записать сет', 'Видео экрана с пультом подойдёт для TikTok и Reels. Файл видео заметно больше.', [
+      { text: 'Только звук', onPress: () => void startSetCapture(false) },
+      { text: 'Звук и видео', onPress: () => void startSetCapture(true) },
+      { text: 'Отмена', style: 'cancel' },
+    ]);
     return;
   }
-  const set: DjSet = { at: start, length: (Date.now() - start) / 1000, tracks: setLog };
-  useDj.setState({ recStart: null });
-  useDjMemory.setState((m) => ({ sets: [set, ...m.sets].slice(0, 50) }));
-  toast(`Сет сохранён: ${Math.round(set.length / 60)} мин, треков: ${set.tracks.length}`);
+  const withSound = useDj.getState().recSound;
+  const length = (Date.now() - start) / 1000;
+  const tracks = setLog;
+  const set: DjSet = { at: start, length, tracks };
+  useDj.setState({ recStart: null, recSound: false });
+  if (!withSound || !SetRecorder) {
+    useDjMemory.setState((m) => ({ sets: [set, ...m.sets].slice(0, 50) }));
+    toast(`Сет сохранён: ${Math.round(length / 60)} мин, треков: ${tracks.length}`);
+    return;
+  }
+  recBusy = true;
+  toast('Сохраняю запись…');
+  void SetRecorder.stop()
+    .then((rec) => {
+      const saved = saveSet(rec, start, tracks);
+      useDjMemory.setState((m) => ({ sets: [{ ...set, trackId: saved?.trackId }, ...m.sets].slice(0, 50) }));
+      if (!saved) {
+        toast('Звук не записался: сохранил только треклист');
+        return;
+      }
+      offerSet(saved, rec.duration || length);
+    })
+    .catch((e: Error) => toast(`Запись не сохранилась: ${e.message}`))
+    .finally(() => {
+      recBusy = false;
+    });
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -48,7 +48,9 @@ const KINDS: { id: Kind; title: string; sub: string }[] = [
 ];
 
 export default function Publish() {
-  const { id, file } = useLocalSearchParams<{ id: string; file?: string }>();
+  // kind + tracklist come prefilled from a set just recorded on the DJ console.
+  const params = useLocalSearchParams<{ id: string; file?: string; kind?: string; tracklist?: string }>();
+  const { id, file } = params;
   const top = useTopInset();
   const { bottom } = useSafeAreaInsets();
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
@@ -58,10 +60,10 @@ export default function Publish() {
   const username = useAuth((s) => s.profile?.username ?? null);
   const signedIn = useAuth((s) => !!s.user && s.user.provider !== 'demo');
   const [title, setTitle] = useState(saved?.title ?? track?.title ?? '');
-  const [kind, setKind] = useState<Kind>('track');
+  const [kind, setKind] = useState<Kind>(params.kind === 'set' ? 'set' : 'track');
   const [genre, setGenre] = useState('');
   const [openStems, setOpenStems] = useState(false);
-  const [tracklist, setTracklist] = useState('');
+  const [tracklist, setTracklist] = useState(params.tracklist ?? '');
   const [rights, setRights] = useState(false);
   const [stage, setStage] = useState<string | null>(null);
 
@@ -229,7 +231,7 @@ export default function Publish() {
                 </View>
                 <Text style={[type.caption, { flex: 1, color: studio.textPrimary }]}>
                   {kind === 'set'
-                    ? 'Это мой сет, и у меня есть право публиковать треки в нём. '
+                    ? 'Это мой сет: я свёл его сам, а не выкладываю чужой. '
                     : 'Это моя музыка или у меня есть право её публиковать. '}
                   <Text
                     accessibilityRole="link"
