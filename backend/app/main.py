@@ -289,6 +289,8 @@ class StudioMixRequest(BaseModel):
     key: str | None = None
     # Тон and Эффекты of the beat as heard in the app (tempo is not used: takes are placed in seconds).
     beat_fx: FxRequest | None = None
+    # «Свести»: level the voice against the beat and master the song loud (vocal.mix polish).
+    polish: bool = False
 
 
 @app.post("/studio/mix")
@@ -328,7 +330,7 @@ def studio_mix(req: StudioMixRequest) -> FileResponse:
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"mix-{uuid.uuid4().hex[:8]}.{req.format}"
     try:
-        vocal.mix(beat, takes, out, settings.mp3_bitrate)
+        vocal.mix(beat, takes, out, settings.mp3_bitrate, polish=req.polish)
     except audio.UserError as e:
         raise HTTPException(400, str(e)) from e
     media = "audio/wav" if req.format == "wav" else "audio/mpeg"

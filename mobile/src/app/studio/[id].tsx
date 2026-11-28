@@ -61,6 +61,7 @@ import {
 import { releaseTakes, setTakeSources, setTakeVolume, type TakeSource } from '@/lib/studioPlayer';
 import { playbackRate } from '@/lib/tools';
 import { VoiceRecorder } from '@/lib/voiceRecorder';
+import { alignTake } from '@/lib/align';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 
 // Record = the one signal red (Hella Sound).
@@ -115,6 +116,13 @@ export default function StudioScreen() {
   const [selected, setSelected] = useState<string | null>(null);
   const [fine, setFine] = useState(false);
   const [mixing, setMixing] = useState(false);
+  /** A short line under the timeline: what the app did by itself (aligned the take…). */
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 5000);
+    return () => clearTimeout(t);
+  }, [note]);
   /** Rendered previews with effects: take id → the settings they were made with and the file. */
   const [previews, setPreviews] = useState<Record<string, { key: string; uri: string }>>({});
   const [busy, setBusy] = useState<Record<string, string | null>>({});
@@ -318,6 +326,14 @@ export default function StudioScreen() {
       addTake(track.id, take);
       setSelected(take.id);
       seek(Math.max(0, at));
+      // «Голос сам встаёт в долю»: the take's syllables against the beat grid (native engine only).
+      if (v && playbackRate(toolsOf(track)) === 1) {
+        void alignTake(takeUri(take) ?? uri, take.recordedAt, track.bpm, track.beatOffset ?? 0).then((shift) => {
+          if (shift == null) return;
+          updateTake(track.id, take.id, { nudge: shift });
+          setNote(`${take.name} выровнен по биту: ${shift > 0 ? '+' : ''}${Math.round(shift * 1000)} мс. Поправить можно в «Сдвиг».`);
+        });
+      }
     } catch (e) {
       Alert.alert('Запись не сохранилась', (e as Error).message);
     }
@@ -397,6 +413,11 @@ export default function StudioScreen() {
           recSeconds={recSeconds}
         />
 
+        {note ? (
+          <Text accessibilityLiveRegion="polite" style={[type.caption, { fontSize: 12, color: studio.textPrimary, textAlign: 'center' }]}>
+            {note}
+          </Text>
+        ) : null}
         {!takes.length && !recording ? (
           <View style={styles.hint}>
             <Headphones size={18} color={studio.textPrimary} />

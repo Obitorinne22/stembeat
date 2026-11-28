@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import subprocess
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -260,15 +262,70 @@ def render(take_dir: Path, take: Take, bpm: float | None, key: str | None, ext: 
     return out
 
 
+def loudness(p: Path) -> float | None:
+    """Integrated loudness (LUFS, EBU R128) of a file, or None for silence / an unreadable file."""
+    res = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(p), "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+    )
+    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", res.stderr)
+    if not found:
+        return None
+    value = float(found[-1])
+    return value if value > -70 else None
+
+
+# «Свести» with polish: the voice sits this much above the beat, and the song ends at this loudness
+# (about what streaming rap and pop is mastered to).
+VOICE_OVER_BEAT_LU = 1.5
+MASTER_LUFS = -10.0
+
+
+def _bus(inputs: list[tuple[Path, float, float]], dst: Path) -> Path:
+    """Files (path, start seconds, volume) summed into one WAV, for measuring."""
+    args: list[str] = []
+    chains: list[str] = []
+    for i, (p, start, v) in enumerate(inputs):
+        args += ["-i", str(p)]
+        ms = max(0, int(round(start * 1000)))
+        chains.append(f"[{i}:a]adelay={ms}|{ms},volume={v:.3f}[a{i}]")
+    labels = "".join(f"[a{i}]" for i in range(len(inputs)))
+    chains.append(f"{labels}amix=inputs={len(inputs)}:normalize=0:dropout_transition=0[out]")
+    _ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[out]", "-ar", str(SR), "-codec:a", "pcm_s16le", str(dst))
+    return dst
+
+
+def voice_gain(beat: list[tuple[Path, float]], takes: list[tuple[Path, float, float]], work: Path) -> float:
+    """dB to add to the takes so the voice sits VOICE_OVER_BEAT_LU above the beat (-9..+12)."""
+    beat_on = [(p, 0.0, v) for p, v in beat if v > 0]
+    takes_on = [t for t in takes if t[2] > 0]
+    if not beat_on or not takes_on:
+        return 0.0
+    b = loudness(_bus(beat_on, work / "beat-bus.wav"))
+    v = loudness(_bus(takes_on, work / "voice-bus.wav"))
+    (work / "beat-bus.wav").unlink(missing_ok=True)
+    (work / "voice-bus.wav").unlink(missing_ok=True)
+    if b is None or v is None:
+        return 0.0
+    return max(-9.0, min(12.0, b + VOICE_OVER_BEAT_LU - v))
+
+
 def mix(
     beat: list[tuple[Path, float]],
     takes: list[tuple[Path, float, float]],
     dst: Path,
     bitrate: str,
     master: bool = True,
+    polish: bool = False,
 ) -> Path:
     """Beat stems (path, volume) and rendered takes (path, start seconds, volume) into one file.
-    The length is the beat's, or the last take's end without a beat."""
+    The length is the beat's, or the last take's end without a beat.
+    polish («Свести» in the app): the voice is levelled against the beat and the song is brought up
+    to MASTER_LUFS, so a take recorded quietly on a phone still comes out loud and on top."""
+    if polish:
+        g = 10 ** (voice_gain(beat, takes, dst.parent) / 20)
+        takes = [(p, start, min(4.0, v * g)) for p, start, v in takes]
     inputs: list[Path] = []
     chains: list[str] = []
     for p, v in beat:
@@ -299,5 +356,14 @@ def mix(
     for p in inputs:
         args += ["-i", str(p)]
     codec = ["-codec:a", "pcm_s16le"] if dst.suffix == ".wav" else ["-codec:a", "libmp3lame", "-b:a", bitrate]
-    _ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[out]", *_cut(length), "-ar", str(SR), *codec, str(dst))
+    if not polish:
+        _ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[out]", *_cut(length), "-ar", str(SR), *codec, str(dst))
+        return dst
+    # Mix to WAV, measure, then bring the whole song up to MASTER_LUFS under a -1 dB ceiling.
+    tmp = dst.with_name(dst.stem + ".pre.wav")
+    _ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[out]", *_cut(length), "-ar", str(SR), "-codec:a", "pcm_s16le", str(tmp))
+    level = loudness(tmp)
+    gain = max(-6.0, min(9.0, MASTER_LUFS - level)) if level is not None else 0.0
+    _ffmpeg("-i", str(tmp), "-af", f"volume={gain:.2f}dB,alimiter=limit=0.89:attack=3:release=60:level=0", "-ar", str(SR), *codec, str(dst))
+    tmp.unlink(missing_ok=True)
     return dst
