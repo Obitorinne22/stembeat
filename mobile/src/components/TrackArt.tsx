@@ -2,7 +2,7 @@
 // frame with the cover, or without one the mask drawn as a halftone of dots that pulses on the beat
 // (DotMask), plus a BPM tape sticker. No fixed red band any more (user, 2026-11-28: «почему квадрат
 // внизу красный»): red now only flashes with the beat and lights the mouth EQ.
-// A cover is shown square, like a real release cover, on a dimmed blur of itself; the wide crop
+// The art is a plain square in the middle (cover or dot mask), like an album cover; the wide crop
 // cut pictures badly (user, 2026-11-28). Tapping it opens the cover big, like Spotify.
 import { Image } from 'expo-image';
 import { X } from 'lucide-react-native';
@@ -32,24 +32,24 @@ export const TrackArt = memo(function TrackArt({
   beatOffset?: number | null;
 }) {
   const [open, setOpen] = useState(false);
-  const side = Math.max(60, Math.min(width - 24, height - 20));
+  // Just a square in the middle, like an album cover in Spotify; no wide frame around it
+  // (user, 2026-11-28: «убери этот прямоугольник и сделай просто квадрат»).
+  const side = Math.max(60, Math.min(width, height));
   return (
-    <View style={[styles.frame, { width, height }]}>
-      {cover ? (
-        <>
-          <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={24} />
-          <View style={[StyleSheet.absoluteFill, styles.dim]} />
-          <View style={styles.center} pointerEvents="box-none">
-            <Pressable accessibilityRole="imagebutton" accessibilityLabel="Открыть обложку" onPress={() => setOpen(true)}>
-              <Image source={{ uri: cover }} style={[styles.cover, { width: side, height: side }]} contentFit="cover" transition={200} />
-            </Pressable>
+    <View style={[styles.area, { width, height }]} pointerEvents="box-none">
+      <View style={{ width: side, height: side }}>
+        {cover ? (
+          <Pressable accessibilityRole="imagebutton" accessibilityLabel="Открыть обложку" onPress={() => setOpen(true)}>
+            <Image source={{ uri: cover }} style={[styles.cover, { width: side, height: side }]} contentFit="cover" transition={200} />
+          </Pressable>
+        ) : (
+          <View style={[styles.frame, { width: side, height: side }]}>
+            <DotMask width={side - 4} height={side - 4} playing={playing} bpm={bpm} beatBpm={beatBpm} beatOffset={beatOffset} />
           </View>
-          <CoverViewer uri={cover} visible={open} onClose={() => setOpen(false)} />
-        </>
-      ) : (
-        <DotMask width={width - 4} height={height - 4} playing={playing} bpm={bpm} beatBpm={beatBpm} beatOffset={beatOffset} />
-      )}
-      {bpm ? <Tape label={`${Math.round(bpm)} BPM`} rotate={-3} style={styles.tape} /> : null}
+        )}
+        {bpm ? <Tape label={`${Math.round(bpm)} BPM`} rotate={-3} style={styles.tape} /> : null}
+      </View>
+      {cover ? <CoverViewer uri={cover} visible={open} onClose={() => setOpen(false)} /> : null}
     </View>
   );
 });
@@ -74,9 +74,8 @@ function CoverViewer({ uri, visible, onClose }: { uri: string; visible: boolean;
 }
 
 const styles = StyleSheet.create({
-  dim: { backgroundColor: 'rgba(10,10,10,0.55)' },
-  center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  cover: { borderRadius: 4, borderWidth: 1, borderColor: '#EDEBE64D' },
+  area: { alignItems: 'center', justifyContent: 'center' },
+  cover: { borderRadius: 6 },
   viewer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   close: {
     position: 'absolute',
