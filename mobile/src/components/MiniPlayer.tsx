@@ -42,7 +42,7 @@ export function MiniPlayer() {
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
       >
         <Glass strong style={styles.pill}>
-          <CoverDisc size={44} uri={p.coverUrl} seed={p.id} />
+          <CoverDisc round size={44} uri={p.coverUrl} seed={p.id} />
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
             <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
               {p.title}
@@ -99,7 +99,7 @@ export function MiniPlayer() {
           </>
         ) : (
           <>
-            <CoverDisc size={44} uri={coverUri(t)} seed={t.id} />
+            <CoverDisc round size={44} uri={coverUri(t)} seed={t.id} />
             <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
               <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
                 {t.title}
