@@ -9,12 +9,12 @@ import { studio } from '@/theme';
 import { Halftone, halftoneFor } from './Halftone';
 
 export const CoverDisc = memo(function CoverDisc({
-  size,
+  size = 44,
   uri,
   seed,
   style,
 }: {
-  size: number;
+  size?: number;
   uri?: string | null;
   /** Picks the halftone (stable per track or post). */
   seed: string;

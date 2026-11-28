@@ -103,7 +103,7 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
       delayLongPress={400}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
     >
-      {/* With a cover the track shows as a square «box», like a release; otherwise its record. */}
+      {/* The cover, or a round halftone with a question mark (no record any more, user 2026-11-28). */}
       <CoverDisc size={48} uri={coverUri(track)} seed={track.id} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={1} style={type.bodyStrong}>

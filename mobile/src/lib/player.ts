@@ -434,16 +434,7 @@ export async function play() {
   await ensureMode();
   const s = usePlayer.getState();
   if (!s.trackId) return;
-  // The DJ console freed the engine's memory: decode this track again, from where it was.
-  if (audioContext() && !deck) {
-    const t = currentTrack();
-    if (t) {
-      const at = s.position;
-      usePlayer.setState({ trackId: null });
-      load(t);
-      usePlayer.setState({ position: at });
-    }
-  }
+  prepareDeck();
   const list = all();
   if (deck) {
     deck.play(s.position);
@@ -457,6 +448,21 @@ export async function play() {
   usePlayer.setState({ playing: true });
   startTicker();
   practice(s.position);
+}
+
+/**
+ * The DJ console (or low memory) freed the engine's memory: decode the loaded track again, from
+ * where it was. Does nothing when the deck is there.
+ */
+export function prepareDeck() {
+  const s = usePlayer.getState();
+  if (!s.trackId || !audioContext() || deck) return;
+  const t = currentTrack();
+  if (!t) return;
+  const at = s.position;
+  usePlayer.setState({ trackId: null });
+  load(t);
+  usePlayer.setState({ position: at });
 }
 
 export function pause() {
@@ -486,6 +492,30 @@ export function releaseForDj() {
 onLowMemory(() => {
   if (!usePlayer.getState().playing) releaseForDj();
 });
+
+/**
+ * Resolves once the loaded track can play its stems (or after `timeoutMs`). The studio waits for it
+ * before the microphone starts: decoding four stems while recording starved the recorder and the
+ * take had clicks in it (user report, 2026-11-28).
+ */
+export function whenLoaded(timeoutMs = 20000): Promise<void> {
+  const ready = () => {
+    const s = usePlayer.getState();
+    return !s.loading && !s.stemsPending;
+  };
+  if (ready()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const t = setTimeout(done, timeoutMs);
+    const unsub = usePlayer.subscribe(() => {
+      if (ready()) done();
+    });
+    function done() {
+      clearTimeout(t);
+      unsub();
+      resolve();
+    }
+  });
+}
 
 /** Студия (native engine): takes that play on the beat's clock, with their live effects. */
 export function setClips(list: Clip[]) {
