@@ -139,3 +139,23 @@ def test_real_model_tells_lead_from_backing():
     assert corr(rest, np.stack([b, b * 0.1])) > 0.9
     assert corr(voice_part, np.stack([a, a])) > 0.9
     assert np.allclose(voice_part + rest, x, atol=1e-5)
+
+
+def test_lead_mistaken_for_backing_stays_in_vocals(monkeypatch):
+    """When the model calls most of the voice «backing», that stretch keeps its vocals."""
+    from app import lead
+
+    n = lead.WINDOW * 3
+    x = np.full((2, n), 0.2, np.float32)
+
+    def fake_backing(v, on_progress=lambda p: None):
+        out = np.zeros_like(v)
+        out[:, : lead.WINDOW] = v[:, : lead.WINDOW] * 0.9  # stretch 1: "all backing" (a mistake)
+        out[:, lead.WINDOW * 2 :] = v[:, lead.WINDOW * 2 :] * 0.3  # stretch 3: a real backing part
+        return out
+
+    monkeypatch.setattr(lead, "backing", fake_backing)
+    voice, rest = lead.split_lead(x)
+    assert np.allclose(voice + rest, x, atol=1e-6)
+    assert np.abs(rest[:, : lead.WINDOW - 3000]).max() < 1e-6
+    assert np.allclose(rest[:, lead.WINDOW * 2 + 3000 :], 0.06, atol=1e-6)
