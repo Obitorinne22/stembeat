@@ -23,6 +23,8 @@ export type Post = {
   openStems: boolean;
   tracklist: TracklistItem[];
   likeCount: number;
+  /** Listens (30 s or more). 0 until the artist-page migration is applied. */
+  playCount: number;
   createdAt: string;
   author: Author;
   liked: boolean;
@@ -47,6 +49,7 @@ export type Row = {
   open_stems: boolean;
   tracklist: TracklistItem[] | null;
   like_count: number;
+  play_count?: number | null;
   created_at: string;
   author: { id: string; username: string; first_name: string; avatar_url: string | null } | null;
 };
@@ -117,6 +120,7 @@ export async function toPosts(rows: Row[]): Promise<Post[]> {
       openStems: r.open_stems,
       tracklist: Array.isArray(r.tracklist) ? r.tracklist : [],
       likeCount: r.like_count,
+      playCount: Number(r.play_count ?? 0),
       createdAt: r.created_at,
       author: {
         id: r.author!.id,
@@ -181,38 +185,113 @@ export async function search(query: string): Promise<{ people: Author[]; posts: 
 }
 
 export type ArtistPage = {
-  author: Author & { bio: string | null };
+  author: Author & { bio: string | null; bannerUrl: string | null };
+  /** Newest first. */
   posts: Post[];
+  /** Most played first (by likes while play counts are missing). */
+  top: Post[];
   followers: number;
+  followingCount: number;
+  plays: number;
   following: boolean;
   isMe: boolean;
   blocked: boolean;
 };
 
+/** Run a select with the new artist-page columns, or without them before the migration is applied. */
+async function withFallback<T>(
+  run: (extra: boolean) => PromiseLike<{ data: T | null; error: unknown }>,
+): Promise<{ data: T | null; error: unknown }> {
+  const first = await run(true);
+  return first.error ? run(false) : first;
+}
+
 export async function fetchArtist(username: string): Promise<ArtistPage | null> {
-  const { data: p, error } = await db()
-    .from('profiles')
-    .select('id,username,first_name,avatar_url,bio')
-    .eq('username', username)
-    .maybeSingle();
+  const { data: p, error } = await withFallback((extra) =>
+    db()
+      .from('profiles')
+      .select(extra ? 'id,username,first_name,avatar_url,bio,banner_url' : 'id,username,first_name,avatar_url,bio')
+      .eq('username', username)
+      .maybeSingle(),
+  );
   if (error) throw new SceneError('Не удалось загрузить профиль');
   if (!p) return null;
+  const prof = p as unknown as {
+    id: string;
+    username: string;
+    first_name: string;
+    avatar_url: string | null;
+    bio: string | null;
+    banner_url?: string | null;
+  };
   const uid = me();
-  const [posts, followers, mine] = await Promise.all([
-    db().from('posts').select(POST_COLS).eq('user_id', p.id).order('created_at', { ascending: false }).limit(50),
-    db().from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', p.id),
+  const [posts, followers, followingCount, mine] = await Promise.all([
+    withFallback((extra) =>
+      db()
+        .from('posts')
+        .select(extra ? `${POST_COLS},play_count` : POST_COLS)
+        .eq('user_id', prof.id)
+        .order('created_at', { ascending: false })
+        .limit(100),
+    ),
+    db().from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', prof.id),
+    db().from('follows').select('followee_id', { count: 'exact', head: true }).eq('follower_id', prof.id),
     uid
-      ? db().from('follows').select('follower_id').eq('follower_id', uid).eq('followee_id', p.id).maybeSingle()
+      ? db().from('follows').select('follower_id').eq('follower_id', uid).eq('followee_id', prof.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
+  const list = await toPosts((posts.data ?? []) as unknown as Row[]);
+  const top = [...list]
+    .filter((x) => x.kind === 'track')
+    .sort((a, b) => b.playCount - a.playCount || b.likeCount - a.likeCount || b.createdAt.localeCompare(a.createdAt));
   return {
-    author: { id: p.id, username: p.username, firstName: p.first_name, avatarUrl: p.avatar_url, bio: p.bio },
-    posts: await toPosts((posts.data ?? []) as unknown as Row[]),
+    author: {
+      id: prof.id,
+      username: prof.username,
+      firstName: prof.first_name,
+      avatarUrl: prof.avatar_url,
+      bio: prof.bio,
+      bannerUrl: prof.banner_url ?? null,
+    },
+    posts: list,
+    top,
     followers: followers.count ?? 0,
+    followingCount: followingCount.count ?? 0,
+    plays: list.reduce((n, x) => n + x.playCount, 0),
     following: !!mine.data,
-    isMe: uid === p.id,
-    blocked: (await blockedIds()).has(p.id),
+    isMe: uid === prof.id,
+    blocked: (await blockedIds()).has(prof.id),
   };
+}
+
+/** One listen of a published post (the player calls it after 30 s). Silent: counting never blocks playback. */
+export async function countPlay(postId: string) {
+  if (!supabase) return;
+  try {
+    await supabase.rpc('count_play', { p_post: postId });
+  } catch {
+    // Offline or the migration is not applied yet: skip this listen.
+  }
+}
+
+/** Set (or remove, with null) the wide picture at the top of my artist page. Returns its URL. */
+export async function setBanner(localUri: string | null): Promise<string | null> {
+  const uid = requireUser();
+  let url: string | null = null;
+  if (localUri) {
+    const body = await localBytes(localUri);
+    const path = `${uid}/banner-${Date.now()}.jpg`;
+    const up = await db().storage.from('avatars').upload(path, body, { contentType: 'image/jpeg', upsert: true });
+    if (up.error) throw new SceneError('Не удалось загрузить обложку');
+    url = db().storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  }
+  const { error } = await db().from('profiles').update({ banner_url: url }).eq('id', uid);
+  if (error) {
+    throw new SceneError(
+      error.message.includes('banner_url') ? 'Обложка профиля заработает после обновления базы' : 'Не удалось сохранить обложку',
+    );
+  }
+  return url;
 }
 
 export function requireUser(): string {
