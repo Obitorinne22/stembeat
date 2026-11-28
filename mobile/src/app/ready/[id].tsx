@@ -12,13 +12,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fader } from '@/components/Fader';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
 import { IconButton, PillButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
 import { coverUri, exportUri, shareFile } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
 import { formatTime, pause as pauseStudio } from '@/lib/player';
 import { pauseScene } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { CoverDisc } from '@/components/CoverDisc';
 
 export default function ReadyPlayer() {
   const { id, file } = useLocalSearchParams<{ id: string; file: string }>();
@@ -110,7 +110,7 @@ export default function ReadyPlayer() {
           {cover ? (
             <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
-            <Vinyl size={art * 0.78} mix={t.mix} glow={false} playing={status.playing} />
+            <CoverDisc size={art * 0.78} seed={t.id} />
           )}
         </View>
 

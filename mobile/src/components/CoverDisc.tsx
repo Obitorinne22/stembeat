@@ -1,28 +1,51 @@
-// A track's picture in lists and the mini-player: its cover, or a xerox halftone with a question
-// mark, always round (user asked, 2026-11-28: «значки … должны быть везде круглые»).
+// A track's cover as a round thumb (user, 2026-11-28: «значок вопроса нормальный, только сделать
+// круглым, и такие должны быть везде»). With a picture: the picture in a circle. Without one: a xerox
+// halftone disc with a «?» badge, in place of the old vinyl record.
 import { Image } from 'expo-image';
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { studio } from '@/theme';
 import { Halftone, halftoneFor } from './Halftone';
 
-export const CoverDisc = memo(function CoverDisc({ uri, seed, size = 44 }: { uri?: string | null; seed: string; size?: number }) {
-  const round = { width: size, height: size, borderRadius: size / 2 };
-  if (uri) return <Image source={{ uri }} style={[styles.ring, round]} contentFit="cover" transition={200} />;
+export const CoverDisc = memo(function CoverDisc({
+  size = 44,
+  uri,
+  seed,
+  style,
+}: {
+  size?: number;
+  uri?: string | null;
+  /** Picks the halftone (stable per track or post). */
+  seed: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: size >= 80 ? 2 : 1.5 };
+  if (uri) {
+    return <Image source={{ uri }} style={[styles.base, ring, style as object]} contentFit="cover" transition={200} />;
+  }
   const badge = Math.round(size * 0.5);
   return (
-    <Halftone kind={halftoneFor(seed)} width={size} height={size} style={[styles.ring, round, styles.center]}>
-      <View style={[styles.badge, { width: badge, height: badge, borderRadius: badge / 2 }]}>
-        <Text style={[styles.q, { fontSize: badge * 0.68, lineHeight: badge * 0.86 }]}>?</Text>
+    <Halftone
+      kind={halftoneFor(seed)}
+      width={size}
+      height={size}
+      scale={Math.max(1, size / 60)}
+      style={[styles.base, ring, styles.center, style]}
+    >
+      <View style={[styles.center, { width: badge, height: badge, borderRadius: badge / 2, backgroundColor: studio.backgroundBody }]}>
+        <Text
+          accessibilityLabel="Без обложки"
+          style={{ fontFamily: 'Oswald_700Bold', fontSize: badge * 0.68, lineHeight: badge * 0.86, color: studio.textPrimary }}
+        >
+          ?
+        </Text>
       </View>
     </Halftone>
   );
 });
 
 const styles = StyleSheet.create({
-  ring: { borderWidth: 1.5, borderColor: studio.textPrimary, overflow: 'hidden' },
+  base: { borderColor: studio.textPrimary, overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  badge: { backgroundColor: studio.backgroundBody, alignItems: 'center', justifyContent: 'center' },
-  q: { fontFamily: 'Oswald_700Bold', color: studio.textPrimary },
 });

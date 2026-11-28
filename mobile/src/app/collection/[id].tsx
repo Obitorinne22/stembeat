@@ -11,7 +11,6 @@ import { Glass, glass } from '@/components/Glass';
 import { AuthorRow, EmptyState, PostCard, PostCover, Tag } from '@/components/Scene';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
 import {
   deleteCollection,
   fetchCollection,
@@ -24,8 +23,8 @@ import { plural } from '@/lib/format';
 import { clock, type Post } from '@/lib/scene';
 import { playPost } from '@/lib/scenePlayer';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
+import { CoverDisc } from '@/components/CoverDisc';
 
-const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
 
 export default function CollectionScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
@@ -169,7 +168,7 @@ export default function CollectionScreen() {
                   <Image source={{ uri: c.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
                 </>
               ) : (
-                <Vinyl size={220} mix={FULL} />
+                <CoverDisc size={220} seed={c.id} />
               )}
             </View>
             <Glass strong glow intensity={60} style={styles.panel}>

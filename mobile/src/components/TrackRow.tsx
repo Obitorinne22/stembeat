@@ -9,7 +9,7 @@ import Animated, { FadeOutLeft, interpolate, LinearTransition, useAnimatedStyle,
 import { coverUri } from '@/lib/files';
 import { shortKey, timeAgo } from '@/lib/format';
 import { presetById } from '@/lib/presets';
-import type { Track } from '@/lib/store';
+import { type Track } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 
@@ -104,7 +104,7 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
     >
       {/* The cover, or a round halftone with a question mark (no record any more, user 2026-11-28). */}
-      <CoverDisc uri={coverUri(track)} seed={track.id} size={48} />
+      <CoverDisc size={48} uri={coverUri(track)} seed={track.id} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={1} style={type.bodyStrong}>
           {track.title}

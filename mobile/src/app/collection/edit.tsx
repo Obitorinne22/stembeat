@@ -11,7 +11,6 @@ import { Field } from '@/components/Form';
 import { Glass, glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
 import {
   createCollection,
   fetchCollection,
@@ -20,8 +19,8 @@ import {
   type CollectionKind,
 } from '@/lib/collections';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { CoverDisc } from '@/components/CoverDisc';
 
-const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
 
 const KINDS: { id: CollectionKind; sub: string }[] = [
   { id: 'playlist', sub: 'Любые треки со Сцены' },
@@ -152,7 +151,7 @@ export default function EditCollection() {
               <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" />
             ) : (
               <>
-                <Vinyl size={96} mix={FULL} glow={false} />
+                <CoverDisc size={96} seed="new-collection" />
                 <View style={styles.coverBadge}>
                   <ImagePlus size={16} color={studio.textPrimary} />
                 </View>

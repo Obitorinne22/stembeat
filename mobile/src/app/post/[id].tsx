@@ -10,14 +10,13 @@ import { Glass } from '@/components/Glass';
 import { AuthorRow, Tag, toggleLike } from '@/components/Scene';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
 import { Waveform } from '@/components/Waveform';
 import { useAuth } from '@/lib/auth';
 import { clock, deletePost, fetchPost, type Post } from '@/lib/scene';
 import { pauseScene, playPost, seekScene, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
+import { CoverDisc } from '@/components/CoverDisc';
 
-const FULL = { vocals: 1, drums: 1, bass: 1, other: 1 };
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -86,7 +85,7 @@ export default function PostScreen() {
               <Image source={{ uri: post.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
             </>
           ) : (
-            <Vinyl size={240} mix={FULL} playing={playing} bpm={post.bpm} />
+            <CoverDisc size={240} seed={post.id} />
           )}
         </View>
 

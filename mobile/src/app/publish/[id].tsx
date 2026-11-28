@@ -27,12 +27,12 @@ import { Field } from '@/components/Form';
 import { glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
 import { useAuth } from '@/lib/auth';
 import { coverUri, exportUri } from '@/lib/files';
 import { clock, parseTracklist, publish, sceneAvailable } from '@/lib/scene';
-import { effectiveMix, useStore } from '@/lib/store';
+import { useStore } from '@/lib/store';
 import { brandFont, GUTTER, spacing, stem, studio, type } from '@/theme';
+import { CoverDisc } from '@/components/CoverDisc';
 
 type Kind = 'track' | 'set' | 'remix';
 
@@ -128,7 +128,7 @@ export default function Publish() {
                 <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" />
               ) : (
                 <View style={[styles.cover, styles.coverEmpty]}>
-                  <Vinyl size={60} mix={effectiveMix(track)} glow={false} />
+                  <CoverDisc size={60} seed={track.id} />
                 </View>
               )}
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
