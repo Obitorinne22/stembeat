@@ -10,10 +10,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field, FormError } from '@/components/Form';
 import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { TrackRow } from '@/components/TrackRow';
-import { Avatar, IconButton, PillButton, SectionLabel } from '@/components/ui';
+import { Avatar, IconButton, PillButton, SectionLabel, Segmented } from '@/components/ui';
 import { leaveGuest, saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
 import { deleteAccount } from '@/lib/moderation';
 import { FREE_PER_WEEK, uploadsLeft } from '@/lib/pro';
+import { QUALITY_OPTIONS } from '@/lib/quality';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
@@ -176,6 +177,8 @@ export default function ProfileScreen() {
             />
           </View>
 
+          <SplitQualityPicker />
+
           <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>
             {user?.email ? <Text style={type.mono}>{user.email}</Text> : null}
             <PillButton label="Проверка сервера и звука" variant="outline" onPress={() => router.push('/diag')} />
@@ -189,6 +192,27 @@ export default function ProfileScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** How new tracks are split: Быстро · Чисто · Максимум (lib/quality). Old tracks stay as they are. */
+function SplitQualityPicker() {
+  const value = useStore((s) => s.splitQuality);
+  const set = useStore((s) => s.setSplitQuality);
+  const current = QUALITY_OPTIONS.find((o) => o.id === value) ?? QUALITY_OPTIONS[1];
+  return (
+    <View style={{ marginTop: spacing[8], gap: spacing[3] }}>
+      <SectionLabel right={<Text style={type.mono}>{current.time}</Text>}>Качество разделения</SectionLabel>
+      <Segmented
+        accessibilityLabel="Качество разделения"
+        options={QUALITY_OPTIONS.map((o) => ({ id: o.id, label: o.label }))}
+        value={value}
+        onChange={set}
+      />
+      <Text style={type.caption}>
+        {current.hint} Для новых треков; старый можно загрузить заново. Время примерное, для трека на 3–4 минуты.
+      </Text>
+    </View>
   );
 }
 
