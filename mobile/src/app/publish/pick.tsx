@@ -9,12 +9,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
 import { coverUri } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
-import { effectiveMix, useStore, type Track, type TrackExport } from '@/lib/store';
+import { useStore, type Track, type TrackExport } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { CoverDisc } from '@/components/CoverDisc';
 
 export default function PickToPublish() {
   const top = useTopInset();
@@ -109,7 +109,7 @@ function Row({
         <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" />
       ) : (
         <View style={[styles.cover, styles.coverEmpty]}>
-          <Vinyl size={40} mix={effectiveMix(track)} glow={false} />
+          <CoverDisc size={40} seed={track.id} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

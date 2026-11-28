@@ -12,12 +12,13 @@ import { SaveButton } from '@/components/SaveButton';
 import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
 import { CAP, MARKS, VerticalFader } from '@/components/VerticalFader';
-import { Vinyl } from '@/components/Vinyl';
 import { liveVolume, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, stripsOf, toolsOf, useStore } from '@/lib/store';
 import { volumeDb } from '@/lib/tools';
 import { spacing, stem, STEM_ORDER, studio, type, type StemId } from '@/theme';
+import { CoverDisc } from '@/components/CoverDisc';
+import { coverUri } from '@/lib/files';
 
 const SHORT: Record<StemId, string> = { vocals: 'Вокал', drums: 'Ударн.', bass: 'Бас', other: 'Другое' };
 
@@ -75,7 +76,7 @@ export default function Mixer() {
         </View>
 
         <View style={[styles.panel, styles.transport]}>
-          <Vinyl size={40} mix={mix} glow={false} playing={isPlaying} />
+          <CoverDisc size={40} uri={coverUri(track)} seed={track.id} />
           <IconButton label={isPlaying ? 'Пауза' : 'Играть'} filled diameter={40} onPress={toggle}>
             {isPlaying ? (
               <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />

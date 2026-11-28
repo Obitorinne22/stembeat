@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
@@ -10,9 +9,9 @@ import Animated, { FadeOutLeft, interpolate, LinearTransition, useAnimatedStyle,
 import { coverUri } from '@/lib/files';
 import { shortKey, timeAgo } from '@/lib/format';
 import { presetById } from '@/lib/presets';
-import { effectiveMix, type Track } from '@/lib/store';
+import { type Track } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
-import { Vinyl } from './Vinyl';
+import { CoverDisc } from './CoverDisc';
 
 const ACTION_W = 92;
 
@@ -105,11 +104,7 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
     >
       {/* With a cover the track shows as a square «box», like a release; otherwise its record. */}
-      {coverUri(track) ? (
-        <Image source={{ uri: coverUri(track)! }} style={styles.cover} contentFit="cover" />
-      ) : (
-        <Vinyl size={48} mix={effectiveMix(track)} glow={false} />
-      )}
+      <CoverDisc size={48} uri={coverUri(track)} seed={track.id} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={1} style={type.bodyStrong}>
           {track.title}
@@ -133,7 +128,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 3,
   },
-  cover: { width: 48, height: 48, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: '#FFFFFF26' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
