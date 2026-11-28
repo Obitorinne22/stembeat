@@ -1,7 +1,6 @@
 // Glass pill that floats right above the bottom island (decided 2026-11-09: player and menu stack as
 // one bottom block, like Apple Music). Processing: neon ring + big percent + stage. Playing: record,
 // title, play/pause and a thin progress line along the bottom edge.
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pause, Play, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -17,7 +16,7 @@ import { useStore } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { Glass } from './Glass';
 import { ProgressRing } from './ProgressRing';
-import { Halftone, halftoneFor } from './Halftone';
+import { CoverDisc } from './CoverDisc';
 
 export const MINI_H = 64;
 
@@ -43,7 +42,7 @@ export function MiniPlayer() {
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
       >
         <Glass strong style={styles.pill}>
-          <CoverThumb uri={p.coverUrl} seed={p.id} />
+          <CoverDisc uri={p.coverUrl} seed={p.id} />
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
             <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
               {p.title}
@@ -100,7 +99,7 @@ export function MiniPlayer() {
           </>
         ) : (
           <>
-            <CoverThumb uri={coverUri(t)} seed={t.id} />
+            <CoverDisc uri={coverUri(t)} seed={t.id} />
             <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
               <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
                 {t.title}
@@ -155,19 +154,6 @@ function Progress({ source }: { source: 'scene' | 'studio' }) {
   );
 }
 
-/** The track's cover in the pill (user, 2026-11-28: no record here). Without one, a xerox halftone
- * square with a question mark, like an unknown sleeve. */
-function CoverThumb({ uri, seed }: { uri?: string | null; seed: string }) {
-  if (uri) return <Image source={{ uri }} style={styles.thumb} contentFit="cover" transition={200} />;
-  return (
-    <Halftone kind={halftoneFor(seed)} width={44} height={44} style={[styles.thumb, styles.thumbEmpty]}>
-      <View style={styles.qBadge}>
-        <Text style={styles.q}>?</Text>
-      </View>
-    </Halftone>
-  );
-}
-
 /** Shown only on pause (user asked, 2026-11-12): closes the player and hides the pill. */
 function Close({ onPress }: { onPress: () => void }) {
   return (
@@ -187,10 +173,6 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: spacing[3],
   },
-  thumb: { width: 44, height: 44, borderRadius: 6, borderWidth: 1.5, borderColor: studio.textPrimary },
-  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-  qBadge: { width: 22, height: 22, borderRadius: 11, backgroundColor: studio.backgroundBody, alignItems: 'center', justifyContent: 'center' },
-  q: { fontFamily: 'Oswald_700Bold', fontSize: 15, lineHeight: 19, color: studio.textPrimary },
   play: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   // Concept: a paper disc with a black glyph.
   playDisc: { width: 34, height: 34, borderRadius: 17, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
