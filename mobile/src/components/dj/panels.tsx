@@ -357,6 +357,13 @@ export function BpmPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
                 <HoldStep label="+0.1" onStep={() => step(0.1)} />
                 <HoldStep label="+1" onStep={() => step(1)} />
               </View>
+              {/* Big jumps (user, 2026-11-28: «по одному добавлять это вообще пипец»). */}
+              <View style={styles.steps}>
+                <HoldStep label="−10" onStep={() => step(-10)} />
+                <HoldStep label="−5" onStep={() => step(-5)} />
+                <HoldStep label="+5" onStep={() => step(5)} />
+                <HoldStep label="+10" onStep={() => step(10)} />
+              </View>
               <View style={{ flex: 1 }} />
               <Pressable onPress={() => setRate(id, 1)} style={styles.wide}>
                 <Text style={styles.rowText}>Сбросить темп (0%)</Text>

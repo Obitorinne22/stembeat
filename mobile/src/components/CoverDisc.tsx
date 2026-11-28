@@ -1,6 +1,6 @@
-// A track's cover as a round thumb (user, 2026-11-28: «значок вопроса нормальный, только сделать
-// круглым, и такие должны быть везде»). With a picture: the picture in a circle. Without one: a xerox
-// halftone disc with a «?» badge, in place of the old vinyl record.
+// A track's cover as a square thumb, like an album cover (user, 2026-11-28, first «сделать круглым»,
+// then «сделай обложки квадратные»). With a picture: the picture. Without one: a xerox halftone square
+// with a round «?» badge, in place of the old vinyl record.
 import { Image } from 'expo-image';
 import { memo } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -20,7 +20,7 @@ export const CoverDisc = memo(function CoverDisc({
   seed: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: size >= 80 ? 2 : 1.5 };
+  const ring = { width: size, height: size, borderRadius: size >= 80 ? 6 : 4, borderWidth: size >= 80 ? 2 : 1.5 };
   if (uri) {
     return <Image source={{ uri }} style={[styles.base, ring, style as object]} contentFit="cover" transition={200} />;
   }
