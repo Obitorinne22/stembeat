@@ -436,8 +436,8 @@ export default function StudioScreen() {
             color={stem.drums}
             onLive={setBeatGain}
             onChange={(v) => updateTrack(track.id, { studioBeat: v })}
+            showLevel
           />
-          <Text style={[type.mono, styles.rowValue]}>{Math.round((track.studioBeat ?? 1) * 100)}%</Text>
         </View>
 
         {sel ? (

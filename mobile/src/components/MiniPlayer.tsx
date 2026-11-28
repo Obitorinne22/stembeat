@@ -146,7 +146,8 @@ function Progress({ source }: { source: 'scene' | 'studio' }) {
     // A jump back (seek, next track) snaps; forward motion glides.
     x.set(done < x.get() ? done : withTiming(done, { duration: 260, easing: Easing.linear }));
   }, [done, x]);
-  const style = useAnimatedStyle(() => ({ width: x.value * width }));
+  // Full-width line slid left: a transform, not a width change each frame (see reveal.ts).
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: (x.value - 1) * width }] }));
   return (
     <View pointerEvents="none" style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <Animated.View style={[styles.line, style]} />
@@ -177,6 +178,6 @@ const styles = StyleSheet.create({
   // Concept: a paper disc with a black glyph.
   playDisc: { width: 34, height: 34, borderRadius: 17, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
   close: { width: 36, height: 44, marginLeft: -spacing[2], alignItems: 'center', justifyContent: 'center' },
-  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2 },
+  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, overflow: 'hidden' },
   line: { height: 2, backgroundColor: studio.textPrimary, opacity: 0.8 },
 });

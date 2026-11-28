@@ -7,7 +7,10 @@ import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-n
 
 import { formatTime } from '@/lib/player';
 import { studio, type } from '@/theme';
+import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
+
+const KNOB = 18;
 
 const BARS = 48;
 
@@ -55,18 +58,12 @@ export function Waveform({
   });
   const grow = useDerivedValue(() => withTiming(active.value ? 1 : 0, { duration: 140 }));
 
-  const playedStyle = useAnimatedStyle(() => ({ width: v.value * size.value }));
+  const { outer: playedStyle, inner: playedInner } = useReveal(v, size);
   const headStyle = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * size.value - 1 }] }));
-  const knobStyle = useAnimatedStyle(() => {
-    const d = 12 + 6 * grow.value;
-    return {
-      width: d,
-      height: d,
-      borderRadius: d / 2,
-      top: -d / 2,
-      transform: [{ translateX: v.value * size.value - d / 2 }],
-    };
-  });
+  // Fixed 18 px knob scaled down to 12 at rest: no width/height animation (see reveal.ts).
+  const knobStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: v.value * size.value - KNOB / 2 }, { scale: (12 + 6 * grow.value) / KNOB }],
+  }));
 
   const row = (color: string) =>
     bars.map((h, i) => (
@@ -91,7 +88,7 @@ export function Waveform({
           </View>
           {/* Played part: the same bars in white, revealed up to the playhead on the UI thread. */}
           <Animated.View pointerEvents="none" style={[styles.played, playedStyle]}>
-            <View style={[styles.bars, { width }]}>{row(studio.textPrimary)}</View>
+            <Animated.View style={[styles.bars, { width }, playedInner]}>{row(studio.textPrimary)}</Animated.View>
           </Animated.View>
           <Animated.View pointerEvents="none" style={[styles.head, headStyle]} />
           <Animated.View pointerEvents="none" style={[styles.knob, knobStyle]} />
@@ -109,7 +106,7 @@ export function Waveform({
 
 const styles = StyleSheet.create({
   bars: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 2 },
-  played: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
+  played: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, overflow: 'hidden' },
   head: {
     position: 'absolute',
     left: 0,
@@ -118,5 +115,5 @@ const styles = StyleSheet.create({
     width: 2,
     backgroundColor: studio.red,
   },
-  knob: { position: 'absolute', left: 0, backgroundColor: studio.textStrong },
+  knob: { position: 'absolute', left: 0, top: -KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: studio.textStrong },
 });

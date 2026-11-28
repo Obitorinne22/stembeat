@@ -8,9 +8,11 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 
 import { studio } from '@/theme';
+import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
 
 const THUMB = 14;
+const BIG = THUMB + 6;
 const PITCH = 7;
 const DIM = '#3A3935';
 
@@ -57,19 +59,18 @@ export function SeekBar({
   const dots = useMemo(() => dotSizes(seed, n), [seed, n]);
   const grow = useDerivedValue(() => withTiming(active.value ? 1 : 0, { duration: 140 }));
 
-  const fillStyle = useAnimatedStyle(() => ({ width: v.value * size.value }));
+  const { outer: fillStyle, inner: fillInner } = useReveal(v, size);
   const thumbStyle = useAnimatedStyle(() => {
-    const d = THUMB + 6 * grow.value;
-    const x = Math.max(0, Math.min(size.value, v.value * size.value)) - d / 2;
-    return { width: d, height: d, borderRadius: d / 2, marginTop: -d / 2, transform: [{ translateX: x }] };
+    const x = Math.max(0, Math.min(size.value, v.value * size.value)) - BIG / 2;
+    return { transform: [{ translateX: x }, { scale: (THUMB + 6 * grow.value) / BIG }] };
   });
 
-  const row = (color: string) => (
-    <View style={[styles.row, { width: width || 1 }]}>
+  const row = (color: string, style?: object) => (
+    <Animated.View style={[styles.row, { width: width || 1 }, style]}>
       {dots.map((d, i) => (
         <View key={i} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: color }} />
       ))}
-    </View>
+    </Animated.View>
   );
 
   return (
@@ -88,7 +89,7 @@ export function SeekBar({
       >
         <View pointerEvents="none" style={styles.lane}>
           {row(DIM)}
-          <Animated.View style={[styles.fill, fillStyle]}>{row(studio.textPrimary)}</Animated.View>
+          <Animated.View style={[styles.fill, fillStyle]}>{row(studio.textPrimary, fillInner)}</Animated.View>
         </View>
         <Animated.View pointerEvents="none" style={[styles.thumb, thumbStyle]} />
       </View>
@@ -100,6 +101,6 @@ const styles = StyleSheet.create({
   hit: { height: 36, justifyContent: 'center' },
   lane: { height: 10, justifyContent: 'center' },
   row: { position: 'absolute', left: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
-  thumb: { position: 'absolute', left: 0, top: '50%', backgroundColor: studio.textPrimary },
+  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, overflow: 'hidden' },
+  thumb: { position: 'absolute', left: 0, top: '50%', width: BIG, height: BIG, borderRadius: BIG / 2, marginTop: -BIG / 2, backgroundColor: studio.textPrimary },
 });
