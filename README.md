@@ -4,7 +4,7 @@
 
 ```
 mobile/   Expo (React Native, TypeScript, Expo Router, SDK 58)
-backend/  FastAPI + Demucs (htdemucs) + librosa, Docker-образ под GPU
+backend/  FastAPI + Demucs (htdemucs / htdemucs_ft) + ведущий вокал (UVR MDX-Net Karaoke 2, ONNX) + librosa
 ```
 
 ## Запуск приложения

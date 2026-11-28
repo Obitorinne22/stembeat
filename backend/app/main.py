@@ -1,7 +1,7 @@
 """StemBeat API: upload a track, split it into 4 stems with Demucs, return stems + BPM + key.
 
 Endpoints
-  POST   /jobs                       multipart file (audio, or a video: its sound is used) -> JobInfo
+  POST   /jobs                       multipart file (audio, or a video: its sound is used) [+ quality=fast|clean|best] -> JobInfo
   GET    /jobs/{id}                  -> JobInfo (poll every ~1.5 s)
   DELETE /jobs/{id}                  cancel + delete files
   GET    /jobs/{id}/stems/{stem}.mp3 -> audio/mpeg; ?pitch=&reverb=&echo=&filter= renders Тон/Эффекты
@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 
 from . import audio, clips, video, vocal
 from .config import settings
-from .jobs import STEMS, JobInfo, store
+from .jobs import QUALITIES, STEMS, JobInfo, store
 from .worker import worker
 
 
@@ -57,11 +57,19 @@ VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".3gp", ".avi"}
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "queue": worker.queue_size(), "model": settings.model, "cloud": settings.cloud}
+    return {
+        "ok": True,
+        "queue": worker.queue_size(),
+        "model": settings.model,
+        "cloud": settings.cloud,
+        "qualities": list(QUALITIES),
+    }
 
 
 @app.post("/jobs", response_model=JobInfo)
-async def create_job(file: UploadFile = File(...)) -> JobInfo:
+async def create_job(file: UploadFile = File(...), quality: str = Form("fast")) -> JobInfo:
+    if quality not in QUALITIES:
+        raise HTTPException(422, "Качество: fast, clean или best")
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXT | VIDEO_EXT:
         raise HTTPException(415, "Поддерживаются MP3, M4A, WAV, FLAC, OGG и видео MP4, MOV")
@@ -83,7 +91,7 @@ async def create_job(file: UploadFile = File(...)) -> JobInfo:
                 raise HTTPException(413, f"{'Видео' if video else 'Файл'} больше {limit // (1024 * 1024)} МБ")
             out.write(chunk)
 
-    job = store.create(job_id, src)
+    job = store.create(job_id, src, quality)  # type: ignore[arg-type]
     worker.submit(job_id)
     return job.info()
 

@@ -32,4 +32,6 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      # The lead vocal model (52 MB) so its test runs on real weights, not only a stub.
+      - run: mkdir -p ~/models && curl -fsSL -o ~/models/UVR_MDXNET_KARA_2.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx
+      - run: STEMBEAT_MODELS_DIR=~/models pytest -q

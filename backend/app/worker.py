@@ -11,6 +11,7 @@ from typing import Callable, Iterator
 from .config import settings
 from .jobs import STEMS, store
 from . import audio
+from .audio import Cancelled
 
 log = logging.getLogger("stembeat.worker")
 
@@ -44,19 +45,20 @@ class Worker:
 
 
 # Cloud (Modal): the GPU lives in another container. `remote_split` is set by modal_app.py to a
-# generator that takes (source bytes, extension) and yields ("progress", p, stage) events, then one
+# generator that takes (source bytes, extension, quality) and yields ("progress", p, stage) events, then one
 # ("done", meta, {stem: mp3 bytes}) or ("error", message). Without it the split runs right here.
-remote_split: Callable[[bytes, str], Iterator[tuple]] | None = None
+remote_split: Callable[[bytes, str, str], Iterator[tuple]] | None = None
 # Called after a finished job's files are written (Modal: commit the volume so they survive).
 on_saved: Callable[[], None] | None = None
 
 VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v", ".webm", ".mkv", ".3gp", ".avi")
 
 
-def split(job_dir: Path, source: Path, step: Callable[[float, str], None]) -> dict:
+def split(job_dir: Path, source: Path, step: Callable[[float, str], None], quality: str = "fast") -> dict:
     """Source file -> stems/*.mp3 in `job_dir`. Returns duration, bpm, key, beat_offset.
 
-    The same code runs on the PC (start-server.bat) and inside the cloud GPU container."""
+    The same code runs on the PC (start-server.bat) and inside the cloud GPU container.
+    quality: «fast» Demucs only, «clean» + lead vocal step, «best» the same on htdemucs_ft."""
     video = source.suffix.lower() in VIDEO_SUFFIXES
     step(0.03, "Достаём звук из видео" if video else "Слушаем трек")
     wav = audio.to_wav(source, job_dir / "input.wav")
@@ -84,12 +86,20 @@ def split(job_dir: Path, source: Path, step: Callable[[float, str], None]) -> di
         "other": "Собираем остальное",
     }
 
-    def on_separation(p: float) -> None:
-        # Demucs reports one 0..1 progress for the whole split; map it onto 10%..85%.
-        idx = min(int(p * len(STEMS)), len(STEMS) - 1)
-        step(0.1 + 0.75 * p, stage_by_stem[STEMS[idx]])
+    lead_only = quality in ("clean", "best")
+    model = settings.best_model if quality == "best" else settings.model
+    # Demucs reports one 0..1 progress for the whole split; map it onto 10%..85% (..72% when the
+    # lead vocal step follows: on a CPU it takes about a third of Demucs' time).
+    span = 0.62 if lead_only else 0.75
 
-    raw = audio.separate(wav, job_dir / "demucs", settings.model, settings.device, on_separation)
+    def on_separation(p: float) -> None:
+        idx = min(int(p * len(STEMS)), len(STEMS) - 1)
+        step(0.1 + span * p, stage_by_stem[STEMS[idx]])
+
+    raw = audio.separate(wav, job_dir / "demucs", model, settings.device, on_separation)
+    if lead_only:
+        step(0.1 + span, "Отделяем ведущий вокал")
+        keep_lead_vocal(raw, lambda p: step(0.1 + span + (0.75 - span) * p, "Отделяем ведущий вокал"))
     analyzer.join()
     if "error" in analysis:
         raise analysis["error"]
@@ -103,7 +113,38 @@ def split(job_dir: Path, source: Path, step: Callable[[float, str], None]) -> di
     return {"duration": seconds, "bpm": bpm, "key": key, "beat_offset": beat_offset}
 
 
-def _split_remote(job_dir: Path, source: Path, step: Callable[[float, str], None]) -> dict:
+def keep_lead_vocal(raw: dict[str, Path], on_progress: Callable[[float], None]) -> bool:
+    """Rewrites the Demucs stems in place: `vocals` keeps only the lead voice, the rest of what
+    sings (backing vocals, ad-libs, a vocal sample in the beat) joins `other`. The four stems still
+    sum to the original. False (stems untouched) when the lead model cannot run, e.g. a PC offline
+    on its first «clean» track: the user still gets the plain split instead of an error."""
+    import soundfile as sf
+
+    from . import lead
+
+    try:
+        stems = {}
+        sr = 44100
+        for name in STEMS:
+            data, sr = sf.read(str(raw[name]), dtype="float32", always_2d=True)
+            stems[name] = data.T
+        voice, rest = lead.split_lead(stems["vocals"], on_progress)
+    except Cancelled:
+        raise
+    except Exception:  # noqa: BLE001 - a missing model must not cost the user the track
+        log.exception("lead vocal step failed, keeping all vocals in «Вокал»")
+        return False
+    stems["vocals"] = voice
+    stems["other"] = stems["other"] + rest
+    # Same rule as audio.separate: one shared gain when a stem would clip, so the balance stays.
+    peak = max(float(abs(x).max()) for x in stems.values())
+    gain = 0.99 / peak if peak > 0.99 else 1.0
+    for name in STEMS:
+        sf.write(str(raw[name]), (stems[name] * gain).T, sr, subtype="FLOAT")
+    return True
+
+
+def _split_remote(job_dir: Path, source: Path, step: Callable[[float, str], None], quality: str = "fast") -> dict:
     assert remote_split is not None
     send = source
     if source.suffix.lower() in VIDEO_SUFFIXES:
@@ -111,7 +152,7 @@ def _split_remote(job_dir: Path, source: Path, step: Callable[[float, str], None
         step(0.02, "Достаём звук из видео")
         send = audio.to_wav(source, job_dir / "sound.flac")
     step(0.03, "Запускаем разделение")
-    gen = remote_split(send.read_bytes(), send.suffix.lower())
+    gen = remote_split(send.read_bytes(), send.suffix.lower(), quality)
     try:
         for event in gen:
             if event[0] == "progress":
@@ -146,7 +187,7 @@ def process(job_id: str) -> None:
     try:
         job.status = "running"
         run = _split_remote if remote_split else split
-        meta = run(job.source.parent, job.source, step)
+        meta = run(job.source.parent, job.source, step, job.quality)
         job.duration, job.bpm, job.key, job.beat_offset = (
             meta.get("duration"), meta.get("bpm"), meta.get("key"), meta.get("beat_offset"),
         )

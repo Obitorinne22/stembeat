@@ -6,6 +6,7 @@ import type { StemId } from '@/theme';
 import type { JobStatus } from './api';
 import type { StudioTake } from './studio';
 import { presetById, type Mix, type PresetId } from './presets';
+import { DEFAULT_QUALITY, type SplitQuality } from './quality';
 import { DEFAULT_STRIP, DEFAULT_TOOLS, type StripMap, type Tools } from './tools';
 
 export type Track = {
@@ -64,6 +65,9 @@ type State = {
   tracks: Track[];
   /** Subscription tier; RevenueCat will own this later. */
   plan: 'free' | 'pro';
+  /** How new tracks are split (lib/quality). */
+  splitQuality: SplitQuality;
+  setSplitQuality: (q: SplitQuality) => void;
   /** When each upload started (ms), for the Free weekly limit. Deleting a track does not refund it. */
   uploads: number[];
   /** Track currently loaded in the player (mini-player shows it). */
@@ -110,6 +114,8 @@ export const useStore = create<State>()(
     (set, get) => ({
       tracks: [],
       plan: 'free',
+      splitQuality: DEFAULT_QUALITY,
+      setSplitQuality: (splitQuality) => set({ splitQuality }),
       uploads: [],
       nowPlayingId: null,
 
@@ -220,7 +226,13 @@ export const useStore = create<State>()(
       name: 'stembeat-store-v1',
       // Faders write many times a second; batch the disk writes so dragging stays smooth.
       storage: createJSONStorage(() => debouncedStorage),
-      partialize: (s) => ({ tracks: s.tracks, plan: s.plan, uploads: s.uploads, nowPlayingId: s.nowPlayingId }),
+      partialize: (s) => ({
+        tracks: s.tracks,
+        plan: s.plan,
+        uploads: s.uploads,
+        nowPlayingId: s.nowPlayingId,
+        splitQuality: s.splitQuality,
+      }),
     },
   ),
 );

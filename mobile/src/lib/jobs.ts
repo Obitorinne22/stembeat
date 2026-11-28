@@ -30,7 +30,7 @@ export async function startProcessing(file: UploadFile, preset: PresetId | null,
   }
 
   try {
-    const job = await createJob(file);
+    const job = await createJob(file, useStore.getState().splitQuality);
     updateTrack(track.id, { jobId: job.id, status: job.status, stage: job.stage });
     poll(track.id, job.id);
   } catch (e) {
@@ -57,7 +57,7 @@ export async function resplit(trackId: string): Promise<void> {
   }
   let job;
   try {
-    job = await createJob({ uri, name: t.sourceName });
+    job = await createJob({ uri, name: t.sourceName }, useStore.getState().splitQuality);
   } catch (e) {
     throw new Error(`Сервер на связи, но файл не загрузился: ${(e as Error).message}`);
   }

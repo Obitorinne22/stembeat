@@ -7,6 +7,8 @@ import { Platform } from 'react-native';
 
 import type { StemId } from '@/theme';
 
+import { DEFAULT_QUALITY, type SplitQuality } from './quality';
+
 // Where the separation server is.
 // - Cloud (Modal, GPU): EXPO_PUBLIC_API_URL. Works anywhere, the PC does not need to be on.
 // - «Мой ПК» (development only): start-server.bat on the computer that runs `npx expo start`, port
@@ -95,21 +97,25 @@ export type JobInfo = {
   key: string | null;
   duration: number | null; // seconds
   error: string | null;
+  /** How it was split (older servers do not say). */
+  quality?: SplitQuality;
 };
 
 export type UploadFile = { uri: string; name: string; mimeType?: string | null };
 
-export async function createJob(file: UploadFile): Promise<JobInfo> {
-  const res = await postFile('/jobs', file);
+export async function createJob(file: UploadFile, quality: SplitQuality = DEFAULT_QUALITY): Promise<JobInfo> {
+  // A PC server that was not restarted since the update ignores the field and splits as before.
+  const res = await postFile('/jobs', file, { quality });
   if (!res.ok) throw new Error(await errorText(res));
   return res.json();
 }
 
-/** Uploads one local file as multipart field `file`. */
-export async function postFile(path: string, file: UploadFile): Promise<Response> {
+/** Uploads one local file as multipart field `file`, plus plain text `fields`. */
+export async function postFile(path: string, file: UploadFile, fields: Record<string, string> = {}): Promise<Response> {
   const type = file.mimeType ?? 'audio/mpeg';
   if (Platform.OS === 'web') {
     const body = new FormData();
+    for (const [k, v] of Object.entries(fields)) body.append(k, v);
     body.append('file', { uri: file.uri, name: file.name, type } as unknown as Blob);
     return fetch(`${apiUrl()}${path}`, { method: 'POST', body });
   }
@@ -121,6 +127,7 @@ export async function postFile(path: string, file: UploadFile): Promise<Response
       uploadType: FileSystemUploadType.MULTIPART,
       fieldName: 'file',
       mimeType: type,
+      parameters: fields,
       sessionType: FileSystemSessionType.FOREGROUND,
     });
     return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json' } });
@@ -133,8 +140,11 @@ export async function postFile(path: string, file: UploadFile): Promise<Response
   const bytes = await new File(file.uri).bytes();
   const enc = new TextEncoder();
   const name = encodeURIComponent(file.name.replace(/[\\/]/g, '_'));
+  const parts = Object.entries(fields)
+    .map(([k, v]) => `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)
+    .join('');
   const head = enc.encode(
-    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`,
+    `${parts}--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`,
   );
   const tail = enc.encode(`\r\n--${boundary}--\r\n`);
   const body = new Uint8Array(head.length + bytes.length + tail.length);

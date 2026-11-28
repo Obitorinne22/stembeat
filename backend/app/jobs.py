@@ -18,6 +18,12 @@ META = "job.json"
 STEMS = ("vocals", "drums", "bass", "other")
 Status = Literal["queued", "running", "done", "failed"]
 
+# How hard the split tries. «fast» is what every track got before (htdemucs). «clean» adds the lead
+# vocal step (app.lead): backing vocals, ad-libs and vocal samples of the beat move from «Вокал» to
+# «Остальное», so «Бит» and «Минус» keep them. «best» does that on htdemucs_ft (4 models, ~4x slower).
+Quality = Literal["fast", "clean", "best"]
+QUALITIES: tuple[str, ...] = ("fast", "clean", "best")
+
 
 class JobInfo(BaseModel):
     id: str
@@ -30,6 +36,7 @@ class JobInfo(BaseModel):
     key: str | None
     duration: float | None
     error: str | None
+    quality: Quality = "fast"
 
 
 @dataclass
@@ -45,6 +52,7 @@ class Job:
     key: str | None = None
     duration: float | None = None
     error: str | None = None
+    quality: Quality = "fast"
     cancelled: bool = False
 
     def info(self) -> JobInfo:
@@ -59,6 +67,7 @@ class Job:
             key=self.key,
             duration=self.duration,
             error=self.error,
+            quality=self.quality,
         )
 
     def save(self) -> None:
@@ -77,8 +86,8 @@ class JobStore:
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 
-    def create(self, job_id: str, source: Path) -> Job:
-        job = Job(id=job_id, source=source)
+    def create(self, job_id: str, source: Path, quality: Quality = "fast") -> Job:
+        job = Job(id=job_id, source=source, quality=quality)
         with self._lock:
             self._jobs[job_id] = job
         return job
@@ -117,6 +126,7 @@ class JobStore:
                 beat_offset=meta.get("beat_offset"),
                 key=meta.get("key"),
                 duration=meta.get("duration"),
+                quality=meta.get("quality") if meta.get("quality") in QUALITIES else "fast",
             )
             with self._lock:
                 self._jobs.setdefault(job.id, job)

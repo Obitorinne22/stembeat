@@ -3,7 +3,8 @@
 Two kinds of containers, both scale to zero:
   api    CPU only. The same FastAPI app as on the PC (app.main): uploads, job status, stems, Тон/Эффекты,
          export, vocal takes. Files live on the `stembeat-data` volume, so they survive restarts.
-  split  GPU (T4) or, without a card on the account, 8 CPU cores. Wakes only to split a track with Demucs, streams progress back to `api`, returns the
+  split  GPU (T4) or, without a card on the account, 8 CPU cores. Wakes only to split a track with Demucs
+         (+ the lead vocal step for quality «clean» / «best»), streams progress back to `api`, returns the
          four MP3 stems and falls asleep a minute later.
   render 4 CPU cores. Wakes only to draw a TikTok / Reels video (app.video) from a cut audio clip,
          streams progress back and returns the MP4.
@@ -26,6 +27,7 @@ HERE = Path(__file__).parent
 # on 8 CPU cores: about 2 minutes per track instead of ~30 s. Set the repo variable STEMBEAT_GPU=T4
 # (GitHub → Settings → Secrets and variables → Actions → Variables) once a card is added.
 GPU = os.environ.get("STEMBEAT_GPU") or None
+KARAOKE = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx"
 FFMPEG = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
 
 image = (
@@ -38,9 +40,13 @@ image = (
         "ffmpeg -hide_banner -filters | grep -q afir",
     )
     .pip_install_from_requirements(str(HERE / "requirements.txt"))
-    # Bake the model into the image so a cold GPU does not download it first.
-    .run_commands("python -c \"from demucs.pretrained import get_model; get_model('htdemucs')\"")
-    .env({"STEMBEAT_CLOUD": "1", "STEMBEAT_FONTS": "/fonts"})
+    # Bake the models into the image so a cold container does not download them first:
+    # htdemucs («fast», «clean»), htdemucs_ft («best») and the karaoke model of the lead vocal step.
+    .run_commands(
+        "python -c \"from demucs.pretrained import get_model; get_model('htdemucs'); get_model('htdemucs_ft')\"",
+        f"mkdir -p /models && curl -fsSL -o /models/UVR_MDXNET_KARA_2.onnx {KARAOKE}",
+    )
+    .env({"STEMBEAT_CLOUD": "1", "STEMBEAT_FONTS": "/fonts", "STEMBEAT_MODELS_DIR": "/models"})
     .add_local_python_source("app")
     # Python sources carry only .py files; the video's fonts go in separately.
     .add_local_dir(str(HERE / "app" / "fonts"), "/fonts")
@@ -54,12 +60,13 @@ data = modal.Volume.from_name("stembeat-data", create_if_missing=True)
     gpu=GPU,
     cpu=2.0 if GPU else 8.0,
     memory=4096 if GPU else 8192,
-    timeout=15 * 60,
+    # «best» on 8 CPU cores: ~9 min for a 4-minute track, up to ~25 min for the 10-minute limit.
+    timeout=30 * 60,
     scaledown_window=60,
     max_containers=2,
     env={"STEMBEAT_DEVICE": "cuda" if GPU else "cpu"},
 )
-def split(source: bytes, ext: str):
+def split(source: bytes, ext: str, quality: str = "fast"):
     """Yields ("progress", 0..1, stage) while splitting, then ("done", meta, {stem: mp3}) or ("error", text)."""
     import queue
     import tempfile
@@ -76,7 +83,7 @@ def split(source: bytes, ext: str):
 
         def run() -> None:
             try:
-                meta = worker.split(job_dir, src, lambda p, stage: events.put(("progress", p, stage)))
+                meta = worker.split(job_dir, src, lambda p, stage: events.put(("progress", p, stage)), quality)
                 files = {name: (job_dir / "stems" / f"{name}.mp3").read_bytes() for name in STEMS}
                 events.put(("done", meta, files))
             except audio.UserError as e:

@@ -8,8 +8,9 @@ from pathlib import Path
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(os.getenv("STEMBEAT_DATA_DIR", "./data")))
-    # htdemucs for Free, htdemucs_ft (4x slower, cleaner) planned for Pro.
+    # Quality «fast» and «clean»; «best» uses best_model (4 models in a bag, ~4x slower, cleaner).
     model: str = os.getenv("STEMBEAT_MODEL", "htdemucs")
+    best_model: str = os.getenv("STEMBEAT_BEST_MODEL", "htdemucs_ft")
     device: str = os.getenv("STEMBEAT_DEVICE", "auto")  # auto: the GPU when there is one, else CPU
     max_upload_bytes: int = int(os.getenv("STEMBEAT_MAX_UPLOAD_MB", "60")) * 1024 * 1024
     # Videos carry the picture too, so they may be bigger; only their sound is kept.
