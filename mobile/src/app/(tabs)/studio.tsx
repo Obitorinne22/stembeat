@@ -12,14 +12,14 @@ import { SectionLabel, Tape } from '@/components/ui';
 import { CARD_BG, PresetArt, type ArtKind } from '@/components/PresetArt';
 import { coverUri } from '@/lib/files';
 import { GOALS, presetById } from '@/lib/presets';
-import { useStore } from '@/lib/store';
+import { effectiveMix, useStore } from '@/lib/store';
 import { deleteTrack } from '@/lib/trash';
 import { pickAndProcess } from '@/lib/upload';
 import { timeAgo } from '@/lib/format';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
 import { stem } from '@/theme/tokens';
-import { CoverDisc } from '@/components/CoverDisc';
+import { Vinyl } from '@/components/Vinyl';
 
 /** Where each goal sits (two columns, tall and short cards alternate) and its color. */
 const GOAL_CARDS: { goal: number; kind: ArtKind; color: string; col: 0 | 1; tall: boolean }[] = [
@@ -45,7 +45,7 @@ export default function Studio() {
             onPress={() => router.push({ pathname: '/track/[id]', params: { id: last.id } })}
           >
             <Glass strong glow style={styles.continue}>
-            <CoverDisc size={112} uri={coverUri(last)} seed={last.id} />
+            <Vinyl size={112} mix={effectiveMix(last)} cover={coverUri(last)} logo />
             {last.bpm ? <Tape label={`${Math.round(last.bpm)} BPM`} red rotate={4} style={styles.bpmTape} /> : null}
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={type.label}>Продолжить</Text>

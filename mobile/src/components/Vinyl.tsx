@@ -19,6 +19,7 @@ import Animated, {
 import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { beatAnchor } from '@/lib/beat';
+import { Mask, maskHeight } from './Mask';
 import { brandMotion, stem, STEM_ORDER, studio, type StemId } from '@/theme';
 import type { Mix } from '@/lib/presets';
 
@@ -34,10 +35,16 @@ type Props = {
   cover?: string | null;
   /** Playback speed (Темп), so the record turns faster or slower with the music. */
   rate?: number;
+  /** No cover: our logo on a black label instead of the 4 stem quarters (user, 2026-11-28). */
+  logo?: boolean;
 };
 
 /** Hella Sound has no neon: the old stem-colored glow blobs stay off (kept for a quick revert). */
 const STEM_GLOW = false;
+
+/** With the logo the label is bigger, so the mask stays readable on a small record. */
+const LOGO_LABEL = 1.4;
+const LOGO_BG = '#0E0E0E';
 
 /** Stopped: the record coasts down to a slow crawl instead of freezing (deg per second). */
 const IDLE_DPS = 360 / (brandMotion.spinIdleMs / 1000);
@@ -53,7 +60,7 @@ function arc(cx: number, cy: number, r: number, startDeg: number) {
 }
 
 
-export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm, beatOffset, cover, rate = 1 }: Props) {
+export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = true, bpm, beatOffset, cover, rate = 1, logo = false }: Props) {
   const reduceMotion = useReducedMotion();
   const spin = useSharedValue(0);
   const velocity = useSharedValue(IDLE_DPS);
@@ -177,7 +184,7 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
             <Path d={disc.ticks.join(' ')} stroke={studio.textPrimary} strokeOpacity={0.5} strokeWidth={disc.tickW} />
           )}
           <Path
-            d={`M${disc.c},${disc.rim + 1} L${disc.c},${disc.c - disc.labelR - size * 0.06}`}
+            d={`M${disc.c},${disc.rim + 1} L${disc.c},${disc.c - disc.labelR * (logo && !cover ? LOGO_LABEL : 1) - size * 0.06}`}
             stroke={studio.red}
             strokeWidth={Math.max(1.5, size * 0.022)}
             strokeLinecap="round"
@@ -201,10 +208,11 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
             </>
           ) : null}
           {/* Each quarter fills from the centre with its stem's volume (area follows the fader). */}
-          {!cover && STEM_ORDER.map((id) => (
+          {!cover && logo && <Circle cx={disc.c} cy={disc.c} r={disc.labelR * LOGO_LABEL} fill={LOGO_BG} stroke={studio.textPrimary} strokeOpacity={0.5} strokeWidth={1} />}
+          {!cover && !logo && STEM_ORDER.map((id) => (
             <Path key={`bg${id}`} d={arc(disc.c, disc.c, disc.labelR, QUADRANT_START[id])} fill={`${stem[id]}26`} />
           ))}
-          {!cover && STEM_ORDER.map((id) =>
+          {!cover && !logo && STEM_ORDER.map((id) =>
             mix[id] > 0.005 ? (
               <Path
                 key={id}
@@ -214,8 +222,11 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
             ) : null,
           )}
           <Circle cx={disc.c} cy={disc.c} r={disc.labelR + Math.max(1, size * 0.012)} fill="none" stroke={studio.textPrimary} strokeOpacity={0.3} strokeWidth={1} />
-          <Circle cx={disc.c} cy={disc.c} r={disc.hole} fill={studio.backgroundBody} stroke="#FFFFFF33" strokeWidth={0.75} />
+          {!(logo && !cover) && (
+            <Circle cx={disc.c} cy={disc.c} r={disc.hole} fill={studio.backgroundBody} stroke="#FFFFFF33" strokeWidth={0.75} />
+          )}
         </Svg>
+        {logo && !cover ? <LabelLogo size={size} labelR={disc.labelR * LOGO_LABEL} /> : null}
       </Animated.View>
 
       {/* Sheen stays still while the record turns under it: two soft diagonal light bands. */}
@@ -320,5 +331,16 @@ function Ripple({ size, phase }: { size: number; phase: SharedValue<number> }) {
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: 1, borderColor: `${studio.textPrimary}66` }, style]}
     />
+  );
+}
+
+/** The logo mask centred on the label, turning with the record. */
+function LabelLogo({ size, labelR }: { size: number; labelR: number }) {
+  const w = labelR * 1.22;
+  const h = maskHeight(w, false);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: size / 2 - w / 2, top: size / 2 - h / 2 }}>
+      <Mask width={w} cable={false} />
+    </View>
   );
 }

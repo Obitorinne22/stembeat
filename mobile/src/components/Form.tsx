@@ -40,9 +40,15 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={studio.textMuted}
+          keyboardAppearance="dark"
+          selectionColor={studio.textPrimary}
           {...input}
           style={[
             { flex: 1, color: studio.textPrimary, fontFamily: brandFont.regular, fontSize: 15, paddingVertical: 13 },
+            // Hidden password: the brand font has no «●» glyph, so iOS fell back and drew the dots
+            // black on the dark field, only the last typed letter showed white (user, 2026-11-28).
+            // The system font draws them in the text colour.
+            password && !shown && { fontFamily: undefined, letterSpacing: 2 },
             input.multiline && { minHeight: 72, textAlignVertical: 'top' },
             style,
           ]}
