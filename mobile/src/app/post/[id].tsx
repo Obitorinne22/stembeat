@@ -9,14 +9,15 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Glass } from '@/components/Glass';
 import { AuthorRow, Tag, toggleLike } from '@/components/Scene';
 import { useTopInset } from '@/components/useTopInset';
-import { IconButton } from '@/components/ui';
+import { IconButton, PillButton } from '@/components/ui';
+import { takeBeat } from '@/lib/beats';
+import { expectTrack } from '@/lib/dj';
 import { Waveform } from '@/components/Waveform';
 import { useAuth } from '@/lib/auth';
-import { clock, deletePost, fetchPost, type Post } from '@/lib/scene';
+import { clock, deletePost, fetchCredit, fetchPost, type Credit, type Post } from '@/lib/scene';
 import { pauseScene, playPost, seekScene, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
-
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,6 +27,9 @@ export default function PostScreen() {
     return s.post?.id === id ? s.post : (s.queue.find((p) => p.id === id) ?? null);
   });
   const [missing, setMissing] = useState(false);
+  /** The open beat this song was recorded over (posts.based_on), shown as «Бит: …». */
+  const [credit, setCredit] = useState<Credit | null>(null);
+  const [taking, setTaking] = useState<'studio' | 'dj' | null>(null);
   const myId = useAuth((s) => s.user?.id);
   const isCurrent = useScenePlayer((s) => s.post?.id === id);
   const playing = useScenePlayer((s) => s.post?.id === id && s.playing);
@@ -39,6 +43,11 @@ export default function PostScreen() {
         if (!live) return;
         if (p) setPost(p);
         else setMissing(true);
+      })
+      .catch(() => {});
+    fetchCredit(id)
+      .then((c) => {
+        if (live) setCredit(c);
       })
       .catch(() => {});
     return () => {
@@ -56,6 +65,25 @@ export default function PostScreen() {
 
   const total = duration || post.duration || 0;
   const nowIndex = post.tracklist.reduce((acc, t, i) => (position >= t.at ? i : acc), -1);
+
+  // «Сцена» = open beats: take this one into the Studio or onto the console.
+  const take = async (goal: 'studio' | 'dj') => {
+    if (taking) return;
+    setTaking(goal);
+    const trackId = await takeBeat(post);
+    setTaking(null);
+    if (!trackId) return;
+    pauseScene();
+    if (goal === 'studio') {
+      router.push({
+        pathname: '/processing/[id]',
+        params: { id: trackId, then: 'studio' },
+      });
+    } else {
+      expectTrack('A', trackId);
+      router.push('/dj');
+    }
+  };
 
   const remove = () =>
     Alert.alert('Удалить со Сцены?', 'Трек пропадёт из ленты и профиля. В твоей Студии он останется.', [
@@ -81,7 +109,13 @@ export default function PostScreen() {
         <View style={styles.art}>
           {post.coverUrl ? (
             <>
-              <Image source={{ uri: post.coverUrl }} style={styles.halo} contentFit="cover" transition={200} blurRadius={60} />
+              <Image
+                source={{ uri: post.coverUrl }}
+                style={styles.halo}
+                contentFit="cover"
+                transition={200}
+                blurRadius={60}
+              />
               <Image source={{ uri: post.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
             </>
           ) : (
@@ -137,7 +171,12 @@ export default function PostScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Добавить в плейлист"
-              onPress={() => router.push({ pathname: '/collect/[postId]', params: { postId: post.id } })}
+              onPress={() =>
+                router.push({
+                  pathname: '/collect/[postId]',
+                  params: { postId: post.id },
+                })
+              }
               hitSlop={8}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
             >
@@ -157,6 +196,42 @@ export default function PostScreen() {
             ) : null}
           </View>
         </Glass>
+
+        {credit ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push({ pathname: '/post/[id]', params: { id: credit.id } })}
+            style={{ paddingHorizontal: GUTTER, marginTop: spacing[3] }}
+          >
+            <Text numberOfLines={1} style={[type.caption, { fontSize: 13, color: studio.textPrimary }]}>
+              Бит: {credit.username} — {credit.title}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        {post.openStems && post.kind === 'track' ? (
+          <View style={styles.beat}>
+            <Text style={[type.caption, { fontSize: 12 }]}>
+              Открытый бит: можно записать на нём свой куплет или свести на пульте. Трек на нём будет подписан «Бит:{' '}
+              {post.author.username}».
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <PillButton
+                  label={taking === 'studio' ? 'Скачиваю…' : 'Записать на этот бит'}
+                  variant="solid"
+                  disabled={!!taking}
+                  onPress={() => void take('studio')}
+                />
+              </View>
+              <PillButton
+                label={taking === 'dj' ? 'Скачиваю…' : 'На деку'}
+                disabled={!!taking}
+                onPress={() => void take('dj')}
+              />
+            </View>
+          </View>
+        ) : null}
 
         <View style={{ paddingHorizontal: GUTTER, marginTop: spacing[4] }}>
           <AuthorRow author={post.author} />
@@ -178,7 +253,16 @@ export default function PostScreen() {
                   }}
                   style={[styles.tlRow, now && styles.tlNow]}
                 >
-                  <Text style={[type.num, { width: 64, fontSize: 13, color: now ? stem.bass : studio.textSecondary }]}>
+                  <Text
+                    style={[
+                      type.num,
+                      {
+                        width: 64,
+                        fontSize: 13,
+                        color: now ? stem.bass : studio.textSecondary,
+                      },
+                    ]}
+                  >
                     {clock(t.at)}
                   </Text>
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -209,7 +293,11 @@ export default function PostScreen() {
             onPress={() =>
               router.push({
                 pathname: '/report',
-                params: { postId: post.id, profileId: post.author.id, username: post.author.username },
+                params: {
+                  postId: post.id,
+                  profileId: post.author.id,
+                  username: post.author.username,
+                },
               })
             }
           >
@@ -222,13 +310,52 @@ export default function PostScreen() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: studio.backgroundBody },
-  top: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row' },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: studio.backgroundBody,
+  },
+  top: {
+    position: 'absolute',
+    left: GUTTER,
+    right: GUTTER,
+    flexDirection: 'row',
+  },
   art: { alignItems: 'center', justifyContent: 'center', height: 280 },
-  halo: { position: 'absolute', width: 320, height: 320, borderRadius: 160, opacity: 0.45 },
+  halo: {
+    position: 'absolute',
+    width: 320,
+    height: 320,
+    borderRadius: 160,
+    opacity: 0.45,
+  },
   cover: { width: 260, height: 260, borderRadius: 24 },
-  panel: { marginHorizontal: GUTTER, marginTop: -72, borderRadius: 28, padding: 18, gap: 10 },
-  transport: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: 4 },
-  tlRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 14 },
-  tlNow: { backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  panel: {
+    marginHorizontal: GUTTER,
+    marginTop: -72,
+    borderRadius: 28,
+    padding: 18,
+    gap: 10,
+  },
+  beat: { marginHorizontal: GUTTER, marginTop: spacing[4], gap: 10 },
+  transport: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+    marginTop: 4,
+  },
+  tlRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+  },
+  tlNow: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+  },
 });
