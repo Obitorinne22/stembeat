@@ -150,7 +150,8 @@ export default function DjScreen() {
         </View>
 
         {panel?.kind === 'modes' && <ModesMenu id={panel.id} onClose={close} side={panel.id === 'A' ? { left: 70 } : { right: 70 }} />}
-        {panel?.kind === 'mixer' && <MixerPanel id={panel.id} onClose={close} side={panel.id === 'A' ? sideA : sideB} />}
+        {/* Next to its close button, not under it (user, 2026-11-28: «крестик налазит на панель»). */}
+        {panel?.kind === 'mixer' && <MixerPanel id={panel.id} onClose={close} side={panel.id === 'A' ? { left: 60 } : { right: 60 }} />}
         {panel?.kind === 'tracks' && <TrackPicker id={panel.id} onClose={close} side={panel.id === 'A' ? sideA : sideB} />}
         {panel?.kind === 'bpm' && <BpmPanel id={panel.id} onClose={close} side={panel.id === 'A' ? { left: jog * 0.6 } : { right: jog * 0.6 }} />}
         {panel?.kind === 'key' && <KeyPanel id={panel.id} onClose={close} side={panel.id === 'A' ? { left: 120 } : { right: 120 }} />}
