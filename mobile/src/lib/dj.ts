@@ -235,6 +235,13 @@ type Deck = {
   nd: StemDeck | null;
   /** Scratch on the jog: the finger's speed and when it last moved. */
   scratch: { speed: number; target: number; timer: ReturnType<typeof setInterval> } | null;
+  /** SYNC phase lock: a tiny speed trim that keeps the beats on the other deck's beats. */
+  lock: number;
+  /** SYNC plays at the other deck's tempo times this (½ or 2 for half / double time). */
+  syncK: number;
+  /** CUE held on pause: the deck plays from the cue point until the button is let go. */
+  cuePreview: boolean;
+  lastLockSeek: number;
 };
 const blank = (): Deck => ({
   players: {},
@@ -250,6 +257,10 @@ const blank = (): Deck => ({
   lastSync: 0,
   nd: null,
   scratch: null,
+  lock: 1,
+  syncK: 1,
+  cuePreview: false,
+  lastLockSeek: 0,
 });
 const live: Record<DeckId, Deck> = { A: blank(), B: blank() };
 const ORIGINAL = 'original';
@@ -499,7 +510,7 @@ const eqDb = (v: number) => (v >= 0.5 ? ((v - 0.5) / 0.5) * 6 : 20 * Math.log10(
 function applyRate(id: DeckId) {
   const d = deck(id);
   const L = live[id];
-  const r = Math.max(0.1, Math.min(2, d.rate * L.bend * L.brake));
+  const r = Math.max(0.1, Math.min(2, d.rate * L.bend * L.brake * L.lock));
   const keep = d.keylock && L.brake === 1;
   if (L.nd) {
     // Keylock: the engine time-stretches, the key stays (plus the key shift). Off: like vinyl.
@@ -515,7 +526,10 @@ function applyRate(id: DeckId) {
 
 export function setRate(id: DeckId, rate: number) {
   patch(id, { rate: Math.max(0.5, Math.min(1.5, rate)), synced: false });
+  live[id].lock = 1;
   applyRate(id);
+  // A deck synced to this one follows its tempo.
+  followTempo(other(id));
 }
 
 export function setKeylock(id: DeckId, on: boolean) {
@@ -700,12 +714,18 @@ export function pauseDeck(id: DeckId) {
   live[id].nd?.pause();
   all(id).forEach((p) => p.pause());
   live[id].brake = 1;
+  live[id].lock = 1;
   patch(id, { playing: false, position: pos, braking: false });
   applyRate(id);
   publishClock(id, pos);
 }
 
 export function togglePlay(id: DeckId) {
+  // Play pressed while CUE is held: keep playing when CUE is let go (as on a CDJ).
+  if (live[id].cuePreview) {
+    live[id].cuePreview = false;
+    return;
+  }
   if (deck(id).playing) pauseDeck(id);
   else void playDeck(id);
 }
@@ -720,19 +740,45 @@ export function seekDeck(id: DeckId, seconds: number) {
   publishClock(id, t);
 }
 
-/** CUE: on pause it sets the start point, while playing it jumps back there and stops. */
-export function cue(id: DeckId) {
+/**
+ * CUE like on a CDJ. Playing: back to the cue point and stop. Paused: the cue point moves to where the
+ * deck stands, and while the button is held the deck plays from it; let go and it is back at the cue
+ * point (user, 2026-11-28: «cue вообще не работает»: it only set a point, silently).
+ */
+export function cueDown(id: DeckId) {
   const d = deck(id);
-  if (d.playing) {
+  const L = live[id];
+  if (!d.trackId) return;
+  if (d.playing && !L.cuePreview) {
     pauseDeck(id);
     seekDeck(id, d.cuePoint);
     patch(id, { loop: null });
-    toast(`Дека ${id}: назад к CUE`);
-  } else {
-    patch(id, { cuePoint: d.position });
-    toast(`Дека ${id}: точка CUE поставлена`);
+    return;
   }
+  const here = livePos(id);
+  if (Math.abs(here - d.cuePoint) > 0.02) {
+    patch(id, { cuePoint: here });
+    toast(`Дека ${id}: точка CUE ${fmtCue(here)}`);
+  }
+  L.cuePreview = true;
+  void playDeck(id);
 }
+
+export function cueUp(id: DeckId) {
+  const L = live[id];
+  if (!L.cuePreview) return;
+  L.cuePreview = false;
+  pauseDeck(id);
+  seekDeck(id, deck(id).cuePoint);
+}
+
+/** Old single-press form, for callers without press-in / press-out. */
+export function cue(id: DeckId) {
+  cueDown(id);
+  cueUp(id);
+}
+
+const fmtCue = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Temporary speed change: the − / + buttons, the jog and the waveform while playing. */
 export function bend(id: DeckId, factor: number) {
@@ -753,6 +799,8 @@ export function scrub(id: DeckId, seconds: number) {
   s.pos = t;
   s.at = Date.now();
   publishClock(id, t);
+  // The wave draws the chunks around this position: without it a fast drag showed empty gaps.
+  setPos(id, t);
   if (!s.timer) s.timer = setTimeout(() => flushScrub(id), 80);
 }
 /** Where a scrub is now: the latest finger position, or the deck's position when not scrubbing. */
@@ -908,33 +956,101 @@ useDj.subscribe((s) => {
   });
 });
 
+/**
+ * SYNC tempo: the other deck's tempo, or half / double of it when that is closer to the track's own
+ * (user, 2026-11-28: an 86 BPM track synced to 143.8 jumped to +50% and stuck at the limit; now it
+ * plays at 71.9, −16%, with every beat on every second beat of the other deck).
+ */
+function syncTarget(id: DeckId): { rate: number; k: number } | null {
+  const t = trackOf(id);
+  const to = trackOf(other(id));
+  const base = trueBpm(deck(id), t);
+  const target = liveBpm(deck(other(id)), to);
+  if (!(base > 30) || !(target > 30)) return null;
+  let best = { rate: target / base, k: 1 };
+  for (const k of [0.5, 2]) {
+    const rate = (target * k) / base;
+    if (Math.abs(Math.log(rate)) < Math.abs(Math.log(best.rate))) best = { rate, k };
+  }
+  return best;
+}
+
+/**
+ * How far this deck's beat is from the other deck's beat, in track seconds of this deck (−½..½ of
+ * the longer beat). Half / double time is matched by counting the faster deck's beats in pairs.
+ */
+function phaseGap(id: DeckId, k: number) {
+  const o = other(id);
+  const t = trackOf(id);
+  const to = trackOf(o);
+  const bMine = beatSec(deck(id), t) * (k === 2 ? 2 : 1);
+  const bTheirs = beatSec(deck(o), to) * (k === 0.5 ? 2 : 1);
+  const ph = (pos: number, off: number, b: number) => ((((pos - off) / b) % 1) + 1) % 1;
+  let diff = ph(livePos(o), offsetOf(to), bTheirs) - ph(livePos(id), offsetOf(t), bMine);
+  if (diff > 0.5) diff -= 1;
+  if (diff < -0.5) diff += 1;
+  return diff * bMine;
+}
+
 export function sync(id: DeckId) {
-  const d = deck(id);
-  const o = deck(other(id));
   const t = trackOf(id);
   const to = trackOf(other(id));
   if (!t?.bpm || !to?.bpm) {
     toast('Нет BPM у одного из треков');
     return;
   }
-  const rate = liveBpm(o, to) / trueBpm(d, t);
-  if (Math.abs(rate - 1) > PITCH_RANGE) toast('Разница больше 8%, темп выставлен всё равно');
-  patch(id, { rate: Math.max(0.5, Math.min(1.5, rate)) });
-  applyRate(id);
-  if (o.playing) {
-    // Phase: put this deck's beats on the other deck's beats.
-    const phase = (pos: number, dd: DeckState, tr: Track) => {
-      const b = beatSec(dd, tr);
-      return ((((pos - offsetOf(tr)) / b) % 1) + 1) % 1;
-    };
-    const mp = livePos(id);
-    let diff = phase(livePos(other(id)), o, to) - phase(mp, deck(id), t);
-    if (diff > 0.5) diff -= 1;
-    if (diff < -0.5) diff += 1;
-    seekDeck(id, mp + diff * beatSec(deck(id), t));
+  const s = syncTarget(id);
+  if (!s) return;
+  if (s.rate < 0.5 || s.rate > 1.5) {
+    toast('Темпы слишком разные даже для двойного темпа');
+    return;
   }
+  const L = live[id];
+  L.syncK = s.k;
+  L.lock = 1;
+  patch(id, { rate: s.rate });
+  applyRate(id);
+  if (deck(other(id)).playing) seekDeck(id, livePos(id) + phaseGap(id, s.k));
   patch(id, { synced: true });
-  toast(`Дека ${id} → ${liveBpm(deck(id), t).toFixed(1)} BPM, доли совпали`);
+  const how = s.k === 1 ? '' : s.k === 0.5 ? ' (половинный темп)' : ' (двойной темп)';
+  toast(`Дека ${id} → ${liveBpm(deck(id), t).toFixed(1)} BPM${how}, доли совпали`);
+}
+
+/** A synced deck takes the other deck's new tempo (its fader, ±, BPM panel). */
+function followTempo(id: DeckId) {
+  if (!deck(id).synced) return;
+  const L = live[id];
+  const t = trackOf(id);
+  const to = trackOf(other(id));
+  const base = trueBpm(deck(id), t);
+  const target = liveBpm(deck(other(id)), to) * L.syncK;
+  if (!(base > 30) || !(target > 30)) return;
+  const rate = Math.max(0.5, Math.min(1.5, target / base));
+  if (Math.abs(rate - deck(id).rate) < 1e-4) return;
+  patch(id, { rate });
+  applyRate(id);
+}
+
+/**
+ * Phase lock while both decks play and this one is synced: the grids would slowly slide apart
+ * (rounding, a nudge, a jump), so the speed is trimmed by up to 3% until the beats meet again;
+ * a big gap (a jump far off the beat) is closed with one quick seek.
+ */
+function holdPhase(id: DeckId, now: number) {
+  const L = live[id];
+  const d = deck(id);
+  let lock = 1;
+  if (d.synced && d.playing && deck(other(id)).playing && !L.scratch && L.bend === 1 && L.brake === 1 && !d.loop && now - L.lastSeek > 400) {
+    const gap = phaseGap(id, L.syncK);
+    if (Math.abs(gap) > 0.12 && now - L.lastLockSeek > 1500) {
+      L.lastLockSeek = now;
+      seekDeck(id, livePos(id) + gap);
+    } else if (Math.abs(gap) > 0.004) lock = 1 + Math.max(-0.03, Math.min(0.03, gap * 1.5));
+  }
+  if (Math.abs(lock - L.lock) > 0.0015 || (lock === 1 && L.lock !== 1)) {
+    L.lock = lock;
+    applyRate(id);
+  }
 }
 
 /** Correct a wrong BPM: ×2, ÷2, or 0 to undo. */
@@ -977,28 +1093,28 @@ function saveCues(id: DeckId, cues: (number | null)[]) {
   if (tid) useDjMemory.setState((m) => ({ cues: { ...m.cues, [tid]: cues } }));
 }
 
-/** Seconds until the next beat (for quantized jumps). */
-function toNextBeat(id: DeckId) {
-  const d = deck(id);
-  const t = trackOf(id);
-  const b = beatSec(d, t);
-  const pos = livePos(id);
-  const phase = ((((pos - offsetOf(t)) / b) % 1) + 1) % 1;
-  return ((1 - phase) * b) / (d.rate * live[id].bend);
-}
-
+/**
+ * Jump to a hot cue at once (no waiting for the next beat: users felt it as pads lagging by up to a
+ * beat). With quantize on, the jump keeps where we are inside the beat, so the music stays on the
+ * grid and a synced deck stays with the other one.
+ */
 function quantizedJump(id: DeckId, to: number) {
   const L = live[id];
   if (L.jumpTimer) clearTimeout(L.jumpTimer);
+  L.jumpTimer = null;
   const d = deck(id);
   if (!d.playing || !useDj.getState().quantize) {
     seekDeck(id, to);
     return;
   }
-  const wait = toNextBeat(id);
-  // Too close to the beat to make it: jump now (a few ms early sounds tighter than a beat late).
-  if (wait < 0.06) seekDeck(id, to);
-  else L.jumpTimer = setTimeout(() => seekDeck(id, to), (wait - 0.03) * 1000);
+  const t = trackOf(id);
+  const b = beatSec(d, t);
+  const off = offsetOf(t);
+  const ph = (x: number) => ((((x - off) / b) % 1) + 1) % 1;
+  let diff = ph(livePos(id)) - ph(to);
+  if (diff > 0.5) diff -= 1;
+  if (diff < -0.5) diff += 1;
+  seekDeck(id, Math.max(0, to + diff * b));
 }
 
 function snap(id: DeckId, pos: number) {
@@ -1244,6 +1360,7 @@ function tick() {
         });
       }
     }
+    holdPhase(id, now);
     const t = trackOf(id);
     const pos = livePos(id);
     const b = beatSec(d, t);
