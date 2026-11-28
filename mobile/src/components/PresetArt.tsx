@@ -1,13 +1,13 @@
-// Art for the «Что сделать с треком» cards. Hella Sound (2026-11-26): the same shapes, now printed
-// like a xerox zine: a solid shape in the card's stem color, a misregistered halftone copy over it
-// with a paper outline, no neon echo trail. The icon inside says what stays in the track.
+// Art for the «Что сделать с треком» cards, like SoundCloud's genre cards (the look the user picked on
+// 2026-11-10 and asked to bring back on 2026-11-28): a solid shape in the card's stem color with a
+// trail of outlined copies running off the card. Kept xerox-zine: the shape is printed through a
+// halftone screen (toner dots over the color) and the icon is in toner black.
 import { AudioLines, Drum, MicVocal, SlidersVertical, type LucideIcon } from 'lucide-react-native';
 import { useId } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Defs, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Path, Pattern, Rect } from 'react-native-svg';
 
 import { studio } from '@/theme';
-import { HalftoneDefs } from './Halftone';
 
 export type ArtKind = 'beat' | 'minus' | 'acapella' | 'nodrums';
 
@@ -62,28 +62,39 @@ type Props = {
   right?: boolean;
 };
 
-export function PresetArt({ kind, color, width, height, scale = 1, right }: Props) {
+export function PresetArt({ kind, color, width, height, scale = 1, echoes = 8, right }: Props) {
   const { Icon, shape } = SPECS[kind];
   const pid = `p${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // On short cards the trail runs steeply down so it stays clear of the text.
   const step = right ? [-4, 10] : SPECS[kind].step;
+  // The solid shape sits toward the side its trail runs away from.
   const cx = step[0] < 0 ? width - 58 * scale : 58 * scale;
-  const cy = 54 * scale + (right ? 0 : 18 * scale);
-  const icon = 40 * scale;
-  // The solid copy sits a few points off, like a second pass through the copier.
-  const off = 7 * scale;
+  const cy = 54 * scale + (right ? 0 : 24 * scale);
+  const icon = 44 * scale;
   return (
     <View pointerEvents="none" style={{ width, height }}>
       <Svg width={width} height={height}>
         <Defs>
-          <HalftoneDefs id={pid} kind="ink" tint={color} scale={Math.max(0.8, scale)} />
+          <Pattern id={pid} width={4} height={4} patternUnits="userSpaceOnUse">
+            <Circle cx={2} cy={2} r={0.9} fill={studio.backgroundBody} />
+          </Pattern>
         </Defs>
-        <G transform={`translate(${cx + off} ${cy + off}) scale(${scale})`}>{shape({ fill: color, stroke: color })}</G>
-        <G transform={`translate(${cx} ${cy}) scale(${scale})`}>
-          {shape({ fill: `url(#${pid})`, stroke: studio.textPrimary })}
+        {Array.from({ length: echoes }, (_, k) => {
+          const i = echoes - k;
+          return (
+            <G key={i} transform={`translate(${cx + step[0] * i * scale} ${cy + step[1] * i * scale}) scale(${scale})`}>
+              {shape({ fill: CARD_BG, stroke: color })}
+            </G>
+          );
+        })}
+        <G transform={`translate(${cx} ${cy}) scale(${scale})`}>{shape({ fill: color, stroke: color })}</G>
+        {/* Xerox: a fine toner screen of dots over the color. */}
+        <G transform={`translate(${cx} ${cy}) scale(${scale})`} opacity={0.35}>
+          {shape({ fill: `url(#${pid})`, stroke: 'none' })}
         </G>
       </Svg>
       <View style={{ position: 'absolute', left: cx - icon / 2, top: cy - icon / 2 }}>
-        <Icon size={icon} color={studio.textPrimary} strokeWidth={2} />
+        <Icon size={icon} color={studio.backgroundBody} strokeWidth={1.9} />
       </View>
     </View>
   );
