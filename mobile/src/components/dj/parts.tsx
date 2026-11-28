@@ -266,6 +266,17 @@ function JogTime({ id, duration }: { id: DeckId; duration: number }) {
 
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Pixels per second of the TRACK on a deck's wave: the zoom's pixels per second of real time, divided
+ * by the deck's tempo. Both waves then scroll at the same speed and, after SYNC, the beats of A and B
+ * stand right above each other (user, 2026-11-28: «волны даже синхронно работают неправильно,
+ * неудобно сводить»; before, a deck at −16% scrolled slower and its beats slid away from the other's).
+ */
+function deckPps(zoom: number, rate: number) {
+  const r = Math.round(Math.max(0.5, Math.min(1.5, rate || 1)) * 1000) / 1000;
+  return (PPS[zoom] ?? PPS[2]) / r;
+}
+
 /** A stand-in wave when the server has no peaks (demo tracks, older server): beats from the BPM. */
 function fallbackAmp(s: StemId, t: number, bpm: number, off: number, seed: number) {
   const b = 60 / (bpm || 92);
@@ -356,7 +367,7 @@ export function DeckWave({ id, width, height, deck, track }: { id: DeckId; width
   const zoom = useDj((s) => s.zoom);
   const grid = useDj((s) => s.grid);
   const mono = useDj((s) => s.display === 'mono');
-  const pps = PPS[zoom] ?? PPS[2];
+  const pps = deckPps(zoom, deck.rate);
   const pos = useDeckPos(id);
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: width / 2 - pos.value * pps }] }));
   const bpm = (track?.bpm ?? 0) * deck.mul;
@@ -468,7 +479,7 @@ function TickRow({ id, width, height }: { id: DeckId; width: number; height: num
   const zoom = useDj((s) => s.zoom);
   const deck = useDj((s) => s.decks[id]);
   const track = useTrack(deck.trackId);
-  const pps = PPS[zoom] ?? PPS[2];
+  const pps = deckPps(zoom, deck.rate);
   const pos = useDeckPos(id);
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: width / 2 - pos.value * pps }] }));
   const bpm = (track?.bpm ?? 0) * deck.mul;

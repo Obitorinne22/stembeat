@@ -19,7 +19,8 @@ import {
   bend,
   clearCue,
   closeDj,
-  cue,
+  cueDown,
+  cueUp,
   liveBpm,
   liveKey,
   loadTrack,
@@ -345,7 +346,7 @@ function Transport({ id, onMixer, mixerOpen }: { id: DeckId; onMixer: () => void
       key="play"
       accessibilityRole="button"
       accessibilityLabel={deck.playing ? `Пауза деки ${id}` : `Играть деку ${id}`}
-      onPress={() => togglePlay(id)}
+      onPressIn={() => togglePlay(id)}
       style={[styles.rb, styles.play, deck.playing && styles.playOn]}
     >
       {deck.playing ? (
@@ -357,10 +358,18 @@ function Transport({ id, onMixer, mixerOpen }: { id: DeckId; onMixer: () => void
         <View style={styles.tri} />
       )}
     </Pressable>,
-    <Pressable key="cue" accessibilityRole="button" accessibilityLabel={`CUE деки ${id}`} onPress={() => cue(id)} style={styles.rb}>
+    <Pressable
+      key="cue"
+      accessibilityRole="button"
+      accessibilityLabel={`CUE деки ${id}`}
+      accessibilityHint="Держи, чтобы послушать с точки CUE"
+      onPressIn={() => cueDown(id)}
+      onPressOut={() => cueUp(id)}
+      style={({ pressed }) => [styles.rb, pressed && styles.lit]}
+    >
       <Text style={styles.rbText}>CUE</Text>
     </Pressable>,
-    <Pressable key="sync" accessibilityRole="button" accessibilityLabel={`SYNC деки ${id}`} onPress={() => sync(id)} style={[styles.rb, deck.synced && styles.lit]}>
+    <Pressable key="sync" accessibilityRole="button" accessibilityLabel={`SYNC деки ${id}`} onPressIn={() => sync(id)} style={[styles.rb, deck.synced && styles.lit]}>
       <Text style={[styles.rbText, deck.synced && { color: studio.textStrong }]}>SYNC</Text>
     </Pressable>,
     <View key="loop" style={styles.loopctl}>
