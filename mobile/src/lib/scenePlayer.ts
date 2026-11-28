@@ -5,7 +5,7 @@ import { create } from 'zustand';
 
 import { anchorBeat } from './beat';
 import { claimAudio, registerStop } from './focus';
-import type { Post } from './scene';
+import { countPlay, type Post } from './scene';
 
 type State = {
   post: Post | null;
@@ -19,6 +19,8 @@ export const useScenePlayer = create<State>(() => ({ post: null, queue: [], play
 
 let player: AudioPlayer | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
+/** The post whose listen was already reported for the current load (one count per start). */
+let counted: string | null = null;
 
 function stopTicker() {
   if (ticker) clearInterval(ticker);
@@ -50,6 +52,7 @@ export async function playPost(post: Post, queue?: Post[]) {
   stopTicker();
   player?.remove();
   player = createAudioPlayer(post.audioUrl, { updateInterval: 250 });
+  counted = null;
   useScenePlayer.setState({
     post,
     queue: queue ?? s.queue,
@@ -77,12 +80,19 @@ async function resume() {
       const next = i >= 0 ? queue[i + 1] : undefined;
       pauseScene();
       player.seekTo(0);
+      counted = null;
       useScenePlayer.setState({ position: 0 });
       if (next) void playPost(next);
       return;
     }
     useScenePlayer.setState({ position, duration });
     anchorBeat(position);
+    // A listen counts after 30 s (or half of a shorter track), like the big streaming apps.
+    const current = useScenePlayer.getState().post;
+    if (current && counted !== current.id && position >= Math.min(30, duration ? duration / 2 : 30)) {
+      counted = current.id;
+      void countPlay(current.id);
+    }
   }, 250);
 }
 

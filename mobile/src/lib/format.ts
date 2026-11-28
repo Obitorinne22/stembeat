@@ -23,3 +23,11 @@ export function shortKey(key: string | null) {
   const [note, mode] = key.split(' ');
   return mode?.startsWith('min') ? `${note}m` : note;
 }
+
+/** Counters like the big streaming apps: «950», «10,6 тыс.», «1,1 млн». */
+export function compact(n: number) {
+  const f = (v: number) => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, '').replace('.', ','));
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${f(n / 1000)} тыс.`;
+  return `${f(n / 1_000_000)} млн`;
+}
