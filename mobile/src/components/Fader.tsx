@@ -3,11 +3,12 @@
 // paper «stick» marks the level. No glow. Slide with the finger, or tap a point to jump there; the
 // lane grows a little while held. Runs on the UI thread.
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 
-import { studio } from '@/theme';
+import { studio, type } from '@/theme';
+import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
 
 const STICK_W = 3;
@@ -42,74 +43,114 @@ export function Fader({
   onLive,
   accessibilityLabel,
   seed,
+  showLevel,
 }: {
   /** Draw the lane as this stem's wave (each stem gets its own); without it, a plain bar. */
   seed?: string;
   value: number;
   color: string;
   disabled?: boolean;
+  /** The store: with `onLive`, once when the finger lifts (a store write re-renders every screen). */
   onChange: (v: number) => void;
-  /** Called often while dragging, for the sound; `onChange` (the store) is called less often. */
+  /** Called often while dragging, for the sound. */
   onLive?: (v: number) => void;
   accessibilityLabel: string;
+  /** Draw the level («64%», «выкл») right of the lane; it follows the finger while dragging. */
+  showLevel?: boolean;
 }) {
   const [width, setWidth] = useState(0);
-  const { v, active, size, gesture } = useSlider({ value, onChange, onLive, axis: 'x', length: width || 1, tapToJump: true });
-  const grow = useDerivedValue(() => withTiming(active.value ? 1 : 0, { duration: 140 }));
-  const tint = disabled ? studio.textMuted : color;
-  const bars = useMemo(() => (seed ? waveBars(seed) : null), [seed]);
-  const laneStyle = useAnimatedStyle(() => (bars ? { height: 30 + 6 * grow.value } : { height: 6 + 4 * grow.value }));
-  const fillStyle = useAnimatedStyle(() => ({ width: v.value * size.value }));
-  const stickStyle = useAnimatedStyle(() => {
-    const h = (bars ? 34 : 20) + 6 * grow.value;
-    const x = Math.max(0, Math.min(size.value - STICK_W, v.value * size.value - STICK_W / 2));
-    return { height: h, marginTop: -h / 2, transform: [{ translateX: x }], opacity: v.value > 0.001 ? 1 : 0.5 };
+  // The level while the finger is on the lane: only this fader re-renders, not the screen.
+  const [dragLevel, setDragLevel] = useState<number | null>(null);
+  const { v, active, size, gesture } = useSlider({
+    value,
+    onChange,
+    onLive: (x) => {
+      onLive?.(x);
+      if (showLevel) setDragLevel(x);
+    },
+    onActive: (a) => {
+      if (!a) setDragLevel(null);
+    },
+    axis: 'x',
+    length: width || 1,
+    tapToJump: true,
+    // With live sound the store waits for the finger to lift; without it (trim, studio FX) the
+    // value still goes out a few times a second so the labels above follow.
+    commitOnRelease: !!onLive,
   });
-  const row = (c: string) =>
-    (bars ?? [1]).map((h, i) => <View key={i} style={{ flex: 1, height: `${Math.round(h * 100)}%`, borderRadius: 1, backgroundColor: c }} />);
+  const grow = useDerivedValue(() => withTiming(active.value ? 1 : 0, { duration: 140 }));
+  const tint = disabled && dragLevel === null ? studio.textMuted : color;
+  const bars = useMemo(() => (seed ? waveBars(seed) : null), [seed]);
+  const { outer, inner } = useReveal(v, size);
+  // Grow and stick height by scale, not height: layout changes are slow under Fabric (see reveal.ts).
+  const laneStyle = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 + (bars ? 6 / 30 : 4 / 6) * grow.value }] }));
+  const stickH = bars ? 34 : 20;
+  const stickStyle = useAnimatedStyle(() => {
+    const x = Math.max(0, Math.min(size.value - STICK_W, v.value * size.value - STICK_W / 2));
+    return { transform: [{ translateX: x }, { scaleY: 1 + (6 / stickH) * grow.value }], opacity: v.value > 0.001 ? 1 : 0.5 };
+  });
+  const dim = useMemo(() => row(bars, bars ? '#2E2D2A' : '#EDEBE61A'), [bars]);
+  const lit = useMemo(() => row(bars, tint), [bars, tint]);
+  const shown = dragLevel ?? value;
 
   return (
-    <GestureDetector gesture={gesture}>
-      <View
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100), text: `${Math.round(value * 100)}%` }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) =>
-          onChange(Math.max(0, Math.min(1, value + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))))
-        }
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        style={{ flex: 1, height: 40, justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}
-      >
-        <Animated.View pointerEvents="none" style={[styles.lane, laneStyle]}>
-          <View style={[styles.bars, !bars && styles.flat]}>{row(bars ? '#2E2D2A' : '#EDEBE61A')}</View>
-          <Animated.View style={[styles.fill, fillStyle]}>
-            <View style={[styles.bars, !bars && styles.flat, { width: width || 1 }]}>{row(tint)}</View>
+    <>
+      <GestureDetector gesture={gesture}>
+        <View
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100), text: `${Math.round(value * 100)}%` }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) =>
+            onChange(Math.max(0, Math.min(1, value + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))))
+          }
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          style={{ flex: 1, height: 40, justifyContent: 'center', opacity: disabled && dragLevel === null ? 0.45 : 1 }}
+        >
+          <Animated.View pointerEvents="none" style={[styles.lane, { height: bars ? 30 : 6 }, laneStyle]}>
+            <View style={[styles.bars, !bars && styles.flat]}>{dim}</View>
+            <Animated.View style={[styles.fill, outer]}>
+              <Animated.View style={[styles.bars, !bars && styles.flat, inner]}>{lit}</Animated.View>
+            </Animated.View>
           </Animated.View>
-        </Animated.View>
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              left: 0,
-              top: '50%',
-              width: STICK_W,
-              borderRadius: 1,
-              backgroundColor: studio.textStrong,
-            },
-            stickStyle,
-          ]}
-        />
-      </View>
-    </GestureDetector>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: 'absolute',
+                left: 0,
+                top: '50%',
+                width: STICK_W,
+                height: stickH,
+                marginTop: -stickH / 2,
+                borderRadius: 1,
+                backgroundColor: studio.textStrong,
+              },
+              stickStyle,
+            ]}
+          />
+        </View>
+      </GestureDetector>
+      {showLevel ? (
+        <Text style={[type.mono, { fontSize: 11, width: 38, textAlign: 'right', color: dragLevel !== null ? studio.textPrimary : undefined }]}>
+          {shown < 0.005 ? 'выкл' : `${Math.round(shown * 100)}%`}
+        </Text>
+      ) : null}
+    </>
   );
+}
+
+function row(bars: number[] | null, c: string) {
+  return (bars ?? [1]).map((h, i) => (
+    <View key={i} style={{ flex: 1, height: `${Math.round(h * 100)}%`, borderRadius: 1, backgroundColor: c }} />
+  ));
 }
 
 const styles = StyleSheet.create({
   lane: { backgroundColor: '#121212', borderRadius: 4, overflow: 'hidden', justifyContent: 'center' },
   bars: { position: 'absolute', left: 0, top: 3, bottom: 3, right: 0, flexDirection: 'row', alignItems: 'center', gap: 1.5 },
   flat: { top: 0, bottom: 0, gap: 0 },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
+  // Full width, slid left so only the level shows; the bars inside slide back by the same amount.
+  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, overflow: 'hidden' },
 });

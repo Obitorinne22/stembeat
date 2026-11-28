@@ -280,10 +280,8 @@ export default function TrackScreen() {
                   disabled={silent}
                   onChange={(v) => setStemVolume(track.id, s, v)}
                   onLive={(v) => liveVolume(track.id, s, v)}
+                  showLevel
                 />
-                <Text style={[type.mono, { fontSize: 11, width: 38, textAlign: 'right' }]}>
-                  {level === 0 ? 'выкл' : `${Math.round(level * 100)}%`}
-                </Text>
                 <MS
                   label="M"
                   on={muted}
