@@ -10,6 +10,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import type * as AudioApi from 'react-native-audio-api';
 
+import { logError } from './crashlog';
+
 type Api = typeof AudioApi;
 type Ctx = InstanceType<Api['AudioContext']>;
 type Buffer = InstanceType<Api['AudioBuffer']>;
@@ -377,7 +379,11 @@ export class StemDeck<K extends string = string> {
       } catch {
         // already stopped
       }
-      src.disconnect();
+      try {
+        src.disconnect();
+      } catch {
+        // already disconnected
+      }
     };
     this.strips.forEach((s) => {
       kill(s.source);
@@ -390,7 +396,8 @@ export class StemDeck<K extends string = string> {
   }
 
   play(at = this.anchorPos) {
-    void this.c.resume();
+    at = fin(at, this.anchorPos);
+    this.c.resume().catch(() => {});
     this.playing = true;
     this.anchorPos = at;
     if (this.loaded) this.start(at);
@@ -404,6 +411,7 @@ export class StemDeck<K extends string = string> {
   }
 
   seek(t: number) {
+    t = fin(t, this.anchorPos);
     const at = Math.max(0, this.duration ? Math.min(t, this.duration) : t);
     if (this.playing && this.loaded) this.start(at);
     else this.anchorPos = at;
@@ -411,6 +419,7 @@ export class StemDeck<K extends string = string> {
 
   /** Tempo: playback speed with the pitch kept (time-stretch). */
   setRate(rate: number) {
+    rate = Math.max(0.25, Math.min(4, fin(rate, 1)));
     if (rate === this.rate) return;
     this.reanchor();
     this.rate = rate;
@@ -422,7 +431,7 @@ export class StemDeck<K extends string = string> {
 
   /** Key: pitch shift in semitones with the tempo kept. */
   setPitch(semitones: number) {
-    const cents = Math.max(-4800, Math.min(4800, semitones * 100));
+    const cents = Math.max(-4800, Math.min(4800, fin(semitones, 0) * 100));
     if (cents === this.cents) return;
     this.cents = cents;
     if (this.scratching) return;
@@ -431,7 +440,8 @@ export class StemDeck<K extends string = string> {
 
   /** A loop on the track (seconds), sample-exact; null ends it and playback runs on. */
   setLoop(start: number | null, end?: number) {
-    const next = start != null && end != null && end - start > 0.01 ? { start, end } : null;
+    const ok = start != null && end != null && Number.isFinite(start) && Number.isFinite(end) && start >= 0;
+    const next = ok && end! - start! > 0.01 ? { start: start!, end: Math.min(end!, this.duration || end!) } : null;
     if (JSON.stringify(next) === JSON.stringify(this.loop)) return;
     this.reanchor();
     this.loop = next;
@@ -448,7 +458,7 @@ export class StemDeck<K extends string = string> {
   /** Scratch: the finger takes the record. While held the deck moves only with `scratchTo`. */
   scratchBegin() {
     if (!this.loaded || this.scratching) return;
-    void this.c.resume();
+    this.c.resume().catch(() => {});
     this.scratchResume = this.playing;
     const at = this.position;
     this.scratching = true;
@@ -461,15 +471,16 @@ export class StemDeck<K extends string = string> {
   scratchTo(speed: number) {
     if (!this.scratching) return;
     this.reanchor();
-    this.scratchSpeed = Math.max(-4, Math.min(4, speed));
+    this.scratchSpeed = Math.max(-4, Math.min(4, fin(speed, 0)));
     const now = this.c.currentTime;
     this.strips.forEach((s) => s.source?.playbackRate.setTargetAtTime(this.scratchSpeed, now, 0.008));
   }
 
   /** Let go: the record plays on (if it was playing) from where the finger left it. */
-  scratchEnd() {
+  scratchEnd(to?: number) {
     if (!this.scratching) return;
-    const at = this.position;
+    // Where the finger let go: the record plays on from exactly there.
+    const at = to != null && Number.isFinite(to) ? Math.max(0, this.duration ? Math.min(to, this.duration) : to) : this.position;
     this.scratching = false;
     this.scratchSpeed = 0;
     if (this.scratchResume) this.start(at);
@@ -481,6 +492,7 @@ export class StemDeck<K extends string = string> {
   }
 
   setGain(id: K, v: number) {
+    v = Math.max(0, fin(v, 0));
     this.gains.set(id, v);
     const s = this.strips.get(id);
     if (s) s.gain.gain.setTargetAtTime(v, this.c.currentTime, 0.015);
@@ -489,13 +501,15 @@ export class StemDeck<K extends string = string> {
   }
 
   setMaster(v: number) {
+    v = Math.max(0, fin(v, 1));
     this.master.gain.setTargetAtTime(v, this.c.currentTime, 0.015);
   }
 
   /** Пульт: per-stem high / low shelf (±12 dB) and pan. */
   setStrip(id: K, fx: StripFx) {
     const s = this.strips.get(id);
-    if (!s) return;
+    if (!s || !fx) return;
+    fx = { low: fin(fx.low, 0.5), high: fin(fx.high, 0.5), pan: fin(fx.pan, 0.5) };
     const now = this.c.currentTime;
     s.low.gain.setTargetAtTime((fx.low - 0.5) * 24, now, 0.02);
     s.high.gain.setTargetAtTime((fx.high - 0.5) * 24, now, 0.02);
@@ -504,6 +518,9 @@ export class StemDeck<K extends string = string> {
 
   /** DJ: the deck's 3-band EQ in dB (a kill is about -50 dB). */
   setEq(low: number, mid: number, high: number) {
+    low = fin(low, 0);
+    mid = fin(mid, 0);
+    high = fin(high, 0);
     const now = this.c.currentTime;
     this.eqLow.gain.setTargetAtTime(low, now, 0.015);
     this.eqMid.gain.setTargetAtTime(mid, now, 0.015);
@@ -511,6 +528,14 @@ export class StemDeck<K extends string = string> {
   }
 
   setFx(fx: DeckFx) {
+    fx = {
+      ...fx,
+      filter: fin(fx.filter, 0.5),
+      echo: fin(fx.echo, 0),
+      reverb: fin(fx.reverb, 0),
+      echoTime: fin(fx.echoTime, 0.375),
+      limit: fin(fx.limit ?? 1, 1),
+    };
     const now = this.c.currentTime;
     const f = fx.filter;
     if (Math.abs(f - 0.5) < 0.03) {
@@ -651,29 +676,74 @@ export class StemDeck<K extends string = string> {
     this.clips.forEach((ch) => {
       const k = ch.clip;
       const into = at - k.at;
-      if (into >= k.length) return;
-      const src = this.c.createBufferSource({ pitchCorrection: true });
-      src.buffer = k.buffer;
-      src.playbackRate.value = this.rate;
-      src.connect(ch.input);
-      const skip = Math.max(0, into);
-      src.start(when + Math.max(0, -into) / this.rate, k.offset + skip, k.length - skip);
-      ch.source = src;
+      if (!k.buffer || ![k.at, k.offset, k.length, into].every(Number.isFinite) || into >= k.length) return;
+      try {
+        const src = this.c.createBufferSource({ pitchCorrection: true });
+        src.buffer = k.buffer;
+        src.playbackRate.value = this.rate;
+        src.connect(ch.input);
+        const skip = Math.max(0, into);
+        src.start(when + Math.max(0, -into) / this.rate, Math.max(0, k.offset + skip), k.length - skip);
+        ch.source = src;
+      } catch (e) {
+        logError(e, 'studio take');
+      }
     });
   }
 
+  /**
+   * Free the deck. Every node is disconnected, not just the strips: the old dispose left the
+   * master chain (convolver reverb, echo feedback loop, limiter) wired to the speakers, so each
+   * opened track added one more reverb that kept running on the audio thread for the rest of the
+   * session. After a dozen tracks the sound crackled and iOS closed the app (user report, 2026-11-28).
+   */
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
     this.playing = false;
     this.scratching = false;
     this.stopSources();
     this.onEnded = null;
-    this.master.disconnect();
-    this.strips.forEach((s) => s.gain.disconnect());
+    this.onPlayable = null;
+    const cut = (n: { disconnect(): void } | null | undefined) => {
+      try {
+        n?.disconnect();
+      } catch {
+        // already disconnected
+      }
+    };
+    this.strips.forEach((s) => {
+      [s.low, s.high, s.pan, s.gain].forEach(cut);
+      s.buffer = null;
+    });
     this.strips.clear();
-    this.clips.forEach((ch) => ch.out.disconnect());
+    this.clips.forEach((ch) => [ch.input, ch.low, ch.presence, ch.air, ch.radio, ch.out, ch.echo, ch.reverb].forEach(cut));
     this.clips.clear();
+    [
+      this.bus,
+      this.eqLow,
+      this.eqMid,
+      this.eqHigh,
+      this.filter,
+      this.echoSend,
+      this.delay,
+      this.feedback,
+      this.reverbSend,
+      this.convolver,
+      this.clipBus,
+      this.master,
+      this.loud,
+      this.limiter,
+    ].forEach(cut);
   }
+}
+
+/**
+ * A number the native engine can take. NaN or Infinity reaching a C++ param or a read index is
+ * not an error there: it reads outside the buffer and the whole app closes.
+ */
+function fin(v: number | null | undefined, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 }
 
 /** Decoded files by URI, so the studio does not decode a take again on every edit. */

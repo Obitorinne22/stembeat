@@ -16,26 +16,37 @@ const titleFromFile = (name: string) => {
   return base || 'Новый трек';
 };
 
-/** `cover`: a stored cover file name (a frame of the video the track came from). */
-export async function startProcessing(file: UploadFile, preset: PresetId | null, cover?: string): Promise<string> {
+/**
+ * `cover`: a stored cover file name (a frame of the video the track came from).
+ *
+ * The track appears (and its progress screen opens) at once; the server check and the upload run
+ * behind it. Before, nothing was on screen for up to half a minute while a sleeping cloud server
+ * woke up and the file went up, which looked like a frozen black app (user report, 2026-11-28).
+ */
+export async function startProcessing(
+  file: UploadFile,
+  preset: PresetId | null,
+  cover?: string,
+  { serverOk = false, demo = false }: { serverOk?: boolean; demo?: boolean } = {},
+): Promise<string> {
   const { addTrack, updateTrack } = useStore.getState();
   const sourceFile = keepSource(file.uri, file.name);
-  const demo = !(await serverAvailable());
-  const track = addTrack({ title: titleFromFile(file.name), sourceName: file.name, demo, preset, sourceFile });
-  if (cover) updateTrack(track.id, { cover });
-
-  if (demo) {
-    runDemo(track.id);
-    return track.id;
-  }
-
-  try {
-    const job = await createJob(file);
-    updateTrack(track.id, { jobId: job.id, status: job.status, stage: job.stage });
-    poll(track.id, job.id);
-  } catch (e) {
-    updateTrack(track.id, { status: 'failed', error: (e as Error).message, stage: 'Не удалось загрузить' });
-  }
+  const track = addTrack({ title: titleFromFile(file.name), sourceName: file.name, demo: false, preset, sourceFile });
+  updateTrack(track.id, { stage: 'Отправляем трек на сервер', ...(cover ? { cover } : {}) });
+  void (async () => {
+    try {
+      if (demo || (!serverOk && !(await serverAvailable()))) {
+        updateTrack(track.id, { demo: true });
+        runDemo(track.id);
+        return;
+      }
+      const job = await createJob(file);
+      updateTrack(track.id, { jobId: job.id, status: job.status, stage: job.stage });
+      poll(track.id, job.id);
+    } catch (e) {
+      updateTrack(track.id, { status: 'failed', error: (e as Error)?.message ?? String(e), stage: 'Не удалось загрузить' });
+    }
+  })();
   return track.id;
 }
 
@@ -79,6 +90,13 @@ export function resumePending() {
     if (t.status !== 'queued' && t.status !== 'running') continue;
     if (t.demo) runDemo(t.id);
     else if (t.jobId) poll(t.id, t.jobId);
+    // The app closed while the file was still going up: say so instead of «в очереди» forever.
+    else
+      useStore.getState().updateTrack(t.id, {
+        status: 'failed',
+        stage: 'Не удалось загрузить',
+        error: 'Загрузка прервалась. Загрузи трек ещё раз',
+      });
   }
 }
 

@@ -12,6 +12,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { localBytes } from './bytes';
+import { logError } from './crashlog';
 import { setPlan } from './pro';
 import { supabase } from './supabase';
 
@@ -78,10 +79,22 @@ export async function initAuth() {
     useAuth.setState({ ready: true });
     return;
   }
-  const { data } = await supabase.auth.getSession();
-  await applySession(data.session);
+  // Never leave the app on a blank screen waiting for the network: after 6 s it opens with what
+  // the phone remembers (the profile is kept on the phone) and catches up when the answer comes.
+  const fallback = setTimeout(() => {
+    if (!useAuth.getState().ready) useAuth.setState({ ready: true });
+  }, 6000);
+  try {
+    const { data } = await supabase.auth.getSession();
+    await applySession(data.session);
+  } catch (e) {
+    logError(e, 'auth start');
+    useAuth.setState({ ready: true });
+  } finally {
+    clearTimeout(fallback);
+  }
   supabase.auth.onAuthStateChange((_event, session) => {
-    void applySession(session);
+    applySession(session).catch((e) => logError(e, 'auth change'));
   });
 }
 
@@ -100,7 +113,12 @@ async function applySession(session: SupabaseSession) {
     first: meta.given_name ?? meta.first_name ?? full.split(' ')[0] ?? '',
     last: meta.family_name ?? meta.last_name ?? full.split(' ').slice(1).join(' '),
   };
-  const profile = await fetchProfile(u.id);
+  // A profile that could not be loaded (no network, the token refreshing on resume) is not «no
+  // profile»: keep the one the phone has instead of sending the user back to onboarding / sign-in
+  // (user report, 2026-11-28: «приходится перезаходить»).
+  const loaded = await fetchProfile(u.id);
+  const prev = useAuth.getState();
+  const profile = loaded === undefined ? (prev.user?.id === u.id || !prev.user ? prev.profile : null) : loaded;
   useAuth.setState({
     ready: true,
     user: { id: u.id, email: u.email ?? null, provider },
@@ -110,13 +128,21 @@ async function applySession(session: SupabaseSession) {
   });
 }
 
-async function fetchProfile(id: string): Promise<Profile | null> {
+/** The profile, null when the account has none yet, undefined when it could not be asked. */
+async function fetchProfile(id: string): Promise<Profile | null | undefined> {
   if (!supabase) return null;
-  const { data } = await supabase
-    .from('profiles')
-    .select('first_name,last_name,username,bio,avatar_url')
-    .eq('id', id)
-    .maybeSingle();
+  let data;
+  try {
+    const res = await supabase
+      .from('profiles')
+      .select('first_name,last_name,username,bio,avatar_url')
+      .eq('id', id)
+      .maybeSingle();
+    if (res.error) return undefined;
+    data = res.data;
+  } catch {
+    return undefined;
+  }
   if (!data) return null;
   void applyStaffPlan(id);
   return {
