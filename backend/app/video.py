@@ -59,6 +59,7 @@ class VideoMeta:
     beat_offset: float | None = None
     mix: dict[str, float] = field(default_factory=dict)  # 0..1.5 per stem: label quarters + glow
     start: float = 0.0  # where the clip starts in the track (for the beat phase)
+    wordmark: bool = True  # HELLA SOUND on top; Pro videos go without it
 
 
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
@@ -200,15 +201,16 @@ def foreground(meta: VideoMeta) -> Image.Image:
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    # Wordmark: HELLA SOUND, top centre, the S of SOUND in red.
-    mark = _font("Oswald_500Medium.ttf", 52)
-    text = "HELLA SOUND"
-    sp = 4
-    widths = [d.textlength(ch, font=mark) for ch in text]
-    x = W / 2 - (sum(widths) + sp * (len(text) - 1)) / 2
-    for i, (ch, w) in enumerate(zip(text, widths)):
-        d.text((x, 178), ch, font=mark, fill=(*(RED if i == 6 else PAPER), 255), anchor="ls")
-        x += w + sp
+    # Wordmark: HELLA SOUND, top centre, the S of SOUND in red (Free videos only).
+    if meta.wordmark:
+        mark = _font("Oswald_500Medium.ttf", 52)
+        text = "HELLA SOUND"
+        sp = 4
+        widths = [d.textlength(ch, font=mark) for ch in text]
+        x = W / 2 - (sum(widths) + sp * (len(text) - 1)) / 2
+        for i, (ch, w) in enumerate(zip(text, widths)):
+            d.text((x, 178), ch, font=mark, fill=(*(RED if i == 6 else PAPER), 255), anchor="ls")
+            x += w + sp
 
     # Sheen: two soft diagonal light bands that stay still while the record turns under them.
     sheen = Image.new("L", (VINYL, VINYL), 0)

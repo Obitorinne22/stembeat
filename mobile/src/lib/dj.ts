@@ -23,6 +23,7 @@ import { markAudio } from './crashlog';
 import { claimAudio } from './focus';
 import { sourceUri } from './files';
 import { pause as pauseStudio, releaseForDj } from './player';
+import { FREE_SET_SECONDS, isPro } from './pro';
 import { offerSet, saveSet } from './setSave';
 import { useStore, type Track } from './store';
 import { SetRecorder } from '../../modules/set-recorder';
@@ -1323,9 +1324,20 @@ const recorderReady = () => {
   }
 };
 
+let freeStop: ReturnType<typeof setTimeout> | null = null;
 function beginSet(withSound: boolean) {
   const now = Date.now();
   useDj.setState({ recStart: now, recSound: withSound });
+  // Free: a set records up to 10 minutes, then it is saved by itself (Pro: any length).
+  if (freeStop) clearTimeout(freeStop);
+  freeStop = isPro()
+    ? null
+    : setTimeout(() => {
+        freeStop = null;
+        if (useDj.getState().recStart !== now) return;
+        toggleRecord();
+        toast('В Free сет пишется до 10 минут: запись сохранена. В Pro длина любая');
+      }, FREE_SET_SECONDS * 1000);
   setLog = [];
   DECKS.forEach((id) => {
     const t = trackOf(id);
@@ -1369,6 +1381,8 @@ export function toggleRecord() {
   const tracks = setLog;
   const set: DjSet = { at: start, length, tracks };
   useDj.setState({ recStart: null, recSound: false });
+  if (freeStop) clearTimeout(freeStop);
+  freeStop = null;
   if (!withSound || !SetRecorder) {
     useDjMemory.setState((m) => ({ sets: [set, ...m.sets].slice(0, 50) }));
     toast(`Сет сохранён: ${Math.round(length / 60)} мин, треков: ${tracks.length}`);

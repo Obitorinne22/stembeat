@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { STEM_ORDER } from '@/theme';
 import { apiUrl, errorText } from './api';
 import { useAuth } from './auth';
+import { isPro } from './pro';
 import { coverUri, safeName } from './files';
 import { presetById } from './presets';
 import { effectiveMix, toolsOf, type Track } from './store';
@@ -65,6 +66,8 @@ export async function startVideo(t: Track, opts: { start: number; length: VideoL
     title: t.title,
     label: t.preset ? presetById(t.preset).label : 'Свой микс',
     author: useAuth.getState().profile?.username ?? null,
+    // Free videos carry the HELLA SOUND mark; Pro ones go clean.
+    wordmark: !isPro(),
   };
   const fields = { options: JSON.stringify(options) };
   const cover = coverUri(t);

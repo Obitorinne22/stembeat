@@ -70,6 +70,8 @@ type State = {
   tracks: Track[];
   /** Subscription tier; RevenueCat will own this later. */
   plan: 'free' | 'pro';
+  /** Pro given outside the store (staff account, the test switch): a store check does not take it away. */
+  planManual?: boolean;
   /** How new tracks are split (lib/quality). */
   splitQuality: SplitQuality;
   setSplitQuality: (q: SplitQuality) => void;
@@ -234,6 +236,7 @@ export const useStore = create<State>()(
       partialize: (s) => ({
         tracks: s.tracks,
         plan: s.plan,
+        planManual: s.planManual,
         uploads: s.uploads,
         nowPlayingId: s.nowPlayingId,
         splitQuality: s.splitQuality,

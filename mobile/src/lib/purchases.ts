@@ -1,10 +1,13 @@
-// Subscription purchases. RevenueCat needs the App Store products and its API key
-// (EXPO_PUBLIC_REVENUECAT_IOS_KEY) and a development build; until then the plans are shown with
-// the planned prices and buying explains that, with a test switch in development.
+// Subscription purchases through RevenueCat (react-native-purchases). It needs the App Store products
+// (an Apple Developer account), the RevenueCat project with entitlement «pro» and a default offering
+// with the monthly and annual packages, and its public key in EXPO_PUBLIC_REVENUECAT_IOS_KEY at build
+// time. Without the key (Expo Go, sideloaded test builds) the plans show the planned prices and buying
+// explains that, with a test switch.
 import Constants from 'expo-constants';
 import { Alert } from 'react-native';
 
 import { setPlan } from './pro';
+import { useStore } from './store';
 
 export type PlanId = 'month' | 'year';
 
@@ -36,7 +39,7 @@ export async function buy(plan: PlanId): Promise<boolean> {
         buttons.push({
           text: 'Включить Pro для теста',
           onPress: () => {
-            setPlan('pro');
+            setPlan('pro', true);
             resolve(true);
           },
         });
@@ -48,11 +51,78 @@ export async function buy(plan: PlanId): Promise<boolean> {
       );
     });
   }
-  // RevenueCat goes here: Purchases.purchasePackage(...) and entitlement «pro» -> setPlan('pro').
-  Alert.alert('Скоро', 'Покупки подключаются.');
-  return false;
+  try {
+    const rc = await ready();
+    if (!rc) throw new Error('Покупки недоступны в этой сборке');
+    const offerings = await rc.Purchases.getOfferings();
+    const pkgs = offerings.current?.availablePackages ?? [];
+    const want = plan === 'year' ? rc.PACKAGE_TYPE.ANNUAL : rc.PACKAGE_TYPE.MONTHLY;
+    const pkg = pkgs.find((p) => p.packageType === want);
+    if (!pkg) throw new Error('Подписка пока не настроена в App Store');
+    const { customerInfo } = await rc.Purchases.purchasePackage(pkg);
+    apply(customerInfo);
+    return isProInfo(customerInfo);
+  } catch (e) {
+    const err = e as { userCancelled?: boolean; message?: string };
+    if (!err.userCancelled) Alert.alert('Покупка не прошла', err.message ?? String(e));
+    return false;
+  }
 }
 
 export async function restore(): Promise<void> {
-  Alert.alert('Восстановить покупки', KEY ? 'Проверяю…' : 'Восстановление заработает в сборке для App Store.');
+  if (!KEY) {
+    Alert.alert('Восстановить покупки', 'Восстановление заработает в сборке для App Store.');
+    return;
+  }
+  try {
+    const rc = await ready();
+    if (!rc) throw new Error('Покупки недоступны в этой сборке');
+    const info = await rc.Purchases.restorePurchases();
+    apply(info);
+    Alert.alert('Восстановить покупки', isProInfo(info) ? 'Pro снова включён.' : 'Активной подписки на этом Apple ID нет.');
+  } catch (e) {
+    Alert.alert('Не удалось восстановить', (e as Error).message);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// RevenueCat: loaded only when the key is set, so Expo Go and test builds never touch the module.
+
+type RC = typeof import('react-native-purchases');
+type Info = import('react-native-purchases').CustomerInfo;
+const ENTITLEMENT = 'pro';
+let rcPromise: Promise<{ Purchases: RC['default']; PACKAGE_TYPE: RC['PACKAGE_TYPE'] } | null> | null = null;
+
+const isProInfo = (info: Info) => !!info.entitlements.active[ENTITLEMENT];
+
+/** The store's word wins over the local flag, except for staff (free Pro) and the test switch. */
+function apply(info: Info) {
+  if (isProInfo(info)) setPlan('pro');
+  else if (!useStore.getState().planManual) setPlan('free');
+}
+
+function ready() {
+  if (!KEY) return Promise.resolve(null);
+  if (!rcPromise) {
+    rcPromise = import('react-native-purchases')
+      .then((m) => {
+        m.default.configure({ apiKey: KEY });
+        m.default.addCustomerInfoUpdateListener(apply);
+        return { Purchases: m.default, PACKAGE_TYPE: m.PACKAGE_TYPE };
+      })
+      .catch(() => null);
+  }
+  return rcPromise;
+}
+
+/** At launch and after sign-in: tie purchases to the account and refresh Pro from the store. */
+export async function syncPurchases(userId: string | null) {
+  const rc = await ready();
+  if (!rc) return;
+  try {
+    if (userId) await rc.Purchases.logIn(userId);
+    apply(await rc.Purchases.getCustomerInfo());
+  } catch {
+    // Offline: keep the last known plan.
+  }
 }

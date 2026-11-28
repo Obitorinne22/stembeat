@@ -4,6 +4,7 @@ import { STEM_ORDER, type StemId } from '@/theme';
 import { apiUrl, createJob, serverHint, getJob, serverAvailable, serverProbe, type UploadFile } from './api';
 import { keepSource, sourceUri } from './files';
 import type { PresetId } from './presets';
+import { isPro } from './pro';
 import { useStore } from './store';
 
 const POLL_MS = 1500;
@@ -40,7 +41,9 @@ export async function startProcessing(
         runDemo(track.id);
         return;
       }
-      const job = await createJob(file, useStore.getState().splitQuality);
+      // «Максимум» is Pro: a Free account that had it picked earlier splits «Чисто».
+      const q = useStore.getState().splitQuality;
+      const job = await createJob(file, q === 'best' && !isPro() ? 'clean' : q);
       updateTrack(track.id, { jobId: job.id, status: job.status, stage: job.stage });
       poll(track.id, job.id);
     } catch (e) {
@@ -68,7 +71,8 @@ export async function resplit(trackId: string): Promise<void> {
   }
   let job;
   try {
-    job = await createJob({ uri, name: t.sourceName }, useStore.getState().splitQuality);
+    const q = useStore.getState().splitQuality;
+    job = await createJob({ uri, name: t.sourceName }, q === 'best' && !isPro() ? 'clean' : q);
   } catch (e) {
     throw new Error(`Сервер на связи, но файл не загрузился: ${(e as Error).message}`);
   }

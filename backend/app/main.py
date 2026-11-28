@@ -348,6 +348,7 @@ class VideoRequest(BaseModel):
     title: str = ""
     label: str | None = None
     author: str | None = None
+    wordmark: bool = True  # Pro: False, the video goes without the HELLA SOUND mark
 
 
 MAX_COVER_BYTES = 8 * 1024 * 1024
@@ -383,6 +384,7 @@ async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile 
         beat_offset=job.beat_offset,
         mix=volumes,
         start=max(0.0, float(req.start)),
+        wordmark=req.wordmark,
     )
     length = max(5.0, min(video.MAX_SECONDS, float(req.length)))
     return clips.start(stems, fx, meta, length, cover_bytes).info()

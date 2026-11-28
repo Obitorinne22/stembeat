@@ -13,7 +13,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel, Segmented } from '@/components/ui';
 import { leaveGuest, saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
 import { deleteAccount } from '@/lib/moderation';
-import { FREE_PER_WEEK, uploadsLeft } from '@/lib/pro';
+import { FREE_PER_WEEK, requirePro, uploadsLeft } from '@/lib/pro';
 import { QUALITY_OPTIONS } from '@/lib/quality';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
@@ -207,7 +207,11 @@ function SplitQualityPicker() {
         accessibilityLabel="Качество разделения"
         options={QUALITY_OPTIONS.map((o) => ({ id: o.id, label: o.label }))}
         value={value}
-        onChange={set}
+        // «Максимум» is Pro (decided 2026-11-28): Free picks Быстро or Чисто.
+        onChange={(q) => {
+          if (q === 'best' && !requirePro('quality')) return;
+          set(q);
+        }}
       />
       <Text style={type.caption}>
         {current.hint} Для новых треков; старый можно загрузить заново. Время примерное, для трека на 3–4 минуты.

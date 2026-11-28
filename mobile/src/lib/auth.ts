@@ -14,6 +14,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { localBytes } from './bytes';
 import { logError } from './crashlog';
 import { setPlan } from './pro';
+import { syncPurchases } from './purchases';
 import { supabase } from './supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -126,6 +127,8 @@ async function applySession(session: SupabaseSession) {
     suggestedName,
     guest: false,
   });
+  // App Store subscription: tie it to the account and refresh Pro (no-op without RevenueCat's key).
+  void syncPurchases(u.id);
 }
 
 /** The profile, null when the account has none yet, undefined when it could not be asked. */
@@ -161,7 +164,7 @@ async function fetchProfile(id: string): Promise<Profile | null | undefined> {
 async function applyStaffPlan(id: string) {
   if (!supabase) return;
   const { data, error } = await supabase.from('profiles').select('is_staff').eq('id', id).maybeSingle();
-  if (!error && data?.is_staff) setPlan('pro');
+  if (!error && data?.is_staff) setPlan('pro', true);
 }
 
 // ---------- email + password ----------

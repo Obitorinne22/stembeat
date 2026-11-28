@@ -1,4 +1,6 @@
-// Free vs Pro. Free: 3 new tracks a week and MP3 export; Pro: no weekly limit, WAV, priority.
+// Free vs Pro («Pro = без лимитов», user's pick 2026-11-28). Free: 3 new tracks a week, MP3, DJ set
+// recordings up to 10 minutes, TikTok/Reels videos with the HELLA SOUND mark, split «Быстро»/«Чисто».
+// Pro: no weekly limit, WAV, sets of any length, videos without the mark, split «Максимум».
 // The limits live here in one place so they are easy to change. Purchases go through
 // lib/purchases (RevenueCat once the App Store products exist).
 import { router } from 'expo-router';
@@ -6,9 +8,11 @@ import { router } from 'expo-router';
 import { useStore } from './store';
 
 export const FREE_PER_WEEK = 3;
+/** A DJ set recording in Free stops by itself after this many seconds. */
+export const FREE_SET_SECONDS = 10 * 60;
 const WEEK = 7 * 24 * 3600 * 1000;
 
-export type ProReason = 'limit' | 'wav' | 'profile' | 'header';
+export type ProReason = 'limit' | 'wav' | 'profile' | 'header' | 'quality' | 'set';
 
 export const isPro = () => useStore.getState().plan === 'pro';
 
@@ -39,6 +43,7 @@ export function requirePro(reason: ProReason): boolean {
   return false;
 }
 
-export function setPlan(plan: 'free' | 'pro') {
-  useStore.setState({ plan });
+/** `manual`: Pro given outside the App Store (staff, the test switch); left out keeps what it was. */
+export function setPlan(plan: 'free' | 'pro', manual?: boolean) {
+  useStore.setState(manual === undefined ? { plan } : { plan, planManual: manual });
 }
