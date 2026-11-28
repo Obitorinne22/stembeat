@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Glass } from '@/components/Glass';
 import { SectionLabel } from '@/components/ui';
+import { clearCrashLog, useCrashLog } from '@/lib/crashlog';
 import { apiUrl, canChooseServer, chooseServer, jobState, serverKind, serverProbe, type ServerKind } from '@/lib/api';
 import { playerReport, usePlayer } from '@/lib/player';
 import { effectiveMix, useStore } from '@/lib/store';
@@ -21,6 +22,7 @@ export default function Diag() {
   const nowPlayingId = useStore((s) => s.nowPlayingId);
   const track = useStore((s) => s.tracks.find((t) => t.id === (id ?? nowPlayingId)));
   const player = usePlayer();
+  const crashes = useCrashLog((c) => c.entries);
   const [server, setServer] = useState<Check>('wait');
   const [why, setWhy] = useState('');
   const [job, setJob] = useState<'wait' | 'ok' | 'gone' | 'offline' | 'none'>('wait');
@@ -141,10 +143,33 @@ export default function Diag() {
             />
           ))}
         </Glass>
+
+        <SectionLabel>Сбои</SectionLabel>
+        <Glass style={styles.card}>
+          {crashes.length ? (
+            crashes.slice(0, 12).map((c, i) => (
+              <Row
+                key={`${c.at}-${i}`}
+                k={`${new Date(c.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${CRASH_KIND[c.kind]}`}
+                v={`${c.message}\n${c.where}`}
+                bad={c.kind !== 'memory'}
+              />
+            ))
+          ) : (
+            <Row k="Записей нет" v="Если приложение закроется само или покажет ошибку, здесь появится, где и почему." />
+          )}
+          {crashes.length ? (
+            <Pressable accessibilityRole="button" onPress={clearCrashLog} hitSlop={8} style={{ alignSelf: 'flex-end', paddingTop: 6 }}>
+              <Text style={[type.caption, { fontSize: 12, textDecorationLine: 'underline' }]}>Очистить</Text>
+            </Pressable>
+          ) : null}
+        </Glass>
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+const CRASH_KIND = { error: 'ошибка', fatal: 'ошибка (поймана)', screen: 'экран', closed: 'вылет', memory: 'память' } as const;
 
 const yesNo = (c: Check) => (c === 'wait' ? 'проверяю…' : c === 'yes' ? 'да' : 'нет');
 

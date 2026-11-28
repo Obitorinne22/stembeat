@@ -46,13 +46,18 @@ export async function pickAndProcess(preset: PresetId | null = null, { open = tr
   }
   // Without the server the track would open as a demo that only looks split (the original plays).
   // Say so plainly instead: the user thought splitting was broken (2026-11-11).
-  for (let probe = await serverProbe(); !probe.ok; probe = await serverProbe()) {
+  let serverOk = false;
+  for (let probe = await serverProbe(); ; probe = await serverProbe()) {
+    if (probe.ok) {
+      serverOk = true;
+      break;
+    }
     const choice = await askNoServer(probe.reason);
     if (choice === 'cancel') return;
     if (choice === 'demo') break;
   }
   const cover = file.video ? await videoCover(file.uri) : undefined;
-  const id = await startProcessing({ uri: file.uri, name: file.name, mimeType: file.mimeType }, preset, cover);
+  const id = await startProcessing({ uri: file.uri, name: file.name, mimeType: file.mimeType }, preset, cover, { serverOk, demo: !serverOk });
   logUpload();
   if (open) router.push({ pathname: '/processing/[id]', params: { id } });
   return id;

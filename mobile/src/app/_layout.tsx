@@ -2,21 +2,23 @@ import { JetBrainsMono_400Regular, JetBrainsMono_600SemiBold } from '@expo-googl
 import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { Oswald_400Regular, Oswald_500Medium, Oswald_600SemiBold, Oswald_700Bold } from '@expo-google-fonts/oswald';
 import { useFonts } from 'expo-font';
-import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
+import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SplashOverlay } from '@/components/SplashOverlay';
 import { initAuth, useAuth } from '@/lib/auth';
+import { installCrashGuards, logScreenError, markScreen } from '@/lib/crashlog';
 import { loadServerChoice } from '@/lib/api';
 import { resumePending } from '@/lib/jobs';
 import { studio } from '@/theme';
 
+installCrashGuards();
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /**
@@ -25,9 +27,10 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
+    logScreenError(error);
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
     SplashScreen.hideAsync().catch(() => {});
-  }, []);
+  }, [error]);
   const btn = { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 } as const;
   return (
     <View style={{ flex: 1, backgroundColor: studio.backgroundBody, justifyContent: 'center', padding: 28, gap: 14 }}>
@@ -86,7 +89,18 @@ export default function RootLayout() {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
   }, []);
 
-  const ready = (loaded || !!error) && authReady;
+  const pathname = usePathname();
+  useEffect(() => {
+    if (pathname) markScreen(pathname);
+  }, [pathname]);
+
+  // Fonts or sign-in that never answer must not keep the app on an empty screen.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), 8000);
+    return () => clearTimeout(t);
+  }, []);
+  const ready = ((loaded || !!error) && authReady) || waited;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);

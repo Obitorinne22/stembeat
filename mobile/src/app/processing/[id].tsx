@@ -36,7 +36,16 @@ export default function Processing() {
     if (track?.status === 'done') router.replace({ pathname: '/track/[id]', params: { id: track.id } });
   }, [track?.status, track?.id]);
 
-  if (!track) return null;
+  // Never a blank black screen (user report, 2026-11-28): say what happened and offer a way out.
+  if (!track) {
+    return (
+      <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: GUTTER }}>
+        <Text style={type.title}>Трек не найден</Text>
+        <Text style={[type.caption, { textAlign: 'center' }]}>Он мог быть удалён. Новые треки лежат в Медиатеке.</Text>
+        <PillButton label="В Медиатеку" onPress={() => router.replace('/library')} />
+      </SafeAreaView>
+    );
+  }
 
   const failed = track.status === 'failed';
   const pct = Math.round(track.progress * 100);
