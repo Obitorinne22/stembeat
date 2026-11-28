@@ -126,3 +126,25 @@ def test_mix_over_split_track(client, tmp_path):
     # The beat sets the length, even when a take runs past its end.
     assert 3.9 < seconds(res.content, tmp_path, "mix.mp3") < 4.2
     assert any((job_dir / "fx").iterdir())
+
+
+def test_polish_levels_voice_and_masters_loud(tmp_path):
+    """«Свести» with polish: a quiet take comes up to sit over the beat, the song ends near MASTER_LUFS."""
+    from app import vocal
+
+    beat = tmp_path / "beat.wav"
+    voice = tmp_path / "voice.wav"
+    for path, hz, vol in ((beat, 1000, 2.0), (voice, 2500, 0.1)):
+        subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency={hz}:duration=6",
+             "-af", f"volume={vol}", "-ar", "44100", str(path)],
+            check=True,
+        )
+    gain = vocal.voice_gain([(beat, 1.0)], [(voice, 0.0, 1.0)], tmp_path)
+    assert gain == 12.0  # very quiet voice: lifted by the most allowed
+
+    plain = vocal.mix([(beat, 1.0)], [(voice, 0.0, 1.0)], tmp_path / "plain.wav", "192k")
+    loud = vocal.mix([(beat, 1.0)], [(voice, 0.0, 1.0)], tmp_path / "loud.wav", "192k", polish=True)
+    assert vocal.loudness(loud) > vocal.loudness(plain)
+    assert abs(vocal.loudness(loud) - vocal.MASTER_LUFS) < 1.5
+    assert not (tmp_path / "loud.pre.wav").exists()

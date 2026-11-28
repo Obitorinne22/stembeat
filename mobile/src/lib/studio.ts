@@ -174,7 +174,11 @@ function hash(s: string) {
   return (h >>> 0).toString(36);
 }
 
-/** «Свести»: the beat at the studio's level with all switched-on takes, saved to Медиатека → Готовые. */
+/**
+ * «Свести»: the beat at the studio's level with all switched-on takes, saved to Медиатека → Готовые.
+ * One button does the engineer's part (plan point 2): a take left «Без обработки» goes through the
+ * «Чистый» chain, the server levels the voice over the beat and masters the song loud (polish).
+ */
 export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Promise<TrackExport> {
   const takes = (track.takes ?? []).filter((k) => k.on && k.trimEnd > k.trimStart);
   if (!takes.length) throw new Error('Нет включённых дублей: запиши голос или включи дубль');
@@ -188,13 +192,14 @@ export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Prom
       beat_fx: colorQuery(tools) ? exportFx(tools) : null,
       key: tuneKey(track),
       format,
+      polish: true,
       takes: takes.map((k, i) => ({
         id: ids[i],
         start: takeStart(k),
         trim_start: k.trimStart,
         trim_end: k.trimEnd,
         volume: k.volume,
-        fx: fxOf(k),
+        fx: hasFx(fxOf(k)) ? fxOf(k) : presetFx('clean'),
       })),
     });
   const send = (ids: string[]) =>
