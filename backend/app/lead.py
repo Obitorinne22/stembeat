@@ -116,7 +116,27 @@ def backing(vocals: np.ndarray, on_progress: Callable[[float], None] = lambda p:
     return out[:, :n] * COMPENSATE
 
 
+# The model mistakes some lead voices for backing ones: a doubled or heavily reverbed singer, a
+# voice off centre. Then the whole voice left «Вокал» for the beat and the vocal fader did nothing
+# (user video, 2026-11-28). Where «backing» holds more than this share of the vocal stem's energy,
+# that stretch keeps its vocals as Demucs gave them.
+MAX_REST_SHARE = 0.5
+WINDOW = 44100 * 4
+
+
 def split_lead(vocals: np.ndarray, on_progress: Callable[[float], None] = lambda p: None) -> tuple[np.ndarray, np.ndarray]:
     """(lead, rest): lead + rest == vocals exactly, so nothing is lost when rest joins `other`."""
     rest = backing(vocals, on_progress)
+    keep = np.ones(vocals.shape[1], np.float32)
+    for a in range(0, vocals.shape[1], WINDOW):
+        total = float((vocals[:, a : a + WINDOW] ** 2).sum())
+        if total > 0 and float((rest[:, a : a + WINDOW] ** 2).sum()) > MAX_REST_SHARE * total:
+            keep[a : a + WINDOW] = 0.0
+    if keep.min() < 1:
+        # 50 ms fades between kept and returned stretches, no clicks.
+        fade = np.hanning(2205)
+        fade /= fade.sum()
+        h = len(fade) // 2
+        keep = np.convolve(np.pad(keep, h, mode="edge"), fade, mode="same")[h:-h].astype(np.float32)
+        rest = rest * keep
     return vocals - rest, rest
