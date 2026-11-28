@@ -20,8 +20,9 @@ import { GUTTER, spacing, studio, type } from '@/theme';
 
 const PERKS = [
   { title: 'Без лимита треков', sub: `В Free ${FREE_PER_WEEK} новых трека в неделю` },
-  { title: 'WAV без сжатия', sub: 'Для сведения, сцены и студии' },
-  { title: 'Всё из Free', sub: 'Пресеты, Пульт, Темп, Тон, Луп, Метроном, Эффекты, Сцена' },
+  { title: 'Сеты любой длины', sub: 'В Free запись сета до 10 минут' },
+  { title: 'Видео без логотипа', sub: 'Для TikTok и Reels, в Free с надписью HELLA SOUND' },
+  { title: 'WAV и «Максимум»', sub: 'Без сжатия и лучшее разделение на дорожки' },
 ];
 
 const REASONS: Record<ProReason, (next: number | null) => string> = {
@@ -30,6 +31,8 @@ const REASONS: Record<ProReason, (next: number | null) => string> = {
       next ? ` Следующий бесплатный: ${new Date(next).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}.` : ''
     }`,
   wav: () => 'WAV без сжатия есть в Pro. MP3 можно сохранить и в Free.',
+  quality: () => 'Разделение «Максимум» есть в Pro. «Быстро» и «Чисто» работают и в Free.',
+  set: () => 'В Free сет записывается до 10 минут. Он уже сохранён, а в Pro длина любая.',
   profile: () => '',
   header: () => '',
 };
@@ -87,7 +90,7 @@ export default function ProScreen() {
             <Text style={[type.title, { fontSize: 22 }]}>Pro уже включён</Text>
             <Text style={[type.caption, { textAlign: 'center' }]}>Спасибо! Все возможности открыты.</Text>
             {__DEV__ ? (
-              <PillButton label="Вернуть Free (для теста)" variant="outline" small onPress={() => setPlan('free')} />
+              <PillButton label="Вернуть Free (для теста)" variant="outline" small onPress={() => setPlan('free', false)} />
             ) : null}
           </Glass>
           <PillButton label="Готово" variant="solid" onPress={() => router.back()} style={{ minHeight: 52 }} />
