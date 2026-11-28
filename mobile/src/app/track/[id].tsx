@@ -4,11 +4,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Heart, Mic, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
 import { Glass } from '@/components/Glass';
+import { Halftone } from '@/components/Halftone';
 import { SaveButton } from '@/components/SaveButton';
 import { ToolSheet, type ToolId } from '@/components/ToolSheet';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
@@ -21,7 +22,7 @@ import { camelotLabel, parseKey } from '@/lib/camelot';
 import { coverUri } from '@/lib/files';
 import { resplit } from '@/lib/jobs';
 import { closePlayer, formatTime, liveVolume, load, seek, toggle, usePlayer } from '@/lib/player';
-import { PRESETS } from '@/lib/presets';
+import { PRESETS, type Mix } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
 import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
@@ -132,6 +133,8 @@ export default function TrackScreen() {
                 cover={coverUri(track)}
                 playing={isPlaying && !loadingAudio}
                 bpm={track.bpm ? track.bpm * tools.tempo : null}
+                beatBpm={track.bpm}
+                beatOffset={track.beatOffset}
               />
             </Pressable>
           )}
@@ -223,20 +226,25 @@ export default function TrackScreen() {
           ) : null}
         </View>
 
-        {/* Concept chips: the presets, then «Свой микс» (lit when the faders match no preset; opens the
-            console to build one). */}
-        <View style={{ marginTop: 10 }}>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {PRESETS.map((p) => (
-              <Chip key={p.id} label={p.label} on={track.preset === p.id} onPress={() => setPreset(track.id, p.id)} />
-            ))}
-            <Chip
-              label="Свой микс"
-              on={track.preset === null}
-              onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
-            />
-          </View>
-        </View>
+        {/* Mode chips like SoundCloud's filter chips (filled pills in a scrolling row), in the xerox
+            look: Oswald caps, the picked one is toner-on-paper with a faint halftone, and four stem dots
+            show what plays in each mode (user, 2026-11-28). «Свой микс» is lit when the faders match no
+            preset and opens the console to build one. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginTop: 10, marginHorizontal: -GUTTER, flexGrow: 0 }}
+          contentContainerStyle={{ paddingHorizontal: GUTTER, gap: 8 }}
+        >
+          {PRESETS.map((p) => (
+            <Chip key={p.id} label={p.label} mix={p.mix} on={track.preset === p.id} onPress={() => setPreset(track.id, p.id)} />
+          ))}
+          <Chip
+            label="Свой микс"
+            on={track.preset === null}
+            onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
+          />
+        </ScrollView>
 
         <View style={styles.transport}>
           <IconButton label={isPlaying ? 'Пауза' : 'Играть'} filled onPress={toggle}>
@@ -313,7 +321,7 @@ export default function TrackScreen() {
         </View>
       </View>
 
-      <Glass strong island style={styles.tools}>
+      <Glass ink style={styles.tools}>
         {/* No flex: 1 here: inside an auto-height island it collapsed the row to zero height (v0.7 bug). */}
         <View accessibilityRole="toolbar" style={{ flexDirection: 'row' }}>
           {/* «Пульт» leads the island, filled white so it reads as the main tool. */}
@@ -366,20 +374,30 @@ export default function TrackScreen() {
   );
 }
 
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+function Chip({ label, on, mix, onPress }: { label: string; on: boolean; mix?: Mix; onPress: () => void }) {
+  const fg = on ? studio.onPrimary : studio.textPrimary;
   return (
     <Pressable
       accessibilityRole="tab"
       accessibilityState={{ selected: on }}
+      accessibilityLabel={label}
       onPress={onPress}
-      style={[styles.chip, on && { backgroundColor: studio.primary, borderColor: studio.primary }]}
+      style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.8 }]}
     >
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
-        style={[type.bodyStrong, { fontSize: 12, letterSpacing: -0.1, color: on ? studio.onPrimary : studio.textPrimary }]}
-      >
+      {on ? <Halftone kind="paper" width="100%" height="100%" scale={0.7} style={[StyleSheet.absoluteFill, { opacity: 0.06 }]} /> : null}
+      {mix ? (
+        <View style={styles.stemDots}>
+          {STEM_ORDER.map((s) => (
+            <View
+              key={s}
+              style={[styles.stemDot, { backgroundColor: mix[s] > 0.5 ? stem[s] : on ? '#00000026' : '#FFFFFF24' }]}
+            />
+          ))}
+        </View>
+      ) : (
+        <SlidersVertical size={13} color={fg} />
+      )}
+      <Text numberOfLines={1} style={[styles.chipText, { color: fg }]}>
         {label}
       </Text>
     </Pressable>
@@ -433,15 +451,19 @@ const styles = StyleSheet.create({
   metaRed: { backgroundColor: studio.red, borderColor: studio.red },
   metaText: { fontFamily: 'Oswald_500Medium', fontSize: 13, letterSpacing: 0.5, textTransform: 'uppercase', color: studio.textPrimary },
   chip: {
-    flexGrow: 1,
-    flexShrink: 1,
+    height: 34,
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 7,
+    gap: 7,
+    paddingHorizontal: 13,
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: studio.outline,
+    overflow: 'hidden',
+    backgroundColor: '#1E1E1E',
   },
+  chipOn: { backgroundColor: studio.primary },
+  chipText: { fontFamily: 'Oswald_500Medium', fontSize: 14, letterSpacing: 0.6, textTransform: 'uppercase' },
+  stemDots: { width: 12, height: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  stemDot: { width: 5, height: 5, borderRadius: 2.5 },
   ms: {
     width: 32,
     height: 32,

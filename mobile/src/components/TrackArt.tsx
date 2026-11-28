@@ -1,13 +1,13 @@
 // Track art from the Hella Sound concept (replaces the big record on the track screen): a paper
-// frame with the cover, or without one an ink halftone with the big mask whose mouth EQ jumps to the
-// beat while the track plays, a red band over the chin and a BPM tape sticker.
+// frame with the cover, or without one the mask drawn as a halftone of dots that pulses on the beat
+// (DotMask), plus a BPM tape sticker. No fixed red band any more (user, 2026-11-28: «почему квадрат
+// внизу красный»): red now only flashes with the beat and lights the mouth EQ.
 import { Image } from 'expo-image';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { studio } from '@/theme';
-import { Halftone } from './Halftone';
-import { Mask } from './Mask';
+import { DotMask } from './DotMask';
 import { Tape } from './ui';
 
 export const TrackArt = memo(function TrackArt({
@@ -16,27 +16,24 @@ export const TrackArt = memo(function TrackArt({
   cover,
   playing,
   bpm,
+  beatBpm,
+  beatOffset,
 }: {
   width: number;
   height: number;
   cover?: string | null;
   playing: boolean;
   bpm?: number | null;
+  beatBpm?: number | null;
+  beatOffset?: number | null;
 }) {
-  const maskW = Math.max(60, Math.min((height * 0.92) / 1.125, width * 0.45));
   return (
     <View style={[styles.frame, { width, height }]}>
       {cover ? (
         <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
       ) : (
-        <Halftone kind="ink" width="100%" height="100%" style={StyleSheet.absoluteFill} />
+        <DotMask width={width - 4} height={height - 4} playing={playing} bpm={bpm} beatBpm={beatBpm} beatOffset={beatOffset} />
       )}
-      {!cover && (
-        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingTop: height * 0.12 }]}>
-          <Mask width={maskW} cable={false} live={playing} bpm={bpm} />
-        </View>
-      )}
-      <View pointerEvents="none" style={[styles.red, cover ? { height: '14%', opacity: 0.9 } : null]} />
       {bpm ? <Tape label={`${Math.round(bpm)} BPM`} rotate={-3} style={styles.tape} /> : null}
     </View>
   );
@@ -44,14 +41,5 @@ export const TrackArt = memo(function TrackArt({
 
 const styles = StyleSheet.create({
   frame: { borderWidth: 2, borderColor: studio.textPrimary, overflow: 'hidden', backgroundColor: studio.backgroundBody },
-  red: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: '30%',
-    backgroundColor: studio.red,
-    mixBlendMode: 'multiply',
-  },
   tape: { position: 'absolute', left: 10, top: 12 },
 });
