@@ -118,7 +118,8 @@ export class StemDeck<K extends string = string> {
   /** Normalize: make-up gain measured from the loaded stems. */
   private loud: Gain;
   private limiter: Shaper;
-  private ceiling = -1;
+  /** After the limiter: brings its fixed 0 dB curve down to the «Лимит» ceiling. */
+  private ceilingGain: Gain;
   /** Gain that brings the loaded stems to about -14 LUFS (1 until they are measured). */
   private normGain = 1;
   private fx: DeckFx = NEUTRAL_FX;
@@ -182,12 +183,18 @@ export class StemDeck<K extends string = string> {
     this.clipBus.connect(this.master);
     // Master → normalize gain → soft limiter → out. The limiter also keeps four loud stems
     // from clipping the phone's output.
+    // The shaper's curve can be set only once in this engine (setting it again threw «The curve can
+    // only be set once» and broke the screen, user report 2026-11-28). So the curve is fixed at a
+    // 0 dB ceiling and «Лимит» moves the level around it: ×1/ceiling before, ×ceiling after.
     this.loud = c.createGain();
     this.limiter = c.createWaveShaper();
     this.limiter.oversample = '2x';
+    this.limiter.curve = limiterCurve(1);
+    this.ceilingGain = c.createGain();
     this.master.connect(this.loud);
     this.loud.connect(this.limiter);
-    this.limiter.connect(c.destination);
+    this.limiter.connect(this.ceilingGain);
+    this.ceilingGain.connect(c.destination);
     this.setFx(NEUTRAL_FX);
   }
 
@@ -556,12 +563,9 @@ export class StemDeck<K extends string = string> {
     this.delay.delayTime.setTargetAtTime(Math.min(1.9, Math.max(0.05, fx.echoTime)), now, 0.05);
     this.reverbSend.gain.setTargetAtTime(fx.reverb * 0.9, now, 0.03);
     this.fx = fx;
-    this.loud.gain.setTargetAtTime(fx.normalize ? this.normGain : 1, now, 0.05);
-    const ceiling = 10 ** ((-3 * (1 - (fx.limit ?? 1))) / 20);
-    if (Math.abs(ceiling - this.ceiling) > 0.001) {
-      this.ceiling = ceiling;
-      this.limiter.curve = limiterCurve(ceiling);
-    }
+    const ceiling = 10 ** ((-3 * (1 - Math.max(0, Math.min(1, fx.limit ?? 1)))) / 20);
+    this.loud.gain.setTargetAtTime((fx.normalize ? this.normGain : 1) / ceiling, now, 0.05);
+    this.ceilingGain.gain.setTargetAtTime(ceiling, now, 0.05);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -734,6 +738,7 @@ export class StemDeck<K extends string = string> {
       this.master,
       this.loud,
       this.limiter,
+      this.ceilingGain,
     ].forEach(cut);
   }
 }

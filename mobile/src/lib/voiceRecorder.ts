@@ -12,9 +12,32 @@ export class VoiceRecorder {
   /** Loudness 0..1 (like expo-audio metering mapped from -60..0 dB), for the meter and the take wave. */
   level = 0;
 
-  constructor() {
+  /**
+   * A recorder for the current route. On the phone's own speaker the microphone also hears the beat:
+   * a take played back had the beat's kicks in it as «удары» (user report, 2026-11-28). Then the
+   * recorder runs through Apple's voice processing (echo cancellation), which takes the speaker's
+   * sound out of the microphone. With headphones the raw microphone is kept (better quality).
+   */
+  static async create(): Promise<VoiceRecorder> {
+    let onSpeaker = true;
+    try {
+      const a = nativeAudio()!;
+      const info = await a.AudioManager.getDevicesInfo();
+      const outs = info.currentOutputs ?? [];
+      if (outs.length) onSpeaker = outs.some((d) => /speaker|receiver/i.test(`${d.category} ${d.name}`));
+    } catch {
+      // Unknown route: assume the speaker, the safe side for a clean take.
+    }
+    return new VoiceRecorder(onSpeaker);
+  }
+
+  /** Echo cancellation is on (the beat plays from the phone's speaker). */
+  readonly cancelsEcho: boolean;
+
+  private constructor(cancelEcho: boolean) {
     const a = nativeAudio()!;
-    this.rec = new a.AudioRecorder();
+    this.cancelsEcho = cancelEcho;
+    this.rec = new a.AudioRecorder({ iosVoiceProcessing: cancelEcho, androidInputPreset: cancelEcho ? 'voiceCommunication' : 'voicePerformance' });
     this.rec.enableFileOutput({ format: a.FileFormat.M4A, preset: a.FilePreset.High, channelCount: 1, directory: a.FileDirectory.Cache });
     this.rec.onAudioReady({ sampleRate: 44100, bufferLength: 2205, channelCount: 1 }, (e) => {
       const data = e.buffer.getChannelData(0);

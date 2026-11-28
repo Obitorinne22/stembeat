@@ -30,6 +30,8 @@ import {
   seek,
   setBeatGain,
   setRecordingMode,
+  whenLoaded,
+  prepareDeck,
   setStudioOpen,
   usePlayer,
 } from '@/lib/player';
@@ -240,12 +242,15 @@ export default function StudioScreen() {
       await setRecordingMode(true);
       levels.current = [];
       if (nativeAudio()) {
-        // Native: start the recorder, then the beat, and place the take by both latencies.
-        const v = new VoiceRecorder();
+        // Native: the beat decoded first, then the recorder, then the beat; the take is placed by
+        // both latencies.
+        if (track.status === 'done') load(track);
+        prepareDeck();
+        await whenLoaded();
+        const v = await VoiceRecorder.create();
         await v.start();
         const t0 = Date.now();
         voice.current = v;
-        if (track.status === 'done') load(track);
         await play();
         // The file starts at t0; the singer hears the beat late (output) and the mic is late (input).
         const rate = playbackRate(toolsOf(track));
