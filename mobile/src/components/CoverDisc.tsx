@@ -1,5 +1,6 @@
 // A track's cover as a square thumb, like an album cover (user, 2026-11-28, first «сделать круглым»,
-// then «сделай обложки квадратные»). With a picture: the picture. Without one: a xerox halftone square
+// then «сделай обложки квадратные»). The mini-player keeps a round disc (`round`, user 2026-11-28:
+// «на плеере должно быть круглым»). With a picture: the picture. Without one: a xerox halftone square
 // with a round «?» badge, in place of the old vinyl record.
 import { Image } from 'expo-image';
 import { memo } from 'react';
@@ -12,15 +13,18 @@ export const CoverDisc = memo(function CoverDisc({
   size = 44,
   uri,
   seed,
+  round,
   style,
 }: {
   size?: number;
   uri?: string | null;
   /** Picks the halftone (stable per track or post). */
   seed: string;
+  /** Round disc instead of a square (mini-player). */
+  round?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const ring = { width: size, height: size, borderRadius: size >= 80 ? 6 : 4, borderWidth: size >= 80 ? 2 : 1.5 };
+  const ring = { width: size, height: size, borderRadius: round ? size / 2 : size >= 80 ? 6 : 4, borderWidth: size >= 80 ? 2 : 1.5 };
   if (uri) {
     return <Image source={{ uri }} style={[styles.base, ring, style as object]} contentFit="cover" transition={200} />;
   }
