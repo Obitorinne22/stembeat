@@ -1,0 +1,55 @@
+# Builds the Hella Sound Android app (.apk) for testers, for free: no Google Play account needed.
+# The APK is signed with the project's fixed debug key, so a new build installs over the old one
+# and keeps the tracks. Share the file (Telegram, Google Drive…); on the phone allow «Install unknown
+# apps» for the app that opens it (docs/install-android.md).
+#
+# Run it from Actions → «Android build» → Run workflow.
+name: Android build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/android-build.yml
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      # Same test build as the iPhone one: «Включить Pro для теста», no store purchases.
+      STEMBEAT_SIDELOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Generate the native project
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Build release APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Collect APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk HellaSound.apk
+          ls -lh HellaSound.apk
+          echo "### HellaSound.apk is ready: download it below under Artifacts" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HellaSound-apk
+          path: mobile/HellaSound.apk
