@@ -1,9 +1,7 @@
 // «Выложить на Сцену». Opens from a track (publishes what you hear now, rendered to MP3) or from a file
 // in Медиатека → Готовые (`file` param: that file goes up as is). The author is the nickname.
 // Only the user's own music can go public: a remix of someone else's song stays private.
-// One static screen, no scrolling (user, 2026-11-25: pages must fill the screen and not scroll);
-// only the DJ-set tracklist scrolls inside its own box.
-import { Image } from 'expo-image';
+// Fills the screen like a static page (user, 2026-11-25), and scrolls only when the keyboard is up.
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Lock, X } from 'lucide-react-native';
 import { useState } from 'react';
@@ -17,8 +15,8 @@ import {
   StyleSheet,
   Switch,
   Text,
+  ScrollView,
   TextInput,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -113,8 +111,15 @@ export default function Publish() {
       style={{ flex: 1, backgroundColor: studio.backgroundSheet }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-        <View style={{ flex: 1, paddingTop: top + spacing[2], paddingHorizontal: GUTTER, paddingBottom: bottom + spacing[3] }}>
+      {/* Scrolls only when it must (keyboard open, small phone): with the keyboard up the fixed layout
+          squeezed the fields and the rights box, the hint and «Войти» slid on top of the genre field
+          (user's screenshot, 2026-11-28). Without the keyboard it still fills the screen. */}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: top + spacing[2], paddingHorizontal: GUTTER, paddingBottom: bottom + spacing[3] }}
+      >
           <View style={styles.head}>
             <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Выложить на Сцену</Text>
             <IconButton label="Закрыть" onPress={() => router.back()}>
@@ -122,15 +127,9 @@ export default function Publish() {
             </IconButton>
           </View>
 
-          <View style={{ flex: 1, gap: 14, marginTop: spacing[3] }}>
+          <View style={{ flexGrow: 1, gap: 14, marginTop: spacing[3] }}>
             <View style={styles.card}>
-              {cover ? (
-                <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" />
-              ) : (
-                <View style={[styles.cover, styles.coverEmpty]}>
-                  <CoverDisc size={60} seed={track.id} />
-                </View>
-              )}
+              <CoverDisc size={76} uri={cover} seed={track.id} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <TextInput
                   accessibilityLabel="Название"
@@ -186,7 +185,7 @@ export default function Publish() {
             )}
 
             {kind === 'set' && (
-              <View style={{ flex: 1, gap: 6, minHeight: 110 }}>
+              <View style={{ flexGrow: 1, gap: 6, minHeight: 140 }}>
                 <Text style={type.label}>Треклист</Text>
                 <TextInput
                   accessibilityLabel="Треклист"
@@ -258,8 +257,7 @@ export default function Publish() {
               />
             )}
           </View>
-        </View>
-      </TouchableWithoutFeedback>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -276,8 +274,6 @@ const styles = StyleSheet.create({
     borderColor: glass.border,
     backgroundColor: glass.fill,
   },
-  cover: { width: 76, height: 76, borderRadius: 14 },
-  coverEmpty: { backgroundColor: '#161616', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   titleInput: {
     color: studio.textPrimary,
     fontFamily: brandFont.semibold,
