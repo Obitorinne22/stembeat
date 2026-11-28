@@ -47,7 +47,11 @@ export type Track = {
   takes?: StudioTake[];
   /** Студия: level of the beat under the vocals (0..1), on top of the track's own mix. */
   studioBeat?: number;
+  /** An open beat taken from «Сцена»: whose it is. A track published over it credits that post. */
+  basedOn?: BeatCredit;
 };
+
+export type BeatCredit = { postId: string; author: string; title: string };
 
 export type TrackExport = {
   file: string;

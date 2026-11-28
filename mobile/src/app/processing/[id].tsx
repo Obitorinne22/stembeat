@@ -26,15 +26,18 @@ const STEPS: [number, string][] = [
 const stepFor = (pct: number) => STEPS.filter(([at]) => pct >= at).pop()?.[1] ?? STEPS[0][1];
 
 export default function Processing() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // then=studio: a beat taken from «Сцена» with «Записать на этот бит» opens in the Studio when ready.
+  const { id, then } = useLocalSearchParams<{ id: string; then?: string }>();
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const removeTrack = useStore((s) => s.removeTrack);
   const topInset = useTopInset();
 
   // Done: go straight to the track screen.
   useEffect(() => {
-    if (track?.status === 'done') router.replace({ pathname: '/track/[id]', params: { id: track.id } });
-  }, [track?.status, track?.id]);
+    if (track?.status !== 'done') return;
+    if (then === 'studio') router.replace({ pathname: '/studio/[id]', params: { id: track.id } });
+    else router.replace({ pathname: '/track/[id]', params: { id: track.id } });
+  }, [track?.status, track?.id, then]);
 
   // Never a blank black screen (user report, 2026-11-28): say what happened and offer a way out.
   if (!track) {

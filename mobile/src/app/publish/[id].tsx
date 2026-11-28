@@ -1,9 +1,11 @@
 // «Выложить на Сцену». Opens from a track (publishes what you hear now, rendered to MP3) or from a file
 // in Медиатека → Готовые (`file` param: that file goes up as is). The author is the nickname.
-// Only the user's own music can go public: a remix of someone else's song stays private.
+// Rules (user, 2026-11-28): own music and DJ sets go public; a verse or cover over someone else's song
+// goes public with a copyright warning, but only with the user's own voice on it (a take in the Studio);
+// someone else's song as is stays in Медиатека. A song over an open beat from «Сцена» credits the beat.
 // Fills the screen like a static page (user, 2026-11-25), and scrolls only when the keyboard is up.
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, Lock, X } from 'lucide-react-native';
+import { Check, X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   Alert,
@@ -38,18 +40,31 @@ type Kind = 'track' | 'set' | 'remix';
 const RULES_URL = 'https://claude.ai/artifact/Fqf7WDmA4fGU32o1KM51tz';
 
 const KINDS: { id: Kind; title: string; sub: string }[] = [
-  { id: 'track', title: 'Мой трек', sub: 'Бит или трек, который сделал ты. Увидят все.' },
-  { id: 'set', title: 'DJ-сет', sub: 'Длинный микс с треклистом и таймкодами.' },
+  {
+    id: 'track',
+    title: 'Мой трек',
+    sub: 'Бит или трек, который сделал ты. Увидят все.',
+  },
+  {
+    id: 'set',
+    title: 'DJ-сет',
+    sub: 'Длинный микс с треклистом и таймкодами.',
+  },
   {
     id: 'remix',
-    title: 'Ремикс',
-    sub: 'Чужие песни выкладывать нельзя: это нарушает авторские права. Ремикс остаётся в твоей Медиатеке, файлом можно поделиться с друзьями.',
+    title: 'Кавер',
+    sub: 'Твой голос поверх чужого трека. Выложить можно, но правообладатель может попросить убрать: лучше записывать на свои или открытые биты со Сцены.',
   },
 ];
 
 export default function Publish() {
   // kind + tracklist come prefilled from a set just recorded on the DJ console.
-  const params = useLocalSearchParams<{ id: string; file?: string; kind?: string; tracklist?: string }>();
+  const params = useLocalSearchParams<{
+    id: string;
+    file?: string;
+    kind?: string;
+    tracklist?: string;
+  }>();
   const { id, file } = params;
   const top = useTopInset();
   const { bottom } = useSafeAreaInsets();
@@ -68,6 +83,7 @@ export default function Publish() {
   const [stage, setStage] = useState<string | null>(null);
 
   if (!track) return null;
+  const ownVoice = (track.takes ?? []).some((k) => k.on);
   const cover = (saved ? coverUri({ cover: saved.cover }) : null) ?? coverUri(track);
   const fileMissing = !!saved && !exportUri(saved);
   const parsed = kind === 'set' ? parseTracklist(tracklist) : [];
@@ -82,21 +98,36 @@ export default function Publish() {
       ? 'Войди в аккаунт: на Сцене трек подписывается твоим ником.'
       : fileMissing
         ? 'Файл не найден на телефоне. Сохрани трек ещё раз.'
-        : null;
-  const ready = !blocked && kind !== 'remix' && rights && !!title.trim() && (!!saved || track.status === 'done');
+        : kind === 'remix' && !ownVoice
+          ? 'Чужой трек без твоего голоса выложить нельзя: он останется в Медиатеке. Запиши куплет в Студии.'
+          : null;
+  const ready = !blocked && rights && !!title.trim() && (!!saved || track.status === 'done');
 
   const go = async () => {
-    if (kind === 'remix') return;
     if (!title.trim()) return Alert.alert('Название пустое', 'Придумай название треку.');
-    if (!rights) return Alert.alert('Подтверди права', 'Отметь, что это твоя музыка или у тебя есть право её публиковать.');
+    if (!rights)
+      return Alert.alert('Подтверди права', 'Отметь, что это твоя музыка или у тебя есть право её публиковать.');
     Keyboard.dismiss();
     try {
       const res = await publish(
-        { track, title, kind, genre, openStems, tracklist: parsed, file: saved },
+        {
+          track,
+          title,
+          kind: kind === 'remix' ? 'track' : kind,
+          genre,
+          openStems: kind === 'track' && openStems,
+          tracklist: parsed,
+          file: saved,
+        },
         setStage,
       );
       // Remember it on the file, so Медиатека shows «На Сцене» and does not offer to publish it twice.
-      if (res.rendered) addExport(track.id, { ...res.file, title: title.trim(), postId: res.postId });
+      if (res.rendered)
+        addExport(track.id, {
+          ...res.file,
+          title: title.trim(),
+          postId: res.postId,
+        });
       else updateExport(track.id, res.file.file, { postId: res.postId });
       setStage(null);
       router.replace({ pathname: '/post/[id]', params: { id: res.postId } });
@@ -120,152 +151,207 @@ export default function Publish() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1, paddingTop: top + spacing[2], paddingHorizontal: GUTTER, paddingBottom: bottom + spacing[3] }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop: top + spacing[2],
+          paddingHorizontal: GUTTER,
+          paddingBottom: bottom + spacing[3],
+        }}
       >
-          <View style={styles.head}>
-            <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Выложить на Сцену</Text>
-            <IconButton label="Закрыть" onPress={() => router.back()}>
-              <X size={18} color={studio.textPrimary} />
-            </IconButton>
-          </View>
+        <View style={styles.head}>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Выложить на Сцену</Text>
+          <IconButton label="Закрыть" onPress={() => router.back()}>
+            <X size={18} color={studio.textPrimary} />
+          </IconButton>
+        </View>
 
-          <View style={{ flexGrow: 1, gap: 14, marginTop: spacing[3] }}>
-            <View style={styles.card}>
-              <CoverDisc size={76} uri={cover} seed={track.id} />
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <TextInput
-                  accessibilityLabel="Название"
-                  value={title}
-                  onChangeText={setTitle}
-                  maxLength={80}
-                  placeholder="Название трека"
-                  placeholderTextColor={studio.textMuted}
-                  returnKeyType="done"
-                  style={styles.titleInput}
-                />
-                <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-                  {username ?? 'Гость'} · {source}
-                </Text>
-              </View>
-            </View>
-
-            <View accessibilityRole="radiogroup" style={styles.kinds}>
-              {KINDS.map((k) => {
-                const on = kind === k.id;
-                return (
-                  <Pressable
-                    key={k.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
-                    onPress={() => setKind(k.id)}
-                    style={[styles.kind, on && (k.id === 'remix' ? styles.kindLocked : styles.kindOn)]}
-                  >
-                    {k.id === 'remix' && <Lock size={13} color={on ? stem.vocals : studio.textSecondary} />}
-                    <Text style={[styles.kindText, on && { color: k.id === 'remix' ? stem.vocals : studio.onPrimary }]}>
-                      {k.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Text style={[type.caption, { fontSize: 12, marginTop: -6, color: kind === 'remix' ? stem.vocals : studio.textSecondary }]}>
-              {current.sub}
-            </Text>
-
-            {kind !== 'remix' && (
-              <Field label="Жанр" optional value={genre} onChangeText={setGenre} maxLength={30} placeholder="Trap, techno, lo-fi…" />
-            )}
-
-            {kind === 'track' && (
-              <View style={styles.toggle}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[type.bodyStrong, { fontSize: 15 }]}>Открытые стемы</Text>
-                  <Text style={[type.caption, { fontSize: 12 }]}>Другие смогут взять дорожки для своей версии</Text>
-                </View>
-                <Switch value={openStems} onValueChange={setOpenStems} trackColor={{ true: '#E3262B' }} />
-              </View>
-            )}
-
-            {kind === 'set' && (
-              <View style={{ flexGrow: 1, gap: 6, minHeight: 140 }}>
-                <Text style={type.label}>Треклист</Text>
-                <TextInput
-                  accessibilityLabel="Треклист"
-                  multiline
-                  value={tracklist}
-                  onChangeText={setTracklist}
-                  placeholder={'0:00 Artist - Title\n4:32 Artist - Title\n1:02:10 Artist - Title'}
-                  placeholderTextColor={studio.textMuted}
-                  style={styles.tracklist}
-                />
-                <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-                  {parsed.length > 0
-                    ? `Нашёл ${parsed.length}: ${parsed.slice(0, 3).map((t) => `${clock(t.at)} ${t.title}`).join(' · ')}`
-                    : 'Одна строка на трек: время, исполнитель, название.'}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {/* Bottom block stays put: rights, the reason it is blocked, the button. */}
-          <View style={{ gap: 10, paddingTop: spacing[3] }}>
-            {saved?.postId ? (
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.replace({ pathname: '/post/[id]', params: { id: saved.postId! } })}
-              >
-                <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: '#E3262B' }]}>
-                  Этот файл уже на Сцене. Открыть публикацию
-                </Text>
-              </Pressable>
-            ) : null}
-            {kind !== 'remix' && (
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: rights }}
-                onPress={() => setRights(!rights)}
-                style={styles.rights}
-              >
-                <View style={[styles.box, rights && { backgroundColor: studio.primary, borderColor: studio.primary }]}>
-                  {rights ? <Check size={14} color={studio.onPrimary} strokeWidth={3} /> : null}
-                </View>
-                <Text style={[type.caption, { flex: 1, color: studio.textPrimary }]}>
-                  {kind === 'set'
-                    ? 'Это мой сет: я свёл его сам, а не выкладываю чужой. '
-                    : 'Это моя музыка или у меня есть право её публиковать. '}
-                  <Text
-                    accessibilityRole="link"
-                    onPress={() => void Linking.openURL(RULES_URL)}
-                    style={{ color: studio.textSecondary, textDecorationLine: 'underline' }}
-                  >
-                    Правила
-                  </Text>
-                </Text>
-              </Pressable>
-            )}
-            {blocked ? (
-              <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: stem.vocals }]}>{blocked}</Text>
-            ) : null}
-            {blocked && sceneAvailable() && !signedIn ? (
-              <PillButton label="Войти" variant="solid" onPress={() => router.push('/profile')} />
-            ) : kind === 'remix' ? (
-              <PillButton label="Оставить в Медиатеке" onPress={() => router.back()} />
-            ) : (
-              <PillButton
-                label={stage ? `${stage}…` : 'Опубликовать'}
-                variant="solid"
-                disabled={!!stage || !ready}
-                onPress={go}
+        <View style={{ flexGrow: 1, gap: 14, marginTop: spacing[3] }}>
+          <View style={styles.card}>
+            <CoverDisc size={76} uri={cover} seed={track.id} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <TextInput
+                accessibilityLabel="Название"
+                value={title}
+                onChangeText={setTitle}
+                maxLength={80}
+                placeholder="Название трека"
+                placeholderTextColor={studio.textMuted}
+                returnKeyType="done"
+                style={styles.titleInput}
               />
-            )}
+              <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+                {username ?? 'Гость'} · {source}
+              </Text>
+              {track.basedOn ? (
+                <Text numberOfLines={1} style={[type.caption, { fontSize: 12, color: studio.textPrimary }]}>
+                  Бит: {track.basedOn.author} — {track.basedOn.title}
+                </Text>
+              ) : null}
+            </View>
           </View>
+
+          <View accessibilityRole="radiogroup" style={styles.kinds}>
+            {KINDS.map((k) => {
+              const on = kind === k.id;
+              return (
+                <Pressable
+                  key={k.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => setKind(k.id)}
+                  style={[styles.kind, on && (k.id === 'remix' ? styles.kindLocked : styles.kindOn)]}
+                >
+                  <Text
+                    style={[
+                      styles.kindText,
+                      on && {
+                        color: k.id === 'remix' ? stem.vocals : studio.onPrimary,
+                      },
+                    ]}
+                  >
+                    {k.title}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text
+            style={[
+              type.caption,
+              {
+                fontSize: 12,
+                marginTop: -6,
+                color: kind === 'remix' ? stem.vocals : studio.textSecondary,
+              },
+            ]}
+          >
+            {current.sub}
+          </Text>
+
+          <Field
+            label="Жанр"
+            optional
+            value={genre}
+            onChangeText={setGenre}
+            maxLength={30}
+            placeholder="Trap, techno, lo-fi…"
+          />
+
+          {kind === 'track' && (
+            <View style={styles.toggle}>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.bodyStrong, { fontSize: 15 }]}>Открытые стемы</Text>
+                <Text style={[type.caption, { fontSize: 12 }]}>Другие смогут взять дорожки для своей версии</Text>
+              </View>
+              <Switch value={openStems} onValueChange={setOpenStems} trackColor={{ true: '#E3262B' }} />
+            </View>
+          )}
+
+          {kind === 'set' && (
+            <View style={{ flexGrow: 1, gap: 6, minHeight: 140 }}>
+              <Text style={type.label}>Треклист</Text>
+              <TextInput
+                accessibilityLabel="Треклист"
+                multiline
+                value={tracklist}
+                onChangeText={setTracklist}
+                placeholder={'0:00 Artist - Title\n4:32 Artist - Title\n1:02:10 Artist - Title'}
+                placeholderTextColor={studio.textMuted}
+                style={styles.tracklist}
+              />
+              <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+                {parsed.length > 0
+                  ? `Нашёл ${parsed.length}: ${parsed
+                      .slice(0, 3)
+                      .map((t) => `${clock(t.at)} ${t.title}`)
+                      .join(' · ')}`
+                  : 'Одна строка на трек: время, исполнитель, название.'}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Bottom block stays put: rights, the reason it is blocked, the button. */}
+        <View style={{ gap: 10, paddingTop: spacing[3] }}>
+          {saved?.postId ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() =>
+                router.replace({
+                  pathname: '/post/[id]',
+                  params: { id: saved.postId! },
+                })
+              }
+            >
+              <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: '#E3262B' }]}>
+                Этот файл уже на Сцене. Открыть публикацию
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: rights }}
+            onPress={() => setRights(!rights)}
+            style={styles.rights}
+          >
+            <View
+              style={[
+                styles.box,
+                rights && {
+                  backgroundColor: studio.primary,
+                  borderColor: studio.primary,
+                },
+              ]}
+            >
+              {rights ? <Check size={14} color={studio.onPrimary} strokeWidth={3} /> : null}
+            </View>
+            <Text style={[type.caption, { flex: 1, color: studio.textPrimary }]}>
+              {kind === 'set'
+                ? 'Это мой сет: я свёл его сам, а не выкладываю чужой. '
+                : kind === 'remix'
+                  ? 'Голос мой. Я понимаю, что трек под ним чужой и его могут попросить убрать. '
+                  : track.basedOn
+                    ? `Голос мой, бит открытый: ${track.basedOn.author}. `
+                    : 'Это моя музыка или у меня есть право её публиковать. '}
+              <Text
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(RULES_URL)}
+                style={{
+                  color: studio.textSecondary,
+                  textDecorationLine: 'underline',
+                }}
+              >
+                Правила
+              </Text>
+            </Text>
+          </Pressable>
+          {blocked ? (
+            <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: stem.vocals }]}>{blocked}</Text>
+          ) : null}
+          {blocked && sceneAvailable() && !signedIn ? (
+            <PillButton label="Войти" variant="solid" onPress={() => router.push('/profile')} />
+          ) : kind === 'remix' && !ownVoice ? (
+            <PillButton label="Оставить в Медиатеке" onPress={() => router.back()} />
+          ) : (
+            <PillButton
+              label={stage ? `${stage}…` : 'Опубликовать'}
+              variant="solid"
+              disabled={!!stage || !ready}
+              onPress={go}
+            />
+          )}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -303,8 +389,16 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   kindOn: { backgroundColor: studio.primary },
-  kindLocked: { backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: `${stem.vocals}88` },
-  kindText: { fontFamily: brandFont.semibold, fontSize: 14, color: studio.textSecondary },
+  kindLocked: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: `${stem.vocals}88`,
+  },
+  kindText: {
+    fontFamily: brandFont.semibold,
+    fontSize: 14,
+    color: studio.textSecondary,
+  },
   toggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -326,7 +420,12 @@ const styles = StyleSheet.create({
     borderColor: studio.outline,
     textAlignVertical: 'top',
   },
-  rights: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  rights: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
+  },
   box: {
     width: 24,
     height: 24,

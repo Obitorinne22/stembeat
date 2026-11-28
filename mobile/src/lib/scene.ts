@@ -369,29 +369,52 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
   }
 
   onStage?.('Публикую');
-  const { data, error } = await db()
-    .from('posts')
-    .insert({
-      user_id: uid,
-      kind: input.kind,
-      title: input.title.trim().slice(0, 80),
-      genre: input.genre.trim() ? input.genre.trim().slice(0, 30) : null,
-      bpm: track.bpm ? Math.round(track.bpm) : null,
-      duration: track.duration,
-      audio_path: audioPath,
-      cover_path: coverPath,
-      open_stems: input.kind === 'track' && input.openStems,
-      tracklist: input.kind === 'set' ? input.tracklist : [],
-      rights_confirmed: true,
-    })
-    .select('id')
-    .single();
+  const row = {
+    user_id: uid,
+    kind: input.kind,
+    title: input.title.trim().slice(0, 80),
+    genre: input.genre.trim() ? input.genre.trim().slice(0, 30) : null,
+    bpm: track.bpm ? Math.round(track.bpm) : null,
+    duration: track.duration,
+    audio_path: audioPath,
+    cover_path: coverPath,
+    open_stems: input.kind === 'track' && input.openStems,
+    tracklist: input.kind === 'set' ? input.tracklist : [],
+    rights_confirmed: true,
+  };
+  const insert = (r: Record<string, unknown>) => db().from('posts').insert(r).select('id').single();
+  // A song over an open beat credits it. Before the open-beats migration the column is missing:
+  // then it goes up without the credit rather than not at all.
+  let { data, error } = await insert(track.basedOn ? { ...row, based_on: track.basedOn.postId } : row);
+  if (error && track.basedOn && /based_on/.test(error.message)) ({ data, error } = await insert(row));
   if (error || !data) {
     await db().storage.from('tracks').remove([audioPath]);
     if (coverPath) await db().storage.from('covers').remove([coverPath]);
     throw new SceneError('Не удалось опубликовать, попробуй ещё раз');
   }
   return { postId: data.id as string, file: e, rendered };
+}
+
+export type Credit = { id: string; title: string; username: string };
+
+/**
+ * The open beat a post was recorded over (posts.based_on), or null. Its own query, so the feed keeps
+ * working before the open-beats migration is applied (the column is missing there: this returns null).
+ */
+export async function fetchCredit(postId: string): Promise<Credit | null> {
+  if (!sceneAvailable()) return null;
+  const { data, error } = await db().from('posts').select('based_on').eq('id', postId).maybeSingle();
+  const base = (data as { based_on?: string | null } | null)?.based_on;
+  if (error || !base) return null;
+  const { data: b } = await db()
+    .from('posts')
+    .select('id,title,author:profiles!posts_user_id_fkey(username)')
+    .eq('id', base)
+    .maybeSingle();
+  if (!b) return null;
+  const row = b as unknown as { id: string; title: string; author: { username: string } | { username: string }[] | null };
+  const author = Array.isArray(row.author) ? row.author[0] : row.author;
+  return { id: row.id, title: row.title, username: author?.username ?? '' };
 }
 
 export async function deletePost(post: Post) {
