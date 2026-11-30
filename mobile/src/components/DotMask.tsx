@@ -16,7 +16,6 @@ import { studio } from '@/theme';
 const PAPER = studio.textPrimary;
 const RED = studio.red;
 const DIM = '#45443f';
-const HOLE = '#141414';
 
 function build(width: number, height: number) {
   const H = height * 0.9;
@@ -91,7 +90,8 @@ export const DotMask = memo(function DotMask({
   );
 });
 
-/** Mouth EQ: re-renders on its own (20 dots) so the big lattice stays still. */
+/** Mouth EQ: re-renders on its own (20 dots) so the big lattice stays still. Unlit dots are paper
+ *  like the face, so the red beat dots light up on white (user, 2026-11-29: «вокруг рта … белым»). */
 function MouthEq({ eq, live, bpm, w, h }: { eq: Dot[][]; live: boolean; bpm?: number | null; w: number; h: number }) {
   const [jump, setJump] = useState(EQ_IDLE);
   const step = bpm && bpm > 40 ? Math.max(110, Math.min(400, 30000 / bpm)) : 160;
@@ -105,7 +105,7 @@ function MouthEq({ eq, live, bpm, w, h }: { eq: Dot[][]; live: boolean; bpm?: nu
     <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
       {eq.map((column, c) =>
         column.map((d, k) => (
-          <Circle key={`${c}${k}`} cx={d.x} cy={d.y} r={d.r} fill={k < lv[c] ? RED : HOLE} stroke={DIM} strokeWidth={0.6} />
+          <Circle key={`${c}${k}`} cx={d.x} cy={d.y} r={d.r} fill={k < lv[c] ? RED : PAPER} />
         )),
       )}
     </Svg>
