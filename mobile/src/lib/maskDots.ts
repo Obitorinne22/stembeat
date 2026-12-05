@@ -170,9 +170,20 @@ export function buildMaskDots({ width, height, scale: s, cx, top, pitch, ring: w
     const i = c0 - 2 + w;
     return Array.from({ length: h }, (_, n) => ({ ...at(i, foreRow - Math.floor((h - 1) / 2) + n), r: p * 0.4 }));
   });
-  // Mouth: 5 columns × 4 rows, bottom row first.
-  const eqR = k > 1 ? p * 0.78 : p * 0.44;
-  const eq = [-2, -1, 0, 1, 2].map((dc) => [0, 1, 2, 3].map((dr) => ({ ...at(c0 + dc * k, mouthRow - dr * k), r: eqR })));
+  // Mouth (user, 2026-12-05): the same small lattice dots as the rest of the face, one EQ column per
+  // lattice column, dots bottom-first. Unlit they look like the face; while music plays they fill red.
+  const eq: Dot[][] = [];
+  for (let i = c0 - 2 * k; i <= c0 + 2 * k; i++) {
+    const column: Dot[] = [];
+    for (let j = mouthRow; j >= mouthRow - 3 * k; j--) {
+      const { x, y } = at(i, j);
+      const [u, v] = toMask(x, y);
+      if (!inside(u, v)) continue;
+      const b = Math.max(0.55, brightness(u, v));
+      column.push({ x, y, r: flat ? p * 0.4 : p * 0.5 * Math.pow(b, 0.8) * 0.96 });
+    }
+    eq.push(column);
+  }
   return { p, dots, swell, ring, wave, eq, jack, jackTip };
 }
 
@@ -232,3 +243,19 @@ export function logoDots(pitch: number, x0 = 0, y0 = 0, radius = 0.42): LogoDots
   });
   return out;
 }
+
+/** How many dots to light in each mouth column: `bands` are 5 levels 0..1 (left to right) spread
+ *  smoothly over however many lattice columns the mouth has. */
+export function eqFill(eq: Dot[][], bands: number[]) {
+  const n = eq.length;
+  return eq.map((column, c) => {
+    const t = n > 1 ? (c * (bands.length - 1)) / (n - 1) : 0;
+    const a = Math.floor(t);
+    const b = Math.min(bands.length - 1, a + 1);
+    const v = bands[a] + (bands[b] - bands[a]) * (t - a);
+    return Math.round(Math.max(0, Math.min(1, v)) * column.length);
+  });
+}
+
+/** A random EQ frame: 5 bands between a quarter and full height. */
+export const eqJump = () => [0, 0, 0, 0, 0].map(() => 0.25 + Math.random() * 0.75);

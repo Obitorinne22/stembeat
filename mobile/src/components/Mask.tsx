@@ -1,20 +1,19 @@
 // The Hella Sound mask logo as a halftone of dots, the same drawing as the track art (user, 2026-11-28:
 // the old raster-looking mask was rejected; of three dot variants they picked C, «полутон»). Dot size
 // follows the light on the plastic, holes and eyes are missing dots, a red sound wave on the forehead,
-// the mouth is a 5-column EQ of red dots that jumps while music plays, and a dotted 3.5 mm jack on top.
+// the mouth is the face's own small dots that fill red to the beat while music plays (paper when silent), and a dotted 3.5 mm jack on top.
 // The app icons come from the same geometry (scripts/make-icons.mjs, LOGO=C).
 import { memo, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import { buildMaskDots, type Dot } from '@/lib/maskDots';
+import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
 import { stem, studio } from '@/theme';
 
 const P = studio.textPrimary;
 const RED = studio.red;
-const SLOT = '#262626';
-export const EQ_IDLE = [2, 4, 3, 4, 2];
+export const EQ_IDLE = [0, 0, 0, 0, 0];
 
 type Props = {
   /** Width in points; height follows the mask's 4:5 box (or the icon crop without the cable). */
@@ -26,7 +25,7 @@ type Props = {
   /** Mouth EQ jumps (to the beat when bpm is known). Off with Reduce Motion. */
   live?: boolean;
   bpm?: number | null;
-  /** Fixed EQ levels 0..4 per column when not live. */
+  /** Fixed EQ levels 0..4 per band (5 bands) when not live; silent by default. */
   levels?: number[];
   /** Kept for callers of the old drawing (no grain on the LED logo). */
   grain?: boolean;
@@ -72,12 +71,12 @@ export const Mask = memo(function Mask({ width, cable = true, live, bpm, levels,
           <Circle key={`r${k}`} cx={d.x} cy={d.y} r={d.r} fill={accent} />
         ))}
       </Svg>
-      <MaskEq eq={art.dots.eq} width={width} height={art.height} live={!!live} bpm={bpm} levels={levels} accent={accent} />
+      <MaskEq eq={art.dots.eq} width={width} height={art.height} live={!!live} bpm={bpm} levels={levels} color={color} accent={accent} />
     </View>
   );
 });
 
-/** The mouth: 5 columns × 4 dots. Re-renders on its own so the rest of the mask stays still. */
+/** The mouth: the lattice dots under the nose, bottom-first per column. Re-renders on its own so the rest of the mask stays still. */
 function MaskEq({
   eq,
   width,
@@ -85,6 +84,7 @@ function MaskEq({
   live,
   bpm,
   levels,
+  color,
   accent,
 }: {
   eq: Dot[][];
@@ -93,23 +93,24 @@ function MaskEq({
   live: boolean;
   bpm?: number | null;
   levels?: number[];
+  color: string;
   accent: string;
 }) {
   const reduce = useReducedMotion();
   const [jump, setJump] = useState<number[]>(EQ_IDLE);
   const run = live && !reduce;
-  const lv = run ? jump : (levels ?? EQ_IDLE);
+  const lv = eqFill(eq, run ? jump : (levels ?? EQ_IDLE).map((v) => v / 4));
   // Eighth notes of the track when its tempo is known, else the concept's 160 ms.
   const step = bpm && bpm > 40 ? Math.max(110, Math.min(400, 30000 / bpm)) : 160;
   useEffect(() => {
     if (!run) return;
-    const t = setInterval(() => setJump(EQ_IDLE.map(() => 1 + Math.floor(Math.random() * 4))), step);
+    const t = setInterval(() => setJump(eqJump()), step);
     return () => clearInterval(t);
   }, [run, step]);
   return (
     <Svg width={width} height={height} style={{ position: 'absolute' }}>
       {eq.map((column, c) =>
-        column.map((d, k) => <Circle key={`${c}${k}`} cx={d.x} cy={d.y} r={d.r} fill={k < (lv[c] ?? 0) ? accent : SLOT} />),
+        column.map((d, k) => <Circle key={`${c}${k}`} cx={d.x} cy={d.y} r={d.r} fill={k < (lv[c] ?? 0) ? accent : color} />),
       )}
     </Svg>
   );
@@ -149,7 +150,7 @@ export const MaskAvatar = memo(function MaskAvatar({ diameter, seed }: { diamete
         overflow: 'hidden',
       }}
     >
-      <Mask width={w} cable={false} wave={wave} levels={[1, 2, 2, 2, 1]} accent={bg === RED ? studio.backgroundBody : RED} />
+      <Mask width={w} cable={false} wave={wave} accent={bg === RED ? studio.backgroundBody : RED} />
     </View>
   );
 });

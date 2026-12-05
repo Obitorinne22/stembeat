@@ -3,14 +3,15 @@
 // grey dots for the background, and on the mask the same dots grow with the mask's brightness, like a
 // xerox halftone, so the mask is made of dots instead of being a picture pasted on a dotted card.
 // Eye sockets and vent holes are dots that are missing. On each beat the bright dots swell and a ring
-// of red dots flashes round the mask; the mouth is a 5-column EQ of big dots that jumps in eighths.
+// of red dots flashes round the mask; the mouth is made of the same small dots and fills red in eighths
+// while the track plays (user, 2026-12-05: not big white dots that stand out).
 import { memo, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import { useBeatPulse } from '@/lib/beat';
-import { buildMaskDots, EQ_IDLE, type Dot } from '@/lib/maskDots';
+import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
 import { studio } from '@/theme';
 
 const PAPER = studio.textPrimary;
@@ -90,17 +91,18 @@ export const DotMask = memo(function DotMask({
   );
 });
 
-/** Mouth EQ: re-renders on its own (20 dots) so the big lattice stays still. Unlit dots are paper
- *  like the face, so the red beat dots light up on white (user, 2026-11-29: «вокруг рта … белым»). */
+/** Mouth EQ: re-renders on its own so the big lattice stays still. Its dots are the face's own small
+ *  dots: paper when silent (the mouth looks like the rest of the mask), filling red to the beat. */
+const SILENT = [0, 0, 0, 0, 0];
 function MouthEq({ eq, live, bpm, w, h }: { eq: Dot[][]; live: boolean; bpm?: number | null; w: number; h: number }) {
-  const [jump, setJump] = useState(EQ_IDLE);
+  const [jump, setJump] = useState(SILENT);
   const step = bpm && bpm > 40 ? Math.max(110, Math.min(400, 30000 / bpm)) : 160;
   useEffect(() => {
     if (!live) return;
-    const t = setInterval(() => setJump(EQ_IDLE.map(() => 1 + Math.floor(Math.random() * 4))), step);
+    const t = setInterval(() => setJump(eqJump()), step);
     return () => clearInterval(t);
   }, [live, step]);
-  const lv = live ? jump : EQ_IDLE;
+  const lv = eqFill(eq, live ? jump : SILENT);
   return (
     <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
       {eq.map((column, c) =>
