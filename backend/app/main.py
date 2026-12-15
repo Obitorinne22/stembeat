@@ -292,6 +292,9 @@ async def create_take(file: UploadFile = File(...), user_id: str = Depends(requi
             out.write(chunk)
     try:
         seconds = vocal.prepare(src, d / "take.wav")
+        if seconds > settings.max_duration_sec:
+            shutil.rmtree(d, ignore_errors=True)
+            raise HTTPException(413, f"Запись длиннее {settings.max_duration_sec // 60} минут")
         (d / "owner.json").write_text(json.dumps({"owner_id": user_id}), encoding="utf-8")
     except audio.UserError as e:
         shutil.rmtree(d, ignore_errors=True)
