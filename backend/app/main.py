@@ -39,7 +39,7 @@ from .config import settings
 from .jobs import QUALITIES, STEMS, JobInfo, store
 from .worker import worker
 from . import usage
-from .usage import QuotaExceeded
+from .usage import ActiveJobLimit, QuotaExceeded
 
 
 @asynccontextmanager
@@ -107,6 +107,8 @@ async def create_job(file: UploadFile = File(...), quality: str = Form("fast"), 
     job_id = uuid.uuid4().hex
     try:
         usage.reserve(job_id, user_id, "pro" if is_pro else "free")
+    except ActiveJobLimit as e:
+        raise HTTPException(429, str(e), headers={"Retry-After": "30"}) from e
     except QuotaExceeded as e:
         retry_after = max(1, int(e.reset_at - time.time()))
         raise HTTPException(429, str(e), headers={"Retry-After": str(retry_after)}) from e
@@ -128,7 +130,11 @@ async def create_job(file: UploadFile = File(...), quality: str = Form("fast"), 
         raise
 
     job = store.create(job_id, src, user_id, quality)  # type: ignore[arg-type]
-    worker.submit(job_id)
+    if not worker.submit(job_id):
+        usage.release(job_id)
+        store.delete(job_id)
+        shutil.rmtree(job_dir, ignore_errors=True)
+        raise HTTPException(503, "Очередь обработки заполнена. Попробуй позже.", headers={"Retry-After": "30"})
     return job.info()
 
 
