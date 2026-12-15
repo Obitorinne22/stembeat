@@ -8,6 +8,7 @@ GET /videos/{vid} for progress and then downloads GET /videos/{vid}.mp4. Renders
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -27,6 +28,13 @@ log = logging.getLogger("uvicorn.error")
 remote_render: Callable[[bytes, bytes | None, dict], Iterator[tuple]] | None = None
 
 KEEP_SECONDS = 6 * 3600  # finished videos are downloaded right away; old ones are cleaned up
+MAX_ACTIVE_CLIPS = 2  # one running render plus one waiting render
+MAX_ACTIVE_CLIPS_PER_USER = 1
+on_saved: Callable[[], None] | None = None  # Modal: commit the volume after video metadata/output changes
+
+
+class ClipQueueFull(Exception):
+    pass
 
 
 @dataclass
@@ -61,6 +69,56 @@ def path(clip_id: str) -> Path:
     return folder() / f"{clip_id}.mp4"
 
 
+def _meta_path(clip_id: str) -> Path:
+    return folder() / f"{clip_id}.json"
+
+
+def _save(clip: Clip) -> None:
+    target = _meta_path(clip.id)
+    temp = target.with_suffix(".json.tmp")
+    temp.write_text(json.dumps({
+        "id": clip.id,
+        "owner_id": clip.owner_id,
+        "status": clip.status,
+        "progress": clip.progress,
+        "error": clip.error,
+        "created": clip.created,
+    }, ensure_ascii=False), encoding="utf-8")
+    temp.replace(target)
+
+
+def restore() -> int:
+    """Restore completed videos with owner metadata; interrupted renders become failed."""
+    restored = 0
+    for metadata_file in folder().glob("*.json"):
+        try:
+            data = json.loads(metadata_file.read_text(encoding="utf-8"))
+            clip_id = str(data.get("id") or metadata_file.stem)
+            owner_id = data.get("owner_id")
+            created = float(data.get("created") or 0)
+            if not clip_id.isalnum() or len(clip_id) > 40 or not isinstance(owner_id, str) or not owner_id:
+                continue
+            if path(clip_id).exists() and data.get("status") == "done":
+                clip = Clip(id=clip_id, owner_id=owner_id, status="done", progress=1.0, created=created)
+            else:
+                clip = Clip(
+                    id=clip_id,
+                    owner_id=owner_id,
+                    status="failed",
+                    progress=0.0,
+                    error="Обработка видео прервалась при перезапуске сервера. Попробуй собрать его заново.",
+                    created=created,
+                )
+                _save(clip)
+            with _lock:
+                _clips[clip_id] = clip
+            restored += 1
+        except (OSError, ValueError, TypeError):
+            log.warning("skipping invalid video metadata %s", metadata_file.name)
+    _cleanup()
+    return restored
+
+
 def get(clip_id: str) -> Clip | None:
     with _lock:
         return _clips.get(clip_id)
@@ -74,6 +132,7 @@ def _cleanup() -> None:
             _clips.pop(cid, None)
     for cid in old:
         path(cid).unlink(missing_ok=True)
+        _meta_path(cid).unlink(missing_ok=True)
 
 
 def start(
@@ -85,10 +144,23 @@ def start(
     owner_id: str,
 ) -> Clip:
     _cleanup()
-    clip = Clip(id=uuid.uuid4().hex[:12], owner_id=owner_id, created=time.time())
     with _lock:
+        active = [c for c in _clips.values() if c.status in ("queued", "running")]
+        if len(active) >= MAX_ACTIVE_CLIPS or any(c.owner_id == owner_id for c in active):
+            raise ClipQueueFull("Очередь видео занята. Дождись завершения текущего ролика.")
+        clip = Clip(id=uuid.uuid4().hex[:12], owner_id=owner_id, created=time.time())
         _clips[clip.id] = clip
-    _pool.submit(_run, clip, stems, fx, meta, length, cover)
+    try:
+        _save(clip)
+        if on_saved:
+            on_saved()
+        _pool.submit(_run, clip, stems, fx, meta, length, cover)
+    except Exception:
+        with _lock:
+            _clips.pop(clip.id, None)
+        path(clip.id).unlink(missing_ok=True)
+        _meta_path(clip.id).unlink(missing_ok=True)
+        raise
     return clip
 
 
@@ -98,6 +170,7 @@ def _run(clip: Clip, stems, fx, meta: video.VideoMeta, length: float, cover: byt
     try:
         clip.status = "running"
         clip.progress = 0.02
+        _save(clip)
         full = audio.mix(stems, work / "mix.wav", settings.mp3_bitrate, fx)
         tempo = fx.tempo if fx else 1.0
         # The app sends the start in the track's own time; with Темп the mix is shorter or longer.
@@ -136,3 +209,9 @@ def _run(clip: Clip, stems, fx, meta: video.VideoMeta, length: float, cover: byt
         for f in work.glob("*"):
             f.unlink(missing_ok=True)
         work.rmdir()
+        try:
+            _save(clip)
+            if on_saved:
+                on_saved()
+        except Exception:  # noqa: BLE001 - keep the API worker alive if persistence fails
+            log.exception("could not persist video %s", clip.id)
