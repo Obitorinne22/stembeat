@@ -166,7 +166,7 @@ The following changes have been implemented in source on `audit/hellasound-produ
 - Enforced Maximum quality, WAV export, and optional video watermark removal on the backend.
 - Limited accounts to two active jobs and the FIFO queue to five waiting jobs; video rendering is limited to one active render per account and two active renders globally.
 - Added a 10-minute cap to vocal takes, matching the configured processing duration ceiling.
-- No new paid infrastructure was introduced. Modal split/render/API containers are capped at one each, API concurrency is capped at 20, idle scale-down is 60 seconds, and GPU use remains opt-in.
+- No new paid infrastructure was introduced. Modal split/render/API containers are capped at one each, API concurrency is capped at 20, split/render scale down after 60 seconds, the API after 10 minutes because it owns the in-memory queue, and GPU use remains opt-in.
 
 ### Product trust
 - Removed simulated demo split progress. Offline demo tracks are now immediately marked as demos, show no fake ready stems, and play only the original source. The Track screen already communicates this state and offers a retry path.
