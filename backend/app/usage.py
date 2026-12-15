@@ -23,6 +23,11 @@ class QuotaExceeded(Exception):
         super().__init__("Бесплатный лимит — 3 новых трека за 7 дней. Подключи Pro или дождись освобождения лимита.")
 
 
+class ActiveJobLimit(Exception):
+    def __init__(self):
+        super().__init__("У тебя уже есть две задачи в очереди. Дождись завершения одной из них.")
+
+
 def _connect() -> sqlite3.Connection:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(Path(settings.data_dir) / "usage.sqlite3", timeout=5.0)
@@ -57,6 +62,13 @@ def reserve(job_id: str, user_id: str, plan: str, now: float | None = None) -> N
             "WHERE status='reserved' AND created_at < ?",
             (current - RESERVATION_TTL_SECONDS,),
         )
+        active = conn.execute(
+            "SELECT COUNT(*) FROM processing_usage WHERE user_id=? AND status='reserved'",
+            (user_id,),
+        ).fetchone()[0]
+        if active >= 2:
+            conn.commit()
+            raise ActiveJobLimit()
         if plan == "free":
             rows = conn.execute(
                 "SELECT created_at FROM processing_usage "
