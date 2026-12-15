@@ -68,3 +68,13 @@ def test_stale_reservations_are_released_after_restart(quota_db):
     usage.release_stale(now=now + usage.RESERVATION_TTL_SECONDS + 1)
     for i in range(3):
         usage.reserve(f"new-{i}", "user-a", "free", now=now + usage.RESERVATION_TTL_SECONDS + 2 + i)
+
+
+def test_each_account_can_have_at_most_two_active_jobs(quota_db):
+    now = 1_800_000_000.0
+    usage.reserve("active-1", "user-a", "pro", now=now)
+    usage.reserve("active-2", "user-a", "pro", now=now + 1)
+    with pytest.raises(usage.ActiveJobLimit):
+        usage.reserve("active-3", "user-a", "pro", now=now + 2)
+    usage.complete("active-1")
+    usage.reserve("active-3", "user-a", "pro", now=now + 3)
