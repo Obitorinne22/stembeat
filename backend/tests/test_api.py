@@ -344,6 +344,9 @@ def test_split_on_remote_gpu(client, monkeypatch):
         assert info["quality"] == "best"
         assert (info["bpm"], info["key"], info["duration"]) == (120.0, "C major", 200.0)
         assert client.get(f"/jobs/{info['id']}/stems/bass.mp3").content == b"bass"
+        deadline = time.time() + 2
+        while not saved and time.time() < deadline:
+            time.sleep(0.01)
         assert saved == [True]
     finally:
         worker.remote_split = None
