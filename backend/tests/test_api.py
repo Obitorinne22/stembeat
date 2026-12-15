@@ -15,13 +15,15 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("STEMBEAT_DATA_DIR", str(tmp_path))
     import importlib
 
-    from app import audio, config, entitlements, jobs, main, worker
+    from app import audio, config, entitlements, jobs, main, usage, worker
 
     importlib.reload(config)
     importlib.reload(jobs)
     importlib.reload(worker)
     importlib.reload(main)
     entitlements.clear_cache()
+    monkeypatch.setattr(entitlements, "settings", main.settings)
+    monkeypatch.setattr(usage, "settings", main.settings)
 
     def fake_copy(src: Path, dst: Path, *_):
         dst.write_bytes(src.read_bytes() if src.exists() else b"x")
