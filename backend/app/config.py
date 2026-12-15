@@ -20,6 +20,7 @@ class Settings:
     cloud: bool = os.getenv("STEMBEAT_CLOUD") == "1"
     supabase_url: str = os.getenv("SUPABASE_URL", "").rstrip("/")
     supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "")
+    revenuecat_secret_api_key: str = os.getenv("REVENUECAT_SECRET_API_KEY", "")
     # Only the local start-server script enables this; cloud mode must always authenticate.
     auth_disabled: bool = os.getenv("STEMBEAT_AUTH_DISABLED") == "1" and os.getenv("STEMBEAT_CLOUD") != "1"
     cors_origins: tuple[str, ...] = tuple(
