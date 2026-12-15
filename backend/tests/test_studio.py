@@ -22,6 +22,7 @@ def client(tmp_path, monkeypatch):
     importlib.reload(jobs)
     importlib.reload(worker)
     importlib.reload(main)
+    main.app.dependency_overrides[main.require_user] = lambda: "11111111-1111-4111-8111-111111111111"
     with TestClient(main.app) as c:
         yield c
 
@@ -106,7 +107,7 @@ def test_mix_over_split_track(client, tmp_path):
              "-c:a", "libmp3lame", str(job_dir / "stems" / f"{s}.mp3")],
             check=True,
         )
-    job = main.store.create("job1", job_dir / "source.mp3")
+    job = main.store.create("job1", job_dir / "source.mp3", "11111111-1111-4111-8111-111111111111")
     job.status, job.bpm, job.key = "done", 120.0, "A minor"
 
     src = tmp_path / "take.m4a"
@@ -148,3 +149,14 @@ def test_polish_levels_voice_and_masters_loud(tmp_path):
     assert vocal.loudness(loud) > vocal.loudness(plain)
     assert abs(vocal.loudness(loud) - vocal.MASTER_LUFS) < 1.5
     assert not (tmp_path / "loud.pre.wav").exists()
+
+
+def test_take_is_private_to_its_owner(client, tmp_path):
+    from app import main
+
+    src = tmp_path / "private-take.m4a"
+    tone(src, 1.0)
+    take = client.post("/takes", files={"file": ("private.m4a", src.read_bytes(), "audio/mp4")}).json()
+    main.app.dependency_overrides[main.require_user] = lambda: "22222222-2222-4222-8222-222222222222"
+    assert client.get(f"/takes/{take['id']}.mp3").status_code == 404
+    assert client.post("/studio/mix", json={"takes": [{"id": take["id"]}]}).status_code == 404
