@@ -431,3 +431,33 @@ def test_supabase_auth_resolves_user_id(monkeypatch):
     ))
     monkeypatch.setattr(auth.httpx, "AsyncClient", FakeClient)
     assert asyncio.run(auth.require_user("Bearer test-access-token")) == expected
+
+
+def test_video_status_and_file_are_private_to_owner(client, tmp_path):
+    from app import clips, main
+
+    clip_id = "privateclip01"
+    clips._clips[clip_id] = clips.Clip(
+        id=clip_id,
+        owner_id="11111111-1111-4111-8111-111111111111",
+        status="done",
+        progress=1.0,
+        created=time.time(),
+    )
+    main.app.dependency_overrides[main.require_user] = lambda: "22222222-2222-4222-8222-222222222222"
+    assert client.get(f"/videos/{clip_id}").status_code == 404
+    assert client.get(f"/videos/{clip_id}.mp4").status_code == 404
+
+
+def test_api_fails_closed_when_supabase_auth_is_not_configured(client, monkeypatch):
+    from types import SimpleNamespace
+    from app import auth, main
+
+    monkeypatch.setattr(auth, "settings", SimpleNamespace(
+        auth_disabled=False,
+        supabase_url="",
+        supabase_anon_key="",
+    ))
+    main.app.dependency_overrides.pop(main.require_user, None)
+    response = client.get("/jobs/not-a-real-job")
+    assert response.status_code == 503
