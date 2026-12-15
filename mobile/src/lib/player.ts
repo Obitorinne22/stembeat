@@ -8,7 +8,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
 import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
-import { jobState, stemUrl } from './api';
+import { authHeadersSync, jobState, stemUrl } from './api';
 import { anchorBeat } from './beat';
 import { audioContext, StemDeck, type Clip } from './engine';
 import { markAudio, onLowMemory } from './crashlog';
@@ -157,7 +157,7 @@ export function load(track: Track) {
   } else if (wantsStems) {
     loadedColor = colorQuery(toolsOf(track));
     STEM_ORDER.forEach((id) => {
-      players[id] = createAudioPlayer(stemUrl(track.jobId!, id, loadedColor), { updateInterval: 250 });
+      players[id] = createAudioPlayer({ uri: stemUrl(track.jobId!, id, loadedColor), headers: authHeadersSync() }, { updateInterval: 250 });
     });
     void checkStems(track);
   } else {
@@ -275,7 +275,7 @@ function recolor(track: Track) {
     usePlayer.setState({ rendering: true, fxFailed: false });
     const next: Partial<Record<StemId, AudioPlayer>> = {};
     STEM_ORDER.forEach((id) => {
-      next[id] = createAudioPlayer(stemUrl(track.jobId!, id, color), { updateInterval: 250 });
+      next[id] = createAudioPlayer({ uri: stemUrl(track.jobId!, id, color), headers: authHeadersSync() }, { updateInterval: 250 });
     });
     const started = Date.now();
     const wait = setInterval(() => {
