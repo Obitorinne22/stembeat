@@ -16,12 +16,15 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("STEMBEAT_DATA_DIR", str(tmp_path))
     import importlib
 
-    from app import config, jobs, main, worker
+    from app import config, entitlements, jobs, main, usage, worker
 
     importlib.reload(config)
     importlib.reload(jobs)
     importlib.reload(worker)
     importlib.reload(main)
+    entitlements.clear_cache()
+    entitlements.settings = main.settings
+    usage.settings = main.settings
     main.app.dependency_overrides[main.require_user] = lambda: "11111111-1111-4111-8111-111111111111"
     main.is_pro_user_sync = lambda _user_id: True
     with TestClient(main.app) as c:
