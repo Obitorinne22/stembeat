@@ -18,7 +18,7 @@ log = logging.getLogger("stembeat.worker")
 
 class Worker:
     def __init__(self) -> None:
-        self._q: queue.Queue[str] = queue.Queue()
+        self._q: queue.Queue[str] = queue.Queue(maxsize=settings.max_queue_size)
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
@@ -27,8 +27,12 @@ class Worker:
         self._thread = threading.Thread(target=self._loop, name="stembeat-worker", daemon=True)
         self._thread.start()
 
-    def submit(self, job_id: str) -> None:
-        self._q.put(job_id)
+    def submit(self, job_id: str) -> bool:
+        try:
+            self._q.put_nowait(job_id)
+            return True
+        except queue.Full:
+            return False
 
     def queue_size(self) -> int:
         return self._q.qsize()
