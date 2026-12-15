@@ -21,6 +21,10 @@ WebBrowser.maybeCompleteAuthSession();
 
 export const AUTH_DEMO = !supabase;
 
+// In-memory access token for native audio sources that need synchronous header construction.
+let currentToken: string | null = null;
+export const getCurrentAccessToken = () => currentToken;
+
 export type Profile = {
   firstName: string;
   lastName: string;
@@ -102,6 +106,7 @@ export async function initAuth() {
 type SupabaseSession = Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session'];
 
 async function applySession(session: SupabaseSession) {
+  currentToken = session?.access_token ?? null;
   if (!session) {
     useAuth.setState({ ready: true, user: null, profile: null });
     return;
@@ -382,6 +387,7 @@ export async function saveProfile(p: Profile) {
 
 export async function signOut() {
   if (supabase) await supabase.auth.signOut();
+  currentToken = null;
   useAuth.setState({ user: null, profile: null, suggestedName: null, guest: false });
 }
 
