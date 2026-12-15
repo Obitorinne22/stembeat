@@ -148,7 +148,8 @@ def render(clip: bytes, cover: bytes | None, meta: dict):
     timeout=10 * 60,
     # One api container: it holds the job list in memory and is the only one writing the volume.
     max_containers=1,
-    scaledown_window=60,  # Prefer a cold start to paying for an idle beta API container.
+    # The API owns an in-memory job queue; retain it through background processing and mobile polling.
+    scaledown_window=10 * 60,
     env={"STEMBEAT_DATA_DIR": "/data", "STEMBEAT_DEVICE": "cpu"},
     # Required: SUPABASE_URL and SUPABASE_ANON_KEY from the same project used by the mobile app.
     # The API verifies user sessions with Supabase Auth; it does not need the service-role key.
