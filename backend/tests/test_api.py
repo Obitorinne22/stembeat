@@ -113,8 +113,9 @@ def test_estimate_key_finds_a_minor():
 
 
 def test_mix_export(client, monkeypatch):
-    from app import audio
+    from app import audio, main
 
+    monkeypatch.setattr(main, "is_pro_user_sync", lambda _user_id: True)
     calls = {}
 
     def fake_mix(stems, dst, bitrate, fx=None):
@@ -309,9 +310,14 @@ def test_real_ffmpeg_sound_from_video(tmp_path):
         audio.to_wav(mute, tmp_path / "mute.wav")
 
 
-def test_split_on_remote_gpu(client):
+def test_split_on_remote_gpu(client, monkeypatch):
     """Cloud mode: the split runs in another container and streams progress, then the stems."""
-    from app import jobs, worker
+    from app import jobs, main, worker
+
+    async def pro_user(_user_id):
+        return True
+
+    monkeypatch.setattr(main, "is_pro_user", pro_user)
 
     seen: list[str] = []
 
@@ -447,6 +453,26 @@ def test_video_status_and_file_are_private_to_owner(client, tmp_path):
     main.app.dependency_overrides[main.require_user] = lambda: "22222222-2222-4222-8222-222222222222"
     assert client.get(f"/videos/{clip_id}").status_code == 404
     assert client.get(f"/videos/{clip_id}.mp4").status_code == 404
+
+
+
+def test_free_user_cannot_request_best_quality(client):
+    response = client.post(
+        "/jobs",
+        files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")},
+        data={"quality": "best"},
+    )
+    assert response.status_code == 403
+
+
+def test_free_user_cannot_export_wav(client, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "is_pro_user_sync", lambda _user_id: False)
+    job_id = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}).json()["id"]
+    wait_done(client, job_id)
+    response = client.post(f"/jobs/{job_id}/mix", json={"format": "wav"})
+    assert response.status_code == 403
 
 
 def test_api_fails_closed_when_supabase_auth_is_not_configured(client, monkeypatch):
