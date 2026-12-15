@@ -90,6 +90,7 @@ def _save(clip: Clip) -> None:
 def restore() -> int:
     """Restore completed videos with owner metadata; interrupted renders become failed."""
     restored = 0
+    changed = False
     for metadata_file in folder().glob("*.json"):
         try:
             data = json.loads(metadata_file.read_text(encoding="utf-8"))
@@ -110,12 +111,18 @@ def restore() -> int:
                     created=created,
                 )
                 _save(clip)
+                changed = True
             with _lock:
                 _clips[clip_id] = clip
             restored += 1
         except (OSError, ValueError, TypeError):
             log.warning("skipping invalid video metadata %s", metadata_file.name)
     _cleanup()
+    if changed and on_saved:
+        try:
+            on_saved()
+        except Exception:  # noqa: BLE001 - API startup should survive a volume commit error
+            log.exception("could not persist interrupted video recovery")
     return restored
 
 
