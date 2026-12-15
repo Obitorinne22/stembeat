@@ -18,6 +18,7 @@ Endpoints
 
 from __future__ import annotations
 
+import json
 import logging
 import shutil
 import uuid
@@ -31,6 +32,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import audio, clips, video, vocal
+from .auth import require_user
 from .config import settings
 from .jobs import QUALITIES, STEMS, JobInfo, store
 from .worker import worker
@@ -48,11 +50,29 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="StemBeat API", version="0.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 
 ALLOWED_EXT = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus"}
 # A clip from the gallery or a concert recording: ffmpeg takes its sound, the picture is dropped.
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".3gp", ".avi"}
+
+
+def _owned_job(job_id: str, user_id: str):
+    """Return a job only to its owner; hide foreign and legacy resources behind 404."""
+    job = store.get(job_id)
+    if not job or job.owner_id != user_id:
+        raise HTTPException(404, "Задача не найдена")
+    return job
+
+
+def _require_take_owner(take_dir: Path, user_id: str) -> None:
+    """Legacy takes without owner metadata are not accessible after auth is enabled."""
+    try:
+        metadata = json.loads((take_dir / "owner.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        metadata = {}
+    if metadata.get("owner_id") != user_id:
+        raise HTTPException(404, "Дубль не найден")
 
 
 @app.get("/health")
@@ -67,7 +87,7 @@ def health() -> dict:
 
 
 @app.post("/jobs", response_model=JobInfo)
-async def create_job(file: UploadFile = File(...), quality: str = Form("fast")) -> JobInfo:
+async def create_job(file: UploadFile = File(...), quality: str = Form("fast"), user_id: str = Depends(require_user)) -> JobInfo:
     if quality not in QUALITIES:
         raise HTTPException(422, "Качество: fast, clean или best")
     ext = Path(file.filename or "").suffix.lower()
@@ -91,22 +111,22 @@ async def create_job(file: UploadFile = File(...), quality: str = Form("fast")) 
                 raise HTTPException(413, f"{'Видео' if video else 'Файл'} больше {limit // (1024 * 1024)} МБ")
             out.write(chunk)
 
-    job = store.create(job_id, src, quality)  # type: ignore[arg-type]
+    job = store.create(job_id, src, user_id, quality)  # type: ignore[arg-type]
     worker.submit(job_id)
     return job.info()
 
 
 @app.get("/jobs/{job_id}", response_model=JobInfo)
-def get_job(job_id: str) -> JobInfo:
-    job = store.get(job_id)
+def get_job(job_id: str, user_id: str = Depends(require_user)) -> JobInfo:
+    job = _owned_job(job_id, user_id)
     if not job:
         raise HTTPException(404, "Задача не найдена")
     return job.info()
 
 
 @app.delete("/jobs/{job_id}")
-def delete_job(job_id: str) -> dict:
-    job = store.get(job_id)
+def delete_job(job_id: str, user_id: str = Depends(require_user)) -> dict:
+    job = _owned_job(job_id, user_id)
     if not job:
         raise HTTPException(404, "Задача не найдена")
     job.cancelled = True
@@ -123,12 +143,13 @@ def get_stem(
     reverb: float = 0.0,
     echo: float = 0.0,
     filter: float = 0.5,
+    user_id: str = Depends(require_user),
 ) -> FileResponse:
     name, _, ext = stem_file.partition(".")
     if name not in STEMS or ext != "mp3":
         raise HTTPException(404, "Нет такой дорожки")
-    job = store.get(job_id)
-    if not job or name not in job.stems_ready:
+    job = _owned_job(job_id, user_id)
+    if name not in job.stems_ready:
         raise HTTPException(404, "Дорожка ещё не готова")
     path = settings.data_dir / job_id / "stems" / f"{name}.mp3"
     fx = audio.Fx(pitch=pitch, reverb=reverb, echo=echo, filter=filter, bpm=job.bpm)
@@ -146,15 +167,15 @@ def get_stem(
 
 
 @app.get("/jobs/{job_id}/peaks")
-def get_peaks(job_id: str, hop: float = audio.PEAK_HOP) -> dict:
+def get_peaks(job_id: str, hop: float = audio.PEAK_HOP, user_id: str = Depends(require_user)) -> dict:
     """Loudness of each stem every `hop` seconds, for the DJ console's coloured waveforms. Cached.
 
     The console asks for a fine hop (10 ms) so the zoomed-in wave shows single hits.
     """
     import json
 
-    job = store.get(job_id)
-    if not job or job.status != "done":
+    job = _owned_job(job_id, user_id)
+    if job.status != "done":
         raise HTTPException(404, "Трек ещё не разделён")
     hop = min(0.1, max(0.01, hop))
     default = abs(hop - audio.PEAK_HOP) < 1e-6
@@ -190,7 +211,7 @@ class MixRequest(BaseModel):
 
 
 @app.post("/jobs/{job_id}/mix")
-def mix_job(job_id: str, req: MixRequest) -> FileResponse:
+def mix_job(job_id: str, req: MixRequest, user_id: str = Depends(require_user)) -> FileResponse:
     """Export: the user's mix (after mute/solo) as one file to save or share."""
     if req.format not in ("mp3", "wav"):
         raise HTTPException(400, "Формат: mp3 или wav")
@@ -224,7 +245,7 @@ def _take_dir(take_id: str) -> Path:
 
 
 @app.post("/takes")
-async def create_take(file: UploadFile = File(...)) -> dict:
+async def create_take(file: UploadFile = File(...), user_id: str = Depends(require_user)) -> dict:
     """A vocal take recorded on the phone. Kept as mono WAV; effects are rendered on request."""
     ext = Path(file.filename or "").suffix.lower() or ".m4a"
     if ext not in TAKE_EXT:
@@ -244,16 +265,20 @@ async def create_take(file: UploadFile = File(...)) -> dict:
             out.write(chunk)
     try:
         seconds = vocal.prepare(src, d / "take.wav")
+        (d / "owner.json").write_text(json.dumps({"owner_id": user_id}), encoding="utf-8")
     except audio.UserError as e:
         shutil.rmtree(d, ignore_errors=True)
         raise HTTPException(400, "Не удалось прочитать запись") from e
+    except OSError as e:
+        shutil.rmtree(d, ignore_errors=True)
+        raise HTTPException(500, "Не удалось сохранить запись") from e
     return {"id": take_id, "duration": seconds}
 
 
-def _job_meta(job_id: str | None, key: str | None = None) -> tuple[float | None, str | None]:
+def _job_meta(job_id: str | None, key: str | None, user_id: str) -> tuple[float | None, str | None]:
     """The beat's tempo (echo in time) and key («Автотюн» notes). The app sends the key itself when
     the beat is transposed with «Тон»."""
-    job = store.get(job_id) if job_id else None
+    job = _owned_job(job_id, user_id) if job_id else None
     return (job.bpm if job else None), (key or (job.key if job else None))
 
 
@@ -265,14 +290,16 @@ def get_take(
     job_id: str | None = None,
     key: str | None = None,
     fx: vocal.VocalFx = Depends(),
+    user_id: str = Depends(require_user),
 ) -> FileResponse:
     take_id, _, ext = take_file.partition(".")
     if ext != "mp3":
         raise HTTPException(404, "Дубль не найден")
     d = _take_dir(take_id)
+    _require_take_owner(d, user_id)
     if not (d / "take.wav").exists():
         raise HTTPException(404, "Дубль не найден на сервере")
-    bpm, key = _job_meta(job_id, key)
+    bpm, key = _job_meta(job_id, key, user_id)
     take = vocal.Take(id=take_id, trim_start=max(0.0, trim_start), trim_end=trim_end, fx=fx)
     try:
         path = vocal.render(d, take, bpm, key, "mp3", settings.mp3_bitrate)
@@ -294,15 +321,15 @@ class StudioMixRequest(BaseModel):
 
 
 @app.post("/studio/mix")
-def studio_mix(req: StudioMixRequest) -> FileResponse:
+def studio_mix(req: StudioMixRequest, user_id: str = Depends(require_user)) -> FileResponse:
     """«Свести»: the beat (stems at the studio's volumes) with the vocal takes on top."""
     if req.format not in ("mp3", "wav"):
         raise HTTPException(400, "Формат: mp3 или wav")
     beat: list[tuple[Path, float]] = []
-    bpm, key = _job_meta(req.job_id, req.key)
+    bpm, key = _job_meta(req.job_id, req.key, user_id)
     if req.job_id:
-        job = store.get(req.job_id)
-        if not job or job.status != "done":
+        job = _owned_job(req.job_id, user_id)
+        if job.status != "done":
             raise HTTPException(404, "Трек ещё не готов")
         fx = audio.Fx(**{**req.beat_fx.model_dump(), "tempo": 1.0}, bpm=job.bpm) if req.beat_fx else None
         for s in STEMS:
@@ -319,6 +346,7 @@ def studio_mix(req: StudioMixRequest) -> FileResponse:
     takes: list[tuple[Path, float, float]] = []
     for t in req.takes:
         d = _take_dir(t.id)
+        _require_take_owner(d, user_id)
         if not (d / "take.wav").exists():
             raise HTTPException(404, "Дубль не найден на сервере")
         try:
@@ -355,7 +383,7 @@ MAX_COVER_BYTES = 8 * 1024 * 1024
 
 
 @app.post("/jobs/{job_id}/video")
-async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile | None = File(None)) -> dict:
+async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile | None = File(None), user_id: str = Depends(require_user)) -> dict:
     """Starts rendering the vertical video of the user's mix; poll GET /videos/{vid}."""
     job = store.get(job_id)
     if not job or job.status != "done":
@@ -387,7 +415,7 @@ async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile 
         wordmark=req.wordmark,
     )
     length = max(5.0, min(video.MAX_SECONDS, float(req.length)))
-    return clips.start(stems, fx, meta, length, cover_bytes).info()
+    return clips.start(stems, fx, meta, length, cover_bytes, owner_id=user_id).info()
 
 
 def _clip_id(vid: str) -> str:
@@ -397,17 +425,17 @@ def _clip_id(vid: str) -> str:
 
 
 @app.get("/videos/{vid}.mp4")
-def get_video_file(vid: str) -> FileResponse:
+def get_video_file(vid: str, user_id: str = Depends(require_user)) -> FileResponse:
     p = clips.path(_clip_id(vid))
     clip = clips.get(vid)
-    if not p.exists() or (clip and clip.status != "done"):
+    if not clip or clip.owner_id != user_id or not p.exists() or clip.status != "done":
         raise HTTPException(404, "Видео не найдено")
     return FileResponse(p, media_type="video/mp4", filename="stembeat.mp4")
 
 
 @app.get("/videos/{vid}")
-def get_video(vid: str) -> dict:
+def get_video(vid: str, user_id: str = Depends(require_user)) -> dict:
     clip = clips.get(_clip_id(vid))
-    if not clip:
+    if not clip or clip.owner_id != user_id:
         raise HTTPException(404, "Видео не найдено, начни заново")
     return clip.info()
