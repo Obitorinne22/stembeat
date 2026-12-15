@@ -152,7 +152,7 @@ The following changes have been implemented in source on `audit/hellasound-produ
 ### P0 security boundary
 - Added Supabase Auth access-token verification through `/auth/v1/user`. Cloud mode fails closed if the Supabase URL/key is missing; only the explicit local PC development script enables guest mode.
 - Added owner checks for job status, cancellation/deletion, stem files, peaks, mix exports, vocal takes, studio mixes, and video render/status/download routes.
-- Job metadata and vocal take folders now persist owner IDs. Legacy jobs/takes without owner metadata are not exposed.
+- Job metadata, vocal take folders, and rendered video metadata now persist owner IDs. Completed videos are restored after API restart; interrupted renders are restored as failed. Legacy jobs/takes/videos without owner metadata are not exposed.
 - Mobile sends Bearer tokens for upload, polling, cancel, export, studio/take requests, video requests, DJ peaks, native stem downloads, and Expo Audio stem sources. Tokens are not placed in URLs.
 - Restricted CORS to configured origins; default origins are Expo development hosts.
 
@@ -160,7 +160,7 @@ The following changes have been implemented in source on `audit/hellasound-produ
 - Added a transactional SQLite rolling quota on the existing data volume: 3 Free splits per rolling 7 days; reservations are released on failed/cancelled jobs.
 - Added server-side Pro verification: staff flag from `profiles.is_staff`, and paid entitlement via RevenueCat REST subscriber lookup. Client plan state is not trusted.
 - Enforced Maximum quality, WAV export, and optional video watermark removal on the backend.
-- Limited accounts to two active jobs and the FIFO queue to five waiting jobs.
+- Limited accounts to two active jobs and the FIFO queue to five waiting jobs; video rendering is limited to one active render per account and two active renders globally.
 - Added a 10-minute cap to vocal takes, matching the configured processing duration ceiling.
 - No new paid infrastructure was introduced.
 
@@ -175,7 +175,7 @@ The following changes have been implemented in source on `audit/hellasound-produ
 
 ### Remaining work
 - Verify current GitHub Actions backend/mobile checks after the latest queue and quota changes.
-- Persist video clip ownership/status across API restarts; the current video registry remains process-local.
+- Verify Modal Volume commit/restart semantics for audio jobs, quota reservations, and completed video metadata.
 - Add IP-level rate limiting and broader abuse telemetry.
 - Test real Modal Volume restart semantics, actual RevenueCat project configuration, and real device behavior.
 - Complete accessibility/device QA and the full product UX pass documented in `docs/product-ux-audit-2026-12-15.md`.
