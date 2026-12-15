@@ -45,7 +45,7 @@ Local PC development explicitly bypasses cloud authentication and billing rules 
 - One account may have at most two reserved/active processing jobs at once.
 - The in-memory FIFO queue accepts at most five waiting jobs (plus the one currently processing). Further uploads are rejected with HTTP 503 and a 30-second retry hint before the file is read whenever possible.
 - Video rendering allows one active render per account and two active renders globally; completed video owner/status metadata is persisted to the existing Modal Volume.
-- Modal API, split, and video-render functions are capped at one container each; the API accepts at most 20 concurrent inputs and scales down after 60 seconds idle. GPU use remains opt-in through `STEMBEAT_GPU`.
+- Modal API, split, and video-render functions are capped at one container each; the API accepts at most 20 concurrent inputs. Split/render workers scale down after 60 seconds, while the API stays warm for 10 minutes because its background job queue is process-local. GPU use remains opt-in through `STEMBEAT_GPU`.
 - This implementation uses one API container and SQLite on the existing volume. If the API is later scaled horizontally, move quota reservations to a transactional shared database/RPC before increasing `max_containers`.
 - IP-level rate limiting and more detailed abuse telemetry remain follow-up work.
 - Live Modal secret configuration and RevenueCat project setup are owner-side actions; this code change does not edit dashboards or deploy.
