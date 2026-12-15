@@ -149,6 +149,9 @@ def render(clip: bytes, cover: bytes | None, meta: dict):
     max_containers=1,
     scaledown_window=10 * 60,
     env={"STEMBEAT_DATA_DIR": "/data", "STEMBEAT_DEVICE": "cpu"},
+    # Required: SUPABASE_URL and SUPABASE_ANON_KEY from the same project used by the mobile app.
+    # The API verifies user sessions with Supabase Auth; it does not need the service-role key.
+    secrets=[modal.Secret.from_name("stembeat-supabase", required_keys=["SUPABASE_URL", "SUPABASE_ANON_KEY"])],
 )
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app(label="stembeat-api")
