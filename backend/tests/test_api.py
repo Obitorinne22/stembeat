@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from pathlib import Path
 
@@ -41,6 +42,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(audio, "analyze", lambda wav: (92.0, "A minor", 0.12))
     monkeypatch.setattr(audio, "separate", fake_separate)
 
+    main.app.dependency_overrides[main.require_user] = lambda: "11111111-1111-4111-8111-111111111111"
     with TestClient(main.app) as c:
         yield c
 
@@ -246,7 +248,7 @@ def test_split_tracks_survive_restart(client, tmp_path):
         info = fresh.get(f"/jobs/{job_id}").json()
         assert info["status"] == "done" and info["bpm"] == 92.0 and info["key"] == "A minor"
         assert fresh.get(f"/jobs/{job_id}/stems/vocals.mp3").status_code == 200
-        assert fresh.get("/jobs/oldjob/stems/bass.mp3").status_code == 200
+        assert fresh.get("/jobs/oldjob/stems/bass.mp3").status_code == 404
         assert fresh.get("/jobs/nope").status_code == 404
 
 
@@ -348,3 +350,83 @@ def test_remote_split_error_reaches_the_app(client):
         assert (info["status"], info["error"]) == ("failed", "Трек длиннее 10 минут")
     finally:
         worker.remote_split = None
+
+
+def test_job_resources_are_isolated_between_users(client):
+    from app import main
+
+    job_id = client.post("/jobs", files={"file": ("private.mp3", b"ID3fake", "audio/mpeg")}).json()["id"]
+    wait_done(client, job_id)
+
+    main.app.dependency_overrides[main.require_user] = lambda: "22222222-2222-4222-8222-222222222222"
+    assert client.get(f"/jobs/{job_id}").status_code == 404
+    assert client.get(f"/jobs/{job_id}/stems/vocals.mp3").status_code == 404
+    assert client.get(f"/jobs/{job_id}/peaks").status_code == 404
+    assert client.post(f"/jobs/{job_id}/mix", json={"format": "mp3"}).status_code == 404
+    assert client.delete(f"/jobs/{job_id}").status_code == 404
+
+
+def test_legacy_job_without_owner_is_not_restored(tmp_path):
+    from app.jobs import JobStore, STEMS
+
+    old = tmp_path / "legacy-job" / "stems"
+    old.mkdir(parents=True)
+    for name in STEMS:
+        (old / f"{name}.mp3").write_bytes(b"old")
+    store = JobStore()
+    assert store.restore(tmp_path) == 0
+    assert store.get("legacy-job") is None
+
+
+def test_supabase_auth_requires_bearer_token(monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from app import auth
+
+    monkeypatch.setattr(auth, "settings", SimpleNamespace(
+        auth_disabled=False,
+        supabase_url="https://example.supabase.co",
+        supabase_anon_key="public-anon-key",
+    ))
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(auth.require_user(None))
+    assert exc.value.status_code == 401
+
+
+def test_supabase_auth_resolves_user_id(monkeypatch):
+    from types import SimpleNamespace
+    from app import auth
+
+    expected = "11111111-1111-4111-8111-111111111111"
+
+    class FakeResponse:
+        status_code = 200
+        is_success = True
+
+        @staticmethod
+        def json():
+            return {"id": expected}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            assert kwargs["timeout"].connect == 2.0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+        async def get(self, url, headers):
+            assert url == "https://example.supabase.co/auth/v1/user"
+            assert headers["apikey"] == "public-anon-key"
+            assert headers["Authorization"] == "Bearer test-access-token"
+            return FakeResponse()
+
+    monkeypatch.setattr(auth, "settings", SimpleNamespace(
+        auth_disabled=False,
+        supabase_url="https://example.supabase.co",
+        supabase_anon_key="public-anon-key",
+    ))
+    monkeypatch.setattr(auth.httpx, "AsyncClient", FakeClient)
+    assert asyncio.run(auth.require_user("Bearer test-access-token")) == expected
