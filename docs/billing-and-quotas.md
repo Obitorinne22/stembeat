@@ -1,0 +1,47 @@
+# HellaSound billing and upload quota
+
+## Canonical plan policy
+
+The API is authoritative. Mobile plan state and locally stored upload counts are used for presentation only.
+
+| Capability | Free | Pro |
+|---|---|---|
+| New track splits | 3 in a rolling 7-day window | No weekly cap |
+| Split quality | Fast, Clean | Fast, Clean, Maximum |
+| Mix export | MP3 | MP3, WAV |
+| Studio export | MP3 | MP3, WAV |
+| Reels/TikTok mark | Required | Optional |
+| Staff/test accounts | — | Pro via `profiles.is_staff` |
+
+The values mirror the current product policy in `mobile/src/lib/pro.ts` and `mobile/src/lib/quality.ts`.
+
+## Quota accounting
+
+- A reservation is created before an upload is accepted into the worker queue.
+- Reserved and completed Free jobs both count toward the rolling seven-day quota. This prevents simultaneous requests from exceeding the limit.
+- A failed or cancelled job releases its reservation.
+- Completed jobs remain counted for seven days, including if the user later deletes the local track.
+- Reservations older than two hours are released on API startup. The current processing timeout is substantially shorter; this prevents a crashed API container from permanently holding a slot.
+- Pro submissions are recorded but do not consume the Free quota.
+- The quota database is SQLite at `STEMBEAT_DATA_DIR/usage.sqlite3`, on the existing Modal Volume `stembeat-data`. No Redis or new paid service is introduced.
+
+## Pro verification
+
+- Staff/test access comes from `public.profiles.is_staff`; the existing database trigger prevents ordinary authenticated users from setting this field.
+- Paid Pro is checked using RevenueCat REST API v1 `GET /subscribers/{app_user_id}`.
+- The RevenueCat App User ID is the Supabase Auth UUID. The mobile client already logs RevenueCat in with that ID.
+- The server checks the `pro` entitlement expiration and grace-period expiration.
+- Entitlement results are cached in the API process for 60 seconds.
+- If `REVENUECAT_SECRET_API_KEY` is not configured, or RevenueCat cannot verify the subscriber, non-staff accounts are treated as Free. Do not trust a local Pro toggle or CustomerInfo from the client.
+
+## Required configuration
+
+The Modal Secret `stembeat-supabase` must contain `SUPABASE_URL` and `SUPABASE_ANON_KEY`. To activate paid subscriptions, also add `REVENUECAT_SECRET_API_KEY` to that same Secret. The RevenueCat secret key must never be included in the mobile app or repository.
+
+Local PC development explicitly bypasses cloud authentication and billing rules through `STEMBEAT_AUTH_DISABLED=1` in `start-server.bat`. This is only for a trusted development network and must never be enabled on a public API.
+
+## Operational limits and follow-up
+
+- This implementation uses one API container and SQLite on the existing volume. If the API is later scaled horizontally, move quota reservations to a transactional shared database/RPC before increasing `max_containers`.
+- Add queue capacity, per-user active-job caps, IP/user rate limits, and upload duration/format validation in the next hardening phase.
+- Live Modal secret configuration and RevenueCat project setup are owner-side actions; this code change does not edit dashboards or deploy.
