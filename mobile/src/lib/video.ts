@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
 import { STEM_ORDER } from '@/theme';
-import { apiUrl, errorText } from './api';
+import { apiFetch, errorText } from './api';
 import { useAuth } from './auth';
 import { isPro } from './pro';
 import { coverUri, safeName } from './files';
@@ -77,20 +77,20 @@ export async function startVideo(t: Track, opts: { start: number; length: VideoL
   } catch {
     req = await multipart(fields); // the cover could not be read: the video shows the stem label instead
   }
-  const res = await fetch(`${apiUrl()}/jobs/${t.jobId}/video`, { method: 'POST', headers: req.headers, body: req.body as BodyInit });
+  const res = await apiFetch(`/jobs/${t.jobId}/video`, { method: 'POST', headers: req.headers, body: req.body as BodyInit });
   if (!res.ok) throw new Error(await errorText(res));
   return res.json();
 }
 
 export async function videoStatus(id: string): Promise<VideoJob> {
-  const res = await fetch(`${apiUrl()}/videos/${id}`);
+  const res = await apiFetch(`/videos/${id}`);
   if (!res.ok) throw new Error(await errorText(res));
   return res.json();
 }
 
 /** Downloads the finished video next to the app's other temporary files. Returns its uri. */
 export async function downloadVideo(id: string, t: Track): Promise<string> {
-  const res = await fetch(`${apiUrl()}/videos/${id}.mp4`);
+  const res = await apiFetch(`/videos/${id}.mp4`);
   if (!res.ok) throw new Error(await errorText(res));
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (Platform.OS === 'web') return URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
