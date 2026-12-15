@@ -26,8 +26,8 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 6, spacing[3]) }]}>
       <MiniPlayer />
       <View style={styles.bar}>
-        {state.routes.map((route, i) => {
-          const focused = state.index === i;
+        {state.routes.filter((route) => route.name !== 'studio').map((route) => {
+          const focused = state.routes[state.index]?.key === route.key;
           const meta = ICONS[route.name] ?? ICONS.create;
           const Icon = meta.Icon;
           return (
