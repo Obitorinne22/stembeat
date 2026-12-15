@@ -1,0 +1,120 @@
+"""Transactional upload reservations and rolling Free quota on the existing data volume.
+
+Free users may have three active/completed new splits in any rolling seven-day window.
+Reservations count while a split is running and are released on failure/cancellation.
+Pro submissions are recorded but do not consume the Free quota.
+"""
+from __future__ import annotations
+
+import sqlite3
+import time
+from pathlib import Path
+
+from .config import settings
+
+FREE_UPLOADS_PER_WEEK = 3
+WINDOW_SECONDS = 7 * 24 * 60 * 60
+RESERVATION_TTL_SECONDS = 2 * 60 * 60
+
+
+class QuotaExceeded(Exception):
+    def __init__(self, reset_at: float):
+        self.reset_at = reset_at
+        super().__init__("Бесплатный лимит — 3 новых трека за 7 дней. Подключи Pro или дождись освобождения лимита.")
+
+
+def _connect() -> sqlite3.Connection:
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(Path(settings.data_dir) / "usage.sqlite3", timeout=5.0)
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS processing_usage (
+            job_id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            plan TEXT NOT NULL CHECK (plan IN ('free', 'pro')),
+            status TEXT NOT NULL CHECK (status IN ('reserved', 'completed', 'released')),
+            created_at REAL NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_processing_usage_user_created "
+        "ON processing_usage(user_id, created_at, status, plan)"
+    )
+    return conn
+
+
+def reserve(job_id: str, user_id: str, plan: str, now: float | None = None) -> None:
+    if plan not in ("free", "pro"):
+        raise ValueError("plan must be free or pro")
+    current = time.time() if now is None else now
+    conn = _connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "UPDATE processing_usage SET status='released' "
+            "WHERE status='reserved' AND created_at < ?",
+            (current - RESERVATION_TTL_SECONDS,),
+        )
+        if plan == "free":
+            rows = conn.execute(
+                "SELECT created_at FROM processing_usage "
+                "WHERE user_id=? AND plan='free' AND status IN ('reserved','completed') AND created_at >= ? "
+                "ORDER BY created_at ASC",
+                (user_id, current - WINDOW_SECONDS),
+            ).fetchall()
+            if len(rows) >= FREE_UPLOADS_PER_WEEK:
+                conn.commit()
+                raise QuotaExceeded(float(rows[0][0]) + WINDOW_SECONDS)
+        conn.execute(
+            "INSERT INTO processing_usage(job_id,user_id,plan,status,created_at) VALUES(?,?,?,?,?)",
+            (job_id, user_id, plan, "reserved", current),
+        )
+        conn.commit()
+    except QuotaExceeded:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def complete(job_id: str) -> None:
+    conn = _connect()
+    try:
+        conn.execute(
+            "UPDATE processing_usage SET status='completed' WHERE job_id=? AND status='reserved'",
+            (job_id,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def release(job_id: str) -> None:
+    conn = _connect()
+    try:
+        conn.execute(
+            "UPDATE processing_usage SET status='released' WHERE job_id=? AND status='reserved'",
+            (job_id,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def release_stale(now: float | None = None) -> int:
+    current = time.time() if now is None else now
+    conn = _connect()
+    try:
+        cur = conn.execute(
+            "UPDATE processing_usage SET status='released' "
+            "WHERE status='reserved' AND created_at < ?",
+            (current - RESERVATION_TTL_SECONDS,),
+        )
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
