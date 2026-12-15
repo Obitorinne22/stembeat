@@ -10,7 +10,7 @@ from typing import Callable, Iterator
 
 from .config import settings
 from .jobs import STEMS, store
-from . import audio
+from . import audio, usage
 from .audio import Cancelled
 
 log = logging.getLogger("stembeat.worker")
@@ -176,6 +176,7 @@ def _split_remote(job_dir: Path, source: Path, step: Callable[[float, str], None
 def process(job_id: str) -> None:
     job = store.get(job_id)
     if not job or job.cancelled:
+        usage.release(job_id)
         return
 
     def step(progress: float, stage: str) -> None:
@@ -196,16 +197,23 @@ def process(job_id: str) -> None:
         job.stage = "Готово"
         job.status = "done"
         job.save()
+        try:
+            usage.complete(job_id)
+        except Exception:  # noqa: BLE001 - stale reservations expire safely on restart
+            log.exception("could not complete usage reservation for job %s", job_id)
         if on_saved:
             try:
                 on_saved()
             except Exception:  # noqa: BLE001 - the files are written, persistence is best effort
                 log.exception("could not persist job %s", job_id)
     except audio.Cancelled:
+        usage.release(job_id)
         log.info("job %s cancelled", job_id)
     except audio.UserError as e:
+        usage.release(job_id)
         job.status, job.error, job.stage = "failed", str(e), "Не получилось"
     except Exception as e:  # noqa: BLE001
+        usage.release(job_id)
         log.exception("job %s failed", job_id)
         job.status, job.error, job.stage = "failed", "Не удалось обработать файл", "Не получилось"
         job.error = f"{job.error}: {type(e).__name__}"
