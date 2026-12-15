@@ -146,6 +146,7 @@ def delete_job(job_id: str, user_id: str = Depends(require_user)) -> dict:
     if not job:
         raise HTTPException(404, "Задача не найдена")
     job.cancelled = True
+    usage.release(job_id)
     store.delete(job_id)
     shutil.rmtree(settings.data_dir / job_id, ignore_errors=True)
     return {"ok": True}
@@ -231,9 +232,9 @@ def mix_job(job_id: str, req: MixRequest, user_id: str = Depends(require_user)) 
     """Export: the user's mix (after mute/solo) as one file to save or share."""
     if req.format not in ("mp3", "wav"):
         raise HTTPException(400, "Формат: mp3 или wav")
+    job = _owned_job(job_id, user_id)
     if req.format == "wav" and not (settings.auth_disabled or is_pro_user_sync(user_id)):
         raise HTTPException(403, "Экспорт WAV доступен в Pro")
-    job = _owned_job(job_id, user_id)
     if job.status != "done":
         raise HTTPException(404, "Трек ещё не готов")
     stems_dir = settings.data_dir / job_id / "stems"
@@ -343,10 +344,14 @@ def studio_mix(req: StudioMixRequest, user_id: str = Depends(require_user)) -> F
     """«Свести»: the beat (stems at the studio's volumes) with the vocal takes on top."""
     if req.format not in ("mp3", "wav"):
         raise HTTPException(400, "Формат: mp3 или wav")
+    bpm, key = _job_meta(req.job_id, req.key, user_id)
+    if req.job_id:
+        _owned_job(req.job_id, user_id)
+    for take in req.takes:
+        _require_take_owner(_take_dir(take.id), user_id)
     if req.format == "wav" and not (settings.auth_disabled or is_pro_user_sync(user_id)):
         raise HTTPException(403, "Экспорт WAV доступен в Pro")
     beat: list[tuple[Path, float]] = []
-    bpm, key = _job_meta(req.job_id, req.key, user_id)
     if req.job_id:
         job = _owned_job(req.job_id, user_id)
         if job.status != "done":
