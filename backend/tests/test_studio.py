@@ -164,3 +164,11 @@ def test_take_is_private_to_its_owner(client, tmp_path):
     main.app.dependency_overrides[main.require_user] = lambda: "22222222-2222-4222-8222-222222222222"
     assert client.get(f"/takes/{take['id']}.mp3").status_code == 404
     assert client.post("/studio/mix", json={"takes": [{"id": take["id"]}]}).status_code == 404
+
+
+def test_take_duration_is_bounded(client, monkeypatch):
+    from app import vocal
+
+    monkeypatch.setattr(vocal, "prepare", lambda _src, _out: 601.0)
+    response = client.post("/takes", files={"file": ("long.m4a", b"audio", "audio/mp4")})
+    assert response.status_code == 413
