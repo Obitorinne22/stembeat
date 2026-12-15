@@ -95,6 +95,8 @@ def health() -> dict:
 async def create_job(file: UploadFile = File(...), quality: str = Form("fast"), user_id: str = Depends(require_user)) -> JobInfo:
     if quality not in QUALITIES:
         raise HTTPException(422, "Качество: fast, clean или best")
+    if worker.queue_size() >= settings.max_queue_size:
+        raise HTTPException(503, "Очередь обработки заполнена. Попробуй позже.", headers={"Retry-After": "30"})
     is_pro = settings.auth_disabled or await is_pro_user(user_id)
     if quality == "best" and not is_pro:
         raise HTTPException(403, "Качество «Максимум» доступно в Pro")
