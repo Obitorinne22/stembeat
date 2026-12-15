@@ -143,3 +143,39 @@ The following were not verified in this source-only pass:
 - Do not create new paid infrastructure or run GPU jobs without approval.
 - Do not expose secrets in logs, reports, or chat.
 - Keep implementation documentation in this repository; save only durable decisions and project context in private Notion.
+
+
+## Remediation status — audit branch
+
+The following changes have been implemented in source on `audit/hellasound-product-hardening`; they have not been deployed to production.
+
+### P0 security boundary
+- Added Supabase Auth access-token verification through `/auth/v1/user`. Cloud mode fails closed if the Supabase URL/key is missing; only the explicit local PC development script enables guest mode.
+- Added owner checks for job status, cancellation/deletion, stem files, peaks, mix exports, vocal takes, studio mixes, and video render/status/download routes.
+- Job metadata and vocal take folders now persist owner IDs. Legacy jobs/takes without owner metadata are not exposed.
+- Mobile sends Bearer tokens for upload, polling, cancel, export, studio/take requests, video requests, DJ peaks, native stem downloads, and Expo Audio stem sources. Tokens are not placed in URLs.
+- Restricted CORS to configured origins; default origins are Expo development hosts.
+
+### Server-authoritative billing and cost controls
+- Added a transactional SQLite rolling quota on the existing data volume: 3 Free splits per rolling 7 days; reservations are released on failed/cancelled jobs.
+- Added server-side Pro verification: staff flag from `profiles.is_staff`, and paid entitlement via RevenueCat REST subscriber lookup. Client plan state is not trusted.
+- Enforced Maximum quality, WAV export, and optional video watermark removal on the backend.
+- Limited accounts to two active jobs and the FIFO queue to five waiting jobs.
+- Added a 10-minute cap to vocal takes, matching the configured processing duration ceiling.
+- No new paid infrastructure was introduced.
+
+### Product trust
+- Removed simulated demo split progress. Offline demo tracks are now immediately marked as demos, show no fake ready stems, and play only the original source. The Track screen already communicates this state and offers a retry path.
+
+### Owner-side setup required before cloud deployment
+- Create Modal Secret `stembeat-supabase` with `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+- Add `REVENUECAT_SECRET_API_KEY` to that Secret when paid Pro subscriptions are configured. Without it, non-staff users are treated as Free.
+- Configure `STEMBEAT_CORS_ORIGINS` if a browser app is served from a production origin.
+- These changes have not modified live Modal/Supabase/RevenueCat settings and have not triggered a deployment.
+
+### Remaining work
+- Verify current GitHub Actions backend/mobile checks after the latest queue and quota changes.
+- Persist video clip ownership/status across API restarts; the current video registry remains process-local.
+- Add IP-level rate limiting and broader abuse telemetry.
+- Test real Modal Volume restart semantics, actual RevenueCat project configuration, and real device behavior.
+- Complete accessibility/device QA and the full product UX pass documented in `docs/product-ux-audit-2026-12-15.md`.
