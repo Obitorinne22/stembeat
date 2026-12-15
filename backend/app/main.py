@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import logging
 import shutil
+import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -33,9 +34,12 @@ from pydantic import BaseModel, Field
 
 from . import audio, clips, video, vocal
 from .auth import require_user
+from .entitlements import is_pro_user, is_pro_user_sync
 from .config import settings
 from .jobs import QUALITIES, STEMS, JobInfo, store
 from .worker import worker
+from . import usage
+from .usage import QuotaExceeded
 
 
 @asynccontextmanager
@@ -43,6 +47,7 @@ async def lifespan(_: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     # Tracks split before a restart keep working: without this their stems answered 404.
     restored = store.restore(settings.data_dir)
+    usage.release_stale()
     if restored:
         logging.getLogger("uvicorn.error").info("StemBeat: restored %d split tracks", restored)
     worker.start()
@@ -90,6 +95,9 @@ def health() -> dict:
 async def create_job(file: UploadFile = File(...), quality: str = Form("fast"), user_id: str = Depends(require_user)) -> JobInfo:
     if quality not in QUALITIES:
         raise HTTPException(422, "Качество: fast, clean или best")
+    is_pro = settings.auth_disabled or await is_pro_user(user_id)
+    if quality == "best" and not is_pro:
+        raise HTTPException(403, "Качество «Максимум» доступно в Pro")
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXT | VIDEO_EXT:
         raise HTTPException(415, "Поддерживаются MP3, M4A, WAV, FLAC, OGG и видео MP4, MOV")
@@ -97,19 +105,27 @@ async def create_job(file: UploadFile = File(...), quality: str = Form("fast"), 
     limit = settings.max_video_upload_bytes if video else settings.max_upload_bytes
 
     job_id = uuid.uuid4().hex
-    job_dir = settings.data_dir / job_id
-    job_dir.mkdir(parents=True)
-    src = job_dir / f"source{ext}"
+    try:
+        usage.reserve(job_id, user_id, "pro" if is_pro else "free")
+    except QuotaExceeded as e:
+        retry_after = max(1, int(e.reset_at - time.time()))
+        raise HTTPException(429, str(e), headers={"Retry-After": str(retry_after)}) from e
 
-    size = 0
-    with src.open("wb") as out:
-        while chunk := await file.read(1 << 20):
-            size += len(chunk)
-            if size > limit:
-                out.close()
-                shutil.rmtree(job_dir, ignore_errors=True)
-                raise HTTPException(413, f"{'Видео' if video else 'Файл'} больше {limit // (1024 * 1024)} МБ")
-            out.write(chunk)
+    job_dir = settings.data_dir / job_id
+    src = job_dir / f"source{ext}"
+    try:
+        job_dir.mkdir(parents=True)
+        size = 0
+        with src.open("wb") as out:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > limit:
+                    raise HTTPException(413, f"{'Видео' if video else 'Файл'} больше {limit // (1024 * 1024)} МБ")
+                out.write(chunk)
+    except Exception:
+        usage.release(job_id)
+        shutil.rmtree(job_dir, ignore_errors=True)
+        raise
 
     job = store.create(job_id, src, user_id, quality)  # type: ignore[arg-type]
     worker.submit(job_id)
@@ -215,6 +231,8 @@ def mix_job(job_id: str, req: MixRequest, user_id: str = Depends(require_user)) 
     """Export: the user's mix (after mute/solo) as one file to save or share."""
     if req.format not in ("mp3", "wav"):
         raise HTTPException(400, "Формат: mp3 или wav")
+    if req.format == "wav" and not (settings.auth_disabled or is_pro_user_sync(user_id)):
+        raise HTTPException(403, "Экспорт WAV доступен в Pro")
     job = _owned_job(job_id, user_id)
     if job.status != "done":
         raise HTTPException(404, "Трек ещё не готов")
@@ -325,6 +343,8 @@ def studio_mix(req: StudioMixRequest, user_id: str = Depends(require_user)) -> F
     """«Свести»: the beat (stems at the studio's volumes) with the vocal takes on top."""
     if req.format not in ("mp3", "wav"):
         raise HTTPException(400, "Формат: mp3 или wav")
+    if req.format == "wav" and not (settings.auth_disabled or is_pro_user_sync(user_id)):
+        raise HTTPException(403, "Экспорт WAV доступен в Pro")
     beat: list[tuple[Path, float]] = []
     bpm, key = _job_meta(req.job_id, req.key, user_id)
     if req.job_id:
@@ -392,6 +412,7 @@ async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile 
         req = VideoRequest.model_validate_json(options or "{}")
     except ValueError as e:
         raise HTTPException(400, "Неверные настройки видео") from e
+    is_pro = settings.auth_disabled or await is_pro_user(user_id)
     stems_dir = settings.data_dir / job_id / "stems"
     volumes = {s: max(0.0, min(1.5, float(req.volumes.get(s, 1.0)))) for s in STEMS}
     if all(v <= 0 for v in volumes.values()):
@@ -412,7 +433,7 @@ async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile 
         beat_offset=job.beat_offset,
         mix=volumes,
         start=max(0.0, float(req.start)),
-        wordmark=req.wordmark,
+        wordmark=req.wordmark if is_pro else True
     )
     length = max(5.0, min(video.MAX_SECONDS, float(req.length)))
     return clips.start(stems, fx, meta, length, cover_bytes, owner_id=user_id).info()
