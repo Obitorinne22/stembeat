@@ -52,6 +52,7 @@ def test_staff_profile_grants_pro_without_revenuecat(monkeypatch):
 
         async def get(self, url, **kwargs):
             assert url.endswith("/rest/v1/profiles")
+            assert kwargs["headers"] == {"apikey": "anon"}
             return Response()
 
     monkeypatch.setattr(entitlements, "settings", SimpleNamespace(
@@ -90,6 +91,7 @@ def test_revenuecat_active_entitlement_grants_pro(monkeypatch):
 
         async def get(self, url, **kwargs):
             if url.endswith("/rest/v1/profiles"):
+                assert kwargs["headers"] == {"apikey": "anon"}
                 return Response([])
             assert url.endswith("/v1/subscribers/" + expected_id)
             assert kwargs["headers"]["Authorization"] == "Bearer sk_test"
