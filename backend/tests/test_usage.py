@@ -16,7 +16,9 @@ def quota_db(tmp_path, monkeypatch):
 def test_free_user_gets_three_upload_reservations(quota_db):
     now = 1_800_000_000.0
     for i in range(3):
-        usage.reserve(f"job-{i}", "user-a", "free", now=now + i)
+        job_id = f"job-{i}"
+        usage.reserve(job_id, "user-a", "free", now=now + i)
+        usage.complete(job_id)
 
     with pytest.raises(usage.QuotaExceeded) as exc:
         usage.reserve("job-4", "user-a", "free", now=now + 4)
@@ -27,9 +29,11 @@ def test_free_user_gets_three_upload_reservations(quota_db):
 def test_failed_or_cancelled_reservation_does_not_consume_quota(quota_db):
     now = 1_800_000_000.0
     usage.reserve("job-1", "user-a", "free", now=now)
+    usage.complete("job-1")
     usage.reserve("job-2", "user-a", "free", now=now + 1)
-    usage.reserve("job-3", "user-a", "free", now=now + 2)
     usage.release("job-2")
+    usage.reserve("job-3", "user-a", "free", now=now + 2)
+    usage.complete("job-3")
     usage.reserve("job-4", "user-a", "free", now=now + 3)
 
 
@@ -54,9 +58,13 @@ def test_completed_uploads_continue_to_count(quota_db):
 def test_pro_uploads_do_not_consume_free_quota(quota_db):
     now = 1_800_000_000.0
     for i in range(8):
-        usage.reserve(f"pro-{i}", "user-pro", "pro", now=now + i)
+        job_id = f"pro-{i}"
+        usage.reserve(job_id, "user-pro", "pro", now=now + i)
+        usage.complete(job_id)
     for i in range(3):
-        usage.reserve(f"free-{i}", "user-free", "free", now=now + i)
+        job_id = f"free-{i}"
+        usage.reserve(job_id, "user-free", "free", now=now + i)
+        usage.complete(job_id)
 
     with pytest.raises(usage.QuotaExceeded):
         usage.reserve("free-4", "user-free", "free", now=now + 4)
@@ -67,7 +75,9 @@ def test_stale_reservations_are_released_after_restart(quota_db):
     usage.reserve("old-job", "user-a", "free", now=now)
     usage.release_stale(now=now + usage.RESERVATION_TTL_SECONDS + 1)
     for i in range(3):
-        usage.reserve(f"new-{i}", "user-a", "free", now=now + usage.RESERVATION_TTL_SECONDS + 2 + i)
+        job_id = f"new-{i}"
+        usage.reserve(job_id, "user-a", "free", now=now + usage.RESERVATION_TTL_SECONDS + 2 + i)
+        usage.complete(job_id)
 
 
 def test_each_account_can_have_at_most_two_active_jobs(quota_db):
