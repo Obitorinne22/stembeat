@@ -215,8 +215,8 @@ def mix_job(job_id: str, req: MixRequest, user_id: str = Depends(require_user)) 
     """Export: the user's mix (after mute/solo) as one file to save or share."""
     if req.format not in ("mp3", "wav"):
         raise HTTPException(400, "Формат: mp3 или wav")
-    job = store.get(job_id)
-    if not job or job.status != "done":
+    job = _owned_job(job_id, user_id)
+    if job.status != "done":
         raise HTTPException(404, "Трек ещё не готов")
     stems_dir = settings.data_dir / job_id / "stems"
     stems = {
@@ -385,8 +385,8 @@ MAX_COVER_BYTES = 8 * 1024 * 1024
 @app.post("/jobs/{job_id}/video")
 async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile | None = File(None), user_id: str = Depends(require_user)) -> dict:
     """Starts rendering the vertical video of the user's mix; poll GET /videos/{vid}."""
-    job = store.get(job_id)
-    if not job or job.status != "done":
+    job = _owned_job(job_id, user_id)
+    if job.status != "done":
         raise HTTPException(404, "Трек ещё не готов")
     try:
         req = VideoRequest.model_validate_json(options or "{}")
