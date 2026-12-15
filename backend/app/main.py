@@ -48,6 +48,7 @@ async def lifespan(_: FastAPI):
     # Tracks split before a restart keep working: without this their stems answered 404.
     restored = store.restore(settings.data_dir)
     usage.release_stale()
+    clips.restore()
     if restored:
         logging.getLogger("uvicorn.error").info("StemBeat: restored %d split tracks", restored)
     worker.start()
@@ -452,7 +453,10 @@ async def start_video(job_id: str, options: str = Form("{}"), cover: UploadFile 
         wordmark=req.wordmark if is_pro else True
     )
     length = max(5.0, min(video.MAX_SECONDS, float(req.length)))
-    return clips.start(stems, fx, meta, length, cover_bytes, owner_id=user_id).info()
+    try:
+        return clips.start(stems, fx, meta, length, cover_bytes, owner_id=user_id).info()
+    except clips.ClipQueueFull as e:
+        raise HTTPException(429, str(e), headers={"Retry-After": "60"}) from e
 
 
 def _clip_id(vid: str) -> str:
