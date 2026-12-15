@@ -161,4 +161,5 @@ def api():
     worker.remote_split = split.remote_gen
     clips.remote_render = render.remote_gen
     worker.on_saved = data.commit
+    clips.on_saved = data.commit
     return main.app
