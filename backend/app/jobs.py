@@ -43,6 +43,7 @@ class JobInfo(BaseModel):
 class Job:
     id: str
     source: Path
+    owner_id: str
     status: Status = "queued"
     progress: float = 0.0
     stage: str = "В очереди"
@@ -74,7 +75,7 @@ class Job:
         """Remember a finished job on disk. Best effort: the job still works without the file."""
         try:
             (self.source.parent / META).write_text(
-                json.dumps({**self.info().model_dump(), "source": self.source.name}, ensure_ascii=False),
+                json.dumps({**self.info().model_dump(), "source": self.source.name, "owner_id": self.owner_id}, ensure_ascii=False),
                 encoding="utf-8",
             )
         except OSError:
@@ -86,8 +87,8 @@ class JobStore:
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 
-    def create(self, job_id: str, source: Path, quality: Quality = "fast") -> Job:
-        job = Job(id=job_id, source=source, quality=quality)
+    def create(self, job_id: str, source: Path, owner_id: str, quality: Quality = "fast") -> Job:
+        job = Job(id=job_id, source=source, owner_id=owner_id, quality=quality)
         with self._lock:
             self._jobs[job_id] = job
         return job
@@ -114,10 +115,17 @@ class JobStore:
                 meta = json.loads((job_dir / META).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 pass
-            sources = [job_dir / str(meta["source"])] if meta.get("source") else sorted(job_dir.glob("source.*"))
+            # Legacy data without an owner is intentionally not restored into the authenticated API.
+            owner_id = meta.get("owner_id")
+            if not isinstance(owner_id, str) or not owner_id:
+                log.warning("skipping legacy job %s without owner metadata", job_dir.name)
+                continue
+            source_name = Path(str(meta.get("source", ""))).name
+            sources = [job_dir / source_name] if source_name else sorted(job_dir.glob("source.*"))
             job = Job(
                 id=job_dir.name,
                 source=sources[0] if sources else job_dir / "source",
+                owner_id=owner_id,
                 status="done",
                 progress=1.0,
                 stage="Готово",
