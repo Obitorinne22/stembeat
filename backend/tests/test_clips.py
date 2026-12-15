@@ -41,7 +41,9 @@ def test_completed_video_restores_with_its_owner(clip_store):
     assert restored.status == "done"
 
 
-def test_interrupted_video_is_restored_as_failed(clip_store):
+def test_interrupted_video_is_restored_as_failed(clip_store, monkeypatch):
+    saved = []
+    monkeypatch.setattr(clips, "on_saved", lambda: saved.append(True))
     clip = clips.Clip(
         id="interrupted01",
         owner_id="user-a",
@@ -57,6 +59,7 @@ def test_interrupted_video_is_restored_as_failed(clip_store):
     assert restored is not None
     assert restored.status == "failed"
     assert "перезапуске" in (restored.error or "")
+    assert saved == [True]
 
 
 def test_legacy_video_without_owner_metadata_is_not_restored(clip_store):
