@@ -1,5 +1,8 @@
-"""Job registry: in memory, with finished jobs written to `job.json` next to their stems so they
-survive a server restart. Swap for Postgres (Supabase) when auth and accounts land."""
+"""Owner-scoped job registry with finished metadata persisted beside the stems.
+
+Only records carrying owner metadata are restored after a restart. Legacy records without
+an owner are deliberately skipped rather than assigned to whichever account asks first.
+"""
 
 from __future__ import annotations
 
@@ -100,8 +103,8 @@ class JobStore:
     def restore(self, data_dir: Path) -> int:
         """Bring back the split tracks found on disk (after a restart). Returns how many.
 
-        A folder with all four stems counts even without `job.json` (tracks split before the file
-        existed): the app keeps tempo and key itself, it only needs the stems to be served.
+        Only folders with a valid owner record are restored. Legacy folders without owner
+        metadata are intentionally inaccessible through the authenticated API.
         """
         found = 0
         if not data_dir.is_dir():
