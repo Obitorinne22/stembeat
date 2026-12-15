@@ -42,6 +42,8 @@ Local PC development explicitly bypasses cloud authentication and billing rules 
 
 ## Operational limits and follow-up
 
+- One account may have at most two reserved/active processing jobs at once.
+- The in-memory FIFO queue accepts at most five waiting jobs (plus the one currently processing). Further uploads are rejected with HTTP 503 and a 30-second retry hint before the file is read whenever possible.
 - This implementation uses one API container and SQLite on the existing volume. If the API is later scaled horizontally, move quota reservations to a transactional shared database/RPC before increasing `max_containers`.
-- Add queue capacity, per-user active-job caps, IP/user rate limits, and upload duration/format validation in the next hardening phase.
+- IP-level rate limiting and more detailed abuse telemetry remain follow-up work.
 - Live Modal secret configuration and RevenueCat project setup are owner-side actions; this code change does not edit dashboards or deploy.
