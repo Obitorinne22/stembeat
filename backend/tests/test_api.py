@@ -511,3 +511,29 @@ def test_api_rejects_more_than_two_active_jobs_per_account(client):
     usage.reserve("queued-b", user_id, "pro")
     response = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")})
     assert response.status_code == 429
+
+
+def test_cors_rejects_untrusted_origin(client):
+    response = client.options(
+        "/jobs",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_allows_configured_expo_origin(client):
+    response = client.options(
+        "/jobs",
+        headers={
+            "Origin": "http://localhost:8081",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:8081"
