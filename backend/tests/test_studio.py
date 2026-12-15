@@ -23,6 +23,7 @@ def client(tmp_path, monkeypatch):
     importlib.reload(worker)
     importlib.reload(main)
     main.app.dependency_overrides[main.require_user] = lambda: "11111111-1111-4111-8111-111111111111"
+    main.is_pro_user_sync = lambda _user_id: True
     with TestClient(main.app) as c:
         yield c
 
