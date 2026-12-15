@@ -18,6 +18,13 @@ class Settings:
     max_duration_sec: int = int(os.getenv("STEMBEAT_MAX_DURATION_SEC", "600"))
     # Set in the Modal image: the app shows «облако» and phrases hints for it.
     cloud: bool = os.getenv("STEMBEAT_CLOUD") == "1"
+    supabase_url: str = os.getenv("SUPABASE_URL", "").rstrip("/")
+    supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "")
+    # Only the local start-server script enables this; cloud mode must always authenticate.
+    auth_disabled: bool = os.getenv("STEMBEAT_AUTH_DISABLED") == "1" and os.getenv("STEMBEAT_CLOUD") != "1"
+    cors_origins: tuple[str, ...] = tuple(
+        origin.strip() for origin in os.getenv("STEMBEAT_CORS_ORIGINS", "http://localhost:8081,http://localhost:19006").split(",") if origin.strip()
+    )
     mp3_bitrate: str = os.getenv("STEMBEAT_MP3_BITRATE", "320k")
 
 
