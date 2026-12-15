@@ -7,6 +7,9 @@ import { Platform } from 'react-native';
 
 import type { StemId } from '@/theme';
 
+import { getCurrentAccessToken } from './auth';
+import { supabase } from './supabase';
+
 import { DEFAULT_QUALITY, type SplitQuality } from './quality';
 
 // Where the separation server is.
@@ -29,6 +32,28 @@ export function apiUrl(): string {
 
 export function serverKind(): ServerKind {
   return kind === 'cloud' && CLOUD_URL ? 'cloud' : 'pc';
+}
+
+/** Current Bearer token for synchronous native media source construction. */
+export function authHeadersSync(): Record<string, string> {
+  const token = getCurrentAccessToken();
+  return token ? { Authorization: 'Bearer ' + token } : {};
+}
+
+/** Fetch a fresh session before protected API operations; never put access tokens in URLs. */
+export async function authHeaders(): Promise<Record<string, string>> {
+  if (__DEV__ && serverKind() === 'pc') return authHeadersSync();
+  if (!supabase) throw new Error('Для облачной обработки необходимо войти в аккаунт.');
+  const { data, error } = await supabase.auth.getSession();
+  const token = data.session?.access_token ?? getCurrentAccessToken();
+  if (error || !token) throw new Error('Сессия истекла. Войди в аккаунт и попробуй снова.');
+  return { Authorization: 'Bearer ' + token };
+}
+
+/** Authenticated wrapper for requests to the processing API. */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = { ...await authHeaders(), ...(init.headers as Record<string, string> | undefined) };
+  return fetch(apiUrl() + path, { ...init, headers });
 }
 
 /** Both servers exist only in development with the cloud configured: then «Проверка» offers a switch. */
@@ -117,7 +142,7 @@ export async function postFile(path: string, file: UploadFile, fields: Record<st
     const body = new FormData();
     for (const [k, v] of Object.entries(fields)) body.append(k, v);
     body.append('file', { uri: file.uri, name: file.name, type } as unknown as Blob);
-    return fetch(`${apiUrl()}${path}`, { method: 'POST', body });
+    return fetch(apiUrl() + path, { method: 'POST', body, headers: await authHeaders() });
   }
   // Native upload straight from the file: the bytes never enter JavaScript, so a long WAV or a
   // video cannot run the app out of memory (a crash on upload showed as a black screen, 2026-11-25).
@@ -128,6 +153,7 @@ export async function postFile(path: string, file: UploadFile, fields: Record<st
       fieldName: 'file',
       mimeType: type,
       parameters: fields,
+      headers: await authHeaders(),
       sessionType: FileSystemSessionType.FOREGROUND,
     });
     return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json' } });
@@ -162,13 +188,13 @@ export async function postFile(path: string, file: UploadFile, fields: Record<st
   body.set(tail, head.length + bytes.length);
   return fetch(`${apiUrl()}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+    headers: { ...(await authHeaders()), 'Content-Type': `multipart/form-data; boundary=${boundary}` },
     body,
   });
 }
 
 export async function getJob(id: string): Promise<JobInfo> {
-  const res = await fetch(`${apiUrl()}/jobs/${id}`);
+  const res = await apiFetch(`/jobs/${id}`);
   if (!res.ok) throw new Error(await errorText(res));
   return res.json();
 }
@@ -178,8 +204,8 @@ export async function jobState(id: string, timeoutMs = serverKind() === 'cloud' 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${apiUrl()}/jobs/${id}`, { signal: ctrl.signal });
-    return res.ok ? 'ok' : 'gone';
+    const res = await apiFetch(`/jobs/${id}`, { signal: ctrl.signal });
+    return res.ok ? 'ok' : res.status === 404 ? 'gone' : 'offline';
   } catch {
     return 'offline';
   } finally {
@@ -188,7 +214,8 @@ export async function jobState(id: string, timeoutMs = serverKind() === 'cloud' 
 }
 
 export async function cancelJob(id: string): Promise<void> {
-  await fetch(`${apiUrl()}/jobs/${id}`, { method: 'DELETE' });
+  const res = await apiFetch(`/jobs/${id}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(await errorText(res));
 }
 
 /** A stem as the server has it, or rendered with Тон/Эффекты when `color` is set (see colorQuery). */
