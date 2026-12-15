@@ -146,7 +146,7 @@ def start(
     _cleanup()
     with _lock:
         active = [c for c in _clips.values() if c.status in ("queued", "running")]
-        if len(active) >= MAX_ACTIVE_CLIPS or any(c.owner_id == owner_id for c in active):
+        if len(active) >= MAX_ACTIVE_CLIPS or sum(c.owner_id == owner_id for c in active) >= MAX_ACTIVE_CLIPS_PER_USER:
             raise ClipQueueFull("Очередь видео занята. Дождись завершения текущего ролика.")
         clip = Clip(id=uuid.uuid4().hex[:12], owner_id=owner_id, created=time.time())
         _clips[clip.id] = clip
