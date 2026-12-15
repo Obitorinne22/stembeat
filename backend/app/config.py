@@ -16,6 +16,7 @@ class Settings:
     # Videos carry the picture too, so they may be bigger; only their sound is kept.
     max_video_upload_bytes: int = int(os.getenv("STEMBEAT_MAX_VIDEO_UPLOAD_MB", "200")) * 1024 * 1024
     max_duration_sec: int = int(os.getenv("STEMBEAT_MAX_DURATION_SEC", "600"))
+    max_queue_size: int = max(1, int(os.getenv("STEMBEAT_MAX_QUEUE_SIZE", "5")))
     # Set in the Modal image: the app shows «облако» and phrases hints for it.
     cloud: bool = os.getenv("STEMBEAT_CLOUD") == "1"
     supabase_url: str = os.getenv("SUPABASE_URL", "").rstrip("/")
