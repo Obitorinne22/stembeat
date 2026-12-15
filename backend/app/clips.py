@@ -32,6 +32,7 @@ KEEP_SECONDS = 6 * 3600  # finished videos are downloaded right away; old ones a
 @dataclass
 class Clip:
     id: str
+    owner_id: str
     status: str = "queued"  # queued | running | done | failed
     progress: float = 0.0
     error: str | None = None
@@ -40,6 +41,7 @@ class Clip:
     def info(self) -> dict:
         d = asdict(self)
         d.pop("created")
+        d.pop("owner_id")
         d["progress"] = round(self.progress, 3)
         return d
 
@@ -80,9 +82,10 @@ def start(
     meta: video.VideoMeta,
     length: float,
     cover: bytes | None,
+    owner_id: str,
 ) -> Clip:
     _cleanup()
-    clip = Clip(id=uuid.uuid4().hex[:12], created=time.time())
+    clip = Clip(id=uuid.uuid4().hex[:12], owner_id=owner_id, created=time.time())
     with _lock:
         _clips[clip.id] = clip
     _pool.submit(_run, clip, stems, fx, meta, length, cover)
