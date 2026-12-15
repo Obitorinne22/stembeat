@@ -91,10 +91,7 @@ async def is_pro_user(user_id: str) -> bool:
             staff = await client.get(
                 f"{settings.supabase_url}/rest/v1/profiles",
                 params={"id": f"eq.{user_id}", "select": "is_staff"},
-                headers={
-                    "apikey": settings.supabase_anon_key,
-                    "Authorization": f"Bearer {settings.supabase_anon_key}",
-                },
+                headers={"apikey": settings.supabase_anon_key},
             )
             if _staff_from_response(staff):
                 return _remember(user_id, True)
@@ -129,10 +126,7 @@ def is_pro_user_sync(user_id: str) -> bool:
             staff = client.get(
                 f"{settings.supabase_url}/rest/v1/profiles",
                 params={"id": f"eq.{user_id}", "select": "is_staff"},
-                headers={
-                    "apikey": settings.supabase_anon_key,
-                    "Authorization": f"Bearer {settings.supabase_anon_key}",
-                },
+                headers={"apikey": settings.supabase_anon_key},
             )
             if _staff_from_response(staff):
                 return _remember(user_id, True)
