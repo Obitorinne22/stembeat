@@ -244,6 +244,7 @@ def test_split_tracks_survive_restart(client, tmp_path):
     importlib.reload(jobs)
     importlib.reload(worker)
     importlib.reload(main)
+    main.app.dependency_overrides[main.require_user] = lambda: "11111111-1111-4111-8111-111111111111"
     with TestClient(main.app) as fresh:
         info = fresh.get(f"/jobs/{job_id}").json()
         assert info["status"] == "done" and info["bpm"] == 92.0 and info["key"] == "A minor"
