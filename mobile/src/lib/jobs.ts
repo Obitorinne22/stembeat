@@ -135,38 +135,13 @@ function poll(trackId: string, jobId: string) {
   timers.set(trackId, setInterval(tick, POLL_MS));
 }
 
-const DEMO_STAGES: [number, string][] = [
-  [0.05, 'Загружаем трек'],
-  [0.2, 'Слушаем трек'],
-  [0.45, 'Вытаскиваем вокал'],
-  [0.65, 'Отделяем ударные'],
-  [0.85, 'Отделяем бас'],
-  [1, 'Считаем темп и тональность'],
-];
-
 function runDemo(trackId: string) {
-  stopTracking(trackId);
-  const timer = setInterval(() => {
-    const { tracks, updateTrack } = useStore.getState();
-    const t = tracks.find((x) => x.id === trackId);
-    if (!t) return stopTracking(trackId);
-    const progress = Math.min(1, t.progress + 0.02);
-    const stage = DEMO_STAGES.find(([p]) => progress <= p)?.[1] ?? 'Готово';
-    const ready: StemId[] = STEM_ORDER.filter((_, i) => progress >= 0.45 + i * 0.2 || progress >= 1);
-    if (progress >= 1) {
-      updateTrack(trackId, {
-        progress: 1,
-        status: 'done',
-        stage: 'Готово',
-        stemsReady: [...STEM_ORDER],
-        bpm: 92,
-        key: 'A minor',
-        duration: 222,
-      });
-      stopTracking(trackId);
-    } else {
-      updateTrack(trackId, { progress, status: 'running', stage, stemsReady: ready });
-    }
-  }, 250);
-  timers.set(trackId, timer);
+  // Never simulate a server split: keep the original track clearly marked as a demo.
+  useStore.getState().updateTrack(trackId, {
+    progress: 1,
+    status: 'done',
+    stage: 'Демо — оригинал без разделения',
+    stemsReady: [],
+    demo: true,
+  });
 }
