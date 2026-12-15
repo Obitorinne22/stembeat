@@ -149,6 +149,10 @@ The following were not verified in this source-only pass:
 
 The following changes have been implemented in source on `audit/hellasound-product-hardening`; they have not been deployed to production.
 
+### Repository configuration and secret scan
+- The tracked `mobile/.env` currently contains only `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, and `EXPO_PUBLIC_API_URL`. These are client/public configuration values; no Supabase service-role key, RevenueCat secret API key, or Modal token was present in that file.
+- This was a current-file check, not a full Git-history secret scan. Do not treat it as proof that no secret was ever committed in earlier history.
+
 ### P0 security boundary
 - Added Supabase Auth access-token verification through `/auth/v1/user`. Cloud mode fails closed if the Supabase URL/key is missing; only the explicit local PC development script enables guest mode.
 - Added owner checks for job status, cancellation/deletion, stem files, peaks, mix exports, vocal takes, studio mixes, and video render/status/download routes.
