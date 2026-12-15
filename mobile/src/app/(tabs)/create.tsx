@@ -6,11 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProfileButton } from '@/components/AppHeader';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { Wordmark } from '@/components/Wordmark';
-import { coverUri } from '@/lib/files';
 import { pickAndProcess } from '@/lib/upload';
 import { useStore } from '@/lib/store';
 import { timeAgo } from '@/lib/format';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio } from '@/theme';
 
 /**
  * First-run Create experiment.
@@ -131,7 +130,7 @@ export default function CreateScreen() {
           style={styles.advanced}
         >
           <Text style={styles.advancedText}>Нужны инструменты микширования?</Text>
-          <Text style={styles.advancedLink}>Открыть Студию <ArrowRight size={13} color={studio.textSecondary} /></Text>
+          <View style={styles.advancedLink}><Text style={styles.advancedLinkText}>Открыть Студию</Text><ArrowRight size={13} color={studio.textSecondary} /></View>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -174,5 +173,6 @@ const styles = StyleSheet.create({
   recentMeta: { color: studio.textSecondary, fontSize: 11 },
   advanced: { marginTop: 28, paddingVertical: 14, alignItems: 'center', gap: 7 },
   advancedText: { color: studio.textMuted, fontSize: 12 },
-  advancedLink: { flexDirection: 'row', alignItems: 'center', gap: 5, color: studio.textSecondary, fontSize: 13, fontWeight: '600' },
+  advancedLink: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  advancedLinkText: { color: studio.textSecondary, fontSize: 13, fontWeight: '600' },
 });
