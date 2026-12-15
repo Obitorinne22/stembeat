@@ -63,7 +63,8 @@ data = modal.Volume.from_name("stembeat-data", create_if_missing=True)
     # «best» on 8 CPU cores: ~9 min for a 4-minute track, up to ~25 min for the 10-minute limit.
     timeout=30 * 60,
     scaledown_window=60,
-    max_containers=2,
+    # One remote split container at a time keeps beta compute spend predictable.
+    max_containers=1,
     env={"STEMBEAT_DEVICE": "cuda" if GPU else "cpu"},
 )
 def split(source: bytes, ext: str, quality: str = "fast"):
@@ -101,7 +102,7 @@ def split(source: bytes, ext: str, quality: str = "fast"):
                 return
 
 
-@app.function(cpu=4.0, memory=2048, timeout=10 * 60, scaledown_window=60, max_containers=2)
+@app.function(cpu=4.0, memory=2048, timeout=10 * 60, scaledown_window=60, max_containers=1)
 def render(clip: bytes, cover: bytes | None, meta: dict):
     """Yields ("progress", 0..1) while drawing the video, then ("done", mp4 bytes) or ("error", text)."""
     import queue
@@ -147,13 +148,13 @@ def render(clip: bytes, cover: bytes | None, meta: dict):
     timeout=10 * 60,
     # One api container: it holds the job list in memory and is the only one writing the volume.
     max_containers=1,
-    scaledown_window=10 * 60,
+    scaledown_window=60,  # Prefer a cold start to paying for an idle beta API container.
     env={"STEMBEAT_DATA_DIR": "/data", "STEMBEAT_DEVICE": "cpu"},
     # Required: SUPABASE_URL and SUPABASE_ANON_KEY from the same project used by the mobile app.
     # The API verifies user sessions with Supabase Auth; it does not need the service-role key.
     secrets=[modal.Secret.from_name("stembeat-supabase", required_keys=["SUPABASE_URL", "SUPABASE_ANON_KEY"])],
 )
-@modal.concurrent(max_inputs=50)
+@modal.concurrent(max_inputs=20)
 @modal.asgi_app(label="stembeat-api")
 def api():
     from app import clips, main, worker
