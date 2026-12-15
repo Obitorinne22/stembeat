@@ -490,3 +490,21 @@ def test_api_fails_closed_when_supabase_auth_is_not_configured(client, monkeypat
     main.app.dependency_overrides.pop(main.require_user, None)
     response = client.get("/jobs/not-a-real-job")
     assert response.status_code == 503
+
+
+def test_api_rejects_upload_when_global_queue_is_full(client, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.worker, "submit", lambda _job_id: False)
+    response = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")})
+    assert response.status_code == 503
+
+
+def test_api_rejects_more_than_two_active_jobs_per_account(client):
+    from app import usage
+
+    user_id = "11111111-1111-4111-8111-111111111111"
+    usage.reserve("queued-a", user_id, "pro")
+    usage.reserve("queued-b", user_id, "pro")
+    response = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")})
+    assert response.status_code == 429
