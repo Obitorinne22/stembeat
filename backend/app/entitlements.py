@@ -45,6 +45,8 @@ def _active_entitlement(payload: dict) -> bool:
     pro = entitlements.get("pro")
     if not isinstance(pro, dict):
         return False
+    if "expires_date" not in pro:
+        return False
     expires = pro.get("expires_date")
     grace = pro.get("grace_period_expires_date")
     if expires is None:
