@@ -1,6 +1,5 @@
 // Starts processing for a picked file and keeps the track's progress in the store up to date.
-// Without a reachable server it runs a local demo (fake progress, the original plays) so the UI still works.
-import { STEM_ORDER, type StemId } from '@/theme';
+// Without a reachable server it opens an explicitly labelled demo of the original audio; no fake split is shown.
 import { apiUrl, createJob, serverHint, getJob, serverAvailable, serverProbe, type UploadFile } from './api';
 import { keepSource, sourceUri } from './files';
 import type { PresetId } from './presets';
