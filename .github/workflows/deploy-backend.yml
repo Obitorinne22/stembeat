@@ -24,6 +24,13 @@ jobs:
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       # Empty: split on CPU (free account without a card). T4: split on a GPU (needs a card on Modal).
       STEMBEAT_GPU: ${{ vars.STEMBEAT_GPU }}
+      # Empty/1: old app builds without a sign-in token still work (shared Free user, limited per IP).
+      # 0: every request must carry a Supabase token. See docs/server-rollout.md.
+      STEMBEAT_LEGACY_CLIENTS: ${{ vars.STEMBEAT_LEGACY_CLIENTS }}
+      # 1: kill switch, the server refuses all new processing. Redeploy to apply.
+      STEMBEAT_PAUSED: ${{ vars.STEMBEAT_PAUSED }}
+      # New splits per UTC day for the whole service (default 150).
+      STEMBEAT_DAILY_SPLIT_LIMIT: ${{ vars.STEMBEAT_DAILY_SPLIT_LIMIT }}
     steps:
       - uses: actions/checkout@v4
       - name: Check the Modal key

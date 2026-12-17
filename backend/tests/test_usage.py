@@ -9,7 +9,7 @@ from app import usage
 
 @pytest.fixture()
 def quota_db(tmp_path, monkeypatch):
-    monkeypatch.setattr(usage, "settings", SimpleNamespace(data_dir=tmp_path))
+    monkeypatch.setattr(usage, "settings", SimpleNamespace(data_dir=tmp_path, free_splits_per_ip_day=10, daily_split_limit=150))
     return tmp_path
 
 
@@ -88,3 +88,57 @@ def test_each_account_can_have_at_most_two_active_jobs(quota_db):
         usage.reserve("active-3", "user-a", "pro", now=now + 2)
     usage.complete("active-1")
     usage.reserve("active-3", "user-a", "pro", now=now + 3)
+
+
+def test_free_splits_are_limited_per_network(quota_db, monkeypatch):
+    """New accounts (or anonymous guests) from one network cannot multiply the Free quota."""
+    monkeypatch.setattr(usage, "settings", SimpleNamespace(data_dir=quota_db, free_splits_per_ip_day=4, daily_split_limit=150))
+    now = 1_800_000_000.0
+    for i in range(4):
+        usage.reserve(f"job-{i}", f"user-{i}", "free", now=now + i, ip_key="net-1")
+        usage.complete(f"job-{i}")
+    with pytest.raises(usage.IpLimit) as exc:
+        usage.reserve("job-x", "user-new", "free", now=now + 10, ip_key="net-1")
+    assert exc.value.reset_at == now + usage.DAY_SECONDS
+    # Another network and Pro are not affected; the window slides after a day.
+    usage.reserve("job-y", "user-new", "free", now=now + 11, ip_key="net-2")
+    usage.reserve("job-z", "user-pro", "pro", now=now + 12, ip_key="net-1")
+    usage.complete("job-z")
+    usage.reserve("job-later", "user-new", "free", now=now + usage.DAY_SECONDS + 1, ip_key="net-1")
+
+
+def test_daily_spend_guard_stops_all_new_splits(quota_db, monkeypatch):
+    monkeypatch.setattr(usage, "settings", SimpleNamespace(data_dir=quota_db, free_splits_per_ip_day=0, daily_split_limit=3))
+    day = 1_800_000_000.0 - (1_800_000_000.0 % usage.DAY_SECONDS)
+    for i in range(3):
+        usage.reserve(f"job-{i}", f"user-{i}", "pro", now=day + 100 + i)
+        usage.complete(f"job-{i}")
+    with pytest.raises(usage.DailyLimit) as exc:
+        usage.reserve("job-x", "user-x", "pro", now=day + 200)
+    assert exc.value.reset_at == day + usage.DAY_SECONDS
+    usage.reserve("job-next-day", "user-x", "pro", now=day + usage.DAY_SECONDS + 1)
+
+
+def test_old_database_gets_ip_column(quota_db):
+    import sqlite3
+
+    conn = sqlite3.connect(quota_db / "usage.sqlite3")
+    conn.execute(
+        "CREATE TABLE processing_usage (job_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, plan TEXT NOT NULL, "
+        "status TEXT NOT NULL, created_at REAL NOT NULL)"
+    )
+    conn.execute("INSERT INTO processing_usage VALUES ('old', 'user-a', 'free', 'completed', 1800000000.0)")
+    conn.commit()
+    conn.close()
+    usage.reserve("new", "user-a", "free", now=1_800_000_001.0, ip_key="net-1")
+    usage.complete("new")
+    with pytest.raises(usage.QuotaExceeded):
+        usage.reserve("a", "user-a", "free", now=1_800_000_002.0)
+        usage.complete("a")
+        usage.reserve("b", "user-a", "free", now=1_800_000_003.0)
+
+
+def test_prune_forgets_old_rows(quota_db):
+    usage.reserve("old", "user-a", "free", now=1_000.0)
+    usage.complete("old")
+    assert usage.prune(older_than_seconds=10, now=2_000.0) == 1

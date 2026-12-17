@@ -394,26 +394,39 @@ def test_legacy_job_without_owner_is_not_restored(tmp_path):
     assert store.get("legacy-job") is None
 
 
-def test_supabase_auth_requires_bearer_token(monkeypatch):
+def _auth_settings(**extra):
     from types import SimpleNamespace
-    from fastapi import HTTPException
-    from app import auth
 
-    monkeypatch.setattr(auth, "settings", SimpleNamespace(
+    base = dict(
         auth_disabled=False,
+        legacy_clients=False,
+        trust_proxy=False,
         supabase_url="https://example.supabase.co",
         supabase_anon_key="public-anon-key",
-    ))
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(auth.require_user(None))
-    assert exc.value.status_code == 401
+        supabase_jwt_secret="",
+    )
+    base.update(extra)
+    return SimpleNamespace(**base)
+
+
+def test_supabase_auth_requires_bearer_token(monkeypatch):
+    from app import auth
+
+    monkeypatch.setattr(auth, "settings", _auth_settings())
+    with pytest.raises(auth.AuthError) as exc:
+        asyncio.run(auth.authenticate(None))
+    assert exc.value.status == 401
 
 
 def test_supabase_auth_resolves_user_id(monkeypatch):
-    from types import SimpleNamespace
+    import jwt
+
     from app import auth
 
     expected = "11111111-1111-4111-8111-111111111111"
+    # A project without a JWT secret configured: the token is checked by Supabase Auth itself.
+    token = jwt.encode({"sub": expected, "role": "authenticated"}, "unknown-secret-xxxxxxxxxxxxxxxxxxxxxxxx", algorithm="HS256")
+    calls = []
 
     class FakeResponse:
         status_code = 200
@@ -434,18 +447,19 @@ def test_supabase_auth_resolves_user_id(monkeypatch):
             return None
 
         async def get(self, url, headers):
+            calls.append(url)
             assert url == "https://example.supabase.co/auth/v1/user"
             assert headers["apikey"] == "public-anon-key"
-            assert headers["Authorization"] == "Bearer test-access-token"
+            assert headers["Authorization"] == f"Bearer {token}"
             return FakeResponse()
 
-    monkeypatch.setattr(auth, "settings", SimpleNamespace(
-        auth_disabled=False,
-        supabase_url="https://example.supabase.co",
-        supabase_anon_key="public-anon-key",
-    ))
+    auth.clear_caches()
+    monkeypatch.setattr(auth, "settings", _auth_settings())
     monkeypatch.setattr(auth.httpx, "AsyncClient", FakeClient)
-    assert asyncio.run(auth.require_user("Bearer test-access-token")) == expected
+    assert asyncio.run(auth.authenticate(f"Bearer {token}")).user_id == expected
+    # Polling every 1.5 s must not ask Supabase every time.
+    assert asyncio.run(auth.authenticate(f"Bearer {token}")).user_id == expected
+    assert len(calls) == 1
 
 
 def test_video_status_and_file_are_private_to_owner(client, tmp_path):
@@ -485,14 +499,9 @@ def test_free_user_cannot_export_wav(client, monkeypatch):
 
 
 def test_api_fails_closed_when_supabase_auth_is_not_configured(client, monkeypatch):
-    from types import SimpleNamespace
     from app import auth, main
 
-    monkeypatch.setattr(auth, "settings", SimpleNamespace(
-        auth_disabled=False,
-        supabase_url="",
-        supabase_anon_key="",
-    ))
+    monkeypatch.setattr(auth, "settings", _auth_settings(supabase_url="", supabase_anon_key=""))
     main.app.dependency_overrides.pop(main.require_user, None)
     response = client.get("/jobs/not-a-real-job")
     assert response.status_code == 503

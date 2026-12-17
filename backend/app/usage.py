@@ -15,12 +15,25 @@ from .config import settings
 FREE_UPLOADS_PER_WEEK = 3
 WINDOW_SECONDS = 7 * 24 * 60 * 60
 RESERVATION_TTL_SECONDS = 2 * 60 * 60
+DAY_SECONDS = 24 * 60 * 60
 
 
 class QuotaExceeded(Exception):
     def __init__(self, reset_at: float):
         self.reset_at = reset_at
         super().__init__("Бесплатный лимит — 3 новых трека за 7 дней. Подключи Pro или дождись освобождения лимита.")
+
+
+class IpLimit(Exception):
+    def __init__(self, reset_at: float):
+        self.reset_at = reset_at
+        super().__init__("С этой сети сегодня уже загрузили много треков. Попробуй завтра или войди в Pro.")
+
+
+class DailyLimit(Exception):
+    def __init__(self, reset_at: float):
+        self.reset_at = reset_at
+        super().__init__("Сервис на сегодня загружен до предела. Попробуй завтра.")
 
 
 class ActiveJobLimit(Exception):
@@ -47,10 +60,27 @@ def _connect() -> sqlite3.Connection:
         "CREATE INDEX IF NOT EXISTS idx_processing_usage_user_created "
         "ON processing_usage(user_id, created_at, status, plan)"
     )
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(processing_usage)")}
+    if "ip_key" not in columns:  # databases created before the per-IP limit
+        try:
+            conn.execute("ALTER TABLE processing_usage ADD COLUMN ip_key TEXT")
+        except sqlite3.OperationalError as e:  # another connection added it first
+            if "duplicate column" not in str(e):
+                raise
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_processing_usage_ip ON processing_usage(ip_key, created_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_processing_usage_created ON processing_usage(created_at)")
     return conn
 
 
-def reserve(job_id: str, user_id: str, plan: str, now: float | None = None) -> None:
+def _day_start(ts: float) -> float:
+    return ts - (ts % DAY_SECONDS)
+
+
+def reserve(job_id: str, user_id: str, plan: str, now: float | None = None, ip_key: str | None = None) -> None:
+    """Count a new split for `user_id` (the quota key: an account, or ip:<hash> for old builds).
+
+    Raises ActiveJobLimit, QuotaExceeded (Free, per account), IpLimit (Free, per network) or
+    DailyLimit (the whole service's spend guard for the UTC day)."""
     if plan not in ("free", "pro"):
         raise ValueError("plan must be free or pro")
     current = time.time() if now is None else now
@@ -79,12 +109,30 @@ def reserve(job_id: str, user_id: str, plan: str, now: float | None = None) -> N
             if len(rows) >= FREE_UPLOADS_PER_WEEK:
                 conn.commit()
                 raise QuotaExceeded(float(rows[0][0]) + WINDOW_SECONDS)
+        if plan == "free" and ip_key and settings.free_splits_per_ip_day > 0:
+            rows = conn.execute(
+                "SELECT created_at FROM processing_usage "
+                "WHERE ip_key=? AND plan='free' AND status IN ('reserved','completed') AND created_at >= ? "
+                "ORDER BY created_at ASC",
+                (ip_key, current - DAY_SECONDS),
+            ).fetchall()
+            if len(rows) >= settings.free_splits_per_ip_day:
+                conn.commit()
+                raise IpLimit(float(rows[0][0]) + DAY_SECONDS)
+        if settings.daily_split_limit > 0:
+            today = conn.execute(
+                "SELECT COUNT(*) FROM processing_usage WHERE status IN ('reserved','completed') AND created_at >= ?",
+                (_day_start(current),),
+            ).fetchone()[0]
+            if today >= settings.daily_split_limit:
+                conn.commit()
+                raise DailyLimit(_day_start(current) + DAY_SECONDS)
         conn.execute(
-            "INSERT INTO processing_usage(job_id,user_id,plan,status,created_at) VALUES(?,?,?,?,?)",
-            (job_id, user_id, plan, "reserved", current),
+            "INSERT INTO processing_usage(job_id,user_id,plan,status,created_at,ip_key) VALUES(?,?,?,?,?,?)",
+            (job_id, user_id, plan, "reserved", current, ip_key),
         )
         conn.commit()
-    except QuotaExceeded:
+    except (QuotaExceeded, IpLimit, DailyLimit):
         raise
     except Exception:
         conn.rollback()
@@ -126,6 +174,18 @@ def release_stale(now: float | None = None) -> int:
             "WHERE status='reserved' AND created_at < ?",
             (current - RESERVATION_TTL_SECONDS,),
         )
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def prune(older_than_seconds: float = 60 * DAY_SECONDS, now: float | None = None) -> int:
+    """Forget usage rows long past every quota window."""
+    current = time.time() if now is None else now
+    conn = _connect()
+    try:
+        cur = conn.execute("DELETE FROM processing_usage WHERE created_at < ?", (current - older_than_seconds,))
         conn.commit()
         return cur.rowcount
     finally:

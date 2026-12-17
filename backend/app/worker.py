@@ -37,6 +37,20 @@ class Worker:
     def queue_size(self) -> int:
         return self._q.qsize()
 
+    def resume_pending(self) -> int:
+        """Put jobs restored as queued/running back in line; those that do not fit fail clearly."""
+        resumed = 0
+        for job in store.pending():
+            job.status, job.progress, job.stage = "queued", 0.0, "В очереди"
+            if self.submit(job.id):
+                resumed += 1
+            else:
+                job.status, job.stage = "failed", "Не получилось"
+                job.error = "Сервер перезапустился и очередь переполнена. Загрузи трек ещё раз"
+                usage.release(job.id)
+                job.save()
+        return resumed
+
     def _loop(self) -> None:
         while True:
             job_id = self._q.get()
@@ -191,6 +205,7 @@ def process(job_id: str) -> None:
 
     try:
         job.status = "running"
+        job.save()
         run = _split_remote if remote_split else split
         meta = run(job.source.parent, job.source, step, job.quality)
         job.duration, job.bpm, job.key, job.beat_offset = (
@@ -216,11 +231,13 @@ def process(job_id: str) -> None:
     except audio.UserError as e:
         usage.release(job_id)
         job.status, job.error, job.stage = "failed", str(e), "Не получилось"
+        job.save()
     except Exception as e:  # noqa: BLE001
         usage.release(job_id)
         log.exception("job %s failed", job_id)
         job.status, job.error, job.stage = "failed", "Не удалось обработать файл", "Не получилось"
         job.error = f"{job.error}: {type(e).__name__}"
+        job.save()
 
 
 worker = Worker()

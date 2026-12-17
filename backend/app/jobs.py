@@ -1,7 +1,10 @@
-"""Owner-scoped job registry with finished metadata persisted beside the stems.
+"""Owner-scoped job registry, persisted in job.json beside each upload.
 
-Only records carrying owner metadata are restored after a restart. Legacy records without
-an owner are deliberately skipped rather than assigned to whichever account asks first.
+job.json is written when a job is queued and again when it finishes or fails, so a restart
+(a deploy, Modal scaling the API container down) loses nothing: finished and failed jobs are
+restored as they were, queued/running ones go back to the queue (worker.resume_pending).
+Only records carrying owner metadata are restored. Legacy records without an owner are
+deliberately skipped rather than assigned to whichever account asks first.
 """
 
 from __future__ import annotations
@@ -75,7 +78,7 @@ class Job:
         )
 
     def save(self) -> None:
-        """Remember a finished job on disk. Best effort: the job still works without the file."""
+        """Remember the job on disk. Best effort: the job still works without the file."""
         try:
             (self.source.parent / META).write_text(
                 json.dumps({**self.info().model_dump(), "source": self.source.name, "owner_id": self.owner_id}, ensure_ascii=False),
@@ -110,14 +113,17 @@ class JobStore:
         if not data_dir.is_dir():
             return 0
         for job_dir in data_dir.iterdir():
-            stems = job_dir / "stems"
-            if not job_dir.is_dir() or not all((stems / f"{s}.mp3").is_file() for s in STEMS):
+            if not job_dir.is_dir():
                 continue
+            stems = job_dir / "stems"
+            split_done = all((stems / f"{s}.mp3").is_file() for s in STEMS)
             meta: dict = {}
             try:
                 meta = json.loads((job_dir / META).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 pass
+            if not split_done and not meta:
+                continue
             # Legacy data without an owner is intentionally not restored into the authenticated API.
             owner_id = meta.get("owner_id")
             if not isinstance(owner_id, str) or not owner_id:
@@ -125,24 +131,60 @@ class JobStore:
                 continue
             source_name = Path(str(meta.get("source", ""))).name
             sources = [job_dir / source_name] if source_name else sorted(job_dir.glob("source.*"))
-            job = Job(
-                id=job_dir.name,
-                source=sources[0] if sources else job_dir / "source",
-                owner_id=owner_id,
-                status="done",
-                progress=1.0,
-                stage="Готово",
-                stems_ready=list(STEMS),
-                bpm=meta.get("bpm"),
-                beat_offset=meta.get("beat_offset"),
-                key=meta.get("key"),
-                duration=meta.get("duration"),
-                quality=meta.get("quality") if meta.get("quality") in QUALITIES else "fast",
-            )
+            source = sources[0] if sources else job_dir / "source"
+            quality = meta.get("quality") if meta.get("quality") in QUALITIES else "fast"
+            if split_done:
+                job = Job(
+                    id=job_dir.name,
+                    source=source,
+                    owner_id=owner_id,
+                    status="done",
+                    progress=1.0,
+                    stage="Готово",
+                    stems_ready=list(STEMS),
+                    bpm=meta.get("bpm"),
+                    beat_offset=meta.get("beat_offset"),
+                    key=meta.get("key"),
+                    duration=meta.get("duration"),
+                    quality=quality,
+                )
+            elif meta.get("status") == "failed":
+                job = Job(
+                    id=job_dir.name,
+                    source=source,
+                    owner_id=owner_id,
+                    status="failed",
+                    stage="Не получилось",
+                    error=str(meta.get("error") or "Не удалось обработать файл"),
+                    quality=quality,
+                )
+            elif source.is_file():
+                # Queued or splitting when the server stopped: back in line (worker.resume_pending).
+                job = Job(id=job_dir.name, source=source, owner_id=owner_id, stage="В очереди", quality=quality)
+            else:
+                job = Job(
+                    id=job_dir.name,
+                    source=source,
+                    owner_id=owner_id,
+                    status="failed",
+                    stage="Не получилось",
+                    error="Сервер перезапустился, а файл не сохранился. Загрузи трек ещё раз",
+                    quality=quality,
+                )
             with self._lock:
                 self._jobs.setdefault(job.id, job)
             found += 1
         return found
+
+    def pending(self) -> list[Job]:
+        """Jobs waiting for the worker (oldest first), e.g. after a restart."""
+        with self._lock:
+            jobs = [j for j in self._jobs.values() if j.status in ("queued", "running") and not j.cancelled]
+        return sorted(jobs, key=lambda j: j.source.stat().st_mtime if j.source.exists() else 0.0)
+
+    def all(self) -> list[Job]:
+        with self._lock:
+            return list(self._jobs.values())
 
     def delete(self, job_id: str) -> None:
         with self._lock:
