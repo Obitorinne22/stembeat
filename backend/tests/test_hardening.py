@@ -334,6 +334,19 @@ def test_queued_job_survives_restart(tmp_path):
         worker.store = monkey_store
 
 
+def test_old_ownerless_tracks_stay_with_old_builds_only_in_legacy_mode(tmp_path):
+    from app import jobs
+
+    stems = tmp_path / "oldjob" / "stems"
+    stems.mkdir(parents=True)
+    for name in jobs.STEMS:
+        (stems / f"{name}.mp3").write_bytes(b"x")
+    assert jobs.JobStore().restore(tmp_path) == 0
+    store = jobs.JobStore()
+    assert store.restore(tmp_path, legacy_owner="legacy") == 1
+    assert store.get("oldjob").owner_id == "legacy"
+
+
 def test_failed_job_survives_restart_as_failed(tmp_path):
     from app import jobs
 

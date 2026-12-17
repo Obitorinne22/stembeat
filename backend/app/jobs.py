@@ -103,11 +103,13 @@ class JobStore:
         with self._lock:
             return self._jobs.get(job_id)
 
-    def restore(self, data_dir: Path) -> int:
+    def restore(self, data_dir: Path, legacy_owner: str | None = None) -> int:
         """Bring back the split tracks found on disk (after a restart). Returns how many.
 
         Only folders with a valid owner record are restored. Legacy folders without owner
-        metadata are intentionally inaccessible through the authenticated API.
+        metadata are intentionally inaccessible through the authenticated API, unless
+        `legacy_owner` is given (transition mode for old app builds): then the split tracks
+        those builds made before the update keep working for them, and only for them.
         """
         found = 0
         if not data_dir.is_dir():
@@ -126,6 +128,8 @@ class JobStore:
                 continue
             # Legacy data without an owner is intentionally not restored into the authenticated API.
             owner_id = meta.get("owner_id")
+            if (not isinstance(owner_id, str) or not owner_id) and legacy_owner and split_done:
+                owner_id = legacy_owner
             if not isinstance(owner_id, str) or not owner_id:
                 log.warning("skipping legacy job %s without owner metadata", job_dir.name)
                 continue

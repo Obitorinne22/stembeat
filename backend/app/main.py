@@ -36,7 +36,7 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import audio, clips, janitor, video, vocal
-from .auth import Principal, ip_hash, principal_of, require_user
+from .auth import LEGACY_USER_ID, Principal, ip_hash, principal_of, require_user
 from .guard import GuardMiddleware
 from .entitlements import is_pro_user, is_pro_user_sync
 from .config import settings
@@ -50,7 +50,7 @@ from .usage import ActiveJobLimit, DailyLimit, IpLimit, QuotaExceeded
 async def lifespan(_: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     # Tracks split before a restart keep working: without this their stems answered 404.
-    restored = store.restore(settings.data_dir)
+    restored = store.restore(settings.data_dir, LEGACY_USER_ID if settings.legacy_clients else None)
     usage.release_stale()
     clips.restore()
     if restored:
@@ -90,7 +90,9 @@ def _require_take_owner(take_dir: Path, user_id: str) -> None:
         metadata = json.loads((take_dir / "owner.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         metadata = {}
-    if metadata.get("owner_id") != user_id:
+    # Transition mode: takes recorded by old builds (no owner.json) stay theirs.
+    owner = metadata.get("owner_id") or (LEGACY_USER_ID if settings.legacy_clients else None)
+    if owner != user_id:
         raise HTTPException(404, "Дубль не найден")
 
 
