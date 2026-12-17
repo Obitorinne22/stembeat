@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 
 import type { StemId } from '@/theme';
 
-import { getCurrentAccessToken } from './auth';
+import { ensureServerSession, getCurrentAccessToken } from './auth';
 import { supabase } from './supabase';
 
 import { DEFAULT_QUALITY, type SplitQuality } from './quality';
@@ -40,13 +40,30 @@ export function authHeadersSync(): Record<string, string> {
   return token ? { Authorization: 'Bearer ' + token } : {};
 }
 
-/** Fetch a fresh session before protected API operations; never put access tokens in URLs. */
+/** An answer from the server that is not OK, with its HTTP status (404: the server lost the job). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export const SIGN_IN_NEEDED = 'Чтобы разделять треки в облаке, войди в аккаунт: это бесплатно.';
+
+/**
+ * Fetch a fresh session before protected API operations; never put access tokens in URLs.
+ * A guest gets an anonymous session on first use (Free plan, the server counts its quota).
+ */
 export async function authHeaders(): Promise<Record<string, string>> {
   if (__DEV__ && serverKind() === 'pc') return authHeadersSync();
-  if (!supabase) throw new Error('Для облачной обработки необходимо войти в аккаунт.');
-  const { data, error } = await supabase.auth.getSession();
-  const token = data.session?.access_token ?? getCurrentAccessToken();
-  if (error || !token) throw new Error('Сессия истекла. Войди в аккаунт и попробуй снова.');
+  if (!supabase) throw new ApiError(401, SIGN_IN_NEEDED);
+  const { data } = await supabase.auth.getSession();
+  let token = data.session?.access_token ?? getCurrentAccessToken();
+  if (!token && (await ensureServerSession()) === 'ok') token = getCurrentAccessToken();
+  if (!token) throw new ApiError(401, SIGN_IN_NEEDED);
   return { Authorization: 'Bearer ' + token };
 }
 
@@ -131,7 +148,7 @@ export type UploadFile = { uri: string; name: string; mimeType?: string | null }
 export async function createJob(file: UploadFile, quality: SplitQuality = DEFAULT_QUALITY): Promise<JobInfo> {
   // A PC server that was not restarted since the update ignores the field and splits as before.
   const res = await postFile('/jobs', file, { quality });
-  if (!res.ok) throw new Error(await errorText(res));
+  if (!res.ok) throw new ApiError(res.status, await errorText(res));
   return res.json();
 }
 
@@ -195,7 +212,7 @@ export async function postFile(path: string, file: UploadFile, fields: Record<st
 
 export async function getJob(id: string): Promise<JobInfo> {
   const res = await apiFetch(`/jobs/${id}`);
-  if (!res.ok) throw new Error(await errorText(res));
+  if (!res.ok) throw new ApiError(res.status, await errorText(res));
   return res.json();
 }
 
@@ -215,7 +232,7 @@ export async function jobState(id: string, timeoutMs = serverKind() === 'cloud' 
 
 export async function cancelJob(id: string): Promise<void> {
   const res = await apiFetch(`/jobs/${id}`, { method: 'DELETE' });
-  if (!res.ok) throw new Error(await errorText(res));
+  if (!res.ok) throw new ApiError(res.status, await errorText(res));
 }
 
 /** A stem as the server has it, or rendered with Тон/Эффекты when `color` is set (see colorQuery). */

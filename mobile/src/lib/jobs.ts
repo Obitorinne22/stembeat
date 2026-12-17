@@ -1,7 +1,9 @@
 // Starts processing for a picked file and keeps the track's progress in the store up to date.
-// Without a reachable server it opens an explicitly labelled demo of the original audio; no fake split is shown.
-import { apiUrl, createJob, serverHint, getJob, serverAvailable, serverProbe, type UploadFile } from './api';
+// Without a reachable server the track fails with the reason and «Попробовать снова»: nothing is
+// ever shown as «Готово» unless the server really split it.
+import { ApiError, apiUrl, createJob, serverHint, getJob, serverProbe, type UploadFile } from './api';
 import { keepSource, sourceUri } from './files';
+import { NO_SERVER_ERROR, pollVerdict } from './pollPolicy';
 import type { PresetId } from './presets';
 import { isPro } from './pro';
 import { useStore } from './store';
@@ -27,7 +29,7 @@ export async function startProcessing(
   file: UploadFile,
   preset: PresetId | null,
   cover?: string,
-  { serverOk = false, demo = false }: { serverOk?: boolean; demo?: boolean } = {},
+  { serverOk = false }: { serverOk?: boolean } = {},
 ): Promise<string> {
   const { addTrack, updateTrack } = useStore.getState();
   const sourceFile = keepSource(file.uri, file.name);
@@ -35,10 +37,12 @@ export async function startProcessing(
   updateTrack(track.id, { stage: 'Отправляем трек на сервер', ...(cover ? { cover } : {}) });
   void (async () => {
     try {
-      if (demo || (!serverOk && !(await serverAvailable()))) {
-        updateTrack(track.id, { demo: true });
-        runDemo(track.id);
-        return;
+      if (!serverOk) {
+        const probe = await serverProbe();
+        if (!probe.ok) {
+          updateTrack(track.id, { status: 'failed', stage: 'Сервер недоступен', error: NO_SERVER_ERROR });
+          return;
+        }
       }
       // «Максимум» is Pro: a Free account that had it picked earlier splits «Чисто».
       const q = useStore.getState().splitQuality;
@@ -91,8 +95,7 @@ export async function resplit(trackId: string): Promise<void> {
 export function resumePending() {
   for (const t of useStore.getState().tracks) {
     if (t.status !== 'queued' && t.status !== 'running') continue;
-    if (t.demo) runDemo(t.id);
-    else if (t.jobId) poll(t.id, t.jobId);
+    if (t.jobId && !t.demo) poll(t.id, t.jobId);
     // The app closed while the file was still going up: say so instead of «в очереди» forever.
     else
       useStore.getState().updateTrack(t.id, {
@@ -111,9 +114,12 @@ export function stopTracking(trackId: string) {
 
 function poll(trackId: string, jobId: string) {
   stopTracking(trackId);
+  let offlineSince: number | null = null;
   const tick = async () => {
+    if (!timers.has(trackId)) return; // stopped while a request was in flight
     try {
       const j = await getJob(jobId);
+      offlineSince = null;
       useStore.getState().updateTrack(trackId, {
         status: j.status,
         progress: j.progress,
@@ -126,21 +132,20 @@ function poll(trackId: string, jobId: string) {
         error: j.error,
       });
       if (j.status === 'done' || j.status === 'failed') stopTracking(trackId);
-    } catch {
-      // Network blip: keep polling.
+    } catch (e) {
+      // A network blip keeps polling; a job the server lost (404) or a refused session stops it
+      // with the reason, instead of «в очереди» forever.
+      const now = Date.now();
+      // Statuses 5xx are a server that answers but struggles: treated like a blip.
+      const status = e instanceof ApiError && e.status < 500 ? e.status : null;
+      if (status === null) offlineSince ??= now;
+      const verdict = pollVerdict(status, offlineSince, now);
+      if (verdict.stop) {
+        stopTracking(trackId);
+        useStore.getState().updateTrack(trackId, { status: 'failed', stage: 'Не получилось', error: verdict.error });
+      }
     }
   };
-  tick();
   timers.set(trackId, setInterval(tick, POLL_MS));
-}
-
-function runDemo(trackId: string) {
-  // Never simulate a server split: keep the original track clearly marked as a demo.
-  useStore.getState().updateTrack(trackId, {
-    progress: 1,
-    status: 'done',
-    stage: 'Демо — оригинал без разделения',
-    stemsReady: [],
-    demo: true,
-  });
+  void tick();
 }

@@ -90,7 +90,7 @@ export default function CreateScreen() {
             <View style={styles.stepIcon}><Mic2 size={19} color={studio.textPrimary} /></View>
             <View style={styles.stepCopy}>
               <Text style={styles.stepTitle}>Запиши куплет</Text>
-              <Text style={styles.stepSub}>Когда бит будет готов, нажми на микрофон.</Text>
+              <Text style={styles.stepSub}>Когда бит будет готов, нажми «Записать».</Text>
             </View>
             <Text style={styles.stepNumber}>02</Text>
           </View>
@@ -117,7 +117,7 @@ export default function CreateScreen() {
               <Text style={styles.recentEyebrow}>ПРОДОЛЖИТЬ</Text>
               <Text numberOfLines={1} style={styles.recentTitle}>{latest.title}</Text>
               <Text style={styles.recentMeta}>
-                {latest.status === 'done' ? 'Готово' : latest.status === 'failed' ? 'Не удалось обработать' : 'Обработка'} · {timeAgo(latest.updatedAt)}
+                {latest.status === 'done' ? (latest.demo ? 'Не разделён' : 'Бит готов') : latest.status === 'failed' ? 'Не удалось обработать' : 'Обработка'} · {timeAgo(latest.updatedAt)}
               </Text>
             </View>
             <ArrowRight size={18} color={studio.textSecondary} />
