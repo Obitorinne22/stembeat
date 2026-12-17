@@ -429,3 +429,23 @@ def test_janitor_removes_old_files_only(tmp_path, monkeypatch):
     assert not (takes / "oldtake").exists() and (takes / "newtake").exists()
     assert not (studio / "mix-a.wav").exists()
     assert removed["jobs"] == 1 and removed["takes"] == 1 and removed["exports"] == 2
+
+
+def test_rate_window_counts_sessions_separately(client, guard_settings):  # noqa: F811
+    """A wrong client address behind a proxy must not throttle all signed-in users together."""
+    guard_settings(requests_per_minute=3)
+    a = {"Authorization": "Bearer token-a"}
+    b = {"Authorization": "Bearer token-b"}
+    assert [client.get("/health", headers=a).status_code for _ in range(4)][-1] == 429
+    assert client.get("/health", headers=b).status_code == 200
+
+
+def test_network_cap_applies_to_guests_not_accounts(secured, monkeypatch):
+    from app import main, usage
+
+    client, headers = secured
+    monkeypatch.setattr(usage, "settings", dataclasses.replace(main.settings, free_splits_per_ip_day=1))
+    up = lambda h: client.post("/jobs", files={"file": ("a.mp3", b"ID3fake", "audio/mpeg")}, headers=h).status_code  # noqa: E731
+    assert up(headers(sub="33333333-3333-4333-8333-333333333333", is_anonymous=True)) == 200
+    assert up(headers(sub="44444444-4444-4444-8444-444444444444", is_anonymous=True)) == 429
+    assert up(headers(sub="55555555-5555-4555-8555-555555555555")) == 200

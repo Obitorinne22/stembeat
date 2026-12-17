@@ -1,6 +1,6 @@
 # Configure Supabase authentication for the Modal API
 
-The processing API now verifies every protected request with Supabase Auth and enforces ownership of jobs, takes, and rendered videos.
+The processing API now verifies every protected request (locally via the project's JWKS or `SUPABASE_JWT_SECRET`, otherwise via Supabase Auth with a 60 s cache) and enforces ownership of jobs, takes, and rendered videos. Rollout order, guest access and limits: [server-rollout.md](server-rollout.md).
 
 ## Required Modal secret
 

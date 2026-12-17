@@ -6,6 +6,7 @@ dependencies run; upload routes therefore also parse the form only after authent
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -68,6 +69,16 @@ requests_window = _Window()
 uploads_window = _Window()
 
 
+def _caller_key(scope) -> str:
+    """Whom the rate windows count: the session (a hash of its token) when there is one, else the
+    IP address. Then a wrong client address behind a proxy can never throttle signed-in users
+    together; only token-less callers (old builds, probes) share a window per address."""
+    for name, value in scope.get("headers") or []:
+        if name == b"authorization" and value:
+            return "t:" + hashlib.sha256(value).hexdigest()[:32]
+    return "ip:" + _client_ip(scope)
+
+
 def _client_ip(scope) -> str:
     if settings.trust_proxy:
         for name, value in scope.get("headers") or []:
@@ -106,16 +117,16 @@ class GuardMiddleware:
         path = scope.get("path", "")
         if method == "OPTIONS":
             return await self.app(scope, receive, send)
-        ip = _client_ip(scope)
+        who = _caller_key(scope)
 
-        wait = requests_window.allow(ip, settings.requests_per_minute, 60.0)
+        wait = requests_window.allow(who, settings.requests_per_minute, 60.0)
         if wait:
             return await _reply(send, 429, "Слишком много запросов. Подожди немного.", wait)
 
         if method == "POST" and _WORK_POST.match(path):
             if settings.paused:
                 return await _reply(send, 503, "Обработка временно приостановлена. Попробуй позже.", 300)
-            wait = uploads_window.allow(ip, settings.uploads_per_hour, 3600.0)
+            wait = uploads_window.allow(who, settings.uploads_per_hour, 3600.0)
             if wait:
                 return await _reply(send, 429, "Слишком много загрузок за час. Попробуй позже.", wait)
 

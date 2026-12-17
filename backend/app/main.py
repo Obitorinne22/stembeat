@@ -179,7 +179,8 @@ async def _create_job(form, principal: Principal) -> JobInfo:
             job_id,
             principal.quota_key,
             "pro" if is_pro else "free",
-            ip_key=ip_hash(principal.ip) if principal.ip else None,
+            # Per-network cap only where accounts cost nothing: anonymous guests and old builds.
+            ip_key=ip_hash(principal.ip) if principal.ip and (principal.anonymous or principal.legacy) else None,
         )
     except ActiveJobLimit as e:
         raise HTTPException(429, str(e), headers={"Retry-After": "30"}) from e
