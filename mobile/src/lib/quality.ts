@@ -25,7 +25,7 @@ export const QUALITY_OPTIONS: { id: SplitQuality; label: string; time: string; h
   {
     id: 'best',
     label: 'Максимум',
-    time: '~9 мин',
+    time: '~3–4 мин',
     hint: 'Как «Чисто», но на точной модели из четырёх нейросетей: меньше призвуков между дорожками. Дольше всего.',
   },
 ];
