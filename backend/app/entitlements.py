@@ -148,3 +148,21 @@ def is_pro_user_sync(user_id: str) -> bool:
 def clear_cache() -> None:
     with _lock:
         _cache.clear()
+
+
+async def is_staff_user(user_id: str) -> bool:
+    """profiles.is_staff (team accounts). Not cached: used only by rare admin reads."""
+    if settings.auth_disabled:
+        return True
+    if not settings.supabase_url or not settings.supabase_anon_key:
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(4.0, connect=2.0)) as client:
+            response = await client.get(
+                f"{settings.supabase_url}/rest/v1/profiles",
+                params={"id": f"eq.{user_id}", "select": "is_staff"},
+                headers={"apikey": settings.supabase_anon_key},
+            )
+        return _staff_from_response(response)
+    except (httpx.HTTPError, ValueError, TypeError):
+        return False

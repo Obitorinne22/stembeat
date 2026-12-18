@@ -12,14 +12,14 @@ import { useTopInset } from '@/components/useTopInset';
 import { Mask } from '@/components/Mask';
 import { IconButton, PillButton, Tape } from '@/components/ui';
 import { Wordmark } from '@/components/Wordmark';
-import { FREE_PER_WEEK, nextFreeAt, setPlan, type ProReason } from '@/lib/pro';
-import { buy, PLANS, restore, TRIAL_DAYS, type PlanId } from '@/lib/purchases';
+import { FREE_PER_DAY, nextFreeAt, setPlan, wantPro, type ProReason } from '@/lib/pro';
+import { buy, PLANS, purchasesReady, restore, TRIAL_DAYS, type PlanId } from '@/lib/purchases';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
 
 const PERKS = [
-  { title: 'Без лимита треков', sub: `В Free ${FREE_PER_WEEK} новых трека в неделю` },
+  { title: 'Без лимита треков', sub: `В Free ${FREE_PER_DAY} новых трека в сутки` },
   { title: 'Сеты любой длины', sub: 'В Free запись сета до 10 минут' },
   { title: 'Видео без логотипа', sub: 'Для TikTok и Reels, в Free с надписью HELLA SOUND' },
   { title: 'WAV и «Максимум»', sub: 'Без сжатия и лучшее разделение на дорожки' },
@@ -27,8 +27,8 @@ const PERKS = [
 
 const REASONS: Record<ProReason, (next: number | null) => string> = {
   limit: (next) =>
-    `${FREE_PER_WEEK} трека на этой неделе уже разложены.${
-      next ? ` Следующий бесплатный: ${new Date(next).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}.` : ''
+    `Лимит на сегодня исчерпан: ${FREE_PER_DAY} трека в сутки бесплатно.${
+      next ? ` Следующий бесплатный: ${new Date(next).toLocaleString('ru-RU', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' })}.` : ''
     }`,
   wav: () => 'WAV без сжатия есть в Pro. MP3 можно сохранить и в Free.',
   quality: () => 'Разделение «Максимум» есть в Pro. «Быстро» и «Чисто» работают и в Free.',
@@ -45,6 +45,10 @@ export default function ProScreen() {
   const plan = useStore((s) => s.plan);
   const [pick, setPick] = useState<PlanId>('year');
   const [busy, setBusy] = useState(false);
+  // Pro is not on sale yet (no store products): the screen says «Pro скоро» and counts who wants it.
+  const soon = !purchasesReady();
+  const source: ProReason | 'pro' = reason && REASONS[reason] ? reason : 'pro';
+  const wanted = useStore((s) => (s.proInterest ?? []).includes(source));
   const why = reason && REASONS[reason] ? REASONS[reason](nextFreeAt()) : '';
   const chosen = PLANS.find((p) => p.id === pick)!;
   // Everything has to fit one screen: shorter phones get a smaller record and no perk subtitles.
@@ -94,6 +98,38 @@ export default function ProScreen() {
             ) : null}
           </Glass>
           <PillButton label="Готово" variant="solid" onPress={() => router.back()} style={{ minHeight: 52 }} />
+        </View>
+      ) : soon ? (
+        <View style={{ gap: compact ? 10 : 14 }}>
+          <View style={{ gap: compact ? 8 : 10 }}>
+            {PERKS.map((p) => (
+              <View key={p.title} style={styles.perk}>
+                <View style={styles.tick}>
+                  <Check size={13} color={studio.onPrimary} strokeWidth={3} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.bodyStrong, { fontSize: 15 }]}>{p.title}</Text>
+                  {!compact && <Text style={[type.caption, { fontSize: 12 }]}>{p.sub}</Text>}
+                </View>
+              </View>
+            ))}
+          </View>
+          <Glass strong style={styles.active}>
+            <Text style={[type.title, { fontSize: 22 }]}>Pro скоро</Text>
+            <Text style={[type.caption, { textAlign: 'center' }]}>
+              {wanted
+                ? 'Записали. Как только Pro появится, он будет здесь.'
+                : 'Подписку ещё готовим. Нажми «Хочу Pro», чтобы мы знали, что она нужна.'}
+            </Text>
+          </Glass>
+          <PillButton
+            label={wanted ? 'Записали, спасибо' : 'Хочу Pro'}
+            variant="solid"
+            disabled={wanted}
+            onPress={() => void wantPro(source)}
+            style={{ minHeight: 52 }}
+          />
+          <PillButton label="Понятно" variant="outline" small onPress={() => router.back()} />
         </View>
       ) : (
         <View style={{ gap: compact ? 10 : 14 }}>

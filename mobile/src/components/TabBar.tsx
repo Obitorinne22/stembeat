@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { Disc3, LibraryBig, Music2, Search } from 'lucide-react-native';
+import { AudioLines, LibraryBig, Music2, Search } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,7 +8,7 @@ import { MINI_H, MiniPlayer } from './MiniPlayer';
 
 const ICONS: Record<string, { Icon: typeof Music2; label: string }> = {
   create: { Icon: Music2, label: 'Создать' },
-  index: { Icon: Disc3, label: 'Сцена' },
+  index: { Icon: AudioLines, label: 'Сцена' },
   search: { Icon: Search, label: 'Поиск' },
   library: { Icon: LibraryBig, label: 'Работы' },
 };

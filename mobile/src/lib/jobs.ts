@@ -5,7 +5,7 @@ import { ApiError, apiUrl, createJob, serverHint, getJob, serverProbe, type Uplo
 import { keepSource, sourceUri } from './files';
 import { NO_SERVER_ERROR, pollVerdict } from './pollPolicy';
 import type { PresetId } from './presets';
-import { isPro } from './pro';
+import { isPro, requirePro } from './pro';
 import { useStore } from './store';
 
 const POLL_MS = 1500;
@@ -51,6 +51,7 @@ export async function startProcessing(
       poll(track.id, job.id);
     } catch (e) {
       updateTrack(track.id, { status: 'failed', error: (e as Error)?.message ?? String(e), stage: 'Не удалось загрузить' });
+      openLimitScreen(e);
     }
   })();
   return track.id;
@@ -77,6 +78,7 @@ export async function resplit(trackId: string): Promise<void> {
     const q = useStore.getState().splitQuality;
     job = await createJob({ uri, name: t.sourceName }, q === 'best' && !isPro() ? 'clean' : q);
   } catch (e) {
+    if (openLimitScreen(e)) throw new Error((e as Error).message);
     throw new Error(`Сервер на связи, но файл не загрузился: ${(e as Error).message}`);
   }
   updateTrack(trackId, {
@@ -89,6 +91,13 @@ export async function resplit(trackId: string): Promise<void> {
     error: null,
   });
   poll(trackId, job.id);
+}
+
+/** The server's Free daily limit (429 with «сегодня»): show «Лимит на сегодня исчерпан, Pro скоро». */
+function openLimitScreen(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.status !== 429 || !/сегодня/i.test(e.message)) return false;
+  requirePro('limit');
+  return true;
 }
 
 /** Re-attach polling after an app restart for tracks still in progress. */

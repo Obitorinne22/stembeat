@@ -13,6 +13,8 @@ Endpoints
   POST   /jobs/{id}/video            multipart: options (JSON VideoRequest) + optional cover -> {"id", "status", ...}
   GET    /videos/{vid}               -> {"id", "status", "progress", "error"} (poll)
   GET    /videos/{vid}.mp4           -> the vertical video for TikTok / Reels
+  POST   /interest/pro               {"source"} «Хочу Pro» tapped (Pro is not on sale yet)
+  GET    /interest/pro               staff only: how many people want Pro
   GET    /health
 """
 
@@ -38,7 +40,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import audio, clips, janitor, video, vocal
 from .auth import LEGACY_USER_ID, Principal, ip_hash, principal_of, require_user
 from .guard import GuardMiddleware
-from .entitlements import is_pro_user, is_pro_user_sync
+from .entitlements import is_pro_user, is_pro_user_sync, is_staff_user
 from .config import settings
 from .jobs import QUALITIES, STEMS, JobInfo, store
 from .worker import worker
@@ -131,6 +133,26 @@ def _is_pro_sync(principal: Principal) -> bool:
     if principal.legacy or principal.anonymous:
         return False
     return is_pro_user_sync(principal.user_id)
+
+
+class InterestRequest(BaseModel):
+    source: str = Field(default="pro", max_length=40)
+
+
+@app.post("/interest/pro")
+def pro_interest(req: InterestRequest, request: Request, user_id: str = Depends(require_user)) -> dict:
+    """Counts who taps «Хочу Pro» and from where (limit, wav, quality, ...): the demand signal."""
+    principal = principal_of(request, user_id)
+    who = principal.quota_key  # old builds: per network, never the raw address
+    usage.record_pro_interest(who, req.source, principal.anonymous or principal.legacy)
+    return {"ok": True}
+
+
+@app.get("/interest/pro")
+async def pro_interest_summary(user_id: str = Depends(require_user)) -> dict:
+    if not await is_staff_user(user_id):
+        raise HTTPException(404, "Not found")
+    return usage.pro_interest_summary()
 
 
 @app.get("/health")

@@ -13,7 +13,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel, Segmented } from '@/components/ui';
 import { leaveGuest, saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
 import { deleteAccount } from '@/lib/moderation';
-import { FREE_PER_WEEK, requirePro, uploadsLeft } from '@/lib/pro';
+import { FREE_PER_DAY, requirePro, uploadsLeft } from '@/lib/pro';
 import { QUALITY_OPTIONS } from '@/lib/quality';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
@@ -167,7 +167,7 @@ export default function ProfileScreen() {
               <Text style={[type.caption, { fontSize: 12 }]}>
                 {plan === 'pro'
                   ? 'Без лимита · WAV · вне очереди'
-                  : `Осталось ${uploadsLeft()} из ${FREE_PER_WEEK} треков на этой неделе · MP3`}
+                  : `Осталось ${uploadsLeft()} из ${FREE_PER_DAY} треков на сегодня · MP3`}
               </Text>
             </View>
             <PillButton

@@ -1,6 +1,7 @@
 """Transactional upload reservations and rolling Free quota on the existing data volume.
 
-Free users may have three active/completed new splits in any rolling seven-day window.
+Free users may have three active/completed new splits in any rolling 24-hour window
+(STEMBEAT_FREE_SPLITS_PER_DAY; founder's decision 2026-12-18: free up to a daily limit).
 Reservations count while a split is running and are released on failure/cancellation.
 Pro submissions are recorded but do not consume the Free quota.
 """
@@ -12,8 +13,11 @@ from pathlib import Path
 
 from .config import settings
 
-FREE_UPLOADS_PER_WEEK = 3
-WINDOW_SECONDS = 7 * 24 * 60 * 60
+WINDOW_SECONDS = 24 * 60 * 60
+
+
+def free_per_window() -> int:
+    return int(getattr(settings, "free_splits_per_day", 3))
 RESERVATION_TTL_SECONDS = 2 * 60 * 60
 DAY_SECONDS = 24 * 60 * 60
 
@@ -21,7 +25,7 @@ DAY_SECONDS = 24 * 60 * 60
 class QuotaExceeded(Exception):
     def __init__(self, reset_at: float):
         self.reset_at = reset_at
-        super().__init__("Бесплатный лимит — 3 новых трека за 7 дней. Подключи Pro или дождись освобождения лимита.")
+        super().__init__(f"Лимит на сегодня исчерпан: {free_per_window()} новых трека в сутки бесплатно. Pro скоро.")
 
 
 class IpLimit(Exception):
@@ -106,7 +110,7 @@ def reserve(job_id: str, user_id: str, plan: str, now: float | None = None, ip_k
                 "ORDER BY created_at ASC",
                 (user_id, current - WINDOW_SECONDS),
             ).fetchall()
-            if len(rows) >= FREE_UPLOADS_PER_WEEK:
+            if len(rows) >= free_per_window():
                 conn.commit()
                 raise QuotaExceeded(float(rows[0][0]) + WINDOW_SECONDS)
         if plan == "free" and ip_key and settings.free_splits_per_ip_day > 0:
@@ -188,5 +192,40 @@ def prune(older_than_seconds: float = 60 * DAY_SECONDS, now: float | None = None
         cur = conn.execute("DELETE FROM processing_usage WHERE created_at < ?", (current - older_than_seconds,))
         conn.commit()
         return cur.rowcount
+    finally:
+        conn.close()
+
+
+def _interest_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS pro_interest ("
+        "user_id TEXT NOT NULL, source TEXT NOT NULL, anonymous INTEGER NOT NULL, created_at REAL NOT NULL)"
+    )
+
+
+def record_pro_interest(user_id: str, source: str, anonymous: bool, now: float | None = None) -> None:
+    """«Хочу Pro» tapped (Pro is not on sale yet): demand signal for the founder."""
+    conn = _connect()
+    try:
+        _interest_table(conn)
+        conn.execute(
+            "INSERT INTO pro_interest(user_id, source, anonymous, created_at) VALUES(?,?,?,?)",
+            (user_id, source[:40], 1 if anonymous else 0, time.time() if now is None else now),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def pro_interest_summary() -> dict:
+    conn = _connect()
+    try:
+        _interest_table(conn)
+        taps, people = conn.execute("SELECT COUNT(*), COUNT(DISTINCT user_id) FROM pro_interest").fetchone()
+        by_source = dict(conn.execute("SELECT source, COUNT(DISTINCT user_id) FROM pro_interest GROUP BY source").fetchall())
+        limit_hits = conn.execute(
+            "SELECT COUNT(DISTINCT user_id) FROM pro_interest WHERE source='limit'"
+        ).fetchone()[0]
+        return {"taps": taps, "people": people, "people_by_source": by_source, "people_at_limit": limit_hits}
     finally:
         conn.close()

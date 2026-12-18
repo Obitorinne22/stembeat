@@ -449,3 +449,32 @@ def test_network_cap_applies_to_guests_not_accounts(secured, monkeypatch):
     assert up(headers(sub="33333333-3333-4333-8333-333333333333", is_anonymous=True)) == 200
     assert up(headers(sub="44444444-4444-4444-8444-444444444444", is_anonymous=True)) == 429
     assert up(headers(sub="55555555-5555-4555-8555-555555555555")) == 200
+
+
+def test_free_limit_is_per_day_and_pro_interest_is_counted(client, monkeypatch):  # noqa: F811
+    from app import main
+
+    for i in range(3):
+        res = client.post("/jobs", files={"file": (f"{i}.mp3", b"ID3fake", "audio/mpeg")})
+        assert res.status_code == 200
+        wait_done(client, res.json()["id"])
+    res = client.post("/jobs", files={"file": ("4.mp3", b"ID3fake", "audio/mpeg")})
+    assert res.status_code == 429 and "сегодня" in res.json()["detail"]
+    assert 0 < int(res.headers["Retry-After"]) <= 24 * 3600
+
+    assert client.post("/interest/pro", json={"source": "limit"}).status_code == 200
+    assert client.post("/interest/pro", json={"source": "limit"}).status_code == 200
+
+    async def not_staff(_):
+        return False
+
+    monkeypatch.setattr(main, "is_staff_user", not_staff)
+    assert client.get("/interest/pro").status_code == 404
+
+    async def staff(_):
+        return True
+
+    monkeypatch.setattr(main, "is_staff_user", staff)
+    summary = client.get("/interest/pro").json()
+    assert summary["taps"] == 2 and summary["people"] == 1 and summary["people_at_limit"] == 1
+

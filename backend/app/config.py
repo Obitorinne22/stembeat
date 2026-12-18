@@ -40,6 +40,8 @@ class Settings:
     # Spend guard: new splits per UTC day for the whole service, and Free splits per IP per 24 h
     # (anonymous guests and old builds included).
     daily_split_limit: int = int(os.getenv("STEMBEAT_DAILY_SPLIT_LIMIT", "150"))
+    # Free plan: new splits per account per rolling 24 h («Максимум» and WAV stay Pro).
+    free_splits_per_day: int = int(os.getenv("STEMBEAT_FREE_SPLITS_PER_DAY", "3"))
     free_splits_per_ip_day: int = int(os.getenv("STEMBEAT_FREE_SPLITS_PER_IP_DAY", "10"))
     # Request rate per IP address (polling is 40/min per open track) and heavy POSTs per IP per hour.
     requests_per_minute: int = int(os.getenv("STEMBEAT_REQUESTS_PER_MINUTE", "300"))

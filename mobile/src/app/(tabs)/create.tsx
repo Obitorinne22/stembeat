@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { ArrowRight, Disc3, Mic2, Music2 } from 'lucide-react-native';
+import { ArrowRight, AudioLines, Mic2, Music2 } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfileButton } from '@/components/AppHeader';
+import { SplitWave } from '@/components/SplitWave';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { Wordmark } from '@/components/Wordmark';
 import { pickAndProcess } from '@/lib/upload';
@@ -43,23 +44,13 @@ export default function CreateScreen() {
           <Text style={styles.eyebrow}>HELLA SOUND · CREATE</Text>
           <Text accessibilityRole="header" style={styles.title}>Сделай из песни{ '\n' }что-то своё.</Text>
           <Text style={styles.subtitle}>
-            Получи бит из любимого трека. Запиши свой голос. Отправь результат.
+            Получи бит из трека, на который у тебя есть права. Запиши свой голос. Отправь результат.
           </Text>
 
+          {/* The song's wave splitting into the four stem waves: what this screen does, without the
+              vinyl (set aside by the founder 2026-12-17). Same picture as the processing screen. */}
           <View style={styles.art} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <View style={styles.recordOuter}>
-              <View style={styles.recordGroove}>
-                <View style={styles.recordLabel}>
-                  <Disc3 size={54} color={studio.textPrimary} strokeWidth={1.2} />
-                  <View style={styles.recordDot} />
-                </View>
-              </View>
-            </View>
-            <View style={styles.wave}>
-              {[12, 22, 34, 18, 42, 26, 48, 20, 36, 14, 28, 44, 18, 32, 12].map((h, i) => (
-                <View key={i} style={[styles.waveBar, { height: h }]} />
-              ))}
-            </View>
+            <SplitWave progress={0.55} height={150} seed="create" />
           </View>
 
           <Pressable
@@ -111,7 +102,7 @@ export default function CreateScreen() {
             style={({ pressed }) => [styles.recent, pressed && styles.pressed]}
           >
             <View style={styles.recentArt}>
-              <Disc3 size={25} color={studio.textPrimary} />
+              <AudioLines size={25} color={studio.textPrimary} />
             </View>
             <View style={styles.recentCopy}>
               <Text style={styles.recentEyebrow}>ПРОДОЛЖИТЬ</Text>
@@ -146,12 +137,6 @@ const styles = StyleSheet.create({
   title: { marginTop: 12, color: studio.textStrong, fontSize: 37, lineHeight: 42, fontWeight: '700', letterSpacing: -1.1 },
   subtitle: { marginTop: 12, maxWidth: 320, color: studio.textSecondary, fontSize: 16, lineHeight: 23 },
   art: { height: 170, marginTop: 20, marginBottom: 22, alignItems: 'center', justifyContent: 'center' },
-  recordOuter: { width: 148, height: 148, borderRadius: 74, backgroundColor: '#151515', borderWidth: 1, borderColor: '#333333', alignItems: 'center', justifyContent: 'center' },
-  recordGroove: { width: 126, height: 126, borderRadius: 63, borderWidth: 1, borderColor: '#383838', alignItems: 'center', justifyContent: 'center' },
-  recordLabel: { width: 76, height: 76, borderRadius: 38, backgroundColor: studio.red, alignItems: 'center', justifyContent: 'center' },
-  recordDot: { position: 'absolute', width: 7, height: 7, borderRadius: 4, backgroundColor: studio.backgroundBody },
-  wave: { position: 'absolute', left: 0, right: 0, bottom: 3, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: 0.8 },
-  waveBar: { width: 3, borderRadius: 2, backgroundColor: studio.textSecondary },
   primary: { minHeight: 58, paddingHorizontal: 20, borderRadius: 18, backgroundColor: studio.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   primaryText: { flex: 1, marginLeft: 12, color: studio.onPrimary, fontSize: 17, fontWeight: '700' },
   pressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
