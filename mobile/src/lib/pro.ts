@@ -1,7 +1,8 @@
 // Free vs Pro («Pro = без лимитов», user's pick 2026-11-28; Free limit per day since 2026-12-18).
 // Free: 3 new tracks a day (the server counts it too), MP3, DJ set
-// recordings up to 10 minutes, TikTok/Reels videos with the HELLA SOUND mark, split «Быстро»/«Чисто».
-// Pro: no daily limit, WAV, sets of any length, videos without the mark, split «Максимум».
+// recordings up to 10 minutes, TikTok/Reels videos with the HELLA SOUND mark. Split quality is the same
+// for everyone (decided 2026-12-18: «Максимум» is the default, not a Pro perk).
+// Pro: no daily limit, WAV, sets of any length, videos without the mark.
 // The limits live here in one place so they are easy to change. Purchases go through
 // lib/purchases (RevenueCat once the App Store products exist).
 import { router } from 'expo-router';
@@ -13,7 +14,7 @@ export const FREE_PER_DAY = 3;
 export const FREE_SET_SECONDS = 10 * 60;
 const DAY = 24 * 3600 * 1000;
 
-export type ProReason = 'limit' | 'wav' | 'profile' | 'header' | 'quality' | 'set';
+export type ProReason = 'limit' | 'wav' | 'profile' | 'header' | 'set';
 
 export const isPro = () => useStore.getState().plan === 'pro';
 

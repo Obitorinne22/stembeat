@@ -218,12 +218,18 @@ def test_anonymous_guest_is_free_even_if_lookup_says_pro(secured, monkeypatch):
         return True
 
     monkeypatch.setattr(main, "is_pro_user", always_pro)
-    res = client.post(
-        "/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}, data={"quality": "best"}, headers=headers(is_anonymous=True)
-    )
-    assert res.status_code == 403
-    ok = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}, data={"quality": "clean"}, headers=headers(is_anonymous=True))
+    monkeypatch.setattr(main, "is_pro_user_sync", lambda _user_id: True)
+    guest = headers(is_anonymous=True)
+    ok = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}, data={"quality": "clean"}, headers=guest)
     assert ok.status_code == 200
+    job_id = ok.json()["id"]
+    end = time.time() + 5
+    while client.get(f"/jobs/{job_id}", headers=guest).json()["status"] not in ("done", "failed"):
+        assert time.time() < end
+        time.sleep(0.05)
+    # WAV export is still Pro-only, and a guest is Free even when the entitlement lookup says Pro.
+    wav = client.post(f"/jobs/{job_id}/mix", json={"format": "wav"}, headers=guest)
+    assert wav.status_code == 403
 
 
 def test_old_build_without_token_works_in_legacy_mode(secured):

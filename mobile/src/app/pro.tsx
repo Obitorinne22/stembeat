@@ -22,7 +22,7 @@ const PERKS = [
   { title: 'Без лимита треков', sub: `В Free ${FREE_PER_DAY} новых трека в сутки` },
   { title: 'Сеты любой длины', sub: 'В Free запись сета до 10 минут' },
   { title: 'Видео без логотипа', sub: 'Для TikTok и Reels, в Free с надписью HELLA SOUND' },
-  { title: 'WAV и «Максимум»', sub: 'Без сжатия и лучшее разделение на дорожки' },
+  { title: 'WAV без сжатия', sub: 'В Free дорожки и миксы сохраняются в MP3' },
 ];
 
 const REASONS: Record<ProReason, (next: number | null) => string> = {
@@ -31,7 +31,6 @@ const REASONS: Record<ProReason, (next: number | null) => string> = {
       next ? ` Следующий бесплатный: ${new Date(next).toLocaleString('ru-RU', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' })}.` : ''
     }`,
   wav: () => 'WAV без сжатия есть в Pro. MP3 можно сохранить и в Free.',
-  quality: () => 'Разделение «Максимум» есть в Pro. «Быстро» и «Чисто» работают и в Free.',
   set: () => 'В Free сет записывается до 10 минут. Он уже сохранён, а в Pro длина любая.',
   profile: () => '',
   header: () => '',

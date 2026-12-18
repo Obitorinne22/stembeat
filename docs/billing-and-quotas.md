@@ -7,7 +7,7 @@ The API is authoritative. Mobile plan state and locally stored upload counts are
 | Capability | Free | Pro |
 |---|---|---|
 | New track splits | 3 in a rolling 24-hour window (founder decision 2026-12-18) | No daily cap |
-| Split quality | Fast, Clean | Fast, Clean, Maximum |
+| Split quality | Fast, Clean, Maximum (default; founder decision 2026-12-18, after a listening test: Fast/Clean left audible buzz in drums and "other") | Fast, Clean, Maximum |
 | Mix export | MP3 | MP3, WAV |
 | Studio export | MP3 | MP3, WAV |
 | Reels/TikTok mark | Required | Optional |
