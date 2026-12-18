@@ -5,7 +5,7 @@ import { ApiError, apiUrl, createJob, serverHint, getJob, serverProbe, type Uplo
 import { keepSource, sourceUri } from './files';
 import { NO_SERVER_ERROR, pollVerdict } from './pollPolicy';
 import type { PresetId } from './presets';
-import { isPro, requirePro } from './pro';
+import { requirePro } from './pro';
 import { useStore } from './store';
 
 const POLL_MS = 1500;
@@ -44,9 +44,7 @@ export async function startProcessing(
           return;
         }
       }
-      // «Максимум» is Pro: a Free account that had it picked earlier splits «Чисто».
-      const q = useStore.getState().splitQuality;
-      const job = await createJob(file, q === 'best' && !isPro() ? 'clean' : q);
+      const job = await createJob(file, useStore.getState().splitQuality);
       updateTrack(track.id, { jobId: job.id, status: job.status, stage: job.stage });
       poll(track.id, job.id);
     } catch (e) {
@@ -75,8 +73,7 @@ export async function resplit(trackId: string): Promise<void> {
   }
   let job;
   try {
-    const q = useStore.getState().splitQuality;
-    job = await createJob({ uri, name: t.sourceName }, q === 'best' && !isPro() ? 'clean' : q);
+    job = await createJob({ uri, name: t.sourceName }, useStore.getState().splitQuality);
   } catch (e) {
     if (openLimitScreen(e)) throw new Error((e as Error).message);
     throw new Error(`Сервер на связи, но файл не загрузился: ${(e as Error).message}`);

@@ -479,13 +479,22 @@ def test_video_status_and_file_are_private_to_owner(client, tmp_path):
 
 
 
-def test_free_user_cannot_request_best_quality(client):
+def test_free_user_can_request_best_quality(client, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "is_pro_user_sync", lambda _user_id: False)
+
+    async def not_pro(_user_id):
+        return False
+
+    monkeypatch.setattr(main, "is_pro_user", not_pro)
     response = client.post(
         "/jobs",
         files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")},
         data={"quality": "best"},
     )
-    assert response.status_code == 403
+    assert response.status_code == 200, response.text
+    assert response.json()["quality"] == "best"
 
 
 def test_free_user_cannot_export_wav(client, monkeypatch):

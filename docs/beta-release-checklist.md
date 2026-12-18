@@ -31,7 +31,7 @@
 - [ ] Legacy jobs/takes/videos without owner metadata are inaccessible.
 - [ ] Free quota allows three new splits in a rolling seven-day window and rejects the next one.
 - [ ] Failed/cancelled splits release their reservation; completed splits remain counted for seven days.
-- [ ] Maximum quality, WAV export, and watermark removal are rejected for Free users.
+- [ ] WAV export and watermark removal are rejected for Free users. Maximum quality is open to Free (decision 2026-12-18).
 - [ ] RevenueCat Pro and staff Pro are accepted only when verified by the server.
 - [ ] Per-account active split cap, global FIFO queue cap, and video render caps return clear retry errors.
 - [ ] Vocal takes reject files over the configured size/duration limits.

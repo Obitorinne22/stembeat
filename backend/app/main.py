@@ -187,8 +187,6 @@ async def _create_job(form, principal: Principal) -> JobInfo:
     if quality not in QUALITIES:
         raise HTTPException(422, "Качество: fast, clean или best")
     is_pro = await _is_pro(principal)
-    if quality == "best" and not is_pro:
-        raise HTTPException(403, "Качество «Максимум» доступно в Pro")
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXT | VIDEO_EXT:
         raise HTTPException(415, "Поддерживаются MP3, M4A, WAV, FLAC, OGG и видео MP4, MOV")
