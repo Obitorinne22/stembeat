@@ -7,6 +7,8 @@
 // for the server any more: the sound changes while the finger moves.
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
+
+import { authHeadersSync } from './api';
 import { Platform } from 'react-native';
 import type * as AudioApi from 'react-native-audio-api';
 
@@ -831,7 +833,7 @@ async function localCopy(url: string): Promise<string> {
     if (file.exists && (file.size ?? 0) > 1024) return file.uri;
     const part = new File(dir, `${m[2]}.part`);
     if (part.exists) part.delete();
-    await File.downloadFileAsync(url, part, { idempotent: true });
+    await File.downloadFileAsync(url, part, { idempotent: true, headers: authHeadersSync() });
     part.move(file);
     return file.uri;
   } catch {

@@ -16,7 +16,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { STEM_ORDER, type StemId } from '@/theme';
-import { apiUrl, jobState, stemUrl } from './api';
+import { apiFetch, authHeadersSync, jobState, stemUrl } from './api';
 import { audioContext, nativeAudio, StemDeck } from './engine';
 import { matchShift, parseKey, shiftKey, type Key } from './camelot';
 import { markAudio } from './crashlog';
@@ -362,7 +362,7 @@ export function loadTrack(id: DeckId, track: Track) {
     startNative(id, c, urls, track, wantsStems ? sourceUri(track) : null);
   } else if (wantsStems) {
     STEM_ORDER.forEach((s) => {
-      live[id].players[s] = createAudioPlayer(stemUrl(track.jobId!, s), { updateInterval: 100 });
+      live[id].players[s] = createAudioPlayer({ uri: stemUrl(track.jobId!, s), headers: authHeadersSync() }, { updateInterval: 100 });
     });
   } else {
     const uri = sourceUri(track);
@@ -455,7 +455,7 @@ async function checkServer(id: DeckId, track: Track) {
 async function loadPeaks(id: DeckId, track: Track) {
   try {
     // 10 ms steps: the zoomed-in wave shows single hits (an older server answers with 50 ms).
-    const res = await fetch(`${apiUrl()}/jobs/${track.jobId}/peaks?hop=0.01`);
+    const res = await apiFetch(`/jobs/${track.jobId}/peaks?hop=0.01`);
     if (!res.ok) return;
     const peaks = (await res.json()) as Peaks;
     if (deck(id).trackId === track.id) patch(id, { peaks });
@@ -574,7 +574,7 @@ export function setSemi(id: DeckId, semi: number) {
   const seq = ++live[id].renderSeq;
   const next: Partial<Record<StemId, AudioPlayer>> = {};
   STEM_ORDER.forEach((s) => {
-    next[s] = createAudioPlayer(stemUrl(t.jobId!, s, semi ? `pitch=${semi}` : ''), { updateInterval: 100 });
+    next[s] = createAudioPlayer({ uri: stemUrl(t.jobId!, s, semi ? `pitch=${semi}` : ''), headers: authHeadersSync() }, { updateInterval: 100 });
   });
   const started = Date.now();
   const wait = setInterval(() => {

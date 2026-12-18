@@ -75,8 +75,10 @@ type State = {
   /** How new tracks are split (lib/quality). */
   splitQuality: SplitQuality;
   setSplitQuality: (q: SplitQuality) => void;
-  /** When each upload started (ms), for the Free weekly limit. Deleting a track does not refund it. */
+  /** When each upload started (ms), for the Free daily limit. Deleting a track does not refund it. */
   uploads: number[];
+  /** Sources («limit», «wav», …) where «Хочу Pro» was already sent, so the button says «Записали». */
+  proInterest?: string[];
   /** Track currently loaded in the player (mini-player shows it). */
   nowPlayingId: string | null;
   addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo' | 'sourceFile'> & { preset?: PresetId | null }) => Track;
@@ -238,6 +240,7 @@ export const useStore = create<State>()(
         plan: s.plan,
         planManual: s.planManual,
         uploads: s.uploads,
+        proInterest: s.proInterest,
         nowPlayingId: s.nowPlayingId,
         splitQuality: s.splitQuality,
       }),

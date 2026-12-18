@@ -21,6 +21,10 @@ WebBrowser.maybeCompleteAuthSession();
 
 export const AUTH_DEMO = !supabase;
 
+// In-memory access token for native audio sources that need synchronous header construction.
+let currentToken: string | null = null;
+export const getCurrentAccessToken = () => currentToken;
+
 export type Profile = {
   firstName: string;
   lastName: string;
@@ -102,11 +106,18 @@ export async function initAuth() {
 type SupabaseSession = Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session'];
 
 async function applySession(session: SupabaseSession) {
+  currentToken = session?.access_token ?? null;
   if (!session) {
     useAuth.setState({ ready: true, user: null, profile: null });
     return;
   }
   const u = session.user;
+  // A guest's anonymous session only lets the server count its Free quota: the app stays in guest
+  // mode (no profile, no onboarding, nothing published), and signing in replaces it.
+  if (u.is_anonymous) {
+    useAuth.setState({ ready: true, user: null, profile: null, guest: true });
+    return;
+  }
   const provider = (u.app_metadata?.provider as User['provider']) ?? 'email';
   const meta = (u.user_metadata ?? {}) as Record<string, string | undefined>;
   const full = meta.full_name ?? meta.name ?? '';
@@ -382,6 +393,7 @@ export async function saveProfile(p: Profile) {
 
 export async function signOut() {
   if (supabase) await supabase.auth.signOut();
+  currentToken = null;
   useAuth.setState({ user: null, profile: null, suggestedName: null, guest: false });
 }
 
@@ -392,6 +404,50 @@ export function continueAsGuest() {
 /** From guest mode back to the welcome screen to sign in; local tracks stay. */
 export function leaveGuest() {
   useAuth.setState({ guest: false });
+  // Drop the guest's anonymous session, or the next start would put the app back in guest mode.
+  if (supabase && currentToken) {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user.is_anonymous) void supabase?.auth.signOut();
+    });
+  }
+}
+
+let anonymousPending: Promise<'ok' | 'signin'> | null = null;
+
+/**
+ * A session the processing server accepts. Signed in: the current one. A guest: an anonymous
+ * Supabase session made on first use (needs «Anonymous sign-ins» on in Supabase Auth). 'signin'
+ * when there is no way without signing in, so the app says so BEFORE the user picks a file.
+ */
+export async function ensureServerSession(): Promise<'ok' | 'signin'> {
+  if (!supabase) return 'signin';
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.access_token) {
+      currentToken = data.session.access_token;
+      return 'ok';
+    }
+  } catch (e) {
+    logError(e, 'session check');
+  }
+  if (!useAuth.getState().guest) return 'signin';
+  anonymousPending ??= (async () => {
+    try {
+      const { data, error } = await supabase!.auth.signInAnonymously();
+      if (error || !data.session) {
+        if (error) logError(error, 'anonymous sign-in');
+        return 'signin' as const;
+      }
+      currentToken = data.session.access_token;
+      return 'ok' as const;
+    } catch (e) {
+      logError(e, 'anonymous sign-in');
+      return 'signin' as const;
+    } finally {
+      anonymousPending = null;
+    }
+  })();
+  return anonymousPending;
 }
 
 function translate(msg: string) {

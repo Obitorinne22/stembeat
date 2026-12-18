@@ -16,9 +16,40 @@ class Settings:
     # Videos carry the picture too, so they may be bigger; only their sound is kept.
     max_video_upload_bytes: int = int(os.getenv("STEMBEAT_MAX_VIDEO_UPLOAD_MB", "200")) * 1024 * 1024
     max_duration_sec: int = int(os.getenv("STEMBEAT_MAX_DURATION_SEC", "600"))
+    max_queue_size: int = max(1, int(os.getenv("STEMBEAT_MAX_QUEUE_SIZE", "5")))
     # Set in the Modal image: the app shows «облако» and phrases hints for it.
     cloud: bool = os.getenv("STEMBEAT_CLOUD") == "1"
+    supabase_url: str = os.getenv("SUPABASE_URL", "").rstrip("/")
+    supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "")
+    revenuecat_secret_api_key: str = os.getenv("REVENUECAT_SECRET_API_KEY", "")
+    # Only the local start-server script enables this; cloud mode must always authenticate.
+    auth_disabled: bool = os.getenv("STEMBEAT_AUTH_DISABLED") == "1" and os.getenv("STEMBEAT_CLOUD") != "1"
+    cors_origins: tuple[str, ...] = tuple(
+        origin.strip() for origin in os.getenv("STEMBEAT_CORS_ORIGINS", "http://localhost:8081,http://localhost:19006").split(",") if origin.strip()
+    )
     mp3_bitrate: str = os.getenv("STEMBEAT_MP3_BITRATE", "320k")
+    # Legacy HS256 projects only; projects with asymmetric signing keys are verified through JWKS.
+    supabase_jwt_secret: str = os.getenv("SUPABASE_JWT_SECRET", "")
+    # Transition for app builds that predate API tokens: requests WITHOUT a token are served as one
+    # shared Free «legacy» user, limited per IP address. Turn off once every tester has a new build.
+    legacy_clients: bool = os.getenv("STEMBEAT_LEGACY_CLIENTS") == "1"
+    # Behind Modal's proxy the client address comes from X-Forwarded-For.
+    trust_proxy: bool = os.getenv("STEMBEAT_TRUST_PROXY") == "1"
+    # Kill switch: refuse all new processing (uploads, takes, exports, videos) with 503.
+    paused: bool = os.getenv("STEMBEAT_PAUSED") == "1"
+    # Spend guard: new splits per UTC day for the whole service, and Free splits per IP per 24 h
+    # (anonymous guests and old builds included).
+    daily_split_limit: int = int(os.getenv("STEMBEAT_DAILY_SPLIT_LIMIT", "150"))
+    # Free plan: new splits per account per rolling 24 h («Максимум» and WAV stay Pro).
+    free_splits_per_day: int = int(os.getenv("STEMBEAT_FREE_SPLITS_PER_DAY", "3"))
+    free_splits_per_ip_day: int = int(os.getenv("STEMBEAT_FREE_SPLITS_PER_IP_DAY", "10"))
+    # Request rate per IP address (polling is 40/min per open track) and heavy POSTs per IP per hour.
+    requests_per_minute: int = int(os.getenv("STEMBEAT_REQUESTS_PER_MINUTE", "300"))
+    uploads_per_hour: int = int(os.getenv("STEMBEAT_UPLOADS_PER_HOUR", "120"))
+    # How long files stay on the server: split tracks, vocal takes, one-off exports.
+    job_ttl_days: float = float(os.getenv("STEMBEAT_JOB_TTL_DAYS", "30"))
+    take_ttl_days: float = float(os.getenv("STEMBEAT_TAKE_TTL_DAYS", "7"))
+    export_ttl_hours: float = float(os.getenv("STEMBEAT_EXPORT_TTL_HOURS", "24"))
 
 
 settings = Settings()

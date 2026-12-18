@@ -27,6 +27,18 @@ HERE = Path(__file__).parent
 # on 8 CPU cores: about 2 minutes per track instead of ~30 s. Set the repo variable STEMBEAT_GPU=T4
 # (GitHub → Settings → Secrets and variables → Actions → Variables) once a card is added.
 GPU = os.environ.get("STEMBEAT_GPU") or None
+# Read at deploy time from repo variables (see .github/workflows/deploy-backend.yml).
+# LEGACY_CLIENTS=1 (default) keeps app builds made before the API required sign-in working, as one
+# shared Free user limited per IP. Set the variable STEMBEAT_LEGACY_CLIENTS=0 once every tester runs
+# a build that sends the Supabase token. PAUSED=1 is the kill switch for all new processing.
+API_ENV = {
+    "STEMBEAT_DATA_DIR": "/data",
+    "STEMBEAT_DEVICE": "cpu",
+    "STEMBEAT_TRUST_PROXY": "1",
+    "STEMBEAT_LEGACY_CLIENTS": os.environ.get("STEMBEAT_LEGACY_CLIENTS") or "1",
+    "STEMBEAT_PAUSED": os.environ.get("STEMBEAT_PAUSED") or "0",
+    "STEMBEAT_DAILY_SPLIT_LIMIT": os.environ.get("STEMBEAT_DAILY_SPLIT_LIMIT") or "150",
+}
 KARAOKE = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx"
 FFMPEG = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
 
@@ -63,7 +75,8 @@ data = modal.Volume.from_name("stembeat-data", create_if_missing=True)
     # «best» on 8 CPU cores: ~9 min for a 4-minute track, up to ~25 min for the 10-minute limit.
     timeout=30 * 60,
     scaledown_window=60,
-    max_containers=2,
+    # One remote split container at a time keeps beta compute spend predictable.
+    max_containers=1,
     env={"STEMBEAT_DEVICE": "cuda" if GPU else "cpu"},
 )
 def split(source: bytes, ext: str, quality: str = "fast"):
@@ -101,7 +114,7 @@ def split(source: bytes, ext: str, quality: str = "fast"):
                 return
 
 
-@app.function(cpu=4.0, memory=2048, timeout=10 * 60, scaledown_window=60, max_containers=2)
+@app.function(cpu=4.0, memory=2048, timeout=10 * 60, scaledown_window=60, max_containers=1)
 def render(clip: bytes, cover: bytes | None, meta: dict):
     """Yields ("progress", 0..1) while drawing the video, then ("done", mp4 bytes) or ("error", text)."""
     import queue
@@ -147,15 +160,23 @@ def render(clip: bytes, cover: bytes | None, meta: dict):
     timeout=10 * 60,
     # One api container: it holds the job list in memory and is the only one writing the volume.
     max_containers=1,
+    # The API owns an in-memory job queue; retain it through background processing and mobile polling.
     scaledown_window=10 * 60,
-    env={"STEMBEAT_DATA_DIR": "/data", "STEMBEAT_DEVICE": "cpu"},
+    env=API_ENV,
+    # Required: SUPABASE_URL and SUPABASE_ANON_KEY from the same project used by the mobile app.
+    # Optional: SUPABASE_JWT_SECRET (legacy HS256 projects) to verify tokens without asking Supabase.
+    # Projects with asymmetric signing keys are verified through their public JWKS automatically.
+    # The API never needs the service-role key.
+    secrets=[modal.Secret.from_name("stembeat-supabase", required_keys=["SUPABASE_URL", "SUPABASE_ANON_KEY"])],
 )
-@modal.concurrent(max_inputs=50)
+@modal.concurrent(max_inputs=20)
 @modal.asgi_app(label="stembeat-api")
 def api():
-    from app import clips, main, worker
+    from app import clips, janitor, main, worker
 
     worker.remote_split = split.remote_gen
     clips.remote_render = render.remote_gen
     worker.on_saved = data.commit
+    clips.on_saved = data.commit
+    janitor.on_saved = data.commit
     return main.app

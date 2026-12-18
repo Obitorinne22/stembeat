@@ -54,9 +54,13 @@ def fake_split_lead(vocals, on_progress=lambda p: None):
 
 @pytest.mark.parametrize("quality,model", [("clean", "htdemucs"), ("best", "htdemucs_ft")])
 def test_clean_moves_backing_into_other(client, wav_stems, monkeypatch, tmp_path, quality, model):
-    from app import lead
+    from app import lead, main
 
     monkeypatch.setattr(lead, "split_lead", fake_split_lead)
+    if quality == "best":
+        async def pro_user(_user_id):
+            return True
+        monkeypatch.setattr(main, "is_pro_user", pro_user)
     res = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}, data={"quality": quality})
     info = wait_done(client, res.json()["id"])
     assert info["status"] == "done", info

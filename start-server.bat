@@ -45,6 +45,9 @@ if not errorlevel 1 if not exist .venv\cuda.txt (
 rem Download the Demucs model now, not in the middle of the first track.
 .venv\Scripts\python -c "from demucs.pretrained import get_model; get_model('htdemucs')" || goto :fail
 
+rem Local PC processing is a development-only guest mode; cloud API always requires Supabase auth.
+set STEMBEAT_CLOUD=
+set STEMBEAT_AUTH_DISABLED=1
 set STEMBEAT_DEVICE=auto
 echo.
 echo [StemBeat] Сервер запущен. Не закрывай это окно, пока пользуешься приложением.

@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown } from 'lucide-react-native';
-import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SplitWave } from '@/components/SplitWave';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { cancelJob } from '@/lib/api';
-import { deleteTrackFiles } from '@/lib/files';
-import { stopTracking } from '@/lib/jobs';
+import { deleteTrackFiles, sourceUri } from '@/lib/files';
+import { resplit, stopTracking } from '@/lib/jobs';
 import { useStore } from '@/lib/store';
 import { formatTime } from '@/lib/player';
 import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
@@ -31,6 +31,7 @@ export default function Processing() {
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const removeTrack = useStore((s) => s.removeTrack);
   const topInset = useTopInset();
+  const [retrying, setRetrying] = useState(false);
 
   // Done: go straight to the track screen.
   useEffect(() => {
@@ -53,6 +54,19 @@ export default function Processing() {
   const failed = track.status === 'failed';
   const pct = Math.round(track.progress * 100);
   const ready = new Set(track.stemsReady);
+
+  // A failed upload (server away, lost job, expired sign-in) can go again from the copy on the phone.
+  const canRetry = failed && !!sourceUri(track);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await resplit(track.id);
+    } catch (e) {
+      Alert.alert('Не получилось', (e as Error).message);
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   const cancel = () => {
     stopTracking(track.id);
@@ -116,7 +130,11 @@ export default function Processing() {
       </Text>
       <View style={styles.actions}>
         <PillButton label={failed ? 'Удалить' : 'Отменить'} variant="outline" onPress={cancel} style={{ flex: 1 }} />
-        <PillButton label="Свернуть" onPress={() => router.back()} style={{ flex: 2 }} />
+        {canRetry ? (
+          <PillButton label={retrying ? 'Отправляю…' : 'Попробовать снова'} disabled={retrying} onPress={() => void retry()} style={{ flex: 2 }} />
+        ) : (
+          <PillButton label="Свернуть" onPress={() => router.back()} style={{ flex: 2 }} />
+        )}
       </View>
     </SafeAreaView>
   );

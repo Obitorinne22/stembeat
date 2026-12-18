@@ -1,10 +1,11 @@
 // Starts processing for a picked file and keeps the track's progress in the store up to date.
-// Without a reachable server it runs a local demo (fake progress, the original plays) so the UI still works.
-import { STEM_ORDER, type StemId } from '@/theme';
-import { apiUrl, createJob, serverHint, getJob, serverAvailable, serverProbe, type UploadFile } from './api';
+// Without a reachable server the track fails with the reason and «Попробовать снова»: nothing is
+// ever shown as «Готово» unless the server really split it.
+import { ApiError, apiUrl, createJob, serverHint, getJob, serverProbe, type UploadFile } from './api';
 import { keepSource, sourceUri } from './files';
+import { NO_SERVER_ERROR, pollVerdict } from './pollPolicy';
 import type { PresetId } from './presets';
-import { isPro } from './pro';
+import { isPro, requirePro } from './pro';
 import { useStore } from './store';
 
 const POLL_MS = 1500;
@@ -28,7 +29,7 @@ export async function startProcessing(
   file: UploadFile,
   preset: PresetId | null,
   cover?: string,
-  { serverOk = false, demo = false }: { serverOk?: boolean; demo?: boolean } = {},
+  { serverOk = false }: { serverOk?: boolean } = {},
 ): Promise<string> {
   const { addTrack, updateTrack } = useStore.getState();
   const sourceFile = keepSource(file.uri, file.name);
@@ -36,10 +37,12 @@ export async function startProcessing(
   updateTrack(track.id, { stage: 'Отправляем трек на сервер', ...(cover ? { cover } : {}) });
   void (async () => {
     try {
-      if (demo || (!serverOk && !(await serverAvailable()))) {
-        updateTrack(track.id, { demo: true });
-        runDemo(track.id);
-        return;
+      if (!serverOk) {
+        const probe = await serverProbe();
+        if (!probe.ok) {
+          updateTrack(track.id, { status: 'failed', stage: 'Сервер недоступен', error: NO_SERVER_ERROR });
+          return;
+        }
       }
       // «Максимум» is Pro: a Free account that had it picked earlier splits «Чисто».
       const q = useStore.getState().splitQuality;
@@ -48,6 +51,7 @@ export async function startProcessing(
       poll(track.id, job.id);
     } catch (e) {
       updateTrack(track.id, { status: 'failed', error: (e as Error)?.message ?? String(e), stage: 'Не удалось загрузить' });
+      openLimitScreen(e);
     }
   })();
   return track.id;
@@ -74,6 +78,7 @@ export async function resplit(trackId: string): Promise<void> {
     const q = useStore.getState().splitQuality;
     job = await createJob({ uri, name: t.sourceName }, q === 'best' && !isPro() ? 'clean' : q);
   } catch (e) {
+    if (openLimitScreen(e)) throw new Error((e as Error).message);
     throw new Error(`Сервер на связи, но файл не загрузился: ${(e as Error).message}`);
   }
   updateTrack(trackId, {
@@ -88,12 +93,18 @@ export async function resplit(trackId: string): Promise<void> {
   poll(trackId, job.id);
 }
 
+/** The server's Free daily limit (429 with «сегодня»): show «Лимит на сегодня исчерпан, Pro скоро». */
+function openLimitScreen(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.status !== 429 || !/сегодня/i.test(e.message)) return false;
+  requirePro('limit');
+  return true;
+}
+
 /** Re-attach polling after an app restart for tracks still in progress. */
 export function resumePending() {
   for (const t of useStore.getState().tracks) {
     if (t.status !== 'queued' && t.status !== 'running') continue;
-    if (t.demo) runDemo(t.id);
-    else if (t.jobId) poll(t.id, t.jobId);
+    if (t.jobId && !t.demo) poll(t.id, t.jobId);
     // The app closed while the file was still going up: say so instead of «в очереди» forever.
     else
       useStore.getState().updateTrack(t.id, {
@@ -112,9 +123,12 @@ export function stopTracking(trackId: string) {
 
 function poll(trackId: string, jobId: string) {
   stopTracking(trackId);
+  let offlineSince: number | null = null;
   const tick = async () => {
+    if (!timers.has(trackId)) return; // stopped while a request was in flight
     try {
       const j = await getJob(jobId);
+      offlineSince = null;
       useStore.getState().updateTrack(trackId, {
         status: j.status,
         progress: j.progress,
@@ -127,46 +141,20 @@ function poll(trackId: string, jobId: string) {
         error: j.error,
       });
       if (j.status === 'done' || j.status === 'failed') stopTracking(trackId);
-    } catch {
-      // Network blip: keep polling.
+    } catch (e) {
+      // A network blip keeps polling; a job the server lost (404) or a refused session stops it
+      // with the reason, instead of «в очереди» forever.
+      const now = Date.now();
+      // Statuses 5xx are a server that answers but struggles: treated like a blip.
+      const status = e instanceof ApiError && e.status < 500 ? e.status : null;
+      if (status === null) offlineSince ??= now;
+      const verdict = pollVerdict(status, offlineSince, now);
+      if (verdict.stop) {
+        stopTracking(trackId);
+        useStore.getState().updateTrack(trackId, { status: 'failed', stage: 'Не получилось', error: verdict.error });
+      }
     }
   };
-  tick();
   timers.set(trackId, setInterval(tick, POLL_MS));
-}
-
-const DEMO_STAGES: [number, string][] = [
-  [0.05, 'Загружаем трек'],
-  [0.2, 'Слушаем трек'],
-  [0.45, 'Вытаскиваем вокал'],
-  [0.65, 'Отделяем ударные'],
-  [0.85, 'Отделяем бас'],
-  [1, 'Считаем темп и тональность'],
-];
-
-function runDemo(trackId: string) {
-  stopTracking(trackId);
-  const timer = setInterval(() => {
-    const { tracks, updateTrack } = useStore.getState();
-    const t = tracks.find((x) => x.id === trackId);
-    if (!t) return stopTracking(trackId);
-    const progress = Math.min(1, t.progress + 0.02);
-    const stage = DEMO_STAGES.find(([p]) => progress <= p)?.[1] ?? 'Готово';
-    const ready: StemId[] = STEM_ORDER.filter((_, i) => progress >= 0.45 + i * 0.2 || progress >= 1);
-    if (progress >= 1) {
-      updateTrack(trackId, {
-        progress: 1,
-        status: 'done',
-        stage: 'Готово',
-        stemsReady: [...STEM_ORDER],
-        bpm: 92,
-        key: 'A minor',
-        duration: 222,
-      });
-      stopTracking(trackId);
-    } else {
-      updateTrack(trackId, { progress, status: 'running', stage, stemsReady: ready });
-    }
-  }, 250);
-  timers.set(trackId, timer);
+  void tick();
 }

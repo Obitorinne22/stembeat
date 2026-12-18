@@ -300,21 +300,23 @@ export default function TrackScreen() {
           <ChevronDown size={18} color={studio.textPrimary} />
         </IconButton>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
-          <IconButton
-            label="Студия: записать голос на этот трек"
-            onPress={() => router.push({ pathname: '/studio/[id]', params: { id: track.id } })}
-          >
-            <Mic size={17} color={studio.textPrimary} />
-          </IconButton>
-          {/* A labelled button, not a bare icon: users did not find publishing behind the paper plane. */}
+          {/* Step 2 of «Создать» is recording a verse: it gets the labelled button, publishing is
+              secondary (audit 2026-12-17: the first session must not push towards publishing). */}
           <PillButton
-            label="На Сцену"
+            label="Записать"
             small
-            icon={<Send size={14} color={studio.textPrimary} />}
-            accessibilityLabel="Выложить на Сцену"
+            icon={<Mic size={14} color={studio.textPrimary} />}
+            accessibilityLabel="Записать куплет на этот бит"
+            disabled={track.status !== 'done'}
+            onPress={() => router.push({ pathname: '/studio/[id]', params: { id: track.id } })}
+          />
+          <IconButton
+            label="Выложить на Сцену"
             disabled={track.status !== 'done'}
             onPress={() => router.push({ pathname: '/publish/[id]', params: { id: track.id } })}
-          />
+          >
+            <Send size={16} color={studio.textPrimary} />
+          </IconButton>
           <SaveButton track={track} />
         </View>
       </View>

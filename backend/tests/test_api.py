@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from pathlib import Path
 
@@ -14,12 +15,18 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("STEMBEAT_DATA_DIR", str(tmp_path))
     import importlib
 
-    from app import audio, config, jobs, main, worker
+    from app import audio, clips, config, entitlements, jobs, main, usage, worker
 
     importlib.reload(config)
     importlib.reload(jobs)
     importlib.reload(worker)
     importlib.reload(main)
+    entitlements.clear_cache()
+    monkeypatch.setattr(entitlements, "settings", main.settings)
+    monkeypatch.setattr(usage, "settings", main.settings)
+    monkeypatch.setattr(clips, "settings", main.settings)
+    clips._clips.clear()
+    clips.on_saved = None
 
     def fake_copy(src: Path, dst: Path, *_):
         dst.write_bytes(src.read_bytes() if src.exists() else b"x")
@@ -41,6 +48,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(audio, "analyze", lambda wav: (92.0, "A minor", 0.12))
     monkeypatch.setattr(audio, "separate", fake_separate)
 
+    main.app.dependency_overrides[main.require_user] = lambda: "11111111-1111-4111-8111-111111111111"
     with TestClient(main.app) as c:
         yield c
 
@@ -111,8 +119,9 @@ def test_estimate_key_finds_a_minor():
 
 
 def test_mix_export(client, monkeypatch):
-    from app import audio
+    from app import audio, main
 
+    monkeypatch.setattr(main, "is_pro_user_sync", lambda _user_id: True)
     calls = {}
 
     def fake_mix(stems, dst, bitrate, fx=None):
@@ -242,11 +251,12 @@ def test_split_tracks_survive_restart(client, tmp_path):
     importlib.reload(jobs)
     importlib.reload(worker)
     importlib.reload(main)
+    main.app.dependency_overrides[main.require_user] = lambda: "11111111-1111-4111-8111-111111111111"
     with TestClient(main.app) as fresh:
         info = fresh.get(f"/jobs/{job_id}").json()
         assert info["status"] == "done" and info["bpm"] == 92.0 and info["key"] == "A minor"
         assert fresh.get(f"/jobs/{job_id}/stems/vocals.mp3").status_code == 200
-        assert fresh.get("/jobs/oldjob/stems/bass.mp3").status_code == 200
+        assert fresh.get("/jobs/oldjob/stems/bass.mp3").status_code == 404
         assert fresh.get("/jobs/nope").status_code == 404
 
 
@@ -306,9 +316,14 @@ def test_real_ffmpeg_sound_from_video(tmp_path):
         audio.to_wav(mute, tmp_path / "mute.wav")
 
 
-def test_split_on_remote_gpu(client):
+def test_split_on_remote_gpu(client, monkeypatch):
     """Cloud mode: the split runs in another container and streams progress, then the stems."""
-    from app import jobs, worker
+    from app import jobs, main, worker
+
+    async def pro_user(_user_id):
+        return True
+
+    monkeypatch.setattr(main, "is_pro_user", pro_user)
 
     seen: list[str] = []
 
@@ -329,6 +344,9 @@ def test_split_on_remote_gpu(client):
         assert info["quality"] == "best"
         assert (info["bpm"], info["key"], info["duration"]) == (120.0, "C major", 200.0)
         assert client.get(f"/jobs/{info['id']}/stems/bass.mp3").content == b"bass"
+        deadline = time.time() + 2
+        while not saved and time.time() < deadline:
+            time.sleep(0.01)
         assert saved == [True]
     finally:
         worker.remote_split = None
@@ -348,3 +366,186 @@ def test_remote_split_error_reaches_the_app(client):
         assert (info["status"], info["error"]) == ("failed", "Трек длиннее 10 минут")
     finally:
         worker.remote_split = None
+
+
+def test_job_resources_are_isolated_between_users(client):
+    from app import main
+
+    job_id = client.post("/jobs", files={"file": ("private.mp3", b"ID3fake", "audio/mpeg")}).json()["id"]
+    wait_done(client, job_id)
+
+    main.app.dependency_overrides[main.require_user] = lambda: "22222222-2222-4222-8222-222222222222"
+    assert client.get(f"/jobs/{job_id}").status_code == 404
+    assert client.get(f"/jobs/{job_id}/stems/vocals.mp3").status_code == 404
+    assert client.get(f"/jobs/{job_id}/peaks").status_code == 404
+    assert client.post(f"/jobs/{job_id}/mix", json={"format": "mp3"}).status_code == 404
+    assert client.delete(f"/jobs/{job_id}").status_code == 404
+
+
+def test_legacy_job_without_owner_is_not_restored(tmp_path):
+    from app.jobs import JobStore, STEMS
+
+    old = tmp_path / "legacy-job" / "stems"
+    old.mkdir(parents=True)
+    for name in STEMS:
+        (old / f"{name}.mp3").write_bytes(b"old")
+    store = JobStore()
+    assert store.restore(tmp_path) == 0
+    assert store.get("legacy-job") is None
+
+
+def _auth_settings(**extra):
+    from types import SimpleNamespace
+
+    base = dict(
+        auth_disabled=False,
+        legacy_clients=False,
+        trust_proxy=False,
+        supabase_url="https://example.supabase.co",
+        supabase_anon_key="public-anon-key",
+        supabase_jwt_secret="",
+    )
+    base.update(extra)
+    return SimpleNamespace(**base)
+
+
+def test_supabase_auth_requires_bearer_token(monkeypatch):
+    from app import auth
+
+    monkeypatch.setattr(auth, "settings", _auth_settings())
+    with pytest.raises(auth.AuthError) as exc:
+        asyncio.run(auth.authenticate(None))
+    assert exc.value.status == 401
+
+
+def test_supabase_auth_resolves_user_id(monkeypatch):
+    import jwt
+
+    from app import auth
+
+    expected = "11111111-1111-4111-8111-111111111111"
+    # A project without a JWT secret configured: the token is checked by Supabase Auth itself.
+    token = jwt.encode({"sub": expected, "role": "authenticated"}, "unknown-secret-xxxxxxxxxxxxxxxxxxxxxxxx", algorithm="HS256")
+    calls = []
+
+    class FakeResponse:
+        status_code = 200
+        is_success = True
+
+        @staticmethod
+        def json():
+            return {"id": expected}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            assert kwargs["timeout"].connect == 2.0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+        async def get(self, url, headers):
+            calls.append(url)
+            assert url == "https://example.supabase.co/auth/v1/user"
+            assert headers["apikey"] == "public-anon-key"
+            assert headers["Authorization"] == f"Bearer {token}"
+            return FakeResponse()
+
+    auth.clear_caches()
+    monkeypatch.setattr(auth, "settings", _auth_settings())
+    monkeypatch.setattr(auth.httpx, "AsyncClient", FakeClient)
+    assert asyncio.run(auth.authenticate(f"Bearer {token}")).user_id == expected
+    # Polling every 1.5 s must not ask Supabase every time.
+    assert asyncio.run(auth.authenticate(f"Bearer {token}")).user_id == expected
+    assert len(calls) == 1
+
+
+def test_video_status_and_file_are_private_to_owner(client, tmp_path):
+    from app import clips, main
+
+    clip_id = "privateclip01"
+    clips._clips[clip_id] = clips.Clip(
+        id=clip_id,
+        owner_id="11111111-1111-4111-8111-111111111111",
+        status="done",
+        progress=1.0,
+        created=time.time(),
+    )
+    main.app.dependency_overrides[main.require_user] = lambda: "22222222-2222-4222-8222-222222222222"
+    assert client.get(f"/videos/{clip_id}").status_code == 404
+    assert client.get(f"/videos/{clip_id}.mp4").status_code == 404
+
+
+
+def test_free_user_cannot_request_best_quality(client):
+    response = client.post(
+        "/jobs",
+        files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")},
+        data={"quality": "best"},
+    )
+    assert response.status_code == 403
+
+
+def test_free_user_cannot_export_wav(client, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "is_pro_user_sync", lambda _user_id: False)
+    job_id = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}).json()["id"]
+    wait_done(client, job_id)
+    response = client.post(f"/jobs/{job_id}/mix", json={"format": "wav"})
+    assert response.status_code == 403
+
+
+def test_api_fails_closed_when_supabase_auth_is_not_configured(client, monkeypatch):
+    from app import auth, main
+
+    monkeypatch.setattr(auth, "settings", _auth_settings(supabase_url="", supabase_anon_key=""))
+    main.app.dependency_overrides.pop(main.require_user, None)
+    response = client.get("/jobs/not-a-real-job")
+    assert response.status_code == 503
+
+
+def test_api_rejects_upload_when_global_queue_is_full(client, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.worker, "submit", lambda _job_id: False)
+    response = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")})
+    assert response.status_code == 503
+
+
+def test_api_rejects_more_than_two_active_jobs_per_account(client):
+    from app import usage
+
+    user_id = "11111111-1111-4111-8111-111111111111"
+    usage.reserve("queued-a", user_id, "pro")
+    usage.reserve("queued-b", user_id, "pro")
+    response = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")})
+    assert response.status_code == 429
+
+
+def test_cors_rejects_untrusted_origin(client):
+    response = client.options(
+        "/jobs",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_allows_configured_expo_origin(client):
+    response = client.options(
+        "/jobs",
+        headers={
+            "Origin": "http://localhost:8081",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:8081"

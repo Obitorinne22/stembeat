@@ -24,6 +24,13 @@ jobs:
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       # Empty: split on CPU (free account without a card). T4: split on a GPU (needs a card on Modal).
       STEMBEAT_GPU: ${{ vars.STEMBEAT_GPU }}
+      # Empty/1: old app builds without a sign-in token still work (shared Free user, limited per IP).
+      # 0: every request must carry a Supabase token. See docs/server-rollout.md.
+      STEMBEAT_LEGACY_CLIENTS: ${{ vars.STEMBEAT_LEGACY_CLIENTS }}
+      # 1: kill switch, the server refuses all new processing. Redeploy to apply.
+      STEMBEAT_PAUSED: ${{ vars.STEMBEAT_PAUSED }}
+      # New splits per UTC day for the whole service (default 150).
+      STEMBEAT_DAILY_SPLIT_LIMIT: ${{ vars.STEMBEAT_DAILY_SPLIT_LIMIT }}
     steps:
       - uses: actions/checkout@v4
       - name: Check the Modal key
@@ -53,5 +60,19 @@ jobs:
           if [ -z "$url" ]; then echo "::error::No server URL in the deploy output"; exit 1; fi
           echo "Server: $url"
           echo "### Server: $url" >> "$GITHUB_STEP_SUMMARY"
-          for i in 1 2 3 4 5 6; do curl -fsS --max-time 60 "$url/health" && exit 0; sleep 10; done
-          exit 1
+          ok=false
+          for i in 1 2 3 4 5 6; do curl -fsS --max-time 60 "$url/health" && ok=true && break; sleep 10; done
+          $ok || exit 1
+          echo "url=$url" >> "$GITHUB_ENV"
+      - name: Check sign-in protection
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$@"; }
+          # A forged token is always refused.
+          bad=$(code -H 'Authorization: Bearer not-a-real-token' "$url/jobs/smoke-test-missing")
+          echo "forged token: $bad"; [ "$bad" = 401 ] || { echo "::error::forged token not refused ($bad)"; exit 1; }
+          # Without a token: old builds are served (404 for an unknown job) unless legacy mode is off (401).
+          none=$(code "$url/jobs/smoke-test-missing")
+          want=404; [ "$STEMBEAT_LEGACY_CLIENTS" = 0 ] && want=401
+          echo "no token: $none (expected $want)"; [ "$none" = "$want" ] || { echo "::error::no-token answer $none, expected $want"; exit 1; }
+          echo "### Sign-in check: forged token $bad, no token $none" >> "$GITHUB_STEP_SUMMARY"

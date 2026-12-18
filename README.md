@@ -90,3 +90,13 @@ STEMBEAT_DEVICE=cpu uvicorn app.main:app --reload --host 0.0.0.0
 4. RevenueCat: Free/Pro.
 5. «Сцена»: публикация своих треков из профиля.
 6. Логотип и название (слот в шапке и сплэш).
+
+
+## Engineering and beta readiness
+
+- [Security audit and remediation status](docs/security-audit-2026-12-15.md)
+- [Supabase RLS and storage review](docs/supabase-rls-audit-2026-12-15.md)
+- [Server-side billing and quotas](docs/billing-and-quotas.md)
+- [Product and UX audit](docs/product-ux-audit-2026-12-15.md)
+- [Closed-beta release checklist](docs/beta-release-checklist.md)
+- [Supabase/Modal/RevenueCat configuration](docs/supabase-backend-auth.md)

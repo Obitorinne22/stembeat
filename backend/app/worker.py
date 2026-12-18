@@ -10,7 +10,7 @@ from typing import Callable, Iterator
 
 from .config import settings
 from .jobs import STEMS, store
-from . import audio
+from . import audio, usage
 from .audio import Cancelled
 
 log = logging.getLogger("stembeat.worker")
@@ -18,7 +18,7 @@ log = logging.getLogger("stembeat.worker")
 
 class Worker:
     def __init__(self) -> None:
-        self._q: queue.Queue[str] = queue.Queue()
+        self._q: queue.Queue[str] = queue.Queue(maxsize=settings.max_queue_size)
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
@@ -27,11 +27,29 @@ class Worker:
         self._thread = threading.Thread(target=self._loop, name="stembeat-worker", daemon=True)
         self._thread.start()
 
-    def submit(self, job_id: str) -> None:
-        self._q.put(job_id)
+    def submit(self, job_id: str) -> bool:
+        try:
+            self._q.put_nowait(job_id)
+            return True
+        except queue.Full:
+            return False
 
     def queue_size(self) -> int:
         return self._q.qsize()
+
+    def resume_pending(self) -> int:
+        """Put jobs restored as queued/running back in line; those that do not fit fail clearly."""
+        resumed = 0
+        for job in store.pending():
+            job.status, job.progress, job.stage = "queued", 0.0, "В очереди"
+            if self.submit(job.id):
+                resumed += 1
+            else:
+                job.status, job.stage = "failed", "Не получилось"
+                job.error = "Сервер перезапустился и очередь переполнена. Загрузи трек ещё раз"
+                usage.release(job.id)
+                job.save()
+        return resumed
 
     def _loop(self) -> None:
         while True:
@@ -176,6 +194,7 @@ def _split_remote(job_dir: Path, source: Path, step: Callable[[float, str], None
 def process(job_id: str) -> None:
     job = store.get(job_id)
     if not job or job.cancelled:
+        usage.release(job_id)
         return
 
     def step(progress: float, stage: str) -> None:
@@ -186,6 +205,7 @@ def process(job_id: str) -> None:
 
     try:
         job.status = "running"
+        job.save()
         run = _split_remote if remote_split else split
         meta = run(job.source.parent, job.source, step, job.quality)
         job.duration, job.bpm, job.key, job.beat_offset = (
@@ -196,19 +216,28 @@ def process(job_id: str) -> None:
         job.stage = "Готово"
         job.status = "done"
         job.save()
+        try:
+            usage.complete(job_id)
+        except Exception:  # noqa: BLE001 - stale reservations expire safely on restart
+            log.exception("could not complete usage reservation for job %s", job_id)
         if on_saved:
             try:
                 on_saved()
             except Exception:  # noqa: BLE001 - the files are written, persistence is best effort
                 log.exception("could not persist job %s", job_id)
     except audio.Cancelled:
+        usage.release(job_id)
         log.info("job %s cancelled", job_id)
     except audio.UserError as e:
+        usage.release(job_id)
         job.status, job.error, job.stage = "failed", str(e), "Не получилось"
+        job.save()
     except Exception as e:  # noqa: BLE001
+        usage.release(job_id)
         log.exception("job %s failed", job_id)
         job.status, job.error, job.stage = "failed", "Не удалось обработать файл", "Не получилось"
         job.error = f"{job.error}: {type(e).__name__}"
+        job.save()
 
 
 worker = Worker()
