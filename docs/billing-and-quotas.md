@@ -6,7 +6,7 @@ The API is authoritative. Mobile plan state and locally stored upload counts are
 
 | Capability | Free | Pro |
 |---|---|---|
-| New track splits | 3 in a rolling 7-day window | No weekly cap |
+| New track splits | 3 in a rolling 24-hour window (founder decision 2026-12-18) | No daily cap |
 | Split quality | Fast, Clean | Fast, Clean, Maximum |
 | Mix export | MP3 | MP3, WAV |
 | Studio export | MP3 | MP3, WAV |
@@ -49,3 +49,7 @@ Local PC development explicitly bypasses cloud authentication and billing rules 
 - This implementation uses one API container and SQLite on the existing volume. If the API is later scaled horizontally, move quota reservations to a transactional shared database/RPC before increasing `max_containers`.
 - IP-level rate limiting and more detailed abuse telemetry remain follow-up work.
 - Live Modal secret configuration and RevenueCat project setup are owner-side actions; this code change does not edit dashboards or deploy.
+
+## «Хочу Pro» (while Pro is not on sale)
+
+Without store products the Pro screen shows «Pro скоро» and a «Хочу Pro» button. Each tap is sent to `POST /interest/pro` with its source (`limit`, `wav`, `quality`, `set`, `pro`). A staff account (`profiles.is_staff`) reads the totals with `GET /interest/pro`: taps, distinct people, people per source and people who hit the daily limit.

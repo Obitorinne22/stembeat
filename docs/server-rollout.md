@@ -35,7 +35,7 @@ automatically: the backend deploys only from `main`, migrations are files.
 - Token checked before any upload body is read; body caps: 61 MB audio/takes, 201 MB video, 9 MB video
   cover form, 1 MB JSON.
 - 300 requests/min and 120 heavy POSTs (uploads, exports, videos)/hour per session (per IP address for requests without a token).
-- Free: 3 new splits per account per 7 days, 2 active jobs; anonymous guests and old builds also share 10 splits per network per 24 h.
+- Free: 3 new splits per account per rolling 24 h (`STEMBEAT_FREE_SPLITS_PER_DAY`), 2 active jobs; anonymous guests and old builds also share 10 splits per network per 24 h.
 - Whole service: 150 new splits per UTC day (`STEMBEAT_DAILY_SPLIT_LIMIT`), then 503 until midnight UTC.
 - Kill switch: repo variable `STEMBEAT_PAUSED=1` + re-run «Deploy backend» refuses all new processing;
   playback of finished tracks continues.
