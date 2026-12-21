@@ -302,6 +302,17 @@ export async function providerEnabled(provider: 'google' | 'apple'): Promise<boo
   }
 }
 
+/**
+ * Whether to show «Продолжить с Apple» at all: Apple's own sheet on iOS, or the web page when the
+ * provider is switched on in Supabase. A sideloaded build never can (no Apple Developer account).
+ */
+export async function appleSignInPossible(): Promise<boolean> {
+  if (!supabase) return true; // demo
+  if (isSideloadBuild()) return false;
+  if (await isAppleNativeAvailable()) return true;
+  return providerEnabled('apple');
+}
+
 /** A build installed with a free Apple ID (Sideloadly) cannot use «Sign in with Apple» at all. */
 export const isSideloadBuild = () => !!Constants.expoConfig?.extra?.sideload;
 
@@ -457,6 +468,11 @@ function translate(msg: string) {
   if (m.includes('same password') || m.includes('should be different')) return 'Новый пароль совпадает со старым';
   if (m.includes('email not confirmed')) return 'Подтверди почту: ссылка в письме';
   if (m.includes('password')) return 'Пароль слишком простой';
+  // Supabase's built-in mailer sends only a few letters an hour (and only to the project team) until
+  // the project gets its own SMTP: say the letter could not go, not «too many attempts».
+  if (m.includes('email rate limit') || m.includes('sending') || m.includes('smtp')) {
+    return 'Письмо сейчас не отправилось. Попробуй через час или войди через Google';
+  }
   if (m.includes('rate limit')) return 'Слишком много попыток, подожди минуту';
   return 'Что-то пошло не так, попробуй ещё раз';
 }
