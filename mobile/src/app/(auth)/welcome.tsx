@@ -10,17 +10,20 @@ import { LogoPlaceholder } from '@/components/AppHeader';
 import { Wordmark } from '@/components/Wordmark';
 import { FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
-import { AUTH_DEMO, continueAsGuest, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
+import { AUTH_DEMO, appleSignInPossible, continueAsGuest, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
 export default function Welcome() {
   const [appleNative, setAppleNative] = useState(false);
+  // Hidden until we know Apple sign-in can work on this build: a button that only shows an error looks broken.
+  const [appleShown, setAppleShown] = useState(false);
   const [busy, setBusy] = useState<null | 'apple' | 'google'>(null);
   const [error, setError] = useState<string | null>(null);
   const { height } = useWindowDimensions();
 
   useEffect(() => {
     isAppleNativeAvailable().then(setAppleNative);
+    appleSignInPossible().then(setAppleShown);
   }, []);
 
   const run = (which: 'apple' | 'google', fn: () => Promise<void>) => async () => {
@@ -58,7 +61,7 @@ export default function Welcome() {
           disabled={busy !== null}
           style={styles.button}
         />
-        {appleNative ? (
+        {!appleShown ? null : appleNative ? (
           // Apple's own button (black), with a light outline so it reads on the dark background.
           <View style={styles.appleFrame}>
             <AppleAuthentication.AppleAuthenticationButton
