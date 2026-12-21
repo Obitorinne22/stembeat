@@ -302,8 +302,11 @@ def separate(
     model: str,
     device: str,
     on_progress: Callable[[float], None],
+    careful: bool = False,
 ) -> dict[str, Path]:
-    """Run Demucs and return {stem: wav path}. Progress is reported 0..1."""
+    """Run Demucs and return {stem: wav path}. Progress is reported 0..1.
+
+    careful: two shifted passes averaged even on a CPU (fewer chunk seams and bleed, twice the time)."""
     import torch
     from demucs.apply import apply_model
     import soundfile as sf
@@ -334,7 +337,7 @@ def separate(
     def run(dev: str):
         total["n"], total["done"] = 0, 0
         # On a GPU a second shifted pass is cheap and smooths chunk seams; on CPU it doubles the wait.
-        shifts = 2 if dev == "cuda" else 1
+        shifts = 2 if dev == "cuda" or careful else 1
         with torch.no_grad():
             return apply_model(net, mix[None], device=dev, shifts=shifts, split=True, overlap=0.25, progress=True)[0]
 

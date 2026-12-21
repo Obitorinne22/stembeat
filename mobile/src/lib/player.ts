@@ -33,9 +33,10 @@ type PlayerState = {
   /**
    * Why the stems are not playing: the server does not have this track any more ('gone') or does
    * not answer ('offline'). The original file plays instead, so the track screen says why the
-   * faders do not split anything.
+   * faders do not split anything. 'stems': the server has them, but the phone could not download
+   * or decode them (the original kept playing, so «Бит» still had the voice: user report 2026-12-21).
    */
-  problem: 'gone' | 'offline' | null;
+  problem: 'gone' | 'offline' | 'stems' | null;
   /** 'native': the engine plays, every tool is live. 'expo': Expo Go players (server-side FX). */
   engine: 'native' | 'expo';
   /** The native engine has nothing to play yet (downloading / decoding); the record waits. */
@@ -148,7 +149,7 @@ export function load(track: Track) {
     if (wantsStems) {
       const urls: Record<string, string> = {};
       STEM_ORDER.forEach((id) => (urls[id] = stemUrl(track.jobId!, id)));
-      startDeck(deck, urls, track, sourceUri(track));
+      startDeck(deck, urls, track, sourceUri(track), true);
       void checkStems(track);
     } else {
       const uri = sourceUri(track);
@@ -187,7 +188,7 @@ export function load(track: Track) {
  * Native engine: decode in the background; play() started meanwhile begins once it is ready.
  * `preview`: the original file, which sounds within a second while the stems still load.
  */
-function startDeck(d: StemDeck, urls: Record<string, string>, track: Track, preview?: string | null) {
+function startDeck(d: StemDeck, urls: Record<string, string>, track: Track, preview?: string | null, stems = false) {
   usePlayer.setState({ loading: true, stemsPending: !!preview });
   d.onEnded = () => finished();
   d.onPlayable = () => {
@@ -202,9 +203,21 @@ function startDeck(d: StemDeck, urls: Record<string, string>, track: Track, prev
     },
     () => {
       if (deck !== d) return;
-      usePlayer.setState({ loading: false, stemsPending: false });
+      // The original (preview) keeps playing; say so instead of faders that silently do nothing.
+      if (stems) {
+        deckStems = false;
+        markAudio('плеер: оригинал (дорожки не скачались)');
+      }
+      usePlayer.setState({ loading: false, stemsPending: false, ...(stems && !usePlayer.getState().problem ? { problem: 'stems' as const } : {}) });
     },
   );
+}
+
+/** «Скачать снова»: load the stems of the open track again after they failed. */
+export function retryStems(track: Track) {
+  usePlayer.setState({ problem: null });
+  deckStems = false;
+  load(track);
 }
 
 /**

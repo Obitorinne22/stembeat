@@ -8,7 +8,7 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { authHeadersSync } from './api';
+import { authHeaders } from './api';
 import { Platform } from 'react-native';
 import type * as AudioApi from 'react-native-audio-api';
 
@@ -826,20 +826,26 @@ async function localCopy(url: string): Promise<string> {
   if (!/^https?:/i.test(url)) return url;
   const m = /\/jobs\/([^/]+)\/stems\/([^/?]+)/.exec(url);
   if (!m) return url;
-  try {
-    const dir = new Directory(Paths.cache, 'stems', m[1]);
-    if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
-    const file = new File(dir, m[2]);
-    if (file.exists && (file.size ?? 0) > 1024) return file.uri;
-    const part = new File(dir, `${m[2]}.part`);
+  // No fallback to streaming the URL: the decoder sends no token and the server needs one, so a
+  // failed download must fail the load (the track screen then says so and offers a retry).
+  const dir = new Directory(Paths.cache, 'stems', m[1]);
+  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+  const file = new File(dir, m[2]);
+  if (file.exists && (file.size ?? 0) > 1024) return file.uri;
+  const part = new File(dir, `${m[2]}.part`);
+  // A fresh token each time (the sync copy could be an expired one: the server then answers 401
+  // and the original kept playing instead of the stems). One retry for a dropped connection.
+  for (let attempt = 0; ; attempt++) {
     if (part.exists) part.delete();
-    await File.downloadFileAsync(url, part, { idempotent: true, headers: authHeadersSync() });
-    part.move(file);
-    return file.uri;
-  } catch {
-    // No room or no file system: stream it the old way.
-    return url;
+    try {
+      await File.downloadFileAsync(url, part, { idempotent: true, headers: await authHeaders() });
+      break;
+    } catch (e) {
+      if (attempt >= 1) throw e;
+    }
   }
+  part.move(file);
+  return file.uri;
 }
 
 /** A stereo noise tail that decays like a room: the reverb's impulse response. */
