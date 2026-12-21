@@ -9,7 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppHeader } from '@/components/AppHeader';
 import { glass } from '@/components/Glass';
-import { CollectionCard } from '@/components/Scene';
+import { CollectionCard, EmptyState } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
 import { PillButton } from '@/components/ui';
@@ -204,17 +204,15 @@ export default function Library() {
                 ? exportsList.map(({ t, e }) => <ExportRow key={e.file} track={t} item={e} />)
                 : items.map((t) => <TrackRow key={t.id} track={t} onDelete={() => deleteTrack(t)} />)}
               {empty && (
-                <View style={styles.empty}>
-                  <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>
-                    {ready ? 'Пока нет сохранённых файлов' : 'Здесь пусто'}
-                  </Text>
-                  <Text style={[type.caption, { textAlign: 'center' }]}>
-                    {ready
+                <EmptyState
+                  title={ready ? 'Пока нет сохранённых файлов' : 'Здесь пусто'}
+                  sub={
+                    ready
                       ? 'Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV. Отсюда его можно выложить на Сцену.'
-                      : 'Загрузи трек, и он появится здесь.'}
-                  </Text>
-                  {!ready && <PillButton label="Загрузить трек" onPress={() => pickAndProcess()} />}
-                </View>
+                      : 'Загрузи трек, и он появится здесь.'
+                  }
+                  action={!ready ? <PillButton label="Загрузить трек" onPress={() => pickAndProcess()} /> : undefined}
+                />
               )}
             </ScrollView>
           );
