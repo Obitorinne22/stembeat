@@ -3,7 +3,7 @@
 //   node --experimental-strip-types scripts/make-icons.mjs [--sheet out.png]
 // Needs Playwright's Chromium (preinstalled in the cloud sandbox).
 import { createRequire } from 'node:module';
-import { buildMaskDots, LOGO_COLS, LOGO_ROWS, logoDots } from '../src/lib/maskDots.ts';
+import { buildMaskDots, eqFill, LOGO_COLS, LOGO_ROWS, logoDots } from '../src/lib/maskDots.ts';
 
 const require = createRequire(import.meta.url);
 const INK = '#0A0A0A';
@@ -39,7 +39,9 @@ export function logoSvg(size, v) {
   const bg = v.bg ?? INK;
   const fg = v.fg ?? PAPER;
   const c = (d, fill) => `<circle cx="${d.x.toFixed(2)}" cy="${d.y.toFixed(2)}" r="${d.r.toFixed(2)}" fill="${fill}"/>`;
-  const lv = v.levels ?? [2, 4, 3, 4, 2];
+  // Mouth (user, 2026-12-05): the face's own small lattice dots, paper like the rest of the mask when
+  // silent (an icon is silent). `levels` (0..1 per band) lights them red bottom-first, as in the app.
+  const lv = eqFill(m.eq, v.levels ?? [0, 0, 0, 0, 0]);
   const out = [];
   if (bg !== 'none') out.push(`<rect width="${size}" height="${size}" fill="${bg}"/>`);
   if (v.bgDots) {
@@ -49,7 +51,7 @@ export function logoSvg(size, v) {
   m.jack.forEach((d) => out.push(c(d, fg)));
   m.jackTip.forEach((d) => out.push(c(d, v.accent ?? RED)));
   m.wave.forEach((d) => out.push(c(d, v.accent ?? RED)));
-  m.eq.forEach((col, i) => col.forEach((d, k) => out.push(c(d, k < lv[i] ? (v.accent ?? RED) : v.hole ?? '#1a1a1a'))));
+  m.eq.forEach((col, i) => col.forEach((d, k) => out.push(c(d, k < lv[i] ? (v.accent ?? RED) : fg))));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${out.join('')}</svg>`;
 }
 
