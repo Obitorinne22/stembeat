@@ -21,7 +21,7 @@ import { useAuth } from '@/lib/auth';
 import { camelotLabel, parseKey } from '@/lib/camelot';
 import { coverUri } from '@/lib/files';
 import { resplit } from '@/lib/jobs';
-import { closePlayer, formatTime, liveVolume, load, seek, toggle, usePlayer } from '@/lib/player';
+import { closePlayer, formatTime, liveVolume, load, retryStems, seek, toggle, usePlayer } from '@/lib/player';
 import { PRESETS, type Mix } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
@@ -73,6 +73,7 @@ export default function TrackScreen() {
   // Auto-advance: when the player moves on to the next track by itself, this screen follows it.
   const advancedTo = usePlayer((s) => s.advancedTo);
   const problem = usePlayer((s) => s.problem);
+  const stemsPending = usePlayer((s) => s.stemsPending);
   useEffect(() => {
     if (advancedTo && advancedTo !== id) {
       usePlayer.setState({ advancedTo: null });
@@ -211,10 +212,16 @@ export default function TrackScreen() {
                   ? 'Трек не разделён: сервер был недоступен при загрузке. Играет оригинал, ползунки дорожек не работают.'
                   : problem === 'gone'
                     ? 'На сервере нет дорожек этого трека. Играет оригинал, ползунки дорожек не работают.'
+                    : problem === 'stems'
+                      ? 'Дорожки не скачались на телефон. Играет оригинал, поэтому вокал не убирается. Проверь интернет и скачай снова.'
                     : 'Сервер разделения не отвечает. Играет оригинал, ползунки дорожек не работают.'}
               </Text>
               <View style={{ flexDirection: 'row', gap: spacing[2] }}>
-                <PillButton small label={splitting ? 'Отправляю…' : 'Разделить заново'} disabled={splitting} onPress={splitAgain} />
+                {problem === 'stems' ? (
+                  <PillButton small label="Скачать снова" onPress={() => retryStems(track)} />
+                ) : (
+                  <PillButton small label={splitting ? 'Отправляю…' : 'Разделить заново'} disabled={splitting} onPress={splitAgain} />
+                )}
                 <PillButton
                   small
                   variant="outline"
@@ -222,6 +229,14 @@ export default function TrackScreen() {
                   onPress={() => router.push({ pathname: '/diag', params: { id: track.id } })}
                 />
               </View>
+            </View>
+          ) : isLoaded && stemsPending ? (
+            // The original plays while the four stems download: until then a mode cannot take the
+            // voice out, so say so instead of «Бит» that seems to do nothing (user report 2026-12-21).
+            <View accessibilityRole="alert" style={styles.warn}>
+              <Text style={[type.caption, { fontSize: 12, color: studio.textPrimary }]}>
+                Загружаю дорожки… Пока играет оригинал: режимы и ползунки заработают, как только дорожки скачаются.
+              </Text>
             </View>
           ) : null}
         </View>

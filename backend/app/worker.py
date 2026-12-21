@@ -76,7 +76,9 @@ def split(job_dir: Path, source: Path, step: Callable[[float, str], None], quali
     """Source file -> stems/*.mp3 in `job_dir`. Returns duration, bpm, key, beat_offset.
 
     The same code runs on the PC (start-server.bat) and inside the cloud GPU container.
-    quality: «fast» Demucs only, «clean» + lead vocal step, «best» the same on htdemucs_ft."""
+    quality: «fast» htdemucs, «clean» htdemucs with two shifted passes, «best» htdemucs_ft. The lead vocal step (backing voices into
+    «Остальное») runs for «clean» / «best» only when settings.backing_to_beat is on: by default
+    every voice stays in «Вокал», so muting it leaves no singing in the beat."""
     video = source.suffix.lower() in VIDEO_SUFFIXES
     step(0.03, "Достаём звук из видео" if video else "Слушаем трек")
     wav = audio.to_wav(source, job_dir / "input.wav")
@@ -104,7 +106,7 @@ def split(job_dir: Path, source: Path, step: Callable[[float, str], None], quali
         "other": "Собираем остальное",
     }
 
-    lead_only = quality in ("clean", "best")
+    lead_only = quality in ("clean", "best") and settings.backing_to_beat
     model = settings.best_model if quality == "best" else settings.model
     # Demucs reports one 0..1 progress for the whole split; map it onto 10%..85% (..72% when the
     # lead vocal step follows: on a CPU it takes about a third of Demucs' time).
@@ -114,7 +116,10 @@ def split(job_dir: Path, source: Path, step: Callable[[float, str], None], quali
         idx = min(int(p * len(STEMS)), len(STEMS) - 1)
         step(0.1 + span * p, stage_by_stem[STEMS[idx]])
 
-    raw = audio.separate(wav, job_dir / "demucs", model, settings.device, on_separation)
+    if quality == "clean":
+        raw = audio.separate(wav, job_dir / "demucs", model, settings.device, on_separation, careful=True)
+    else:
+        raw = audio.separate(wav, job_dir / "demucs", model, settings.device, on_separation)
     if lead_only:
         step(0.1 + span, "Отделяем ведущий вокал")
         keep_lead_vocal(raw, lambda p: step(0.1 + span + (0.75 - span) * p, "Отделяем ведущий вокал"))

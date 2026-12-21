@@ -32,7 +32,7 @@ def client(tmp_path, monkeypatch):
         dst.write_bytes(src.read_bytes() if src.exists() else b"x")
         return dst
 
-    def fake_separate(wav, out_dir, model, device, on_progress):
+    def fake_separate(wav, out_dir, model, device, on_progress, **_kw):
         out_dir.mkdir(parents=True, exist_ok=True)
         paths = {}
         for i, name in enumerate(jobs.STEMS):
@@ -558,3 +558,75 @@ def test_cors_allows_configured_expo_origin(client):
     )
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:8081"
+
+
+def test_video_sound_reaches_the_split_like_mp3(tmp_path):
+    """MP4 / MOV with the same music as an MP3: the splitter gets the same 44.1 kHz stereo sound
+    (left and right kept apart, same spectrum), so Demucs splits a video exactly as well as the
+    MP3. The quality is then only as good as the sound inside the video."""
+    import shutil
+    import subprocess
+
+    import numpy as np
+    import soundfile as sf
+
+    from app import audio
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg not installed")
+    sr, n = 44100, 44100 * 3
+    t = np.arange(n) / sr
+    left = 0.3 * np.sin(2 * np.pi * 220 * t) + 0.1 * np.sin(2 * np.pi * 3300 * t)
+    right = 0.3 * np.sin(2 * np.pi * 660 * t) + 0.1 * np.sin(2 * np.pi * 5100 * t)
+    src = tmp_path / "src.wav"
+    sf.write(str(src), np.stack([left, right]).T.astype(np.float32), sr)
+    ff = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    mp3 = tmp_path / "song.mp3"
+    subprocess.run([*ff, "-i", str(src), "-b:a", "320k", str(mp3)], check=True)
+    videos = []
+    for name, rate in (("clip.mp4", "256k"), ("clip.mov", "128k")):
+        v = tmp_path / name
+        subprocess.run(
+            [*ff, "-f", "lavfi", "-i", "color=c=black:s=64x64:d=3", "-i", str(src), "-shortest",
+             "-c:v", "libx264", "-c:a", "aac", "-b:a", rate, str(v)],
+            check=True,
+        )
+        videos.append(v)
+
+    def spectrum(p):
+        data, rate = sf.read(str(audio.to_wav(p, tmp_path / f"{p.name}.wav")), always_2d=True)
+        assert rate == 44100 and data.shape[1] == 2
+        mid = data[sr // 2 : sr // 2 + sr]  # one second away from the encoders' edges
+        return np.stack([np.abs(np.fft.rfft(mid[:, ch])) for ch in (0, 1)])
+
+    ref = spectrum(mp3)
+    for v in videos:
+        spec = spectrum(v)
+        for ch in (0, 1):
+            assert np.corrcoef(spec[ch], ref[ch])[0, 1] > 0.99, (v.name, ch)
+        # Left stays left: the 220 Hz tone is in the left channel only.
+        assert spec[0][220] > 20 * spec[1][220] and spec[1][660] > 20 * spec[0][660]
+
+
+def test_cloud_sends_the_videos_sound_losslessly(client, monkeypatch, tmp_path):
+    """Cloud mode: only the video's sound goes to the GPU worker, as FLAC (lossless), with the same
+    quality setting as an MP3 upload."""
+    from app import audio, worker
+
+    sent = {}
+
+    def fake_to_wav(src, dst, *_):
+        dst.write_bytes(b"fLaC sound")
+        return dst
+
+    def remote(data, ext, quality):
+        sent.update(data=data, ext=ext, quality=quality)
+        yield ("done", {"duration": 3.0, "bpm": 90.0, "key": "A minor", "beat_offset": 0.0},
+               {s: b"mp3" for s in ("vocals", "drums", "bass", "other")})
+
+    monkeypatch.setattr(audio, "to_wav", fake_to_wav)
+    monkeypatch.setattr(worker, "remote_split", remote)
+    res = client.post("/jobs", files={"file": ("clip.mp4", b"\x00\x00\x00\x18ftypmp42", "video/mp4")}, data={"quality": "best"})
+    info = wait_done(client, res.json()["id"])
+    assert info["status"] == "done", info
+    assert sent == {"data": b"fLaC sound", "ext": ".flac", "quality": "best"}

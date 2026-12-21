@@ -11,6 +11,11 @@ class Settings:
     # Quality «fast» and «clean»; «best» uses best_model (4 models in a bag, ~4x slower, cleaner).
     model: str = os.getenv("STEMBEAT_MODEL", "htdemucs")
     best_model: str = os.getenv("STEMBEAT_BEST_MODEL", "htdemucs_ft")
+    # Off: «Вокал» keeps every voice Demucs finds (lead, doubles, ad-libs, backing), so «Бит» and
+    # «Акапелла» really drop / keep all singing. On: «clean» / «best» run the karaoke model and move
+    # what is not the lead voice into «Остальное» (2026-11-28 idea for vocal samples in a beat). With
+    # it on, users heard the voice in «Бит» (2026-11-28 and 2026-12-21 reports), so it is off.
+    backing_to_beat: bool = os.getenv("STEMBEAT_BACKING_TO_BEAT") == "1"
     device: str = os.getenv("STEMBEAT_DEVICE", "auto")  # auto: the GPU when there is one, else CPU
     max_upload_bytes: int = int(os.getenv("STEMBEAT_MAX_UPLOAD_MB", "60")) * 1024 * 1024
     # Videos carry the picture too, so they may be bigger; only their sound is kept.

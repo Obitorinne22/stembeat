@@ -1,4 +1,5 @@
-"""Split quality: «clean» / «best» move what is not the lead voice from «Вокал» to «Остальное»."""
+"""Split quality: «best» uses htdemucs_ft; every voice stays in «Вокал» unless the lead vocal step
+(backing voices into «Остальное») is switched on with STEMBEAT_BACKING_TO_BEAT=1."""
 
 from __future__ import annotations
 
@@ -23,8 +24,9 @@ def wav_stems(monkeypatch):
     seen: dict = {}
     n = SR
 
-    def fake_separate(wav, out_dir, model, device, on_progress):
+    def fake_separate(wav, out_dir, model, device, on_progress, **_kw):
         seen["model"] = model
+        seen["careful"] = _kw.get("careful", False)
         out_dir.mkdir(parents=True, exist_ok=True)
         lead = np.stack([np.full(n, 0.3), np.zeros(n)])
         backing = np.stack([np.zeros(n), np.full(n, 0.2)])
@@ -52,10 +54,39 @@ def fake_split_lead(vocals, on_progress=lambda p: None):
     return vocals - rest, rest
 
 
-@pytest.mark.parametrize("quality,model", [("clean", "htdemucs"), ("best", "htdemucs_ft")])
-def test_clean_moves_backing_into_other(client, wav_stems, monkeypatch, tmp_path, quality, model):
+def _backing_to_beat(monkeypatch, on: bool = True):
+    import dataclasses
+
+    from app import worker
+
+    monkeypatch.setattr(worker, "settings", dataclasses.replace(worker.settings, backing_to_beat=on))
+
+
+@pytest.mark.parametrize("quality,model", [("fast", "htdemucs"), ("clean", "htdemucs"), ("best", "htdemucs_ft")])
+def test_every_voice_stays_in_vocals_by_default(client, wav_stems, monkeypatch, tmp_path, quality, model):
+    """«Бит» = vocals at 0 must leave no singing: backing voices / ad-libs are not moved into
+    «Остальное» (user report 2026-12-21: «убираю вокал, он всё равно остаётся»)."""
     from app import lead, main
 
+    monkeypatch.setattr(lead, "split_lead", lambda *a, **k: pytest.fail("the lead step must not run by default"))
+    async def pro_user(_user_id):
+        return True
+    monkeypatch.setattr(main, "is_pro_user", pro_user)
+    res = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}, data={"quality": quality})
+    info = wait_done(client, res.json()["id"])
+    assert info["status"] == "done", info
+    assert info["quality"] == quality and wav_stems["model"] == model
+    assert wav_stems["careful"] == (quality == "clean")
+    vocals, other = _stem(info["id"], "vocals", tmp_path), _stem(info["id"], "other", tmp_path)
+    assert np.allclose(vocals[0], 0.3) and np.allclose(vocals[1], 0.2)
+    assert np.allclose(other, 0.1)
+
+
+@pytest.mark.parametrize("quality,model", [("clean", "htdemucs"), ("best", "htdemucs_ft")])
+def test_clean_moves_backing_into_other_when_enabled(client, wav_stems, monkeypatch, tmp_path, quality, model):
+    from app import lead, main
+
+    _backing_to_beat(monkeypatch)
     monkeypatch.setattr(lead, "split_lead", fake_split_lead)
     if quality == "best":
         async def pro_user(_user_id):
@@ -88,6 +119,7 @@ def test_lead_step_failure_keeps_the_plain_split(client, wav_stems, monkeypatch,
     def broken(*_a, **_k):
         raise RuntimeError("no internet for the model")
 
+    _backing_to_beat(monkeypatch)
     monkeypatch.setattr(lead, "split_lead", broken)
     res = client.post("/jobs", files={"file": ("song.mp3", b"ID3fake", "audio/mpeg")}, data={"quality": "clean"})
     info = wait_done(client, res.json()["id"])
