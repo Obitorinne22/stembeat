@@ -1,6 +1,7 @@
 // Glass pill that floats right above the bottom island (decided 2026-11-09: player and menu stack as
-// one bottom block, like Apple Music). Processing: neon ring + big percent + stage. Playing: record,
-// title, play/pause and a thin progress line along the bottom edge.
+// one bottom block, like Apple Music). Cover, title, play/pause and a thin progress line along the
+// bottom edge. A track being split no longer takes the pill over: its progress is on the «+» of the
+// tab bar, and the player stays as it is (user asked, 2026-12-21).
 import { router } from 'expo-router';
 import { Pause, Play, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -15,7 +16,6 @@ import { closeScene, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { Glass } from './Glass';
-import { ProgressRing } from './ProgressRing';
 import { CoverDisc } from './CoverDisc';
 
 export const MINI_H = 64;
@@ -23,7 +23,6 @@ export const MINI_H = 64;
 // The play position changes 4×/s. Only <Progress> listens to it, so the pill (blur, record, texts)
 // is not rebuilt on every tick, and the line glides on the UI thread between ticks.
 export function MiniPlayer() {
-  const processing = useStore((s) => s.tracks.find((t) => t.status === 'queued' || t.status === 'running'));
   const current = useStore((s) => s.tracks.find((t) => t.id === s.nowPlayingId));
   const playing = usePlayer((s) => s.playing);
   const loadedId = usePlayer((s) => s.trackId);
@@ -31,8 +30,8 @@ export function MiniPlayer() {
   const scenePost = useScenePlayer((s) => s.post);
   const scenePlaying = useScenePlayer((s) => s.playing);
 
-  // A track from Сцена is playing: the pill shows it (processing still wins, it needs attention).
-  if (!processing && owner === 'scene' && scenePost) {
+  // A track from Сцена is playing: the pill shows it.
+  if (owner === 'scene' && scenePost) {
     const p = scenePost;
     const scene = { playing: scenePlaying };
     return (
@@ -74,61 +73,44 @@ export function MiniPlayer() {
       </Pressable>
     );
   }
-  const t = processing ?? current;
+  const t = current;
   if (!t) return null;
-
-  const isProcessing = t === processing;
-  const pct = Math.round(t.progress * 100);
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Открыть ${t.title}`}
-      onPress={() => router.push({ pathname: isProcessing ? '/processing/[id]' : '/track/[id]', params: { id: t.id } })}
+      onPress={() => router.push({ pathname: '/track/[id]', params: { id: t.id } })}
     >
       <Glass strong style={styles.pill}>
-        {isProcessing ? (
-          <>
-            <ProgressRing size={46} progress={t.progress} stroke={3} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[type.num, { fontSize: 20, lineHeight: 24 }]}>{pct}%</Text>
-              <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-                {t.stage} · {t.title}
-              </Text>
-            </View>
-          </>
-        ) : (
-          <>
-            <CoverDisc round size={44} uri={coverUri(t)} seed={t.id} />
-            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-              <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
-                {t.title}
-              </Text>
-              <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-                {t.preset ? presetById(t.preset).label : 'Свой микс'}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={playing ? 'Пауза' : 'Играть'}
-              onPress={toggle}
-              hitSlop={8}
-              style={styles.play}
-            >
-              {playing ? (
-                <View style={styles.playDisc}>
-                <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />
-              </View>
-              ) : (
-                <View style={styles.playDisc}>
-                <Play size={14} color={studio.onPrimary} fill={studio.onPrimary} />
-              </View>
-              )}
-            </Pressable>
-            {!playing && <Close onPress={closePlayer} />}
-            {loadedId === t.id && <Progress source="studio" />}
-          </>
-        )}
+        <CoverDisc round size={44} uri={coverUri(t)} seed={t.id} />
+        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+          <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
+            {t.title}
+          </Text>
+          <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+            {t.preset ? presetById(t.preset).label : 'Свой микс'}
+          </Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={playing ? 'Пауза' : 'Играть'}
+          onPress={toggle}
+          hitSlop={8}
+          style={styles.play}
+        >
+          {playing ? (
+            <View style={styles.playDisc}>
+            <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+          </View>
+          ) : (
+            <View style={styles.playDisc}>
+            <Play size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+          </View>
+          )}
+        </Pressable>
+        {!playing && <Close onPress={closePlayer} />}
+        {loadedId === t.id && <Progress source="studio" />}
       </Glass>
     </Pressable>
   );

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/AppHeader';
 import { Glass } from '@/components/Glass';
-import { AuthorRow, Chips, CollectionCard, PostCard } from '@/components/Scene';
+import { AuthorRow, Chips, CollectionCard, EmptyState, PostCard } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { SectionLabel } from '@/components/ui';
 import { searchCollections, type Collection } from '@/lib/collections';
@@ -95,9 +95,7 @@ export default function SearchScreen() {
             Поиск работает, когда приложение подключено к серверу.
           </Text>
         ) : q.trim().length < 2 ? (
-          <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>
-            Напиши хотя бы две буквы: ник автора, название трека, альбома или плейлиста.
-          </Text>
+          <EmptyState title="Кого ищем?" sub="Напиши хотя бы две буквы: ник автора, название трека, альбома или плейлиста." />
         ) : res && !showPeople && !showPosts && !showCols ? (
           <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>Ничего не нашлось по «{q.trim()}».</Text>
         ) : null}

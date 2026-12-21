@@ -41,7 +41,7 @@ export default function CreateScreen() {
         </View>
 
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>HELLA SOUND · CREATE</Text>
+          <Text style={styles.eyebrow}>HELLA SOUND · СОЗДАТЬ</Text>
           <Text accessibilityRole="header" style={styles.title}>Сделай из песни{ '\n' }что-то своё.</Text>
           <Text style={styles.subtitle}>
             Получи бит из трека, на который у тебя есть права. Запиши свой голос. Отправь результат.
