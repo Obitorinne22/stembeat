@@ -4,16 +4,16 @@ lang: en
 alt: ../ru/privacy.html
 ---
 
-# Hella Sound Privacy Policy
+# {{app}} Privacy Policy
 
 **Effective date:** [EFFECTIVE DATE]
 **Last updated:** [EFFECTIVE DATE]
 
-This Privacy Policy explains what personal data the Hella Sound mobile app and its processing service (together, "Hella Sound", "the app", "we") collect, why, who we share it with, how long we keep it, and what choices you have.
+This Privacy Policy explains what personal data the {{app}} mobile app and its processing service (together, "{{app}}", "the app", "we") collect, why, who we share it with, how long we keep it, and what choices you have.
 
 ## 1. Who we are
 
-Hella Sound is operated by **[OPERATOR LEGAL NAME]**, [OPERATOR COUNTRY AND ADDRESS] ("we", "us"). We are the controller of the personal data described here.
+{{app}} is operated by **[OPERATOR LEGAL NAME]**, [OPERATOR COUNTRY AND ADDRESS] ("we", "us"). We are the controller of the personal data described here.
 
 Privacy contact: **[CONTACT EMAIL]**. We answer privacy requests within 30 days.
 
@@ -106,7 +106,7 @@ Data is sent over encrypted connections (HTTPS). Passwords are stored only as ha
 
 ## 9. Children
 
-Hella Sound is not intended for children under 13 (or the higher minimum age in your country, for example 16 in some EU countries). We do not knowingly collect data from them. If you believe a child has given us data, contact us and we will delete it.
+{{app}} is not intended for children under 13 (or the higher minimum age in your country, for example 16 in some EU countries). We do not knowingly collect data from them. If you believe a child has given us data, contact us and we will delete it.
 
 ## 10. Changes
 

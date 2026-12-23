@@ -4,19 +4,19 @@ lang: en
 alt: ../ru/terms.html
 ---
 
-# Hella Sound Terms of Use
+# {{app}} Terms of Use
 
 **Effective date:** [EFFECTIVE DATE]
 
-These Terms are an agreement between you and **[OPERATOR LEGAL NAME]**, [OPERATOR COUNTRY AND ADDRESS] ("we", "us"), the operator of the Hella Sound app and its processing service ("Hella Sound"). By creating an account or using the app you accept these Terms and our [Privacy Policy](privacy.html). If you do not agree, do not use Hella Sound.
+These Terms are an agreement between you and **[OPERATOR LEGAL NAME]**, [OPERATOR COUNTRY AND ADDRESS] ("we", "us"), the operator of the {{app}} app and its processing service ("{{app}}"). By creating an account or using the app you accept these Terms and our [Privacy Policy](privacy.html). If you do not agree, do not use {{app}}.
 
-## 1. Who can use Hella Sound
+## 1. Who can use {{app}}
 
 You must be at least 13 years old, or the minimum age required in your country to use online services without parental consent. If you are under 18, your parent or guardian must agree to these Terms. You are responsible for keeping your password safe and for what happens under your account.
 
-## 2. What Hella Sound does
+## 2. What {{app}} does
 
-Hella Sound splits audio into stems (vocals, drums, bass, other), lets you mix them, change tempo and key, record your voice over a beat, export the result, and publish your own music to the public feed (the "Scene"). Results of automatic separation vary and are not guaranteed.
+{{app}} splits audio into stems (vocals, drums, bass, other), lets you mix them, change tempo and key, record your voice over a beat, export the result, and publish your own music to the public feed (the "Scene"). Results of automatic separation vary and are not guaranteed.
 
 The app is in **beta**. Features, limits and availability may change, and the service may be interrupted.
 
@@ -37,11 +37,11 @@ The app is in **beta**. Features, limits and availability may change, and the se
 
 When you publish, you confirm that you have these rights. You are responsible for your content and for any claim that it infringes someone's rights.
 
-**Open stems.** If you mark a post as "open stems", you allow other Hella Sound users to use its stems inside the app to record their own takes, covers and remixes and to publish them on the Scene with a credit to your post. You can turn this off for future uses at any time; works already published keep the permission.
+**Open stems.** If you mark a post as "open stems", you allow other {{app}} users to use its stems inside the app to record their own takes, covers and remixes and to publish them on the Scene with a credit to your post. You can turn this off for future uses at any time; works already published keep the permission.
 
 ## 4. Rules of conduct
 
-Do not use Hella Sound to:
+Do not use {{app}} to:
 
 - upload or publish content that infringes copyright or other rights;
 - publish hateful, harassing, sexually explicit, violent or illegal content, or content involving minors in any harmful way;
@@ -54,7 +54,7 @@ You can report a post or a user and block users from the "⋯" menu. We may revi
 
 ## 5. Copyright complaints
 
-If you believe content on Hella Sound infringes your copyright, send a notice to **[COPYRIGHT EMAIL / DMCA AGENT]** with: your contact details; the work you own; a link to or description of the content; a statement that you believe in good faith the use is not authorised; a statement, under penalty of perjury, that your notice is accurate and that you are the owner or authorised to act for them; and your signature.
+If you believe content on {{app}} infringes your copyright, send a notice to **[COPYRIGHT EMAIL / DMCA AGENT]** with: your contact details; the work you own; a link to or description of the content; a statement that you believe in good faith the use is not authorised; a statement, under penalty of perjury, that your notice is accurate and that you are the owner or authorised to act for them; and your signature.
 
 We will remove or disable the content and notify the uploader. The uploader can send a counter-notice within 7 days explaining why the removal was a mistake. We close the accounts of repeat infringers (as a rule, after three valid complaints within 12 months).
 
@@ -74,7 +74,7 @@ You can delete your account at any time in Profile → Delete account. We may su
 
 ## 9. Disclaimers
 
-Hella Sound is provided **"as is" and "as available"**. To the extent the law allows, we make no warranties about the quality of separation, accuracy of BPM or key detection, availability, or that files will be kept beyond the periods in the Privacy Policy. Keep your own copies of anything important.
+{{app}} is provided **"as is" and "as available"**. To the extent the law allows, we make no warranties about the quality of separation, accuracy of BPM or key detection, availability, or that files will be kept beyond the periods in the Privacy Policy. Keep your own copies of anything important.
 
 ## 10. Liability
 
@@ -88,7 +88,7 @@ These Terms are governed by the laws of **[GOVERNING LAW COUNTRY]**, without reg
 
 ## 12. Changes
 
-We may update these Terms. We will post the new version here and, for significant changes, tell you in the app at least 14 days before they take effect. If you keep using Hella Sound after that, you accept the new Terms.
+We may update these Terms. We will post the new version here and, for significant changes, tell you in the app at least 14 days before they take effect. If you keep using {{app}} after that, you accept the new Terms.
 
 ## 13. Contact
 

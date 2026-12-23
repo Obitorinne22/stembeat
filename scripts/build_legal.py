@@ -2,6 +2,7 @@
 
 Run: pip install markdown && python scripts/build_legal.py
 Each .md starts with a small front matter block (title, lang, optional alt = link to the other language).
+Write the app's name as {{app}} in the texts; APP_NAME below (or LEGAL_APP_NAME) fills it in.
 Refuses to build while any [PLACEHOLDER] in capitals is left, unless LEGAL_ALLOW_PLACEHOLDERS=1.
 """
 from __future__ import annotations
@@ -17,6 +18,8 @@ import markdown
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "legal"
 OUT = ROOT / "_site"
+# The app name is filled in everywhere from here: change it in one place when the app is renamed.
+APP_NAME = os.environ.get("LEGAL_APP_NAME", "EVA")
 PLACEHOLDER = re.compile(r"\[[A-ZА-ЯЁ][A-ZА-ЯЁ0-9 /,\-]{2,}\]")
 
 PAGE = """<!DOCTYPE html>
@@ -24,7 +27,7 @@ PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Hella Sound</title>
+<title>{title}</title>
 <style>
 :root {{ color-scheme: dark; }}
 body {{ margin: 0; background: #0b0b0b; color: #f2efe9; font: 16px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif; }}
@@ -48,7 +51,7 @@ nav a {{ margin-right: 16px; }}
 
 
 def parse(path: Path) -> tuple[dict[str, str], str]:
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8").replace("{{app}}", APP_NAME)
     meta: dict[str, str] = {}
     if text.startswith("---\n"):
         head, text = text[4:].split("\n---\n", 1)
@@ -72,14 +75,14 @@ def main() -> int:
         rel = path.relative_to(SRC).with_suffix(".html")
         depth = len(rel.parts) - 1
         up = "../" * depth
-        nav = [f'<a href="{up}index.html">Hella Sound</a>']
+        nav = [f'<a href="{up}index.html">{html.escape(APP_NAME)}</a>']
         if meta.get("alt"):
             other = "English" if meta.get("lang") == "ru" else "Русский"
             nav.append(f'<a href="{html.escape(meta["alt"])}">{other}</a>')
         body = markdown.markdown(text, extensions=["tables", "nl2br"])
         target = OUT / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(PAGE.format(lang=meta.get("lang", "en"), title=html.escape(meta.get("title", "")),
+        target.write_text(PAGE.format(lang=meta.get("lang", "en"), title=html.escape(" · ".join(dict.fromkeys([meta.get("title", APP_NAME), APP_NAME]))),
                                       nav=" ".join(nav), body=body), encoding="utf-8")
         print("built", target.relative_to(ROOT))
     (OUT / ".nojekyll").write_text("")
