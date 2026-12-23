@@ -29,6 +29,7 @@ import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { coverUri, exportUri } from '@/lib/files';
+import { DJ_ENABLED } from '@/lib/features';
 import { clock, parseTracklist, publish, sceneAvailable } from '@/lib/scene';
 import { useStore } from '@/lib/store';
 import { brandFont, GUTTER, spacing, stem, studio, type } from '@/theme';
@@ -39,7 +40,7 @@ type Kind = 'track' | 'set' | 'remix';
 /** «Пользовательское соглашение и правила музыки»; App Store review wants it next to the rights box. */
 const RULES_URL = 'https://claude.ai/artifact/Fqf7WDmA4fGU32o1KM51tz';
 
-const KINDS: { id: Kind; title: string; sub: string }[] = [
+const ALL_KINDS: { id: Kind; title: string; sub: string }[] = [
   {
     id: 'track',
     title: 'Мой трек',
@@ -56,6 +57,9 @@ const KINDS: { id: Kind; title: string; sub: string }[] = [
     sub: 'Твой голос поверх чужого трека. Выложить можно, но правообладатель может попросить убрать: лучше записывать на свои или открытые биты со Сцены.',
   },
 ];
+
+/** DJ sets are hidden for the beta (lib/features.ts). */
+const KINDS = ALL_KINDS.filter((k) => k.id !== 'set' || DJ_ENABLED);
 
 export default function Publish() {
   // kind + tracklist come prefilled from a set just recorded on the DJ console.
@@ -75,7 +79,7 @@ export default function Publish() {
   const username = useAuth((s) => s.profile?.username ?? null);
   const signedIn = useAuth((s) => !!s.user && s.user.provider !== 'demo');
   const [title, setTitle] = useState(saved?.title ?? track?.title ?? '');
-  const [kind, setKind] = useState<Kind>(params.kind === 'set' ? 'set' : 'track');
+  const [kind, setKind] = useState<Kind>(params.kind === 'set' && DJ_ENABLED ? 'set' : 'track');
   const [genre, setGenre] = useState('');
   const [openStems, setOpenStems] = useState(false);
   const [tracklist, setTracklist] = useState(params.tracklist ?? '');

@@ -12,6 +12,7 @@ import { useTopInset } from '@/components/useTopInset';
 import { Mask } from '@/components/Mask';
 import { IconButton, PillButton, Tape } from '@/components/ui';
 import { Wordmark } from '@/components/Wordmark';
+import { DJ_ENABLED } from '@/lib/features';
 import { FREE_PER_DAY, nextFreeAt, setPlan, wantPro, type ProReason } from '@/lib/pro';
 import { buy, PLANS, purchasesReady, restore, TRIAL_DAYS, type PlanId } from '@/lib/purchases';
 import { useStore } from '@/lib/store';
@@ -20,7 +21,7 @@ import { GUTTER, spacing, studio, type } from '@/theme';
 
 const PERKS = [
   { title: 'Без лимита треков', sub: `В Free ${FREE_PER_DAY} новых трека в сутки` },
-  { title: 'Сеты любой длины', sub: 'В Free запись сета до 10 минут' },
+  ...(DJ_ENABLED ? [{ title: 'Сеты любой длины', sub: 'В Free запись сета до 10 минут' }] : []),
   { title: 'Видео без логотипа', sub: 'Для TikTok и Reels, в Free с надписью HELLA SOUND' },
   { title: 'WAV без сжатия', sub: 'В Free дорожки и миксы сохраняются в MP3' },
 ];

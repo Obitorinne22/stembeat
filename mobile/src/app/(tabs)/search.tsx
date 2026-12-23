@@ -10,6 +10,7 @@ import { AuthorRow, Chips, CollectionCard, EmptyState, PostCard } from '@/compon
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { SectionLabel } from '@/components/ui';
 import { searchCollections, type Collection } from '@/lib/collections';
+import { shownPost } from '@/lib/features';
 import { search, sceneAvailable, type Author, type Post } from '@/lib/scene';
 import { brandFont, GUTTER, spacing, studio, type } from '@/theme';
 
@@ -30,7 +31,7 @@ export default function SearchScreen() {
       try {
         const [r, cols] = await Promise.all([search(q), searchCollections(q)]);
         if (live) {
-          setRes({ q: q.trim(), ...r, cols });
+          setRes({ q: q.trim(), people: r.people, posts: r.posts.filter(shownPost), cols });
           setError(null);
         }
       } catch (e) {
