@@ -12,3 +12,4 @@ __pycache__/
 ios/
 android/
 !mobile/.env
+_site/
