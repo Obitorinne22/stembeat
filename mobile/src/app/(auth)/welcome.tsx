@@ -1,6 +1,11 @@
-// First screen for signed-out users: the logo, one line of value, and three ways in. Fits one screen.
+// First screen for signed-out users. A photo fills the screen; the logo and every way in sit in the lower half,
+// within thumb reach. Service sign-in comes first (fastest for most people), e-mail is one button, guest is a link.
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { Mail } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +17,15 @@ import { FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
 import { AUTH_DEMO, appleSignInPossible, continueAsGuest, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
 import { GUTTER, spacing, studio, type } from '@/theme';
+
+// Crowd under a club light, black and white. Unsplash License (free for commercial use, no credit needed):
+// https://unsplash.com/photos/thKdhsk9yjw by @cmrcn_. Graded to grayscale in the repo copy.
+// Published from docs/legal by GitHub Pages (Russian versions; English ones sit next to them under /en/).
+const TERMS_URL = 'https://obitorinne22.github.io/stembeat/ru/terms.html';
+const PRIVACY_URL = 'https://obitorinne22.github.io/stembeat/ru/privacy.html';
+const openDoc = (url: string) => () => void WebBrowser.openBrowserAsync(url);
+
+const BACKGROUND = require('../../../assets/auth/welcome-bg.jpg');
 
 export default function Welcome() {
   const [appleNative, setAppleNative] = useState(false);
@@ -39,84 +53,89 @@ export default function Welcome() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, paddingHorizontal: GUTTER }}>
-      {/* The Hella Sound mask with its jack, the mouth EQ jumping, and the wordmark under it. */}
-      <View style={styles.hero}>
-        <LogoPlaceholder size={Math.min(150, Math.round(height * 0.15))} />
-        <Wordmark size={30} />
-      </View>
+    <View style={styles.root}>
+      <Image source={BACKGROUND} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+      {/* Light at the top stays, the lower part fades to black so white text and buttons always read. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['#0A0A0A66', '#0A0A0A00', '#0A0A0ACC', '#0A0A0A']}
+        locations={[0, 0.22, 0.55, 0.8]}
+        style={StyleSheet.absoluteFill}
+      />
+      <SafeAreaView style={{ flex: 1, paddingHorizontal: GUTTER }}>
+        {/* Empty top: everything you touch is in the lower half. */}
+        <View style={{ flex: 1 }} />
 
-      <View style={{ gap: spacing[2] }}>
-        <Text style={[type.display, { fontSize: 42, lineHeight: 46 }]}>Любой трек{'\n'}на 4 дорожки</Text>
-        <Text style={type.caption}>Вокал, ударные, бас и остальное за минуту. Сделай бит, минус или акапеллу.</Text>
-      </View>
+        <View style={styles.logo}>
+          <LogoPlaceholder size={Math.min(108, Math.round(height * 0.12))} />
+          <Wordmark size={24} />
+        </View>
 
-      <View style={{ gap: spacing[3], paddingTop: spacing[6], paddingBottom: spacing[3] }}>
-        <FormError message={error} />
-        <PillButton
-          label={busy === 'google' ? 'Подожди…' : 'Продолжить с Google'}
-          variant="solid"
-          icon={<GoogleIcon />}
-          onPress={run('google', signInWithGoogle)}
-          disabled={busy !== null}
-          style={styles.button}
-        />
-        {!appleShown ? null : appleNative ? (
-          // Apple's own button (black), with a light outline so it reads on the dark background.
-          <View style={styles.appleFrame}>
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={999}
-              style={{ height: 50 }}
-              onPress={run('apple', signInWithApple)}
-            />
-          </View>
-        ) : (
+        <View style={{ gap: spacing[3], paddingBottom: spacing[2] }}>
+          <FormError message={error} />
           <PillButton
-            label={busy === 'apple' ? 'Подожди…' : 'Продолжить с Apple'}
-            variant="outline"
-            icon={<AppleIcon color={studio.textPrimary} />}
-            onPress={run('apple', signInWithApple)}
+            label={busy === 'google' ? 'Подожди…' : 'Продолжить с Google'}
+            variant="solid"
+            icon={<GoogleIcon />}
+            onPress={run('google', signInWithGoogle)}
             disabled={busy !== null}
             style={styles.button}
           />
-        )}
-        <PillButton
-          label="Регистрация по почте"
-          variant="outline"
-          onPress={() => router.push({ pathname: '/email', params: { mode: 'signup' } })}
-          disabled={busy !== null}
-          style={styles.button}
-        />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Pressable
-            accessibilityRole="button"
+          {!appleShown ? null : appleNative ? (
+            // Apple's own button (black), with a light outline so it reads on the dark background.
+            <View style={styles.appleFrame}>
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                cornerRadius={999}
+                style={{ height: 52 }}
+                onPress={run('apple', signInWithApple)}
+              />
+            </View>
+          ) : (
+            <PillButton
+              label={busy === 'apple' ? 'Подожди…' : 'Продолжить с Apple'}
+              variant="outline"
+              icon={<AppleIcon color={studio.textPrimary} />}
+              onPress={run('apple', signInWithApple)}
+              disabled={busy !== null}
+              style={styles.button}
+            />
+          )}
+          {/* One button for e-mail: the next screen signs in, and switches to sign-up in one tap. */}
+          <PillButton
+            label="Войти по почте"
+            variant="outline"
+            icon={<Mail size={16} color={studio.textPrimary} />}
             onPress={() => router.push({ pathname: '/email', params: { mode: 'signin' } })}
-            hitSlop={8}
-            style={{ paddingVertical: spacing[2] }}
-          >
-            <Text style={type.caption}>
-              Есть аккаунт? <Text style={{ color: studio.textPrimary }}>Войти</Text>
-            </Text>
-          </Pressable>
+            disabled={busy !== null}
+            style={styles.button}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityHint="Треки сохранятся на телефоне, делиться ими можно после входа"
             onPress={continueAsGuest}
+            disabled={busy !== null}
             hitSlop={8}
-            style={{ paddingVertical: spacing[2] }}
+            style={{ alignSelf: 'center', paddingVertical: spacing[2], paddingHorizontal: spacing[4] }}
           >
             <Text style={[type.caption, { color: studio.textPrimary }]}>Без аккаунта</Text>
           </Pressable>
+          <Text style={styles.legal}>
+            Продолжая, ты принимаешь{' '}
+            <Text accessibilityRole="link" onPress={openDoc(TERMS_URL)} style={styles.legalLink}>
+              условия использования
+            </Text>{' '}
+            и{' '}
+            <Text accessibilityRole="link" onPress={openDoc(PRIVACY_URL)} style={styles.legalLink}>
+              политику конфиденциальности
+            </Text>
+            .
+            {AUTH_DEMO ? '\nДемо-режим: Supabase ещё не подключён, вход локальный.' : ''}
+          </Text>
         </View>
-        <Text style={[type.caption, { fontSize: 11, lineHeight: 15, textAlign: 'center', color: studio.textMuted }]}>
-          Продолжая, ты принимаешь условия и политику конфиденциальности.{'\n'}Загружай только треки, на которые у тебя
-          есть права.
-          {AUTH_DEMO ? '\nДемо-режим: Supabase ещё не подключён, вход локальный.' : ''}
-        </Text>
-      </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -143,8 +162,10 @@ function GoogleIcon() {
 }
 
 const styles = StyleSheet.create({
-  // The logo takes all the free height and sits in its middle, so the screen never scrolls.
-  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
+  root: { flex: 1, backgroundColor: studio.backgroundBody },
+  logo: { alignItems: 'center', gap: 12, marginBottom: spacing[6] },
   button: { minHeight: 52 },
+  legalLink: { color: studio.textSecondary, textDecorationLine: 'underline' },
+  legal: { ...type.caption, fontSize: 11, lineHeight: 15, textAlign: 'center', color: studio.textMuted },
   appleFrame: { borderRadius: 999, borderWidth: 1, borderColor: '#FFFFFF59', overflow: 'hidden' },
 });
