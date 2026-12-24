@@ -16,6 +16,7 @@ import { initAuth, useAuth } from '@/lib/auth';
 import { installCrashGuards, logScreenError, markScreen } from '@/lib/crashlog';
 import { loadServerChoice } from '@/lib/api';
 import { resumePending } from '@/lib/jobs';
+import { startNowPlaying } from '@/lib/nowPlaying';
 import { studio } from '@/theme';
 
 installCrashGuards();
@@ -83,6 +84,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     void initAuth();
+    // Lock screen, Control Center, Android media notification, headphone buttons.
+    startNowPlaying();
     // The remembered server (cloud or the PC) first, so resumed tracks poll the right one.
     void loadServerChoice().finally(resumePending);
     // The app allows rotation only so the DJ console can go landscape; every other screen stays upright.

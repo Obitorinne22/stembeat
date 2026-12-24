@@ -5,7 +5,11 @@ import { create } from 'zustand';
 
 import { anchorBeat } from './beat';
 import { claimAudio, registerStop } from './focus';
+import { createQueue, RESTART_AFTER } from './playMode';
 import { countPlay, type Post } from './scene';
+
+/** Повтор / Вразброс over the list a post was started from. */
+const walker = createQueue();
 
 type State = {
   post: Post | null;
@@ -53,6 +57,7 @@ export async function playPost(post: Post, queue?: Post[]) {
   player?.remove();
   player = createAudioPlayer(post.audioUrl, { updateInterval: 250 });
   counted = null;
+  walker.visit(post.id);
   useScenePlayer.setState({
     post,
     queue: queue ?? s.queue,
@@ -75,14 +80,17 @@ async function resume() {
     const duration = player.duration || useScenePlayer.getState().duration;
     const position = player.currentTime;
     if (duration && position >= duration - 0.3) {
-      const { post, queue } = useScenePlayer.getState();
-      const i = queue.findIndex((p) => p.id === post?.id);
-      const next = i >= 0 ? queue[i + 1] : undefined;
+      const { post, queue: list } = useScenePlayer.getState();
+      const nextId = walker.next(list.map((p) => p.id), post?.id ?? null, true);
       pauseScene();
       player.seekTo(0);
       counted = null;
       useScenePlayer.setState({ position: 0 });
-      if (next) void playPost(next);
+      if (nextId === post?.id) void resume();
+      else {
+        const next = list.find((p) => p.id === nextId);
+        if (next) void playPost(next);
+      }
       return;
     }
     useScenePlayer.setState({ position, duration });
@@ -117,4 +125,28 @@ export function patchScenePost(id: string, patch: Partial<Post>) {
     post: s.post?.id === id ? { ...s.post, ...patch } : s.post,
     queue: s.queue.map((p) => (p.id === id ? { ...p, ...patch } : p)),
   });
+}
+
+/** Next post in the list it was started from (swipe, lock screen, headphones). */
+export function skipScene() {
+  const { post, queue: list } = useScenePlayer.getState();
+  const nextId = walker.next(list.map((p) => p.id), post?.id ?? null, false);
+  const next = list.find((p) => p.id === nextId);
+  if (!next || next.id === post?.id) return seekScene(0);
+  void playPost(next);
+}
+
+/** Previous post, or the start of this one after the first seconds. */
+export function skipSceneBack() {
+  const { post, queue: list } = useScenePlayer.getState();
+  if ((player?.currentTime ?? 0) > RESTART_AFTER) return seekScene(0);
+  const prevId = walker.prev(list.map((p) => p.id), post?.id ?? null);
+  const prev = list.find((p) => p.id === prevId);
+  if (!prev || prev.id === post?.id) return seekScene(0);
+  void playPost(prev);
+}
+
+/** Play after pause, from the lock screen / headphones (no toggling: they say which one they mean). */
+export function resumeScene() {
+  if (!useScenePlayer.getState().playing) void resume();
 }

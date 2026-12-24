@@ -12,6 +12,7 @@ import { authHeadersSync, jobState, stemUrl } from './api';
 import { anchorBeat } from './beat';
 import { audioContext, StemDeck, type Clip } from './engine';
 import { markAudio, onLowMemory } from './crashlog';
+import { createQueue, RESTART_AFTER } from './playMode';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
@@ -176,6 +177,7 @@ export function load(track: Track) {
     problem: null,
   });
   useStore.getState().setNowPlaying(track.id);
+  queue.visit(track.id);
   applyMix(effectiveMix(track));
   applyTempo(toolsOf(track));
   applySound(track);
@@ -612,25 +614,55 @@ function startTicker() {
   }, 250);
 }
 
-/** Finished: go on to the next ready track in the list, like a queue (user asked, 2026-11-09). */
+/** The order the studio player walks: the ready tracks as the library lists them. */
+const queue = createQueue();
+const readyIds = () => useStore.getState().tracks.filter((t) => t.status === 'done').map((t) => t.id);
+/** The loaded track, or the one the mini-player shows after a restart (not loaded yet). */
+const currentId = () => usePlayer.getState().trackId ?? useStore.getState().nowPlayingId;
+const trackById = (id: string | null) => (id ? (useStore.getState().tracks.find((t) => t.id === id) ?? null) : null);
+
+/**
+ * Finished: go on to the next ready track in the list, like a queue (user asked, 2026-11-09),
+ * following Повтор / Вразброс (2026-12-24).
+ */
 function finished() {
   const s = usePlayer.getState();
   if (!s.trackId) return;
-  const next = studioOpen ? null : nextTrack(s.trackId);
+  const nextId = studioOpen ? null : queue.next(readyIds(), s.trackId, true);
   seek(0);
   pause();
-  if (next) {
-    load(next);
-    usePlayer.setState({ advancedTo: next.id });
+  if (nextId === s.trackId) {
+    // Повтор трека: the same track again from the top.
     void play();
+    return;
   }
+  const next = trackById(nextId);
+  if (next) switchTo(next);
 }
 
-/** The next ready track after this one in the library order (wraps to none at the end). */
-function nextTrack(id: string | null): Track | null {
-  const list = useStore.getState().tracks.filter((t) => t.status === 'done');
-  const i = list.findIndex((t) => t.id === id);
-  return i >= 0 && i + 1 < list.length ? list[i + 1] : null;
+function switchTo(next: Track) {
+  load(next);
+  usePlayer.setState({ advancedTo: next.id });
+  void play();
+}
+
+/** Next track (swipe, Next on the lock screen or the headphones). */
+export function skipNext() {
+  const cur = currentId();
+  const next = trackById(queue.next(readyIds(), cur, false));
+  if (!next || next.id === cur) return seek(0);
+  pause();
+  switchTo(next);
+}
+
+/** Previous track, or the start of this one after the first seconds (like every music app). */
+export function skipPrev() {
+  const cur = currentId();
+  if (usePlayer.getState().trackId && livePosition() > RESTART_AFTER) return seek(0);
+  const prev = trackById(queue.prev(readyIds(), cur));
+  if (!prev || prev.id === cur) return seek(0);
+  pause();
+  switchTo(prev);
 }
 
 function stopTicker() {
