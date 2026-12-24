@@ -347,3 +347,162 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+// ---------------------------------------------------------------------------------------------
+// 2026-12-24 reference pieces: big heavy section titles, underline tabs, round artist bubbles and
+// flat track rows (cover, title, author, heart, length; the playing one on a raised plate).
+// ---------------------------------------------------------------------------------------------
+
+/** Heavy section title, like «Артисты» / «Треки» in the reference. */
+export function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <View style={rs.sectionRow}>
+      <Text accessibilityRole="header" style={rs.sectionTitle}>
+        {children}
+      </Text>
+      {action}
+    </View>
+  );
+}
+
+/** Text tabs with a short line under the open one (Всё · Треки · Артисты · Альбомы). */
+export function UnderlineTabs<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={rs.tabs} style={rs.tabsWrap}>
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <Pressable
+            key={o.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.id)}
+            style={rs.tab}
+          >
+            <Text style={[rs.tabText, on && rs.tabTextOn]}>{o.label}</Text>
+            <View style={[rs.tabLine, on && rs.tabLineOn]} />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Round artist photo with a thin ring and the nickname under it. */
+export function ArtistBubble({ author, size = 92 }: { author: Author; size?: number }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Профиль ${author.username}`}
+      onPress={() => router.push({ pathname: '/artist/[username]', params: { username: author.username } })}
+      style={({ pressed }) => [{ width: size + 8, alignItems: 'center', gap: 8 }, pressed && { opacity: 0.7 }]}
+    >
+      <View style={[rs.bubbleRing, { width: size + 8, height: size + 8, borderRadius: (size + 8) / 2 }]}>
+        <Avatar uri={author.avatarUrl} name={author.firstName || author.username} diameter={size} />
+      </View>
+      <Text numberOfLines={2} style={rs.bubbleName}>
+        {author.username}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * A track of «Сцена» as a flat row: tap plays / pauses it, the arrow opens its page (beat, stems,
+ * «Записать на этот бит»), holding it does the same.
+ */
+export function PostRow({
+  post,
+  queue,
+  onChange,
+  onLongPress,
+}: {
+  post: Post;
+  queue: Post[];
+  onChange: (p: Post) => void;
+  onLongPress?: () => void;
+}) {
+  const current = useScenePlayer((s) => s.post?.id === post.id);
+  const playing = useScenePlayer((s) => s.post?.id === post.id && s.playing);
+  const open = () => router.push({ pathname: '/post/[id]', params: { id: post.id } });
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${post.title}, ${post.author.username}${playing ? ', играет' : ''}`}
+      accessibilityHint="Нажми, чтобы слушать. Удерживай, чтобы открыть трек"
+      onPress={() => playPost(post, queue)}
+      onLongPress={onLongPress ?? open}
+      style={({ pressed }) => [rs.row, current && rs.rowOn, pressed && { opacity: 0.75 }]}
+    >
+      <View>
+        <PostCover post={post} size={54} radius={12} />
+        {playing ? (
+          <View style={rs.veil}>
+            <Pause size={20} color="#FFFFFF" fill="#FFFFFF" />
+          </View>
+        ) : null}
+      </View>
+      <Pressable onPress={open} style={{ flex: 1, minWidth: 0, gap: 2 }} accessibilityRole="link" accessibilityLabel={`Открыть ${post.title}`}>
+        <Text numberOfLines={1} style={rs.rowTitle}>
+          {post.title}
+        </Text>
+        <Text numberOfLines={1} style={rs.rowSub}>
+          {post.author.username}
+          {post.kind === 'set' ? ' · сет' : post.openStems ? ' · стемы' : ''}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={post.liked ? 'Убрать лайк' : 'Нравится'}
+        onPress={() => toggleLike(post, onChange)}
+        hitSlop={8}
+      >
+        <Heart
+          size={22}
+          strokeWidth={1.9}
+          color={post.liked ? studio.red : studio.textPrimary}
+          fill={post.liked ? studio.red : 'transparent'}
+        />
+      </Pressable>
+      <Text style={rs.rowTime}>{post.duration ? clock(post.duration) : '—'}</Text>
+    </Pressable>
+  );
+}
+
+const rs = StyleSheet.create({
+  sectionRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
+  sectionTitle: { ...font.heavy, fontSize: 28, letterSpacing: -0.8, color: studio.textStrong },
+  tabsWrap: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: studio.hairline },
+  tabs: { gap: 26 },
+  tab: { paddingTop: 6, alignItems: 'flex-start' },
+  tabText: { ...font.semibold, fontSize: 18, letterSpacing: -0.3, color: studio.textMuted },
+  tabTextOn: { color: studio.textStrong },
+  tabLine: { marginTop: 10, height: 2.5, width: 30, borderRadius: 2, backgroundColor: 'transparent' },
+  tabLineOn: { backgroundColor: studio.textStrong },
+  bubbleRing: { borderWidth: 1.5, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
+  bubbleName: { ...font.semibold, fontSize: 14, color: studio.textPrimary, textAlign: 'center' },
+  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, borderRadius: 18 },
+  rowOn: { backgroundColor: studio.panelRaised },
+  veil: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTitle: { ...font.bold, fontSize: 17, letterSpacing: -0.3, color: studio.textStrong },
+  rowSub: { ...font.regular, fontSize: 14, color: studio.textSecondary },
+  rowTime: { ...font.semibold, fontSize: 15, minWidth: 40, textAlign: 'right', color: studio.textSecondary, fontVariant: ['tabular-nums'] },
+});

@@ -1,5 +1,6 @@
-// Bottom block, floating over the content: the mini-player pill on top, and under it a black glass
-// island with icon tabs plus a separate white «+» on the right edge.
+// Bottom block: the white dock (2026-12-24 reference, user: «белые панельки внизу оставить, красиво
+// обыграть»). A paper-white panel with rounded top corners closes the black screen from below; on it
+// the mini-player card and under it a white island with icon tabs plus a black «+» on the right.
 //
 // Brought back as it was before 2026-12-16 (user asked, 2026-12-21): the highlight glides between
 // tabs and can be dragged, it follows the finger across the island and opens the tab it is let go
@@ -19,13 +20,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
-import { spacing, studio, font } from '@/theme';
-import { Glass } from './Glass';
+import { dock, font, spacing, studio } from '@/theme';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
 import { ProgressRing } from './ProgressRing';
 
-const ISLAND_H = 64;
-const PAD = 6;
+const ISLAND_H = 58;
+const PAD = 5;
 /** Hidden from the bar (opened from Создать), still a route of the tabs navigator. */
 const HIDDEN = new Set(['studio']);
 
@@ -37,7 +37,7 @@ const ICONS: Record<string, { Icon: typeof Music2; label: string }> = {
 };
 
 /** Space screens leave at the bottom so content can scroll out from under the floating block. */
-export const BOTTOM_SPACE = ISLAND_H + MINI_H + spacing[3] * 3 + 24;
+export const BOTTOM_SPACE = ISLAND_H + MINI_H + spacing[3] * 3 + 40;
 
 const spring = { damping: 18, stiffness: 180, mass: 0.7 };
 
@@ -102,14 +102,14 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const highlight = useAnimatedStyle(() => ({
     opacity: shown.value,
     transform: [{ translateX: x.value }, { scaleX: 1 + held.value * 0.1 }, { scaleY: 1 + held.value * 0.14 }],
-    backgroundColor: `rgba(255,255,255,${0.13 + held.value * 0.08})`,
+    backgroundColor: held.value > 0.01 ? `rgba(10,10,10,${0.08 + held.value * 0.05})` : dock.highlight,
   }));
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 6, spacing[3]) }]}>
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 4, spacing[3]) }]}>
       <MiniPlayer />
       <View style={styles.row}>
-        <Glass ink style={styles.island}>
+        <View style={styles.island}>
           <GestureDetector gesture={pan}>
             <View style={styles.tabs} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
               {slot > 0 && (
@@ -133,15 +133,15 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
                   >
                     <meta.Icon
                       size={23}
-                      strokeWidth={focused ? 2.2 : 1.8}
-                      color={focused ? studio.textStrong : studio.textSecondary}
+                      strokeWidth={focused ? 2.3 : 1.8}
+                      color={focused ? dock.ink : dock.iconMuted}
                     />
                   </Pressable>
                 );
               })}
             </View>
           </GestureDetector>
-        </Glass>
+        </View>
         <PlusButton />
       </View>
     </View>
@@ -166,7 +166,7 @@ function PlusButton() {
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.92 : 1 }] })}
     >
       {busy ? (
-        <ProgressRing size={ISLAND_H} progress={busy.progress} stroke={3}>
+        <ProgressRing size={ISLAND_H} progress={busy.progress} stroke={3} color={dock.ink}>
           <View style={[styles.disc, styles.discBusy]}>
             <Text style={styles.pct} numberOfLines={1}>
               {pct}
@@ -176,7 +176,7 @@ function PlusButton() {
         </ProgressRing>
       ) : (
         <View style={[styles.disc, styles.plus]}>
-          <Plus size={28} color={studio.onPrimary} strokeWidth={2.2} />
+          <Plus size={27} color={dock.card} strokeWidth={2.3} />
         </View>
       )}
     </Pressable>
@@ -186,9 +186,34 @@ function PlusButton() {
 const DISC_BUSY = ISLAND_H - 14;
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing[4], gap: spacing[2] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  island: { flex: 1, height: ISLAND_H, borderRadius: ISLAND_H / 2, padding: PAD },
+  // The dock: paper-white, full width, rounded top corners and a soft shadow up into the black screen.
+  wrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: spacing[3],
+    paddingHorizontal: spacing[3],
+    gap: spacing[2],
+    backgroundColor: dock.background,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    shadowColor: dock.shadow,
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: -6 },
+    elevation: 16,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  island: {
+    flex: 1,
+    height: ISLAND_H,
+    borderRadius: ISLAND_H / 2,
+    padding: PAD,
+    backgroundColor: dock.island,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: dock.hairline,
+  },
   tabs: { flex: 1, flexDirection: 'row' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   highlight: {
@@ -200,18 +225,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   /** The brand red, as a tiny LED under the open tab (same dot as the logo's lattice). */
-  dot: { position: 'absolute', bottom: 5, width: 4, height: 4, borderRadius: 2, backgroundColor: studio.red },
-  disc: { backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
-  plus: {
-    width: ISLAND_H,
-    height: ISLAND_H,
-    borderRadius: ISLAND_H / 2,
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
-  },
+  dot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: studio.red },
+  disc: { backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: ISLAND_H, height: ISLAND_H, borderRadius: ISLAND_H / 2 },
   discBusy: { width: DISC_BUSY, height: DISC_BUSY, borderRadius: DISC_BUSY / 2 },
-  pct: { ...font.numeric, fontSize: 12, color: studio.onPrimary, fontVariant: ['tabular-nums'] },
+  pct: { ...font.numeric, fontSize: 12, color: dock.card, fontVariant: ['tabular-nums'] },
   pctSign: { fontSize: 9 },
 });

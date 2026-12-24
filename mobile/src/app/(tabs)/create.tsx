@@ -1,163 +1,400 @@
+// Создать: the home screen (2026-12-24 reference). A 3D carousel of the user's tracks, the centred
+// cover big and its neighbours turned away to the sides, the screen tinted by the centred cover.
+// On top a «Недавнее» pill opens the dark «Недавно слушали» panel; under the cover the title and one
+// «Микс» button that opens the track's mixer. The last card of the carousel is «Новый трек»
+// (audio or video file, as before). The white dock with the mini-player sits below.
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { ArrowRight, AudioLines, Mic2, Music2 } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ChevronDown, Pause, Play, Plus, Radio, SlidersHorizontal } from 'lucide-react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProfileButton } from '@/components/AppHeader';
-import { SplitWave } from '@/components/SplitWave';
+import { CoverDisc } from '@/components/CoverDisc';
+import { RecentPanel } from '@/components/RecentPanel';
 import { BOTTOM_SPACE } from '@/components/TabBar';
-import { Wordmark } from '@/components/Wordmark';
+import { DotMask } from '@/components/DotMask';
+import { coverUri } from '@/lib/files';
+import { load, play, toggle, usePlayer } from '@/lib/player';
+import { presetById } from '@/lib/presets';
+import { useStore, type Track } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
-import { useStore } from '@/lib/store';
-import { timeAgo } from '@/lib/format';
-import { GUTTER, spacing, studio } from '@/theme';
+import { font, spacing, stem, STEM_ORDER, studio } from '@/theme';
 
-/**
- * First-run Create experiment.
- *
- * The primary job is intentionally singular: choose a source and make a beat.
- * Recording is offered after the first result on the existing Track screen.
- * Advanced Studio remains reachable but is not a prerequisite.
- */
+const NEW = '__new__';
+
+/** Where a tap on a track leads: the mixer when it is split, its progress while it is being split. */
+export function openTrack(t: Track) {
+  if (t.status === 'done') router.push({ pathname: '/track/[id]', params: { id: t.id } });
+  else router.push({ pathname: '/processing/[id]', params: { id: t.id } });
+}
+
+export function trackSubtitle(t: Track) {
+  if (t.status === 'failed') return 'Не удалось обработать';
+  if (t.status !== 'done') return `Делится · ${Math.round(t.progress * 100)}%`;
+  if (t.demo) return 'Не разделён';
+  return (t.preset && presetById(t.preset)?.label) || 'Свой микс';
+}
+
+/** A colour for a track without a cover: one of the stem colours, stable per track. */
+function tintFor(seed: string) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
+  return stem[STEM_ORDER[Math.abs(h) % STEM_ORDER.length]];
+}
+
 export default function CreateScreen() {
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const tracks = useStore((s) => s.tracks);
-  const latest = tracks[0];
+  const items = useMemo(() => [...tracks.map((t) => t.id), NEW], [tracks]);
+  const [index, setIndex] = useState(0);
+  const [recentOpen, setRecentOpen] = useState(false);
+  const scroller = useRef<Animated.ScrollView>(null);
 
-  const openLatest = () => {
-    if (!latest) return;
-    if (latest.status === 'done') {
-      router.push({ pathname: '/track/[id]', params: { id: latest.id } });
-    } else {
-      router.push({ pathname: '/processing/[id]', params: { id: latest.id } });
+  // Cover size: big, but the title and the button must fit above the dock on small phones too.
+  const room = height - insets.top - BOTTOM_SPACE - 56 - 150;
+  const cover = Math.round(Math.min(width * 0.66, room, 340));
+  const item = cover + 8;
+  const side = (width - item) / 2;
+
+  const x = useSharedValue(0);
+  const last = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    x.set(e.contentOffset.x);
+    const i = Math.round(e.contentOffset.x / item);
+    if (i !== last.get()) {
+      last.set(i);
+      scheduleOnRN(setIndex, i);
     }
-  };
+  });
+
+  const go = useCallback(
+    (i: number) => scroller.current?.scrollTo({ x: i * item, animated: true }),
+    [item],
+  );
+
+  const safe = Math.max(0, Math.min(index, items.length - 1));
+  const current = tracks.find((t) => t.id === items[safe]) ?? null;
+  const uri = current ? coverUri(current) : null;
+  const tint = current ? tintFor(current.id) : studio.red;
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <Wordmark size={22} />
-          <ProfileButton />
-        </View>
+    <View style={styles.root}>
+      {/* The screen takes the centred cover's colour: the cover itself, blurred, under a black veil;
+          a track without a cover tints it with its stem colour. */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {uri ? (
+          <Image
+            source={{ uri }}
+            blurRadius={60}
+            contentFit="cover"
+            transition={450}
+            style={[StyleSheet.absoluteFill, { opacity: 0.75 }]}
+          />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.22 }]} />
+        )}
+        <LinearGradient
+          colors={['rgba(10,10,10,0.35)', 'rgba(10,10,10,0.55)', 'rgba(10,10,10,0.92)']}
+          locations={[0, 0.5, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
 
-        <View style={styles.hero}>
-          <Text style={styles.eyebrow}>HELLA SOUND · СОЗДАТЬ</Text>
-          <Text accessibilityRole="header" style={styles.title}>Сделай из песни{ '\n' }что-то своё.</Text>
-          <Text style={styles.subtitle}>
-            Получи бит из трека, на который у тебя есть права. Запиши свой голос. Отправь результат.
-          </Text>
-
-          {/* The song's wave splitting into the four stem waves: what this screen does, without the
-              vinyl (set aside by the founder 2026-12-17). Same picture as the processing screen. */}
-          <View style={styles.art} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <SplitWave progress={0.55} height={150} seed="create" />
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Выбрать песню и создать бит"
-            accessibilityHint="Выбери аудиофайл или видео. HellaSound подготовит инструментальную версию."
-            onPress={() => { void pickAndProcess('beat'); }}
-            style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-          >
-            <Music2 size={20} color={studio.onPrimary} />
-            <Text style={styles.primaryText}>Выбрать песню</Text>
-            <ArrowRight size={19} color={studio.onPrimary} />
-          </Pressable>
-          <Text style={styles.helper}>Аудио или видео · MP3, M4A, WAV и другие форматы</Text>
-        </View>
-
-        <View style={styles.steps}>
-          <Text style={styles.sectionTitle}>Три шага до своей записи</Text>
-          <View style={styles.step}>
-            <View style={styles.stepIcon}><Music2 size={19} color={studio.textPrimary} /></View>
-            <View style={styles.stepCopy}>
-              <Text style={styles.stepTitle}>Создай бит</Text>
-              <Text style={styles.stepSub}>Уберём оригинальный вокал и оставим музыку.</Text>
-            </View>
-            <Text style={styles.stepNumber}>01</Text>
-          </View>
-          <View style={styles.step}>
-            <View style={styles.stepIcon}><Mic2 size={19} color={studio.textPrimary} /></View>
-            <View style={styles.stepCopy}>
-              <Text style={styles.stepTitle}>Запиши куплет</Text>
-              <Text style={styles.stepSub}>Когда бит будет готов, нажми «Записать».</Text>
-            </View>
-            <Text style={styles.stepNumber}>02</Text>
-          </View>
-          <View style={[styles.step, styles.lastStep]}>
-            <View style={styles.stepIcon}><ArrowRight size={19} color={studio.textPrimary} /></View>
-            <View style={styles.stepCopy}>
-              <Text style={styles.stepTitle}>Поделись результатом</Text>
-              <Text style={styles.stepSub}>Сохрани запись или отправь её друзьям.</Text>
-            </View>
-            <Text style={styles.stepNumber}>03</Text>
-          </View>
-        </View>
-
-        {latest ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={openLatest}
-            style={({ pressed }) => [styles.recent, pressed && styles.pressed]}
-          >
-            <View style={styles.recentArt}>
-              <AudioLines size={25} color={studio.textPrimary} />
-            </View>
-            <View style={styles.recentCopy}>
-              <Text style={styles.recentEyebrow}>ПРОДОЛЖИТЬ</Text>
-              <Text numberOfLines={1} style={styles.recentTitle}>{latest.title}</Text>
-              <Text style={styles.recentMeta}>
-                {latest.status === 'done' ? (latest.demo ? 'Не разделён' : 'Бит готов') : latest.status === 'failed' ? 'Не удалось обработать' : 'Обработка'} · {timeAgo(latest.updatedAt)}
-              </Text>
-            </View>
-            <ArrowRight size={18} color={studio.textSecondary} />
-          </Pressable>
-        ) : null}
-
+      <View style={[styles.top, { paddingTop: insets.top + spacing[2] }]}>
+        <View style={styles.side} />
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/studio')}
-          style={styles.advanced}
+          accessibilityLabel="Недавнее"
+          accessibilityHint="Открывает список недавно слушанных треков"
+          onPress={() => setRecentOpen(true)}
+          disabled={tracks.length === 0}
+          style={({ pressed }) => [styles.pill, pressed && styles.pressed, tracks.length === 0 && { opacity: 0.5 }]}
         >
-          <Text style={styles.advancedText}>Нужны инструменты микширования?</Text>
-          <View style={styles.advancedLink}><Text style={styles.advancedLinkText}>Открыть Студию</Text><ArrowRight size={13} color={studio.textSecondary} /></View>
+          {tracks[0] ? (
+            <CoverDisc size={24} uri={coverUri(tracks[0])} seed={tracks[0].id} style={styles.pillCover} />
+          ) : null}
+          <Text style={styles.pillText}>Недавнее</Text>
+          <ChevronDown size={16} color={studio.textSecondary} strokeWidth={2.2} />
         </Pressable>
-      </ScrollView>
-    </SafeAreaView>
+        <View style={[styles.side, { alignItems: 'flex-end' }]}>
+          <ProfileButton />
+        </View>
+      </View>
+
+      <View style={styles.stage}>
+        <Animated.ScrollView
+          ref={scroller}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={item}
+          decelerationRate="fast"
+          disableIntervalMomentum
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ paddingHorizontal: side, alignItems: 'center' }}
+          style={{ flexGrow: 0, height: cover + 40 }}
+        >
+          {items.map((id, i) => (
+            <CarouselCard
+              key={id}
+              i={i}
+              x={x}
+              item={item}
+              cover={cover}
+              track={tracks.find((t) => t.id === id) ?? null}
+              onPress={() => {
+                if (i !== safe) return go(i);
+                if (id === NEW) return void pickAndProcess('beat');
+                const t = tracks.find((tr) => tr.id === id);
+                if (t) openTrack(t);
+              }}
+            />
+          ))}
+        </Animated.ScrollView>
+
+        <View style={styles.caption}>
+          <Text numberOfLines={1} style={styles.title}>
+            {current ? current.title : tracks.length ? 'Новый трек' : 'Твой первый бит'}
+          </Text>
+          <Text numberOfLines={1} style={styles.sub}>
+            {current ? trackSubtitle(current) : 'Песня или видео · MP3, M4A, WAV, MP4, MOV'}
+          </Text>
+        </View>
+
+        <View style={styles.actions}>
+          {current ? (
+            <>
+              <PlayButton track={current} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={current.status === 'done' ? 'Микс: открыть пульт трека' : 'Открыть прогресс'}
+                onPress={() => openTrack(current)}
+                style={({ pressed }) => [styles.mix, pressed && styles.pressed]}
+              >
+                <Radio size={18} color={studio.onPrimary} strokeWidth={2.2} />
+                <Text style={styles.mixText}>{current.status === 'done' ? 'Микс' : 'Прогресс'}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Студия"
+                onPress={() => router.push('/studio')}
+                style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+              >
+                <SlidersHorizontal size={19} color={studio.textPrimary} strokeWidth={2} />
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Выбрать песню или видео"
+              onPress={() => void pickAndProcess('beat')}
+              style={({ pressed }) => [styles.mix, styles.mixWide, pressed && styles.pressed]}
+            >
+              <Plus size={19} color={studio.onPrimary} strokeWidth={2.4} />
+              <Text style={styles.mixText}>Выбрать песню</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      <RecentPanel
+        open={recentOpen}
+        onClose={() => setRecentOpen(false)}
+        onPick={(t) => {
+          const i = items.indexOf(t.id);
+          if (i >= 0) go(i);
+        }}
+      />
+    </View>
+  );
+}
+
+/** Play / pause of the centred track, without leaving the screen. */
+function PlayButton({ track }: { track: Track }) {
+  const loaded = usePlayer((s) => s.trackId === track.id);
+  const playing = usePlayer((s) => s.playing && s.trackId === track.id);
+  const ready = track.status === 'done';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={playing ? 'Пауза' : 'Слушать'}
+      disabled={!ready}
+      onPress={() => {
+        if (loaded) toggle();
+        else {
+          load(track);
+          void play();
+        }
+      }}
+      style={({ pressed }) => [styles.round, !ready && { opacity: 0.4 }, pressed && styles.pressed]}
+    >
+      {playing ? (
+        <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+      ) : (
+        <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} style={{ marginLeft: 2 }} />
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * One card of the carousel. Its distance from the centre (in cards) turns it away like a page of a
+ * drum, shrinks it and dims it; transforms and opacity only (never layout props, see reveal.ts).
+ */
+function CarouselCard({
+  i,
+  x,
+  item,
+  cover,
+  track,
+  onPress,
+}: {
+  i: number;
+  x: SharedValue<number>;
+  item: number;
+  cover: number;
+  track: Track | null;
+  onPress: () => void;
+}) {
+  const style = useAnimatedStyle(() => {
+    const d = (x.value - i * item) / item; // < 0: card is right of centre
+    return {
+      opacity: interpolate(Math.abs(d), [0, 1, 2.2], [1, 0.75, 0], 'clamp'),
+      transform: [
+        { perspective: 900 },
+        { translateX: interpolate(d, [-2, -1, 0, 1, 2], [-item * 0.5, -item * 0.18, 0, item * 0.18, item * 0.5], 'clamp') },
+        { rotateY: `${interpolate(d, [-1.5, 0, 1.5], [-62, 0, 62], 'clamp')}deg` },
+        { scale: interpolate(Math.abs(d), [0, 1], [1, 0.84], 'clamp') },
+      ],
+    };
+  });
+  return (
+    <Animated.View style={[{ width: item, alignItems: 'center' }, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={track ? `Трек ${track.title}` : 'Новый трек'}
+        onPress={onPress}
+        style={[styles.card, { width: cover, height: cover }]}
+      >
+        {track ? (
+          <CardArt track={track} size={cover} />
+        ) : (
+          <View style={styles.newCard}>
+            <View style={styles.newPlus}>
+              <Plus size={34} color={studio.onPrimary} strokeWidth={2.2} />
+            </View>
+            <Text style={styles.newTitle}>Новый трек</Text>
+            <Text style={styles.newSub}>Аудио или видео</Text>
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** The cover, or without one the dot mask that pulses on the beat while this track plays. */
+function CardArt({ track, size }: { track: Track; size: number }) {
+  const playing = usePlayer((s) => s.playing && s.trackId === track.id);
+  const uri = coverUri(track);
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size }} contentFit="cover" transition={200} />;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: studio.panel }}>
+      <DotMask width={size - 8} height={size - 8} playing={playing} bpm={track.bpm} beatOffset={track.beatOffset} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: studio.backgroundBody },
-  content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE + spacing[4] },
-  header: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  hero: { paddingTop: 38 },
-  eyebrow: { color: studio.red, fontSize: 11, fontWeight: '700', letterSpacing: 2.2 },
-  title: { marginTop: 12, color: studio.textStrong, fontSize: 37, lineHeight: 42, fontWeight: '700', letterSpacing: -1.1 },
-  subtitle: { marginTop: 12, maxWidth: 320, color: studio.textSecondary, fontSize: 16, lineHeight: 23 },
-  art: { height: 170, marginTop: 20, marginBottom: 22, alignItems: 'center', justifyContent: 'center' },
-  primary: { minHeight: 58, paddingHorizontal: 20, borderRadius: 18, backgroundColor: studio.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  primaryText: { flex: 1, marginLeft: 12, color: studio.onPrimary, fontSize: 17, fontWeight: '700' },
-  pressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
-  helper: { marginTop: 10, textAlign: 'center', color: studio.textMuted, fontSize: 11, lineHeight: 16 },
-  steps: { marginTop: 36 },
-  sectionTitle: { marginBottom: 12, color: studio.textPrimary, fontSize: 18, fontWeight: '700' },
-  step: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: studio.hairline },
-  lastStep: { borderBottomWidth: 0 },
-  stepIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: studio.panelRaised, alignItems: 'center', justifyContent: 'center' },
-  stepCopy: { flex: 1, gap: 3 },
-  stepTitle: { color: studio.textPrimary, fontSize: 14, fontWeight: '600' },
-  stepSub: { color: studio.textSecondary, fontSize: 12, lineHeight: 17 },
-  stepNumber: { color: studio.textMuted, fontSize: 11, fontVariant: ['tabular-nums'] },
-  recent: { marginTop: 22, minHeight: 72, borderRadius: 16, backgroundColor: studio.panel, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  recentArt: { width: 46, height: 46, borderRadius: 12, backgroundColor: studio.panelRaised, alignItems: 'center', justifyContent: 'center' },
-  recentCopy: { flex: 1, gap: 3 },
-  recentEyebrow: { color: studio.red, fontSize: 9, letterSpacing: 1.6, fontWeight: '700' },
-  recentTitle: { color: studio.textPrimary, fontSize: 14, fontWeight: '600' },
-  recentMeta: { color: studio.textSecondary, fontSize: 11 },
-  advanced: { marginTop: 28, paddingVertical: 14, alignItems: 'center', gap: 7 },
-  advancedText: { color: studio.textMuted, fontSize: 12 },
-  advancedLink: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  advancedLinkText: { color: studio.textSecondary, fontSize: 13, fontWeight: '600' },
+  root: { flex: 1, backgroundColor: studio.backgroundBody },
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[4] },
+  side: { width: 44 },
+  pill: {
+    flex: 1,
+    alignSelf: 'center',
+    marginHorizontal: 'auto',
+    maxWidth: 170,
+    height: 40,
+    borderRadius: 20,
+    paddingLeft: 8,
+    paddingRight: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(237,235,230,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
+  },
+  pillCover: { borderRadius: 12, borderWidth: 0 },
+  pillText: { ...font.semibold, fontSize: 15, color: studio.textStrong },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
+  stage: { flex: 1, justifyContent: 'center', paddingBottom: BOTTOM_SPACE - 24 },
+  card: {
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: studio.panel,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 14 },
+  },
+  newCard: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: studio.outline,
+    backgroundColor: studio.panel,
+  },
+  newPlus: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    marginBottom: 10,
+    backgroundColor: studio.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newTitle: { ...font.bold, fontSize: 18, color: studio.textStrong },
+  newSub: { ...font.regular, fontSize: 13, color: studio.textSecondary },
+  caption: { alignItems: 'center', paddingHorizontal: spacing[8], marginTop: spacing[2], gap: 3 },
+  title: { ...font.bold, fontSize: 21, letterSpacing: -0.4, color: studio.textStrong, textAlign: 'center' },
+  sub: { ...font.regular, fontSize: 15, color: studio.textSecondary, textAlign: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[3], marginTop: spacing[5] },
+  mix: {
+    height: 46,
+    paddingHorizontal: 22,
+    borderRadius: 23,
+    backgroundColor: studio.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  mixWide: { paddingHorizontal: 28 },
+  mixText: { ...font.bold, fontSize: 16, color: studio.onPrimary },
+  round: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: 'rgba(237,235,230,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

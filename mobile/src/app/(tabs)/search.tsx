@@ -1,14 +1,13 @@
-// Поиск: one field for nicknames, tracks, albums and playlists.
+// Поиск (2026-12-24 reference): a round field, text tabs Всё · Треки · Артисты · Альбомы, artists as
+// round photos in a row, tracks as flat rows with a heart and the length, albums as tiles.
 import { Search as SearchIcon, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/AppHeader';
-import { Glass } from '@/components/Glass';
-import { AuthorRow, Chips, CollectionCard, EmptyState, PostCard } from '@/components/Scene';
+import { ArtistBubble, CollectionCard, EmptyState, PostRow, SectionTitle, UnderlineTabs } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
-import { SectionLabel } from '@/components/ui';
 import { searchCollections, type Collection } from '@/lib/collections';
 import { shownPost } from '@/lib/features';
 import { search, sceneAvailable, type Author, type Post } from '@/lib/scene';
@@ -60,13 +59,13 @@ export default function SearchScreen() {
         contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE, gap: 14 }}
       >
         <AppHeader title="Поиск" />
-        <Glass strong style={styles.field}>
+        <View style={styles.field}>
           <SearchIcon size={18} color={studio.textSecondary} />
           <TextInput
             accessibilityLabel="Поиск"
             value={q}
             onChangeText={setQ}
-            placeholder="Ники, треки, альбомы"
+            placeholder="Артисты, треки, альбомы"
             placeholderTextColor={studio.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -78,13 +77,13 @@ export default function SearchScreen() {
               <X size={18} color={studio.textSecondary} />
             </Pressable>
           ) : null}
-        </Glass>
-        <Chips
+        </View>
+        <UnderlineTabs
           options={[
             { id: 'all', label: 'Всё' },
             { id: 'tracks', label: 'Треки' },
-            { id: 'people', label: 'Ники' },
-            { id: 'collections', label: 'Альбомы и плейлисты' },
+            { id: 'people', label: 'Артисты' },
+            { id: 'collections', label: 'Альбомы' },
           ]}
           value={filter}
           onChange={setFilter}
@@ -102,24 +101,33 @@ export default function SearchScreen() {
         ) : null}
 
         {showPeople && (
-          <View>
-            <SectionLabel>Ники</SectionLabel>
-            {res!.people.map((a) => (
-              <AuthorRow key={a.id} author={a} />
-            ))}
+          <View style={{ marginTop: 6 }}>
+            <SectionTitle>Артисты</SectionTitle>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -GUTTER }}
+              contentContainerStyle={{ paddingHorizontal: GUTTER, gap: 14 }}
+            >
+              {res!.people.map((a) => (
+                <ArtistBubble key={a.id} author={a} />
+              ))}
+            </ScrollView>
           </View>
         )}
         {showPosts && (
-          <View style={{ gap: 12 }}>
-            <SectionLabel>Треки</SectionLabel>
-            {res!.posts.map((p) => (
-              <PostCard key={p.id} post={p} queue={res!.posts} onChange={replace} />
-            ))}
+          <View style={{ marginTop: 6 }}>
+            <SectionTitle>Треки</SectionTitle>
+            <View style={{ marginHorizontal: -8, gap: 2 }}>
+              {res!.posts.map((p) => (
+                <PostRow key={p.id} post={p} queue={res!.posts} onChange={replace} />
+              ))}
+            </View>
           </View>
         )}
         {showCols && (
-          <View style={{ gap: 12 }}>
-            <SectionLabel>Альбомы и плейлисты</SectionLabel>
+          <View style={{ marginTop: 6 }}>
+            <SectionTitle>Альбомы и плейлисты</SectionTitle>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 18 }}>
               {res!.cols.map((c) => (
                 <CollectionCard key={c.id} item={c} width={tile} />
@@ -133,6 +141,6 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 24, paddingHorizontal: 16 },
-  input: { flex: 1, color: studio.textPrimary, ...font.regular, fontSize: 16 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: studio.panelRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.outline },
+  input: { flex: 1, color: studio.textPrimary, ...font.regular, fontSize: 17 },
 });
