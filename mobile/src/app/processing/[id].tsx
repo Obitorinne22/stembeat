@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Check } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Animated, BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SplitWave } from '@/components/SplitWave';
+import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
-import { IconButton, PillButton } from '@/components/ui';
+import { PillButton } from '@/components/ui';
 import { cancelJob } from '@/lib/api';
 import { deleteTrackFiles, sourceUri } from '@/lib/files';
 import { resplit, stopTracking } from '@/lib/jobs';
@@ -31,7 +32,35 @@ export default function Processing() {
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const removeTrack = useStore((s) => s.removeTrack);
   const topInset = useTopInset();
+  const insets = useSafeAreaInsets();
+  const { height: screenH } = useWindowDimensions();
   const [retrying, setRetrying] = useState(false);
+
+  // A sheet that stops below the status bar (user, 2026-12-24): slides up on open, and closes by
+  // pulling the top strip (grabber + title) down, by tapping the dimmed strip above, or with «Свернуть».
+  // Closing only hides the screen: the split keeps going and shows in the mini-player.
+  // Transforms and opacity only (Reanimated/Fabric rule: never animate layout props).
+  const [enter] = useState(() => new Animated.Value(0));
+  const closing = useRef(false);
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+  }, [enter]);
+  const collapse = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(enter, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => router.back());
+  }, [enter]);
+  const drag = useDragToClose(() => {
+    closing.current = true;
+    router.back();
+  });
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      collapse();
+      return true;
+    });
+    return () => sub.remove();
+  }, [collapse]);
 
   // Done: go straight to the track screen.
   useEffect(() => {
@@ -73,22 +102,36 @@ export default function Processing() {
     if (track.jobId) void cancelJob(track.jobId);
     deleteTrackFiles(track);
     removeTrack(track.id);
-    router.back();
+    collapse();
   };
 
+  const sheetTop = topInset + spacing[3];
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: GUTTER, paddingTop: topInset }}>
-      <View style={styles.top}>
-        <IconButton label="Свернуть, обработка продолжится" onPress={() => router.back()}>
-          <ChevronDown size={18} color={studio.textPrimary} />
-        </IconButton>
-        <Text style={[type.tab, { letterSpacing: 3, color: studio.textPrimary }]}>Разделяем</Text>
-        <View style={{ width: 44 }} />
+    <View style={{ flex: 1 }}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: enter }]} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Свернуть, обработка продолжится"
+        onPress={collapse}
+        style={{ height: sheetTop }}
+      />
+      <Animated.View
+        style={[
+          { flex: 1 },
+          { transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [screenH, 0] }) }] },
+        ]}
+      >
+      <Animated.View accessibilityViewIsModal style={[styles.sheet, drag.style]}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, paddingHorizontal: GUTTER, paddingBottom: insets.bottom }}>
+      {/* Grabber + title: pull down from here to close (the wave and buttons below keep their taps). */}
+      <View {...drag.handlers} accessibilityHint="Потяни вниз, чтобы свернуть" style={styles.top}>
+        <View style={styles.handle} />
+        <Text style={[type.tab, { letterSpacing: 3, color: studio.textPrimary, marginTop: 14 }]}>Разделяем</Text>
       </View>
 
       {/* Concept: the title, one white wave that splits into the 4 stem waves behind the progress
           line, then the big percent and the current step. */}
-      <View style={{ marginTop: 28, gap: 4 }}>
+      <View style={{ marginTop: 20, gap: 4 }}>
         <Text numberOfLines={2} style={[type.display, { fontSize: 30, lineHeight: 34 }]}>
           {track.title}
         </Text>
@@ -133,15 +176,31 @@ export default function Processing() {
         {canRetry ? (
           <PillButton label={retrying ? 'Отправляю…' : 'Попробовать снова'} disabled={retrying} onPress={() => void retry()} style={{ flex: 2 }} />
         ) : (
-          <PillButton label="Свернуть" onPress={() => router.back()} style={{ flex: 2 }} />
+          <PillButton label="Свернуть" onPress={collapse} style={{ flex: 2 }} />
         )}
       </View>
-    </SafeAreaView>
+      </SafeAreaView>
+      </Animated.View>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing[2] },
+  backdrop: { backgroundColor: '#0A0A0AB3' },
+  sheet: {
+    flex: 1,
+    // Same black as the wave and buttons paint behind themselves, so they sit in the sheet seamlessly.
+    backgroundColor: studio.backgroundBody,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderTopColor: '#FFFFFF2E',
+    overflow: 'hidden',
+  },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#FFFFFF40' },
+  // Tall touch strip so the pull is easy to start from the top of the sheet.
+  top: { alignItems: 'center', paddingTop: 10, paddingBottom: spacing[3] },
   status: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing[3] },
   stems: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing[3], marginBottom: spacing[4] },
   actions: { flexDirection: 'row', gap: spacing[2], paddingBottom: spacing[4] },
