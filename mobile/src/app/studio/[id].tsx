@@ -44,6 +44,8 @@ import {
   hasFx,
   keepTake,
   liveFxOf,
+  needsServer,
+  serverPartOf,
   NEUTRAL_FX,
   presetFx,
   renderPreview,
@@ -88,8 +90,8 @@ const fmtParam = (p: Param, v: number) =>
   p.unit === '%' ? `${Math.round(v * 100)}%` : `${v > 0 ? '+' : ''}${p.step < 1 ? v.toFixed(1) : v} ${p.unit}`;
 
 /** Settings that change how the server renders the take: a new preview is needed when they change. */
-const renderKey = (t: Track, k: StudioTake) =>
-  JSON.stringify([fxOf(k), k.trimStart.toFixed(2), k.trimEnd.toFixed(2), tuneKey(t)]);
+const renderKey = (t: Track, k: StudioTake, live: boolean) =>
+  JSON.stringify([live ? serverPartOf(fxOf(k)) : fxOf(k), k.trimStart.toFixed(2), k.trimEnd.toFixed(2), tuneKey(t)]);
 
 export default function StudioScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -103,6 +105,8 @@ export default function StudioScreen() {
   const duration = usePlayer((p) => p.duration);
   const problem = usePlayer((p) => p.problem);
   const topInset = useTopInset();
+  const echoCancel = useStore((s) => !!s.echoCancel);
+  const setEchoCancel = useStore((s) => s.setEchoCancel);
 
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
   const rec = useAudioRecorderState(recorder, 100);
@@ -172,8 +176,8 @@ export default function StudioScreen() {
     () =>
       track
         ? takes
-            .filter((k) => hasFx(fxOf(k)) && !(live && liveFxOf(fxOf(k))))
-            .map((k) => [k, renderKey(track, k)] as const)
+            .filter((k) => (live ? needsServer(fxOf(k)) : hasFx(fxOf(k))))
+            .map((k) => [k, renderKey(track, k, live)] as const)
         : [],
     [takes, track, live],
   );
@@ -184,7 +188,7 @@ export default function StudioScreen() {
     const timer = setTimeout(() => {
       todo.forEach(([k, key]) => {
         setBusy((b) => ({ ...b, [k.id]: 'Обрабатываю на сервере…' }));
-        renderPreview(track, k)
+        renderPreview(track, k, live ? serverPartOf(fxOf(k)) : undefined)
           .then((uri) => {
             setPreviews((p) => ({ ...p, [k.id]: { key, uri } }));
             setBusy((b) => ({ ...b, [k.id]: null }));
@@ -210,14 +214,25 @@ export default function StudioScreen() {
       if (!k.on || k.trimEnd <= k.trimStart) return;
       const fx = fxOf(k);
       const pv = previews[k.id];
-      const liveFx = live ? liveFxOf(fx) : null;
-      if (liveFx) {
-        const uri = takeUri(k);
+      if (live) {
+        // The phone plays EQ, reverb, echo, «Рация», «Тон голоса», «Дабл» and «Усиление» itself; the
+        // server's render (clean-up, compressor, de-esser, tune) replaces the raw take when ready.
+        // Until then the raw take plays with the live part, so every slider is heard at once.
+        const ready = needsServer(fx) && pv && pv.key === renderKey(track, k, true);
+        const uri = ready ? pv.uri : takeUri(k);
         if (uri)
-          list.push({ id: k.id, uri, fileOffset: k.trimStart, at: takeIn(k), length: k.trimEnd - k.trimStart + tailOf(fx), volume: k.volume, fx: liveFx });
+          list.push({
+            id: k.id,
+            uri,
+            fileOffset: ready ? 0 : k.trimStart,
+            at: takeIn(k),
+            length: k.trimEnd - k.trimStart,
+            volume: k.volume,
+            fx: liveFxOf(fx),
+          });
         return;
       }
-      if (hasFx(fx) && pv && pv.key === renderKey(track, k)) {
+      if (hasFx(fx) && pv && pv.key === renderKey(track, k, false)) {
         list.push({ id: k.id, uri: pv.uri, fileOffset: 0, at: takeIn(k), length: k.trimEnd - k.trimStart + tailOf(fx), volume: k.volume });
         return;
       }
@@ -255,7 +270,7 @@ export default function StudioScreen() {
         if (track.status === 'done') load(track);
         prepareDeck();
         await whenLoaded();
-        const v = await VoiceRecorder.create();
+        const v = await VoiceRecorder.create(echoCancel);
         await v.start();
         const t0 = Date.now();
         voice.current = v;
@@ -325,6 +340,8 @@ export default function StudioScreen() {
       };
       addTake(track.id, take);
       setSelected(take.id);
+      if (v?.onSpeaker && !v.cancelsEcho)
+        setNote('Бит играл из динамика, поэтому он слышен и в записи. Для чистого голоса надень наушники или включи «Глушить бит из динамика».');
       seek(Math.max(0, at));
       // «Голос сам встаёт в долю»: the take's syllables against the beat grid (native engine only).
       if (v && playbackRate(toolsOf(track)) === 1) {
@@ -447,6 +464,28 @@ export default function StudioScreen() {
                 : 'Трек не разделён на сервере: записывать можно, бит играет оригиналом, но эффекты и сведение с битом заработают, когда сервер разделит трек.'}
             </Text>
           </View>
+        ) : null}
+
+        {live && !recording ? (
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityState={{ checked: echoCancel }}
+            accessibilityLabel="Глушить бит из динамика при записи"
+            onPress={() => setEchoCancel(!echoCancel)}
+            style={styles.echoRow}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[type.bodyStrong, { fontSize: 13 }]}>Глушить бит из динамика</Text>
+              <Text style={[type.caption, { fontSize: 11 }]}>
+                {echoCancel
+                  ? 'Без наушников бит не попадёт в запись, но голос станет как в телефонном звонке.'
+                  : 'Выключено: голос пишется чисто, как на диктофон. В наушниках это лучший вариант.'}
+              </Text>
+            </View>
+            <View style={[styles.switch, echoCancel && styles.switchOn]}>
+              <View style={[styles.knob, echoCancel && styles.knobOn]} />
+            </View>
+          </Pressable>
         ) : null}
 
         <View style={styles.row}>
@@ -813,6 +852,11 @@ const styles = StyleSheet.create({
   clipBar: { flex: 1, borderRadius: 1, backgroundColor: REC },
   laneName: { ...type.mono, position: 'absolute', top: 2, fontSize: 10, color: studio.textPrimary },
   playhead: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: studio.textStrong },
+  echoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[1] },
+  switch: { width: 42, height: 24, borderRadius: 12, padding: 2, backgroundColor: 'rgba(255,255,255,0.18)' },
+  switchOn: { backgroundColor: REC },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
+  knobOn: { transform: [{ translateX: 18 }] },
   hint: {
     flexDirection: 'row',
     alignItems: 'center',

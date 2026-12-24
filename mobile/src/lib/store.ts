@@ -75,6 +75,13 @@ type State = {
   /** How new tracks are split (lib/quality). */
   splitQuality: SplitQuality;
   setSplitQuality: (q: SplitQuality) => void;
+  /**
+   * Студия: Apple's voice processing (echo cancellation) while recording with the beat on the phone's
+   * speaker. Off by default: it takes the beat out of the microphone but makes the voice sound like a
+   * phone call (user report 2026-12-24: «на диктофон Apple шикарно, в приложении ужасно»).
+   */
+  echoCancel?: boolean;
+  setEchoCancel: (on: boolean) => void;
   /** When each upload started (ms), for the Free daily limit. Deleting a track does not refund it. */
   uploads: number[];
   /** Sources («limit», «wav», …) where «Хочу Pro» was already sent, so the button says «Записали». */
@@ -125,6 +132,8 @@ export const useStore = create<State>()(
       plan: 'free',
       splitQuality: DEFAULT_QUALITY,
       setSplitQuality: (splitQuality) => set({ splitQuality }),
+      echoCancel: false,
+      setEchoCancel: (echoCancel) => set({ echoCancel }),
       uploads: [],
       nowPlayingId: null,
 
@@ -243,6 +252,7 @@ export const useStore = create<State>()(
         proInterest: s.proInterest,
         nowPlayingId: s.nowPlayingId,
         splitQuality: s.splitQuality,
+        echoCancel: s.echoCancel,
       }),
     },
   ),
