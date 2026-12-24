@@ -14,6 +14,12 @@ on:
         type: choice
         options: [release, development]
         default: release
+  # release.yml calls this to attach the .ipa to a public GitHub Release.
+  workflow_call:
+    inputs:
+      variant:
+        type: string
+        default: release
   pull_request:
     paths:
       - .github/workflows/ios-build.yml

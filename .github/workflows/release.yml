@@ -1,0 +1,79 @@
+# Publishes a free public download of Hella Sound: one GitHub Release page with
+#   HellaSound.apk  (Android, install directly)
+#   HellaSound.ipa  (iPhone, install from a PC with Sideloadly and a free Apple ID)
+# Nobody needs a GitHub account to download from a Release (unlike Actions artifacts).
+#
+# Permanent links that always point to the newest release:
+#   https://github.com/obitorinne22/stembeat/releases/latest
+#   https://github.com/obitorinne22/stembeat/releases/latest/download/HellaSound.apk
+#   https://github.com/obitorinne22/stembeat/releases/latest/download/HellaSound.ipa
+#
+# Run it from Actions → «Release» → Run workflow, type a version such as 1.0.0-beta.1.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, e.g. 1.0.0-beta.1 (becomes tag v1.0.0-beta.1)
+        required: true
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  android:
+    uses: ./.github/workflows/android-build.yml
+    secrets: inherit
+
+  ios:
+    uses: ./.github/workflows/ios-build.yml
+    with:
+      variant: release
+
+  publish:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: HellaSound-apk
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: HellaSound-ipa-Release
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          case "$VERSION" in
+            *[!0-9A-Za-z.-]*|'') echo "Bad version: $VERSION" >&2; exit 1;;
+          esac
+          ls -lh dist
+          {
+            echo "Бесплатная тестовая версия Hella Sound."
+            echo
+            echo "## Android"
+            echo "Скачай **HellaSound.apk** ниже, открой на телефоне и разреши установку из этого источника."
+            echo "Новую версию ставь поверх старой, треки сохранятся. Подробно: [инструкция для Android](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/install-android.md)."
+            echo
+            echo "## iPhone"
+            echo "Скачай **HellaSound.ipa** ниже и поставь с компьютера через Sideloadly с обычным Apple ID."
+            echo "Бесплатная подпись живёт 7 дней, потом переустанови тот же файл. Подробно: [инструкция для iPhone](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/install-iphone.md)."
+            echo
+            echo "Сборка из коммита ${GITHUB_SHA::7}."
+          } > notes.md
+          gh release create "v$VERSION" dist/HellaSound.apk dist/HellaSound.ipa \
+            --target "$GITHUB_SHA" \
+            --title "Hella Sound $VERSION" \
+            --notes-file notes.md \
+            --latest
+          echo "### Released: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
