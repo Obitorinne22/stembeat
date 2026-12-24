@@ -145,6 +145,8 @@ export class StemDeck<K extends string = string> {
   /** «Эквалайзер»: 10 bands on the whole mix (lib/eq.ts), then a trim so boosts do not just clip. */
   private geq: Biquad[] = [];
   private geqTrim: Gain;
+  /** The master level for studio takes, which bypass the EQ. */
+  private clipMaster: Gain;
   /** Taps the output for the spectrum on the EQ screen (passes the sound through unchanged). */
   private analyser: Analyser;
   /** Gain that brings the loaded stems to about -14 LUFS (1 until they are measured). */
@@ -207,7 +209,6 @@ export class StemDeck<K extends string = string> {
     this.filter.connect(this.reverbSend);
     this.reverbSend.connect(this.convolver);
     this.convolver.connect(this.master);
-    this.clipBus.connect(this.master);
     // Master → normalize gain → soft limiter → out. The limiter also keeps four loud stems
     // from clipping the phone's output.
     // The shaper's curve can be set only once in this engine (setting it again threw «The curve can
@@ -233,6 +234,11 @@ export class StemDeck<K extends string = string> {
     for (let i = 1; i < this.geq.length; i++) this.geq[i - 1].connect(this.geq[i]);
     this.geq[this.geq.length - 1].connect(this.geqTrim);
     this.geqTrim.connect(this.loud);
+    // Studio takes join after the EQ: the EQ colors the beat only, exactly like the Studio export
+    // (backend applies it to the beat stems), so the mixed file sounds like what was heard.
+    this.clipMaster = c.createGain();
+    this.clipBus.connect(this.clipMaster);
+    this.clipMaster.connect(this.loud);
     this.loud.connect(this.limiter);
     this.limiter.connect(this.ceilingGain);
     this.analyser = c.createAnalyser();
@@ -562,6 +568,7 @@ export class StemDeck<K extends string = string> {
   setMaster(v: number) {
     v = Math.max(0, fin(v, 1));
     this.master.gain.setTargetAtTime(v, this.c.currentTime, 0.015);
+    this.clipMaster.gain.setTargetAtTime(v, this.c.currentTime, 0.015);
   }
 
   /** Пульт: per-stem high / low shelf (±12 dB) and pan. */
@@ -837,6 +844,7 @@ export class StemDeck<K extends string = string> {
       this.ceilingGain,
       ...this.geq,
       this.geqTrim,
+      this.clipMaster,
       this.analyser,
     ].forEach(cut);
   }

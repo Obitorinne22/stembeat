@@ -16,7 +16,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverDisc } from '@/components/CoverDisc';
@@ -484,15 +484,6 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
                 <Stop offset="1" stopColor={studio.textPrimary} stopOpacity={0.04} />
               </LinearGradient>
             </Defs>
-            {ZONES.map((z) => {
-              const x1 = freqToX(z.from) * W;
-              const x2 = freqToX(z.to) * W;
-              return (
-                <SvgText key={z.label} x={(x1 + x2) / 2} y={14} fontSize={10} fontWeight="600" fill={z.color} fillOpacity={0.8} textAnchor="middle">
-                  {z.label}
-                </SvgText>
-              );
-            })}
             {ZONES.slice(1).map((z) => (
               <Line key={z.label} x1={freqToX(z.from) * W} x2={freqToX(z.from) * W} y1={20} y2={H} stroke={studio.textPrimary} strokeOpacity={0.05} />
             ))}
@@ -511,16 +502,34 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
                 strokeDasharray={db === 0 ? undefined : '2 5'}
               />
             ))}
-            {GRID_DB.filter((db) => db !== 0).map((db) => (
-              <SvgText key={`t${db}`} x={W - 4} y={mid - (db / SCALE) * half - 3} fontSize={9} fill={studio.textMuted} textAnchor="end">
-                {db > 0 ? `+${db}` : `${db}`}
-              </SvgText>
-            ))}
             <AnimatedPath animatedProps={specProps} fill="url(#eqSpec)" />
             <AnimatedPath animatedProps={fillProps} fill="url(#eqFill)" />
             <AnimatedPath animatedProps={glowProps} stroke={studio.red} strokeWidth={9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             <AnimatedPath animatedProps={lineProps} stroke={studio.textStrong} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
+          {/* Labels as RN Text (system face, like the rest of the app): SVG text fell back to a serif. */}
+          {ZONES.map((z) => {
+            const x1 = freqToX(z.from) * W;
+            const x2 = freqToX(z.to) * W;
+            return (
+              <Text
+                key={z.label}
+                pointerEvents="none"
+                style={[type.caption, styles.zone, { left: (x1 + x2) / 2 - 30, color: z.color }]}
+              >
+                {z.label}
+              </Text>
+            );
+          })}
+          {GRID_DB.filter((db) => db !== 0).map((db) => (
+            <Text
+              key={`t${db}`}
+              pointerEvents="none"
+              style={[type.caption, styles.dbMark, { top: mid - (db / SCALE) * half - 14 }]}
+            >
+              {db > 0 ? `+${db}` : `${db}`}
+            </Text>
+          ))}
           {EQ_FREQS.map((f, i) => (
             <Knob key={f} i={i} x={bandX[i]} gains={gains} level={atBands} on={on} active={activeBand} yOf={yOf} />
           ))}
@@ -604,6 +613,8 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
+  zone: { position: 'absolute', top: 4, width: 60, textAlign: 'center', fontSize: 10, opacity: 0.85 },
+  dbMark: { position: 'absolute', right: 6, fontSize: 9, color: studio.textMuted, fontVariant: ['tabular-nums'] },
   hzRow: { height: 16, marginTop: 6 },
   hz: { position: 'absolute', width: 32, textAlign: 'center', fontSize: 10, color: studio.textMuted },
   value: { position: 'absolute', width: 40, textAlign: 'center', fontSize: 11 },
