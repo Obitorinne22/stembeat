@@ -58,6 +58,8 @@ We share personal data only with service providers that run the app for us, unde
 | **Apple Inc.** | Sign in with Apple (only if you choose it), app distribution | Data needed to sign you in | Worldwide |
 | **GitHub, Inc.** | Hosts this policy and app builds | No user data | Worldwide |
 
+App stores you download {{app}} from (App Store, Google Play, RuStore) process your download and store account data under their own privacy policies; we do not receive it.
+
 **Other users** see what you publish: your profile (name, username, bio, photos), published tracks and covers, likes counts, followers and listens. Your e-mail is never shown to other users.
 
 When paid plans launch, purchases will be handled by the App Store or Google Play (and a subscription service such as RevenueCat). We will update this policy before that happens.
