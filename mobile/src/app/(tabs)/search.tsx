@@ -70,7 +70,7 @@ export default function SearchScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
-            style={styles.input}
+            style={[styles.input, { outlineStyle: 'none' } as object]}
           />
           {q ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Очистить" hitSlop={8} onPress={() => setQ('')}>

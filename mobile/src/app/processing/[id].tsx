@@ -81,7 +81,7 @@ export default function Processing() {
   }
 
   const failed = track.status === 'failed';
-  const pct = Math.round(track.progress * 100);
+  const pct = Number.isFinite(track.progress) ? Math.round(track.progress * 100) : 0;
   const ready = new Set(track.stemsReady);
 
   // A failed upload (server away, lost job, expired sign-in) can go again from the copy on the phone.

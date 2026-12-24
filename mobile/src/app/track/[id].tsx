@@ -2,7 +2,7 @@
 // paper frame, mask with the EQ mouth) takes whatever height is left after title, presets, transport,
 // stem lanes and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Heart, Mic, Pause, Pencil, Play, Send, SlidersVertical } from 'lucide-react-native';
+import { ChevronDown, Heart, Mic, Pause, Pencil, Play, Send, SlidersHorizontal, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -374,7 +374,7 @@ export default function TrackScreen() {
               { id: 'tempo', glyph: `${tools.tempo}×`, cap: 'Темп', on: tools.tempo !== 1 },
               { id: 'key', glyph: signed(tools.key), cap: 'Тон', on: tools.key !== 0 },
               { id: 'loop', glyph: tools.loop ? LOOPS[tools.loop].split(' ')[0] : 'A–B', cap: 'Луп', on: tools.loop > 0 },
-              { id: 'metro', glyph: '♩', cap: 'Метроном', on: tools.metro },
+              { id: 'metro', glyph: '♩', cap: 'Клик', on: tools.metro },
               { id: 'fx', glyph: 'FX', cap: 'Эффекты', on: tools.fx.reverb > 0 || tools.fx.echo > 0 || tools.fx.filter !== 0.5 },
             ] as { id: ToolId; glyph: string; cap: string; on: boolean }[]
           ).map((t) => (
@@ -407,10 +407,10 @@ export default function TrackScreen() {
             style={styles.tool}
           >
             <View style={[styles.toolIcon, eqOn && { backgroundColor: dock.highlight, borderColor: dock.ink }]}>
-              <Text style={[type.num, { fontSize: 11, color: dock.textPrimary }]}>EQ</Text>
+              <SlidersHorizontal size={17} color={dock.textPrimary} />
             </View>
             <Text numberOfLines={1} adjustsFontSizeToFit style={[type.caption, { fontSize: 10, color: eqOn ? dock.textPrimary : dock.textSecondary }]}>
-              Эквалайзер
+              EQ
             </Text>
           </Pressable>
         </View>

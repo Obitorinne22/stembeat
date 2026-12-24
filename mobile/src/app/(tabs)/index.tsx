@@ -1,382 +1,399 @@
-// Главная = «Сцена», laid out like Spotify's Home (user asked, 2026-11-23): profile avatar and filter
-// chips on top, a 2-column grid of quick tiles, then horizontal shelves (new releases, following,
-// authors, DJ sets, open stems). Picking a chip other than «Всё» shows that feed as a list of cards.
-// What to do with your own track lives in the next tab, «Студия».
-import { router, useFocusEffect } from 'expo-router';
-import { AudioLines, ChevronRight, Send } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+// Создать: the home screen (2026-12-24 reference). A 3D carousel of the user's tracks, the centred
+// cover big and its neighbours turned away to the sides, the screen tinted by the centred cover.
+// On top a «Недавнее» pill opens the dark «Недавно слушали» panel; under the cover the title and one
+// «Микс» button that opens the track's mixer. The last card of the carousel is «Новый трек»
+// (audio or video file, as before). The white dock with the mini-player sits below.
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { ChevronDown, Pause, Play, Plus, Radio, SlidersHorizontal } from 'lucide-react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProfileButton } from '@/components/AppHeader';
-import { Chips, EmptyState, PostCard, PostCover } from '@/components/Scene';
+import { CoverDisc } from '@/components/CoverDisc';
+import { RecentPanel } from '@/components/RecentPanel';
 import { BOTTOM_SPACE } from '@/components/TabBar';
-import { Avatar, Tape } from '@/components/ui';
-import { Wordmark } from '@/components/Wordmark';
-import { useAuth } from '@/lib/auth';
-import { DJ_ENABLED, shownPost } from '@/lib/features';
-import { fetchFeed, sceneAvailable, type Author, type FeedTab, type Post } from '@/lib/scene';
-import { useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { DotMask } from '@/components/DotMask';
+import { coverUri } from '@/lib/files';
+import { load, play, toggle, usePlayer } from '@/lib/player';
+import { presetById } from '@/lib/presets';
+import { useStore, type Track } from '@/lib/store';
+import { pickAndProcess } from '@/lib/upload';
+import { font, spacing, stem, STEM_ORDER, studio } from '@/theme';
 
-type Filter = 'all' | 'tracks' | FeedTab;
+const NEW = '__new__';
 
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Всё' },
-  { id: 'tracks', label: 'Треки' },
-  { id: 'sets', label: DJ_ENABLED ? 'Сеты' : 'Сеты · скоро' },
-  { id: 'stems', label: 'Открытые стемы' },
-  { id: 'following', label: 'Подписки' },
-];
+/** Where a tap on a track leads: the mixer when it is split, its progress while it is being split. */
+export function openTrack(t: Track) {
+  if (t.status === 'done') router.push({ pathname: '/track/[id]', params: { id: t.id } });
+  else router.push({ pathname: '/processing/[id]', params: { id: t.id } });
+}
 
-type Feeds = { new: Post[]; following: Post[]; sets: Post[]; stems: Post[] };
-const NONE: Feeds = { new: [], following: [], sets: [], stems: [] };
+export function trackSubtitle(t: Track) {
+  if (t.status === 'failed') return 'Не удалось обработать';
+  if (t.status !== 'done') return `Делится · ${Math.round(t.progress * 100)}%`;
+  if (t.demo) return 'Не разделён';
+  return (t.preset && presetById(t.preset)?.label) || 'Свой микс';
+}
 
-const TILE = 148;
+/** A colour for a track without a cover: one of the stem colours, stable per track. */
+function tintFor(seed: string) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
+  return stem[STEM_ORDER[Math.abs(h) % STEM_ORDER.length]];
+}
 
-export default function Home() {
-  const [filter, setFilter] = useState<Filter>('all');
-  const [feeds, setFeeds] = useState<Feeds | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const signedIn = useAuth((s) => !!s.user && s.user.provider !== 'demo');
+export default function CreateScreen() {
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const tracks = useStore((s) => s.tracks);
+  const items = useMemo(() => [...tracks.map((t) => t.id), NEW], [tracks]);
+  const [index, setIndex] = useState(0);
+  const [recentOpen, setRecentOpen] = useState(false);
+  const scroller = useRef<Animated.ScrollView>(null);
 
-  const load = useCallback(async () => {
-    if (!sceneAvailable()) {
-      setFeeds(NONE);
-      setError('Сцена работает, когда приложение подключено к серверу.');
-      return;
+  // Cover size: big, but the title and the button must fit above the dock on small phones too.
+  const room = height - insets.top - BOTTOM_SPACE - 56 - 150;
+  const cover = Math.round(Math.min(width * 0.66, room, 340));
+  const item = cover + 8;
+  const side = (width - item) / 2;
+
+  const x = useSharedValue(0);
+  const last = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    x.set(e.contentOffset.x);
+    const i = Math.round(e.contentOffset.x / item);
+    if (i !== last.get()) {
+      last.set(i);
+      scheduleOnRN(setIndex, i);
     }
-    // DJ sets are hidden for the beta (lib/features.ts): no sets feed, and set posts are left out of the rest.
-    const tabs: FeedTab[] = DJ_ENABLED ? ['new', 'following', 'sets', 'stems'] : ['new', 'following', 'stems'];
-    const got = await Promise.allSettled(tabs.map((t) => fetchFeed(t)));
-    const next = { ...NONE };
-    got.forEach((r, i) => {
-      if (r.status === 'fulfilled') next[tabs[i] as keyof Feeds] = r.value.filter(shownPost);
-    });
-    const failed = got[0]?.status === 'rejected' ? (got[0].reason as Error).message : null;
-    setError(failed);
-    setFeeds(next);
-  }, []);
+  });
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
+  const go = useCallback(
+    (i: number) => scroller.current?.scrollTo({ x: i * item, animated: true }),
+    [item],
   );
 
-  // Likes change a post in every shelf it appears in.
-  const replace = (p: Post) =>
-    setFeeds((f) =>
-      f
-        ? {
-            new: f.new.map((x) => (x.id === p.id ? p : x)),
-            following: f.following.map((x) => (x.id === p.id ? p : x)),
-            sets: f.sets.map((x) => (x.id === p.id ? p : x)),
-            stems: f.stems.map((x) => (x.id === p.id ? p : x)),
-          }
-        : f,
-    );
-
-  const f = feeds ?? NONE;
-  const list =
-    filter === 'all' ? [] : filter === 'tracks' ? f.new.filter((p) => p.kind === 'track') : f[filter];
-
-  const empty =
-    filter === 'sets' && !DJ_ENABLED ? (
-      <EmptyState
-        title="DJ-сеты скоро"
-        sub="Скоро здесь появятся сеты: две деки, стемы, запись микса с треклистом и публикация на Сцену."
-      />
-    ) : error != null ? (
-      <EmptyState title="Не загрузилось" sub={error} />
-    ) : feeds == null ? (
-      <Text style={[type.caption, { textAlign: 'center', paddingVertical: 40 }]}>Загружаю…</Text>
-    ) : filter === 'following' && !signedIn ? (
-      <EmptyState title="Войди в аккаунт" sub="Подписывайся на авторов, и их новинки появятся здесь." />
-    ) : filter === 'following' ? (
-      <EmptyState title="Пока пусто" sub="Подпишись на авторов на главной или через поиск." />
-    ) : (
-      <EmptyState
-        title="Здесь будут новинки"
-        sub="Стань первым: выложи свой бит или трек. Публикуется только своя музыка."
-      />
-    );
-
-  const refresh = (
-    <RefreshControl
-      tintColor={studio.textSecondary}
-      refreshing={refreshing}
-      onRefresh={async () => {
-        setRefreshing(true);
-        await load();
-        setRefreshing(false);
-      }}
-    />
-  );
+  const safe = Math.max(0, Math.min(index, items.length - 1));
+  const current = tracks.find((t) => t.id === items[safe]) ?? null;
+  const uri = current ? coverUri(current) : null;
+  const tint = current ? tintFor(current.id) : studio.red;
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      {/* Concept top bar: the wordmark and the avatar, the filter chips under them. */}
-      <View style={styles.top}>
-        <Wordmark size={22} />
-        <ProfileButton />
-      </View>
-      <View style={styles.chips}>
-        <Chips options={FILTERS} value={filter} onChange={setFilter} />
-      </View>
-      {filter !== 'all' ? (
-        // A feed can be 40 cards with blurred covers: a virtualized list keeps scrolling smooth.
-        <FlatList
-          data={list}
-          keyExtractor={(p) => p.id}
-          contentContainerStyle={[styles.content, { gap: 12 }]}
-          renderItem={({ item }) => <PostCard post={item} queue={list} onChange={replace} />}
-          ListEmptyComponent={empty}
-          initialNumToRender={6}
-          windowSize={7}
-          removeClippedSubviews
-          refreshControl={refresh}
+    <View style={styles.root}>
+      {/* The screen takes the centred cover's colour: the cover itself, blurred, under a black veil;
+          a track without a cover tints it with its stem colour. */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {uri ? (
+          <Image
+            source={{ uri }}
+            blurRadius={60}
+            contentFit="cover"
+            transition={450}
+            style={[StyleSheet.absoluteFill, { opacity: 0.75 }]}
+          />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.22 }]} />
+        )}
+        <LinearGradient
+          colors={['rgba(10,10,10,0.35)', 'rgba(10,10,10,0.55)', 'rgba(10,10,10,0.92)']}
+          locations={[0, 0.5, 1]}
+          style={StyleSheet.absoluteFill}
         />
-      ) : (
-        <ScrollView contentContainerStyle={styles.content} refreshControl={refresh}>
-          {f.new.length === 0 ? (
+      </View>
+
+      <View style={[styles.top, { paddingTop: insets.top + spacing[2] }]}>
+        <View style={styles.side} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Недавнее"
+          accessibilityHint="Открывает список недавно слушанных треков"
+          onPress={() => setRecentOpen(true)}
+          disabled={tracks.length === 0}
+          style={({ pressed }) => [styles.pill, pressed && styles.pressed, tracks.length === 0 && { opacity: 0.5 }]}
+        >
+          {tracks[0] ? (
+            <CoverDisc size={24} uri={coverUri(tracks[0])} seed={tracks[0].id} style={styles.pillCover} />
+          ) : null}
+          <Text style={styles.pillText}>Недавнее</Text>
+          <ChevronDown size={16} color={studio.textSecondary} strokeWidth={2.2} />
+        </Pressable>
+        <View style={[styles.side, { alignItems: 'flex-end' }]}>
+          <ProfileButton />
+        </View>
+      </View>
+
+      <View style={styles.stage}>
+        <Animated.ScrollView
+          ref={scroller}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={item}
+          decelerationRate="fast"
+          disableIntervalMomentum
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ paddingHorizontal: side, alignItems: 'center' }}
+          style={{ flexGrow: 0, height: cover + 40 }}
+        >
+          {items.map((id, i) => (
+            <CarouselCard
+              key={id}
+              i={i}
+              x={x}
+              item={item}
+              cover={cover}
+              track={tracks.find((t) => t.id === id) ?? null}
+              onPress={() => {
+                if (i !== safe) return go(i);
+                if (id === NEW) return void pickAndProcess('beat');
+                const t = tracks.find((tr) => tr.id === id);
+                if (t) openTrack(t);
+              }}
+            />
+          ))}
+        </Animated.ScrollView>
+
+        <View style={styles.caption}>
+          <Text numberOfLines={1} style={styles.title}>
+            {current ? current.title : tracks.length ? 'Новый трек' : 'Твой первый бит'}
+          </Text>
+          <Text numberOfLines={1} style={styles.sub}>
+            {current ? trackSubtitle(current) : 'Песня или видео · MP3, M4A, WAV, MP4, MOV'}
+          </Text>
+        </View>
+
+        <View style={styles.actions}>
+          {current ? (
             <>
-              {empty}
-              <PublishBanner />
-              <StudioBanner />
+              <PlayButton track={current} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={current.status === 'done' ? 'Микс: открыть пульт трека' : 'Открыть прогресс'}
+                onPress={() => openTrack(current)}
+                style={({ pressed }) => [styles.mix, pressed && styles.pressed]}
+              >
+                <Radio size={18} color={studio.onPrimary} strokeWidth={2.2} />
+                <Text style={styles.mixText}>{current.status === 'done' ? 'Микс' : 'Прогресс'}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Студия"
+                onPress={() => router.push('/studio')}
+                style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+              >
+                <SlidersHorizontal size={19} color={studio.textPrimary} strokeWidth={2} />
+              </Pressable>
             </>
           ) : (
-            <View style={{ gap: 28 }}>
-              <QuickGrid posts={f.new.slice(0, 6)} />
-              <PublishBanner />
-              <Shelf title="Новые релизы" posts={f.new.filter((p) => p.kind === 'track').slice(0, 12)} />
-              {f.following.length > 0 && <Shelf title="Из подписок" posts={f.following.slice(0, 12)} />}
-              <Authors posts={f.new} />
-              {f.sets.length > 0 && <Shelf title="DJ-сеты" posts={f.sets.slice(0, 12)} />}
-              {f.stems.length > 0 && (
-                <Shelf title="Открытые стемы" sub="Авторы разрешили брать дорожки" posts={f.stems.slice(0, 12)} />
-              )}
-              <StudioBanner />
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Выбрать песню или видео"
+              onPress={() => void pickAndProcess('beat')}
+              style={({ pressed }) => [styles.mix, styles.mixWide, pressed && styles.pressed]}
+            >
+              <Plus size={19} color={studio.onPrimary} strokeWidth={2.4} />
+              <Text style={styles.mixText}>Выбрать песню</Text>
+            </Pressable>
           )}
-        </ScrollView>
+        </View>
+      </View>
+
+      <RecentPanel
+        open={recentOpen}
+        onClose={() => setRecentOpen(false)}
+        onPick={(t) => {
+          const i = items.indexOf(t.id);
+          if (i >= 0) go(i);
+        }}
+      />
+    </View>
+  );
+}
+
+/** Play / pause of the centred track, without leaving the screen. */
+function PlayButton({ track }: { track: Track }) {
+  const loaded = usePlayer((s) => s.trackId === track.id);
+  const playing = usePlayer((s) => s.playing && s.trackId === track.id);
+  const ready = track.status === 'done';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={playing ? 'Пауза' : 'Слушать'}
+      disabled={!ready}
+      onPress={() => {
+        if (loaded) toggle();
+        else {
+          load(track);
+          void play();
+        }
+      }}
+      style={({ pressed }) => [styles.round, !ready && { opacity: 0.4 }, pressed && styles.pressed]}
+    >
+      {playing ? (
+        <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+      ) : (
+        <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} style={{ marginLeft: 2 }} />
       )}
-    </SafeAreaView>
+    </Pressable>
   );
 }
 
-const openPost = (p: Post) => router.push({ pathname: '/post/[id]', params: { id: p.id } });
-
-/** Spotify's top block: compact tiles in two columns, cover on the left and the title next to it. */
-function QuickGrid({ posts }: { posts: Post[] }) {
-  const current = useScenePlayer((s) => s.post?.id);
-  const { width } = useWindowDimensions();
-  const w = (width - GUTTER * 2 - 8) / 2;
+/**
+ * One card of the carousel. Its distance from the centre (in cards) turns it away like a page of a
+ * drum, shrinks it and dims it; transforms and opacity only (never layout props, see reveal.ts).
+ */
+function CarouselCard({
+  i,
+  x,
+  item,
+  cover,
+  track,
+  onPress,
+}: {
+  i: number;
+  x: SharedValue<number>;
+  item: number;
+  cover: number;
+  track: Track | null;
+  onPress: () => void;
+}) {
+  const style = useAnimatedStyle(() => {
+    const d = (x.value - i * item) / item; // < 0: card is right of centre
+    return {
+      opacity: interpolate(Math.abs(d), [0, 1, 2.2], [1, 0.75, 0], 'clamp'),
+      transform: [
+        { perspective: 900 },
+        { translateX: interpolate(d, [-2, -1, 0, 1, 2], [-item * 0.5, -item * 0.18, 0, item * 0.18, item * 0.5], 'clamp') },
+        { rotateY: `${interpolate(d, [-1.5, 0, 1.5], [-62, 0, 62], 'clamp')}deg` },
+        { scale: interpolate(Math.abs(d), [0, 1], [1, 0.84], 'clamp') },
+      ],
+    };
+  });
   return (
-    <View style={styles.quick}>
-      {posts.map((p) => (
-        <Pressable
-          key={p.id}
-          accessibilityRole="button"
-          accessibilityLabel={`${p.title}, ${p.author.username}`}
-          onPress={() => openPost(p)}
-          style={({ pressed }) => [styles.quickTile, { width: w, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
-        >
-          <PostCover post={p} size={56} radius={0} />
-          <Text numberOfLines={2} style={[type.bodyStrong, { flex: 1, fontSize: 13, lineHeight: 17 }]}>
-            {p.title}
-          </Text>
-          {current === p.id && <View style={styles.dot} />}
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-function ShelfTitle({ title, sub, onMore }: { title: string; sub?: string; onMore?: () => void }) {
-  return (
-    <View style={styles.shelfHead}>
-      <View style={{ flex: 1 }}>
-        <Text style={[type.title, { fontSize: 22, lineHeight: 26 }]}>{title}</Text>
-        {sub ? <Text style={[type.caption, { fontSize: 12 }]}>{sub}</Text> : null}
-      </View>
-      {onMore ? (
-        <Pressable accessibilityRole="link" hitSlop={8} onPress={onMore}>
-          <Text style={[type.caption, { fontSize: 13, color: studio.textSecondary }]}>Все</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-/** Horizontal row of square covers with title and author under each, like Spotify's shelves. */
-function Shelf({ title, sub, posts }: { title: string; sub?: string; posts: Post[] }) {
-  if (!posts.length) return null;
-  return (
-    <View style={{ gap: 12 }}>
-      <ShelfTitle title={title} sub={sub} />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -GUTTER }}
-        contentContainerStyle={{ gap: 14, paddingHorizontal: GUTTER }}
+    <Animated.View style={[{ width: item, alignItems: 'center' }, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={track ? `Трек ${track.title}` : 'Новый трек'}
+        onPress={onPress}
+        style={[styles.card, { width: cover, height: cover }]}
       >
-        {posts.map((p) => (
-          <Pressable
-            key={p.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${p.title}, ${p.author.username}`}
-            onPress={() => openPost(p)}
-            style={({ pressed }) => [{ width: TILE, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
-          >
-            <View style={styles.cover}>
-              <PostCover post={p} size={TILE} radius={0} />
-              {/* Tape stickers like the concept: BPM on paper, set / open stems on red. */}
-              <View style={styles.tapes}>
-                {p.kind === 'set' ? <Tape label="Сет" red size={10} /> : p.openStems ? <Tape label="Стемы" red size={10} /> : null}
-                {p.bpm ? <Tape label={`${Math.round(p.bpm)} BPM`} size={10} rotate={2} /> : null}
-              </View>
+        {track ? (
+          <CardArt track={track} size={cover} />
+        ) : (
+          <View style={styles.newCard}>
+            <View style={styles.newPlus}>
+              <Plus size={34} color={studio.onPrimary} strokeWidth={2.2} />
             </View>
-            <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
-              {p.title}
-            </Text>
-            <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-              {[p.author.username, p.genre].filter(Boolean).join(' · ')}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+            <Text style={styles.newTitle}>Новый трек</Text>
+            <Text style={styles.newSub}>Аудио или видео</Text>
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** The cover, or without one the dot mask that pulses on the beat while this track plays. */
+function CardArt({ track, size }: { track: Track; size: number }) {
+  const playing = usePlayer((s) => s.playing && s.trackId === track.id);
+  const uri = coverUri(track);
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size }} contentFit="cover" transition={200} />;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: studio.panel }}>
+      <DotMask width={size - 8} height={size - 8} playing={playing} bpm={track.bpm} beatOffset={track.beatOffset} />
     </View>
-  );
-}
-
-/** Round avatars of the people behind the latest releases (Spotify's «Popular artists»). */
-function Authors({ posts }: { posts: Post[] }) {
-  const seen = new Map<string, Author>();
-  for (const p of posts) if (!seen.has(p.author.id)) seen.set(p.author.id, p.author);
-  const people = [...seen.values()].slice(0, 12);
-  if (people.length < 2) return null;
-  return (
-    <View style={{ gap: 12 }}>
-      <ShelfTitle title="Авторы" />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -GUTTER }}
-        contentContainerStyle={{ gap: 16, paddingHorizontal: GUTTER }}
-      >
-        {people.map((a) => (
-          <Pressable
-            key={a.id}
-            accessibilityRole="button"
-            accessibilityLabel={`Профиль ${a.username}`}
-            onPress={() => router.push({ pathname: '/artist/[username]', params: { username: a.username } })}
-            style={({ pressed }) => [{ width: 112, alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Avatar uri={a.avatarUrl} name={a.firstName} diameter={112} />
-            <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 13 }]}>
-              {a.username}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
-
-/** The way onto Сцена from Сцена itself: pick a saved file or a studio track and publish it. */
-function PublishBanner() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Выложить свой трек на Сцену"
-      onPress={() => router.push('/publish/pick')}
-      style={({ pressed }) => [styles.banner, styles.publish, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
-    >
-      <View style={styles.bannerIcon}>
-        <Send size={20} color={studio.onPrimary} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>Выложить трек</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>{DJ_ENABLED ? 'Твой бит, трек или DJ-сет на Сцену' : 'Твой бит или трек на Сцену'}</Text>
-      </View>
-      <ChevronRight size={20} color={studio.textSecondary} />
-    </Pressable>
-  );
-}
-
-/** Link to the next tab: everything you do with your own track happens in «Студия». */
-function StudioBanner() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Открыть Студию"
-      onPress={() => router.navigate('/studio')}
-      style={({ pressed }) => [styles.banner, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
-    >
-      <View style={styles.bannerIcon}>
-        <AudioLines size={22} color={studio.onPrimary} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>Своя музыка</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>Бит, минус, акапелла: всё в Студии</Text>
-      </View>
-      <ChevronRight size={20} color={studio.textSecondary} />
-    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  top: {
+  root: { flex: 1, backgroundColor: studio.backgroundBody },
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[4] },
+  side: { width: 44 },
+  pill: {
+    flex: 1,
+    alignSelf: 'center',
+    marginHorizontal: 'auto',
+    maxWidth: 170,
+    height: 40,
+    borderRadius: 20,
+    paddingLeft: 8,
+    paddingRight: 12,
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: GUTTER,
-    paddingTop: spacing[2],
-    minHeight: 44,
-  },
-  chips: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: spacing[3] },
-  tapes: { position: 'absolute', left: 6, bottom: 8, gap: 4 },
-  content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE },
-  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  quickTile: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingRight: 10,
-    borderRadius: 6,
-    overflow: 'hidden',
-    backgroundColor: studio.panel,
-  },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: studio.red },
-  shelfHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  cover: {
-    width: TILE,
-    height: TILE,
-    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: studio.panel,
+    gap: 8,
+    backgroundColor: 'rgba(237,235,230,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
   },
-  banner: {
-    marginTop: spacing[2],
-    flexDirection: 'row',
+  pillCover: { borderRadius: 12, borderWidth: 0 },
+  pillText: { ...font.semibold, fontSize: 15, color: studio.textStrong },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
+  stage: { flex: 1, justifyContent: 'center', paddingBottom: BOTTOM_SPACE - 24 },
+  card: {
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: studio.panel,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 14 },
+  },
+  newCard: {
+    flex: 1,
     alignItems: 'center',
-    gap: 14,
-    padding: 14,
-    borderRadius: 6,
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 22,
     borderWidth: 1.5,
+    borderStyle: 'dashed',
     borderColor: studio.outline,
     backgroundColor: studio.panel,
   },
-  publish: { marginTop: 0, borderWidth: 2, borderColor: studio.textPrimary, backgroundColor: studio.backgroundBody },
-  bannerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 4,
+  newPlus: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    marginBottom: 10,
     backgroundColor: studio.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newTitle: { ...font.bold, fontSize: 18, color: studio.textStrong },
+  newSub: { ...font.regular, fontSize: 13, color: studio.textSecondary },
+  caption: { alignItems: 'center', paddingHorizontal: spacing[8], marginTop: spacing[2], gap: 3 },
+  title: { ...font.bold, fontSize: 21, letterSpacing: -0.4, color: studio.textStrong, textAlign: 'center' },
+  sub: { ...font.regular, fontSize: 15, color: studio.textSecondary, textAlign: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[3], marginTop: spacing[5] },
+  mix: {
+    height: 46,
+    paddingHorizontal: 22,
+    borderRadius: 23,
+    backgroundColor: studio.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  mixWide: { paddingHorizontal: 28 },
+  mixText: { ...font.bold, fontSize: 16, color: studio.onPrimary },
+  round: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: 'rgba(237,235,230,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
     alignItems: 'center',
     justifyContent: 'center',
   },

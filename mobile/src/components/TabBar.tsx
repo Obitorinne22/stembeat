@@ -30,8 +30,8 @@ const PAD = 5;
 const HIDDEN = new Set(['studio']);
 
 const ICONS: Record<string, { Icon: typeof Music2; label: string }> = {
-  create: { Icon: Music2, label: 'Создать' },
-  index: { Icon: AudioLines, label: 'Сцена' },
+  index: { Icon: Music2, label: 'Создать' },
+  scene: { Icon: AudioLines, label: 'Сцена' },
   search: { Icon: Search, label: 'Поиск' },
   library: { Icon: LibraryBig, label: 'Медиатека' },
 };
@@ -119,7 +119,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               )}
               {routes.map((route, i) => {
                 const focused = i === active;
-                const meta = ICONS[route.name] ?? ICONS.create;
+                const meta = ICONS[route.name] ?? ICONS.index;
                 return (
                   <Pressable
                     key={route.key}
