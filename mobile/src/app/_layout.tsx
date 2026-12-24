@@ -126,7 +126,11 @@ export default function RootLayout() {
           <Stack.Protected guard={inApp} redirectTo={showOnboarding ? '/onboarding' : '/welcome'}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="processing/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen
+              name="processing/[id]"
+              // A sheet below the status bar that slides itself in and closes by pull-down (processing/[id].tsx).
+              options={{ presentation: 'transparentModal', animation: 'none', gestureEnabled: false }}
+            />
             <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="pro" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="diag" options={{ presentation: 'modal' }} />
