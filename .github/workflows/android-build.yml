@@ -8,6 +8,8 @@ name: Android build
 
 on:
   workflow_dispatch:
+  # release.yml calls this to attach the APK to a public GitHub Release.
+  workflow_call:
   pull_request:
     paths:
       - .github/workflows/android-build.yml
