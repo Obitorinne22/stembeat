@@ -1,15 +1,18 @@
 // Sign-in with a one-time code from an e-mail: address → 6 digits. Also confirms an account just
 // created with a password (sent=signup: the letter is already on its way, so it opens on the digits).
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CodeInput } from '@/components/CodeInput';
 import { FitScroll } from '@/components/FitScroll';
 import { Field, FormError } from '@/components/Form';
 import { IconButton, PillButton } from '@/components/ui';
-import { CODE_LENGTH, resendSignUpCode, sendEmailCode, verifyEmailCode } from '@/lib/auth';
+import { resendSignUpCode, sendEmailCode, verifyEmailCode } from '@/lib/auth';
+import { CODE_LENGTH, extractCode } from '@/lib/code';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
 /** Supabase sends one letter per address a minute. */
@@ -61,18 +64,24 @@ export default function CodeAuth() {
       await verifyEmailCode(email, digits);
       // On success the root layout switches to the app (or onboarding) on its own.
     } catch (e) {
+      setCode(''); // empty squares, ready for another try
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
 
-  const changeCode = (v: string) => {
-    const digits = v.replace(/\D/g, '').slice(0, CODE_LENGTH);
+  const changeCode = (digits: string) => {
     setCode(digits);
     setError(null);
     // Typed, pasted or filled in by the keyboard: the last digit signs in, no button needed.
     if (digits.length === CODE_LENGTH && digits !== code) void verify(digits);
+  };
+
+  const paste = (text: string) => {
+    const digits = extractCode(text);
+    if (digits.length === CODE_LENGTH) changeCode(digits);
+    else setError('В буфере нет кода. Скопируй 6 цифр из письма');
   };
 
   const changeEmail = () => {
@@ -104,18 +113,7 @@ export default function CodeAuth() {
           </View>
 
           {onCode ? (
-            <Field
-              key="code"
-              label="Код"
-              value={code}
-              onChangeText={changeCode}
-              placeholder={'0'.repeat(CODE_LENGTH)}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              autoFocus
-              style={{ fontSize: 26, letterSpacing: 10, fontVariant: ['tabular-nums'] }}
-            />
+            <CodeInput value={code} onChange={changeCode} error={!!error} disabled={busy} />
           ) : (
             <Field
               key="email"
@@ -139,13 +137,17 @@ export default function CodeAuth() {
 
           <View style={{ flex: 1 }} />
           <FormError message={error} />
-          <PillButton
-            label={busy ? 'Подожди…' : onCode ? 'Войти' : 'Получить код'}
-            onPress={() => (onCode ? verify(code) : send())}
-            disabled={busy}
-            variant="solid"
-            style={{ minHeight: 50 }}
-          />
+          {onCode && !code && !busy ? (
+            <PasteCode onPaste={paste} />
+          ) : (
+            <PillButton
+              label={busy ? 'Подожди…' : onCode ? 'Войти' : 'Получить код'}
+              onPress={() => (onCode ? verify(code) : send())}
+              disabled={busy}
+              variant="solid"
+              style={{ minHeight: 50 }}
+            />
+          )}
           {onCode && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Pressable accessibilityRole="button" onPress={changeEmail} disabled={busy} style={{ paddingVertical: spacing[2] }}>
@@ -166,5 +168,35 @@ export default function CodeAuth() {
         </FitScroll>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/**
+ * Puts the copied code into the squares in one tap; sits right above the keyboard. iOS asks «Allow
+ * paste?» whenever an app reads the clipboard itself, except through Apple's own paste button.
+ */
+function PasteCode({ onPaste }: { onPaste: (text: string) => void }) {
+  if (Clipboard.isPasteButtonAvailable) {
+    return (
+      <Clipboard.ClipboardPasteButton
+        acceptedContentTypes={['plain-text']}
+        displayMode="iconAndLabel"
+        cornerStyle="capsule"
+        backgroundColor={studio.textPrimary}
+        foregroundColor={studio.backgroundBody}
+        onPress={(data) => data.type === 'text' && onPaste(data.text)}
+        style={{ height: 50, width: '100%' }}
+      />
+    );
+  }
+  return (
+    <PillButton
+      label="Вставить код"
+      variant="solid"
+      onPress={() => {
+        Clipboard.getStringAsync().then(onPaste, () => onPaste(''));
+      }}
+      style={{ minHeight: 50 }}
+    />
   );
 }
