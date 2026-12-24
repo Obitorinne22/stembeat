@@ -406,10 +406,10 @@ export default function TrackScreen() {
             onPress={() => router.push({ pathname: '/eq/[id]', params: { id: track.id } })}
             style={styles.tool}
           >
-            <View style={[styles.toolIcon, eqOn && { backgroundColor: '#FFFFFF14', borderColor: studio.textPrimary }]}>
-              <Text style={[type.num, { fontSize: 11 }]}>EQ</Text>
+            <View style={[styles.toolIcon, eqOn && { backgroundColor: dock.highlight, borderColor: dock.ink }]}>
+              <Text style={[type.num, { fontSize: 11, color: dock.textPrimary }]}>EQ</Text>
             </View>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[type.caption, { fontSize: 10, color: eqOn ? studio.textPrimary : studio.textSecondary }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[type.caption, { fontSize: 10, color: eqOn ? dock.textPrimary : dock.textSecondary }]}>
               Эквалайзер
             </Text>
           </Pressable>

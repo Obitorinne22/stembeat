@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 
 import { ERROR_COLOR } from '@/components/Form';
 import { CODE_LENGTH, extractCode } from '@/lib/code';
-import { brandFont, studio } from '@/theme';
+import { studio, font } from '@/theme';
 
 type Props = {
   value: string;
@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   },
   filled: { borderColor: '#FFFFFF59' },
   active: { borderColor: studio.textPrimary, borderWidth: 1.5 },
-  digit: { fontFamily: brandFont.heading, fontSize: 30, lineHeight: 38, color: studio.textPrimary },
+  digit: { ...font.heading, fontSize: 30, lineHeight: 38, color: studio.textPrimary },
   caret: { width: 2, height: 26, borderRadius: 1, backgroundColor: studio.textPrimary },
   // Over the squares: transparent, not hidden, so it still takes taps and the paste menu.
   input: {
