@@ -10,7 +10,7 @@ import { kindLabel, type Collection } from '@/lib/collections';
 import { plural, timeAgo } from '@/lib/format';
 import { clock, setLiked, type Author, type Post } from '@/lib/scene';
 import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, stem, studio, type } from '@/theme';
+import { GUTTER, stem, studio, type, font } from '@/theme';
 import { Glass, glass } from './Glass';
 import { Halftone, halftoneFor } from './Halftone';
 import { Mask } from './Mask';
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: studio.primary, borderColor: studio.primary },
   tag: { borderWidth: 1, borderColor: glass.borderStrong, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
-  tagText: { fontFamily: 'Manrope_700Bold', fontSize: 10, letterSpacing: 0.6, color: studio.textSecondary },
+  tagText: { ...font.bold, fontSize: 10, letterSpacing: 0.6, color: studio.textSecondary },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   cTile: {
     borderRadius: 16,

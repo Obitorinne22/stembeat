@@ -12,7 +12,7 @@ import { SectionLabel } from '@/components/ui';
 import { searchCollections, type Collection } from '@/lib/collections';
 import { shownPost } from '@/lib/features';
 import { search, sceneAvailable, type Author, type Post } from '@/lib/scene';
-import { brandFont, GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, font } from '@/theme';
 
 type Filter = 'all' | 'tracks' | 'people' | 'collections';
 
@@ -134,5 +134,5 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 24, paddingHorizontal: 16 },
-  input: { flex: 1, color: studio.textPrimary, fontFamily: brandFont.regular, fontSize: 16 },
+  input: { flex: 1, color: studio.textPrimary, ...font.regular, fontSize: 16 },
 });

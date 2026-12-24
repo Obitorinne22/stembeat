@@ -27,7 +27,7 @@ import { closePlayer, formatTime, liveVolume, load, retryStems, seek, skipNext, 
 import { PRESETS, type Mix } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
-import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
+import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font } from '@/theme';
 
 /** Swipe up on the stems to open the console («Пульт»). */
 const swipeUp = (open: () => void) =>
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 },
   metaBox: { borderWidth: 1.5, borderColor: studio.textPrimary, paddingHorizontal: 7, paddingVertical: 1 },
   metaRed: { backgroundColor: studio.red, borderColor: studio.red },
-  metaText: { fontFamily: 'Oswald_500Medium', fontSize: 13, letterSpacing: 0.5, textTransform: 'uppercase', color: studio.textPrimary },
+  metaText: { ...font.semibold, fontSize: 13, letterSpacing: 0.5, textTransform: 'uppercase', color: studio.textPrimary },
   chip: {
     height: 34,
     flexDirection: 'row',
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1E1E1E',
   },
   chipOn: { backgroundColor: studio.primary },
-  chipText: { fontFamily: 'Oswald_500Medium', fontSize: 14, letterSpacing: 0.6, textTransform: 'uppercase' },
+  chipText: { ...font.semibold, fontSize: 14, letterSpacing: 0.6, textTransform: 'uppercase' },
   stemDots: { width: 12, height: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   stemDot: { width: 5, height: 5, borderRadius: 2.5 },
   ms: {

@@ -16,7 +16,7 @@ import { formatTime, livePosition, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, useStore } from '@/lib/store';
 import { downloadVideo, shareVideo, startVideo, videoStatus, VIDEO_LENGTHS, type VideoLength } from '@/lib/video';
-import { brandFont, GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, font } from '@/theme';
 
 type From = 'start' | 'here';
 
@@ -202,18 +202,18 @@ const styles = StyleSheet.create({
   },
   mark: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   dot: { width: 4, height: 4, borderRadius: 2 },
-  markText: { marginLeft: 4, fontFamily: brandFont.display, fontSize: 9, letterSpacing: 2, color: studio.textPrimary },
+  markText: { marginLeft: 4, ...font.display, fontSize: 9, letterSpacing: 2, color: studio.textPrimary },
   previewTitle: {
     marginTop: 26,
-    fontFamily: brandFont.display,
+    ...font.display,
     fontSize: 17,
     lineHeight: 20,
     letterSpacing: 0.6,
     color: studio.textPrimary,
     textAlign: 'center',
   },
-  previewSub: { marginTop: 6, fontFamily: brandFont.semibold, fontSize: 8, color: studio.textSecondary },
-  previewFacts: { marginTop: 4, fontFamily: brandFont.numeric, fontSize: 7, letterSpacing: 0.6, color: '#FFFFFFAA' },
+  previewSub: { marginTop: 6, ...font.semibold, fontSize: 8, color: studio.textSecondary },
+  previewFacts: { marginTop: 4, ...font.numeric, fontSize: 7, letterSpacing: 0.6, color: '#FFFFFFAA' },
   previewBar: { marginTop: 'auto', marginBottom: 46, width: '100%', height: 1.5, backgroundColor: '#FFFFFF29' },
   previewFill: { height: '100%', backgroundColor: studio.textPrimary },
   bar: { height: 3, borderRadius: 2, backgroundColor: '#FFFFFF1F', overflow: 'hidden' },

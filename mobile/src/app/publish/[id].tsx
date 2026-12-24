@@ -32,7 +32,7 @@ import { coverUri, exportUri } from '@/lib/files';
 import { DJ_ENABLED } from '@/lib/features';
 import { clock, parseTracklist, publish, sceneAvailable } from '@/lib/scene';
 import { useStore } from '@/lib/store';
-import { brandFont, GUTTER, spacing, stem, studio, type } from '@/theme';
+import { GUTTER, spacing, stem, studio, type, font } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 
 type Kind = 'track' | 'set' | 'remix';
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   },
   titleInput: {
     color: studio.textPrimary,
-    fontFamily: brandFont.semibold,
+    ...font.semibold,
     fontSize: 19,
     paddingVertical: 4,
     borderBottomWidth: StyleSheet.hairlineWidth * 2,
@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
     borderColor: `${stem.vocals}88`,
   },
   kindText: {
-    fontFamily: brandFont.semibold,
+    ...font.semibold,
     fontSize: 14,
     color: studio.textSecondary,
   },
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   tracklist: {
     flex: 1,
     color: studio.textPrimary,
-    fontFamily: brandFont.regular,
+    ...font.regular,
     fontSize: 14,
     padding: 12,
     borderRadius: 14,

@@ -32,7 +32,7 @@ import {
 } from '@/lib/dj';
 import { coverUri } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
-import { brandFont, stem, STEM_ORDER, studio, type StemId } from '@/theme';
+import { stem, STEM_ORDER, studio, type StemId, font } from '@/theme';
 import { HalftoneDefs } from '../Halftone';
 import { useSlider } from '../useSlider';
 
@@ -612,14 +612,14 @@ export function Crossfader({ value, onChange, width }: { value: number; onChange
 const styles = StyleSheet.create({
   abs: { position: 'absolute', left: 0, top: 0 },
   readout: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#EDEBE633' },
-  rdLabel: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
-  rdBig: { fontFamily: brandFont.numeric, color: studio.textStrong, fontVariant: ['tabular-nums'], letterSpacing: -1 },
-  rdSmall: { fontFamily: brandFont.mono, fontSize: 9.5, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
+  rdLabel: { ...font.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
+  rdBig: { ...font.numeric, color: studio.textStrong, fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  rdSmall: { ...font.mono, fontSize: 9.5, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
   rdRemain: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 12, color: studio.textStrong, fontVariant: ['tabular-nums'] },
   loopFlag: {
     position: 'absolute',
     bottom: '10%',
-    fontFamily: brandFont.display,
+    ...font.display,
     fontSize: 9,
     letterSpacing: 1.5,
     color: studio.onPrimary,
@@ -628,15 +628,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     overflow: 'hidden',
   },
-  tag: { position: 'absolute', left: 6, top: 4, fontFamily: brandFont.display, fontSize: 10, letterSpacing: 1.5, color: studio.textSecondary },
-  empty: { position: 'absolute', alignSelf: 'center', top: '40%', fontFamily: brandFont.regular, fontSize: 12, color: studio.textMuted, left: 0, right: 0, textAlign: 'center' },
+  tag: { position: 'absolute', left: 6, top: 4, ...font.display, fontSize: 10, letterSpacing: 1.5, color: studio.textSecondary },
+  empty: { position: 'absolute', alignSelf: 'center', top: '40%', ...font.regular, fontSize: 12, color: studio.textMuted, left: 0, right: 0, textAlign: 'center' },
   cueTip: { position: 'absolute', top: 0, left: -4, width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
   slot: { position: 'absolute', top: 4, width: 14, borderRadius: 7, backgroundColor: '#111111', borderWidth: 1, borderColor: '#FFFFFF14' },
   cap: { position: 'absolute', top: 0, width: 40, height: 22, borderRadius: 4, backgroundColor: studio.textPrimary, alignItems: 'center', justifyContent: 'center' },
   capLine: { width: 22, height: 2, backgroundColor: '#0A0A0A88' },
   xfTrack: { height: 22, borderRadius: 11, backgroundColor: '#111111', borderWidth: 1, borderColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
   xfMid: { width: 1, height: 14, backgroundColor: studio.textSecondary },
-  xfEnd: { position: 'absolute', top: -2, fontFamily: brandFont.display, fontSize: 9, letterSpacing: 1.5, color: studio.textMuted },
+  xfEnd: { position: 'absolute', top: -2, ...font.display, fontSize: 9, letterSpacing: 1.5, color: studio.textMuted },
   xfCap: { position: 'absolute', left: 0, top: 3, width: 26, height: 34, borderRadius: 4, backgroundColor: studio.red, alignItems: 'center', justifyContent: 'center' },
   xfLine: { width: 2, height: 18, backgroundColor: '#0A0A0A88' },
 });

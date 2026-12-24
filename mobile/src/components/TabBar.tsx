@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
-import { brandFont, spacing, studio } from '@/theme';
+import { spacing, studio, font } from '@/theme';
 import { Glass } from './Glass';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
 import { ProgressRing } from './ProgressRing';
@@ -212,6 +212,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
   },
   discBusy: { width: DISC_BUSY, height: DISC_BUSY, borderRadius: DISC_BUSY / 2 },
-  pct: { fontFamily: brandFont.numeric, fontSize: 12, color: studio.onPrimary, fontVariant: ['tabular-nums'] },
+  pct: { ...font.numeric, fontSize: 12, color: studio.onPrimary, fontVariant: ['tabular-nums'] },
   pctSign: { fontSize: 9 },
 });

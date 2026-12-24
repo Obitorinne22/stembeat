@@ -2,7 +2,7 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { brandFont, studio, type } from '@/theme';
+import { studio, type, font } from '@/theme';
 
 type FieldProps = React.ComponentProps<typeof TextInput> & {
   label: string;
@@ -44,7 +44,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
           selectionColor={studio.textPrimary}
           {...input}
           style={[
-            { flex: 1, color: studio.textPrimary, fontFamily: brandFont.regular, fontSize: 15, paddingVertical: 13 },
+            { flex: 1, color: studio.textPrimary, ...font.regular, fontSize: 15, paddingVertical: 13 },
             // Hidden password: the brand font has no «●» glyph, so iOS fell back and drew the dots
             // black on the dark field, only the last typed letter showed white (user, 2026-11-28).
             // The system font draws them in the text colour.

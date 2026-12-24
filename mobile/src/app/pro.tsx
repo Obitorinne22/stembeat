@@ -16,7 +16,7 @@ import { DJ_ENABLED } from '@/lib/features';
 import { FREE_PER_DAY, nextFreeAt, setPlan, wantPro, type ProReason } from '@/lib/pro';
 import { buy, PLANS, purchasesReady, restore, TRIAL_DAYS, type PlanId } from '@/lib/purchases';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, font } from '@/theme';
 
 
 const PERKS = [
@@ -234,5 +234,5 @@ const styles = StyleSheet.create({
     backgroundColor: studio.red,
     transform: [{ rotate: '-3deg' }],
   },
-  badgeText: { fontFamily: 'Oswald_600SemiBold', fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: studio.onRed },
+  badgeText: { ...font.bold, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: studio.onRed },
 });

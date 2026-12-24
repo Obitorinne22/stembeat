@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { brandFont, size as touch, spacing, stem, studio, type } from '@/theme';
+import { size as touch, spacing, stem, studio, type, font } from '@/theme';
 import { glass } from './Glass';
 import { MaskAvatar } from './Mask';
 
@@ -218,7 +218,7 @@ export function Tape({
       <Text
         numberOfLines={1}
         style={{
-          fontFamily: brandFont.headingSemi,
+          ...font.headingSemi,
           fontSize: size,
           lineHeight: Math.round(size * 1.35),
           letterSpacing: size * 0.06,
