@@ -2,6 +2,9 @@
 // expo-audio recorder it knows its input latency and starts on the same clock as the beat, so a take
 // lands on the beat by itself (the «Сдвиг» slider is left for Bluetooth headphones).
 // Expo Go has no engine: the studio screen keeps using expo-audio's recorder there.
+import { VoiceSession, type VoiceRoute } from '../../modules/voice-session';
+
+import { logError } from './crashlog';
 import { nativeAudio } from './engine';
 
 type Recorder = InstanceType<NonNullable<ReturnType<typeof nativeAudio>>['AudioRecorder']>;
@@ -13,33 +16,54 @@ export class VoiceRecorder {
   level = 0;
 
   /**
-   * A recorder for the current route. On the phone's own speaker the microphone also hears the beat:
-   * a take played back had the beat's kicks in it as «удары» (user report, 2026-11-28). Then the
-   * recorder runs through Apple's voice processing (echo cancellation), which takes the speaker's
-   * sound out of the microphone. With headphones the raw microphone is kept (better quality).
+   * A recorder for the current route, set up like the iPhone's Voice Memos: the raw microphone at
+   * 48 kHz, no voice processing. On iOS the session is set first (modules/voice-session): the
+   * phone's or a wired microphone, Bluetooth headphones only as hi-fi output. Before this, AirPods
+   * moved the microphone to the hands-free profile (16 kHz call sound) and the speaker case ran
+   * through Apple's echo cancellation, which also sounds like a call: «записал голос, это было
+   * ужасно» (user, 2026-12-24).
+   *
+   * `echoCancel` (a studio switch, off by default) brings the echo cancellation back for recording
+   * with the beat on the phone's speaker: the beat stays out of the take, the voice gets worse.
    */
-  static async create(): Promise<VoiceRecorder> {
+  static async create(echoCancel = false): Promise<VoiceRecorder> {
     let onSpeaker = true;
+    let route: VoiceRoute | null = null;
     try {
-      const a = nativeAudio()!;
-      const info = await a.AudioManager.getDevicesInfo();
-      const outs = info.currentOutputs ?? [];
-      if (outs.length) onSpeaker = outs.some((d) => /speaker|receiver/i.test(`${d.category} ${d.name}`));
-    } catch {
-      // Unknown route: assume the speaker, the safe side for a clean take.
+      route = VoiceSession ? await VoiceSession.configureForRecording() : null;
+    } catch (e) {
+      logError(e, 'voice session');
     }
-    return new VoiceRecorder(onSpeaker);
+    if (route) onSpeaker = route.onSpeaker;
+    else {
+      try {
+        const a = nativeAudio()!;
+        const info = await a.AudioManager.getDevicesInfo();
+        const outs = info.currentOutputs ?? [];
+        if (outs.length) onSpeaker = outs.some((d) => /speaker|receiver/i.test(`${d.category} ${d.name}`));
+      } catch {
+        // Unknown route: assume the speaker.
+      }
+    }
+    return new VoiceRecorder(onSpeaker, echoCancel && onSpeaker, route);
   }
 
-  /** Echo cancellation is on (the beat plays from the phone's speaker). */
+  /** The beat plays from the phone's speaker: the microphone hears it too. */
+  readonly onSpeaker: boolean;
+  /** Echo cancellation is on (the beat plays from the phone's speaker and the switch is on). */
   readonly cancelsEcho: boolean;
+  /** What iOS set: microphone, output, sample rate (null on Android / older builds). */
+  readonly route: VoiceRoute | null;
 
-  private constructor(cancelEcho: boolean) {
+  private constructor(onSpeaker: boolean, cancelEcho: boolean, route: VoiceRoute | null) {
     const a = nativeAudio()!;
+    this.onSpeaker = onSpeaker;
     this.cancelsEcho = cancelEcho;
+    this.route = route;
+    // Android: «voicePerformance» is the low-latency singing path without call processing.
     this.rec = new a.AudioRecorder({ iosVoiceProcessing: cancelEcho, androidInputPreset: cancelEcho ? 'voiceCommunication' : 'voicePerformance' });
     this.rec.enableFileOutput({ format: a.FileFormat.M4A, preset: a.FilePreset.High, channelCount: 1, directory: a.FileDirectory.Cache });
-    this.rec.onAudioReady({ sampleRate: 44100, bufferLength: 2205, channelCount: 1 }, (e) => {
+    this.rec.onAudioReady({ sampleRate: 48000, bufferLength: 2400, channelCount: 1 }, (e) => {
       const data = e.buffer.getChannelData(0);
       let sum = 0;
       for (let i = 0; i < data.length; i++) sum += data[i] * data[i];

@@ -12,3 +12,6 @@ __pycache__/
 ios/
 android/
 !mobile/.env
+
+# Local Expo modules keep their native code in modules/<name>/ios (the rule above hid it).
+!mobile/modules/*/ios/
