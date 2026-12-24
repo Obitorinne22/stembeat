@@ -148,7 +148,7 @@ export default function Library() {
                 ) : (
                   <Text
                     numberOfLines={1}
-                    style={[type.tab, { fontSize: 13, letterSpacing: 0.5, color: on ? studio.textStrong : studio.textSecondary }]}
+                    style={[type.tab, { fontSize: 14.5, fontWeight: '600', letterSpacing: -0.3, color: on ? studio.textStrong : studio.textMuted }]}
                   >
                     {x.label}
                   </Text>

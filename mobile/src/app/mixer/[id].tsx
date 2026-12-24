@@ -67,7 +67,7 @@ export default function Mixer() {
             <IconButton label="Свернуть пульт" onPress={() => router.back()}>
               <ChevronDown size={18} color={studio.textPrimary} />
             </IconButton>
-            <Text style={[type.tab, { fontSize: 20, letterSpacing: 2, color: studio.textPrimary }]}>Пульт</Text>
+            <Text style={[type.tab, { fontSize: 20, letterSpacing: 0, color: studio.textPrimary }]}>Пульт</Text>
             <SaveButton track={track} />
           </View>
           <Text style={[type.caption, { fontSize: 11, textAlign: 'center', marginTop: 6, color: studio.textMuted }]}>

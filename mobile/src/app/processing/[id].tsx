@@ -126,7 +126,7 @@ export default function Processing() {
       {/* Grabber + title: pull down from here to close (the wave and buttons below keep their taps). */}
       <View {...drag.handlers} accessibilityHint="Потяни вниз, чтобы свернуть" style={styles.top}>
         <View style={styles.handle} />
-        <Text style={[type.tab, { letterSpacing: 3, color: studio.textPrimary, marginTop: 14 }]}>Разделяем</Text>
+        <Text style={[type.tab, { letterSpacing: 0, color: studio.textPrimary, marginTop: 14 }]}>Разделяем</Text>
       </View>
 
       {/* Concept: the title, one white wave that splits into the 4 stem waves behind the progress
@@ -159,7 +159,7 @@ export default function Processing() {
           return (
             <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               {ok ? <Check size={12} color={stem[s]} strokeWidth={3} /> : null}
-              <Text style={[type.tab, { fontSize: 12, letterSpacing: 1, color: ok ? stem[s] : studio.textMuted }]}>
+              <Text style={[type.tab, { fontSize: 12, letterSpacing: 0, color: ok ? stem[s] : studio.textMuted }]}>
                 {STEM_LABEL[s]}
               </Text>
             </View>

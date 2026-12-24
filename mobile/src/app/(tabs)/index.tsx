@@ -298,7 +298,7 @@ function PublishBanner() {
         <Send size={20} color={studio.onPrimary} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.tab, { fontSize: 17, letterSpacing: 1, color: studio.textPrimary }]}>Выложить трек</Text>
+        <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>Выложить трек</Text>
         <Text style={[type.caption, { fontSize: 12 }]}>{DJ_ENABLED ? 'Твой бит, трек или DJ-сет на Сцену' : 'Твой бит или трек на Сцену'}</Text>
       </View>
       <ChevronRight size={20} color={studio.textSecondary} />
@@ -319,7 +319,7 @@ function StudioBanner() {
         <AudioLines size={22} color={studio.onPrimary} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.tab, { fontSize: 17, letterSpacing: 1, color: studio.textPrimary }]}>Своя музыка</Text>
+        <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>Своя музыка</Text>
         <Text style={[type.caption, { fontSize: 12 }]}>Бит, минус, акапелла: всё в Студии</Text>
       </View>
       <ChevronRight size={20} color={studio.textSecondary} />

@@ -298,7 +298,7 @@ export default function TrackScreen() {
               <View key={s} style={styles.stemRow}>
                 <Text
                   numberOfLines={1}
-                  style={[type.tab, { width: 84, fontSize: 14, letterSpacing: 1, color: silent ? studio.textMuted : stem[s] }]}
+                  style={[type.tab, { width: 84, fontSize: 14, letterSpacing: 0, color: silent ? studio.textMuted : stem[s] }]}
                 >
                   {STEM_LABEL[s]}
                 </Text>

@@ -113,7 +113,7 @@ export default function Studio() {
                         />
                       </View>
                       <View style={{ gap: 2 }}>
-                        <Text numberOfLines={1} style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>
+                        <Text numberOfLines={1} style={[type.tab, { fontSize: 18, letterSpacing: 0, color: studio.textPrimary }]}>
                           {g.title}
                         </Text>
                         <Text style={[type.caption, { fontSize: 12, maxWidth: c.tall ? undefined : '52%' }]}>{g.sub}</Text>
@@ -138,7 +138,7 @@ export default function Studio() {
           <View style={[styles.dj, !DJ_ENABLED && styles.djSoon]}>
             <Disc3 size={28} color={DJ_ENABLED ? studio.textPrimary : studio.textSecondary} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: DJ_ENABLED ? studio.textPrimary : studio.textSecondary }]}>
+              <Text style={[type.tab, { fontSize: 18, letterSpacing: 0, color: DJ_ENABLED ? studio.textPrimary : studio.textSecondary }]}>
                 DJ-пульт
               </Text>
               <Text style={[type.caption, { fontSize: 12 }]}>

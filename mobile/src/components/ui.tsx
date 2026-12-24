@@ -141,7 +141,7 @@ export function Segmented<T extends string>({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={[type.tab, { fontSize: 13, letterSpacing: 1.2, color: on ? studio.onPrimary : studio.textPrimary }]}
+              style={[type.tab, { fontSize: 13, letterSpacing: 0, color: on ? studio.onPrimary : studio.textPrimary }]}
             >
               {o.label}
             </Text>
