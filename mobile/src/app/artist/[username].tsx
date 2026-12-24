@@ -15,6 +15,7 @@ import { CollectionCard, EmptyState, PostCard, PostCover } from '@/components/Sc
 import { useTopInset } from '@/components/useTopInset';
 import { Avatar, IconButton, PillButton, Tape } from '@/components/ui';
 import { fetchUserCollections, type Collection } from '@/lib/collections';
+import { shownPost } from '@/lib/features';
 import { compact, plural } from '@/lib/format';
 import { setBlocked } from '@/lib/moderation';
 import { clock, fetchArtist, setBanner, setFollowing, type ArtistPage, type Post } from '@/lib/scene';
@@ -25,6 +26,9 @@ const TOP_SHORT = 5;
 /** «13,4 млн прослушиваний», not «прослушивания»: a shortened number takes the «many» form. */
 const countForm = (n: number) => (n >= 1000 ? 5 : n);
 const TOP_LONG = 10;
+
+/** DJ sets are hidden for the beta (lib/features.ts): leave set posts out of the page. */
+const visible = (p: ArtistPage): ArtistPage => ({ ...p, posts: p.posts.filter(shownPost), top: p.top.filter(shownPost) });
 
 export default function Artist() {
   const { username } = useLocalSearchParams<{ username: string }>();
@@ -47,7 +51,7 @@ export default function Artist() {
       .then((p) => {
         if (!live) return;
         if (p) {
-          setPage(p);
+          setPage(visible(p));
           fetchUserCollections(p.author.id)
             .then((c) => live && setCols(c))
             .catch(() => {});
@@ -76,7 +80,7 @@ export default function Artist() {
     try {
       await setBlocked(page.author.id, false);
       const fresh = await fetchArtist(username);
-      if (fresh) setPage(fresh);
+      if (fresh) setPage(visible(fresh));
     } catch (e) {
       Alert.alert('Не получилось', (e as Error).message);
     }

@@ -10,6 +10,7 @@ import { Glass, glass } from '@/components/Glass';
 import { Mask } from '@/components/Mask';
 import { SectionLabel, Tape } from '@/components/ui';
 import { CARD_BG, PresetArt, type ArtKind } from '@/components/PresetArt';
+import { DJ_ENABLED } from '@/lib/features';
 import { coverUri } from '@/lib/files';
 import { GOALS, presetById } from '@/lib/presets';
 import { effectiveMix, useStore } from '@/lib/store';
@@ -125,21 +126,34 @@ export default function Studio() {
           </View>
         </View>
 
+        {/* DJ is hidden for the beta (lib/features.ts): the card stays as a «Скоро» teaser that opens nothing. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="DJ-пульт: две деки, сведение готовых треков"
+          accessibilityLabel={DJ_ENABLED ? 'DJ-пульт: две деки, сведение готовых треков' : 'DJ-пульт, скоро появится'}
+          accessibilityState={{ disabled: !DJ_ENABLED }}
+          disabled={!DJ_ENABLED}
           onPress={() => router.push('/dj')}
           style={({ pressed }) => ({ marginTop: spacing[2], transform: [{ scale: pressed ? 0.98 : 1 }] })}
         >
-          <View style={styles.dj}>
-            <Disc3 size={28} color={studio.textPrimary} />
+          <View style={[styles.dj, !DJ_ENABLED && styles.djSoon]}>
+            <Disc3 size={28} color={DJ_ENABLED ? studio.textPrimary : studio.textSecondary} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: studio.textPrimary }]}>DJ-пульт</Text>
+              <Text style={[type.tab, { fontSize: 18, letterSpacing: 1, color: DJ_ENABLED ? studio.textPrimary : studio.textSecondary }]}>
+                DJ-пульт
+              </Text>
               <Text style={[type.caption, { fontSize: 12 }]}>
-                {done.length >= 2 ? 'Две деки, стемы, лупы и кроссфейдер' : 'Сначала раздели хотя бы один трек'}
+                {!DJ_ENABLED
+                  ? 'Две деки, стемы и запись сетов. Скоро в приложении'
+                  : done.length >= 2
+                    ? 'Две деки, стемы, лупы и кроссфейдер'
+                    : 'Сначала раздели хотя бы один трек'}
               </Text>
             </View>
-            <Play size={14} color={studio.textPrimary} fill={studio.textPrimary} />
+            {DJ_ENABLED ? (
+              <Play size={14} color={studio.textPrimary} fill={studio.textPrimary} />
+            ) : (
+              <Tape label="Скоро" red size={11} rotate={3} />
+            )}
           </View>
         </Pressable>
 
@@ -225,4 +239,5 @@ const styles = StyleSheet.create({
     borderColor: studio.textPrimary,
     backgroundColor: CARD_BG,
   },
+  djSoon: { borderColor: studio.outline, borderStyle: 'dashed' },
 });

@@ -3,7 +3,7 @@
 // transport + crossfader and pads at the bottom. Engine: lib/dj.ts. Mockup:
 // https://claude.ai/artifact/UUQPAhgsgrZfQ3VgjpSMYu
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ChevronDown, Repeat, Settings2, SlidersVertical, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
@@ -14,6 +14,7 @@ import { BpmPanel, Cover, KeyPanel, MixerPanel, MODES, ModesMenu, SettingsPanel,
 import { Mask } from '@/components/Mask';
 import { Wordmark } from '@/components/Wordmark';
 import { camelotLabel, compatible } from '@/lib/camelot';
+import { DJ_ENABLED } from '@/lib/features';
 import {
   AUTO_LOOPS,
   bend,
@@ -48,7 +49,13 @@ import { brandFont, stem, STEM_LABEL, STEM_ORDER, studio } from '@/theme';
 type Panel = { kind: 'modes' | 'mixer' | 'tracks' | 'bpm' | 'key'; id: DeckId } | { kind: 'settings' } | null;
 const PAD_COLORS = [stem.vocals, stem.drums, stem.bass, stem.other];
 
+/** Hidden for the beta (lib/features.ts): an old link or a stray push goes back to the Studio. */
 export default function DjScreen() {
+  if (!DJ_ENABLED) return <Redirect href="/studio" />;
+  return <DjConsole />;
+}
+
+function DjConsole() {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [panel, setPanel] = useState<Panel>(null);

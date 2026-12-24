@@ -14,6 +14,7 @@ import { BOTTOM_SPACE } from '@/components/TabBar';
 import { Avatar, Tape } from '@/components/ui';
 import { Wordmark } from '@/components/Wordmark';
 import { useAuth } from '@/lib/auth';
+import { DJ_ENABLED, shownPost } from '@/lib/features';
 import { fetchFeed, sceneAvailable, type Author, type FeedTab, type Post } from '@/lib/scene';
 import { useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, spacing, studio, type } from '@/theme';
@@ -23,7 +24,7 @@ type Filter = 'all' | 'tracks' | FeedTab;
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Всё' },
   { id: 'tracks', label: 'Треки' },
-  { id: 'sets', label: 'Сеты' },
+  { id: 'sets', label: DJ_ENABLED ? 'Сеты' : 'Сеты · скоро' },
   { id: 'stems', label: 'Открытые стемы' },
   { id: 'following', label: 'Подписки' },
 ];
@@ -46,11 +47,12 @@ export default function Home() {
       setError('Сцена работает, когда приложение подключено к серверу.');
       return;
     }
-    const tabs: FeedTab[] = ['new', 'following', 'sets', 'stems'];
+    // DJ sets are hidden for the beta (lib/features.ts): no sets feed, and set posts are left out of the rest.
+    const tabs: FeedTab[] = DJ_ENABLED ? ['new', 'following', 'sets', 'stems'] : ['new', 'following', 'stems'];
     const got = await Promise.allSettled(tabs.map((t) => fetchFeed(t)));
     const next = { ...NONE };
     got.forEach((r, i) => {
-      if (r.status === 'fulfilled') next[tabs[i] as keyof Feeds] = r.value;
+      if (r.status === 'fulfilled') next[tabs[i] as keyof Feeds] = r.value.filter(shownPost);
     });
     const failed = got[0]?.status === 'rejected' ? (got[0].reason as Error).message : null;
     setError(failed);
@@ -81,7 +83,12 @@ export default function Home() {
     filter === 'all' ? [] : filter === 'tracks' ? f.new.filter((p) => p.kind === 'track') : f[filter];
 
   const empty =
-    error != null ? (
+    filter === 'sets' && !DJ_ENABLED ? (
+      <EmptyState
+        title="DJ-сеты скоро"
+        sub="Скоро здесь появятся сеты: две деки, стемы, запись микса с треклистом и публикация на Сцену."
+      />
+    ) : error != null ? (
       <EmptyState title="Не загрузилось" sub={error} />
     ) : feeds == null ? (
       <Text style={[type.caption, { textAlign: 'center', paddingVertical: 40 }]}>Загружаю…</Text>
@@ -292,7 +299,7 @@ function PublishBanner() {
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type.tab, { fontSize: 17, letterSpacing: 1, color: studio.textPrimary }]}>Выложить трек</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>Твой бит, трек или DJ-сет на Сцену</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>{DJ_ENABLED ? 'Твой бит, трек или DJ-сет на Сцену' : 'Твой бит или трек на Сцену'}</Text>
       </View>
       <ChevronRight size={20} color={studio.textSecondary} />
     </Pressable>

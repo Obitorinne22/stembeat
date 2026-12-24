@@ -12,6 +12,7 @@ import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { takeBeat } from '@/lib/beats';
 import { expectTrack } from '@/lib/dj';
+import { DJ_ENABLED } from '@/lib/features';
 import { Waveform } from '@/components/Waveform';
 import { useAuth } from '@/lib/auth';
 import { clock, deletePost, fetchCredit, fetchPost, type Credit, type Post } from '@/lib/scene';
@@ -212,7 +213,10 @@ export default function PostScreen() {
         {post.openStems && post.kind === 'track' ? (
           <View style={styles.beat}>
             <Text style={[type.caption, { fontSize: 12 }]}>
-              Открытый бит: можно записать на нём свой куплет или свести на пульте. Трек на нём будет подписан «Бит:{' '}
+              {DJ_ENABLED
+                ? 'Открытый бит: можно записать на нём свой куплет или свести на пульте.'
+                : 'Открытый бит: можно записать на нём свой куплет.'}{' '}
+              Трек на нём будет подписан «Бит:{' '}
               {post.author.username}».
             </Text>
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -224,11 +228,13 @@ export default function PostScreen() {
                   onPress={() => void take('studio')}
                 />
               </View>
-              <PillButton
-                label={taking === 'dj' ? 'Скачиваю…' : 'На деку'}
-                disabled={!!taking}
-                onPress={() => void take('dj')}
-              />
+              {DJ_ENABLED && (
+                <PillButton
+                  label={taking === 'dj' ? 'Скачиваю…' : 'На деку'}
+                  disabled={!!taking}
+                  onPress={() => void take('dj')}
+                />
+              )}
             </View>
           </View>
         ) : null}
