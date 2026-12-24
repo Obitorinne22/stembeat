@@ -10,7 +10,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fader } from '@/components/Fader';
 import { Glass } from '@/components/Glass';
 import { Halftone } from '@/components/Halftone';
+import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SaveButton } from '@/components/SaveButton';
+import { SwipeTrack } from '@/components/SwipeTrack';
 import { ToolSheet, type ToolId } from '@/components/ToolSheet';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
 import { useTopInset } from '@/components/useTopInset';
@@ -21,7 +23,7 @@ import { useAuth } from '@/lib/auth';
 import { camelotLabel, parseKey } from '@/lib/camelot';
 import { coverUri } from '@/lib/files';
 import { resplit } from '@/lib/jobs';
-import { closePlayer, formatTime, liveVolume, load, retryStems, seek, toggle, usePlayer } from '@/lib/player';
+import { closePlayer, formatTime, liveVolume, load, retryStems, seek, skipNext, skipPrev, toggle, usePlayer } from '@/lib/player';
 import { PRESETS, type Mix } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
@@ -70,16 +72,20 @@ export default function TrackScreen() {
   const updateTrack = useStore((s) => s.updateTrack);
   const [pultSwipe] = useState(() => swipeUp(() => router.push({ pathname: '/mixer/[id]', params: { id } })));
 
-  // Auto-advance: when the player moves on to the next track by itself, this screen follows it.
-  const advancedTo = usePlayer((s) => s.advancedTo);
   const problem = usePlayer((s) => s.problem);
   const stemsPending = usePlayer((s) => s.stemsPending);
-  useEffect(() => {
-    if (advancedTo && advancedTo !== id) {
-      usePlayer.setState({ advancedTo: null });
-      router.setParams({ id: advancedTo });
-    }
-  }, [advancedTo, id]);
+  // When the player moves on from this screen's track (end of track, swipe, lock screen or
+  // headphones), this screen follows it.
+  useEffect(
+    () =>
+      usePlayer.subscribe((s, prev) => {
+        if (prev.trackId === id && s.trackId && s.trackId !== id) {
+          usePlayer.setState({ advancedTo: null });
+          router.setParams({ id: s.trackId });
+        }
+      }),
+    [id],
+  );
 
   useEffect(() => {
     if (track?.status === 'done') load(track);
@@ -127,7 +133,13 @@ export default function TrackScreen() {
           onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
         >
           {area.h > 0 && (
-            <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'} onPress={toggle}>
+            <SwipeTrack onNext={skipNext} onPrev={skipPrev}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
+              accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
+              onPress={toggle}
+            >
               <TrackArt
                 width={area.w}
                 height={Math.max(96, Math.min(300, area.h - 4))}
@@ -138,6 +150,7 @@ export default function TrackScreen() {
                 beatOffset={track.beatOffset}
               />
             </Pressable>
+            </SwipeTrack>
           )}
         </View>
 
@@ -262,6 +275,7 @@ export default function TrackScreen() {
         </ScrollView>
 
         <View style={styles.transport}>
+          <ShuffleButton />
           <IconButton label={isPlaying ? 'Пауза' : 'Играть'} filled onPress={toggle}>
             {isPlaying ? (
               <Pause size={16} color={studio.onPrimary} fill={studio.onPrimary} />
@@ -270,6 +284,7 @@ export default function TrackScreen() {
             )}
           </IconButton>
           <LiveWaveform seed={track.id} live={isLoaded} duration={track.duration ?? duration} />
+          <RepeatButton />
         </View>
 
         <View style={{ marginTop: spacing[2] }} {...pultSwipe.panHandlers}>
@@ -459,7 +474,7 @@ const styles = StyleSheet.create({
   },
   content: { flex: 1, paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
   recordArea: { flex: 1, minHeight: 96, alignItems: 'center', justifyContent: 'center' },
-  transport: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: spacing[2] },
+  transport: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },
   stemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 42 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 },
   metaBox: { borderWidth: 1.5, borderColor: studio.textPrimary, paddingHorizontal: 7, paddingVertical: 1 },

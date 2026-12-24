@@ -1,6 +1,6 @@
 // Glass pill that floats right above the bottom island (decided 2026-11-09: player and menu stack as
 // one bottom block, like Apple Music). Cover, title, play/pause and a thin progress line along the
-// bottom edge. A track being split no longer takes the pill over: its progress is on the «+» of the
+// bottom edge. Swipe it left / right for the next / previous track. A track being split no longer takes the pill over: its progress is on the «+» of the
 // tab bar, and the player stays as it is (user asked, 2026-12-21).
 import { router } from 'expo-router';
 import { Pause, Play, X } from 'lucide-react-native';
@@ -10,13 +10,14 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 
 import { coverUri } from '@/lib/files';
 import { useAudioFocus } from '@/lib/focus';
-import { closePlayer, toggle, usePlayer } from '@/lib/player';
+import { closePlayer, skipNext, skipPrev, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
-import { closeScene, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
+import { closeScene, skipScene, skipSceneBack, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
 import { spacing, studio, type } from '@/theme';
 import { Glass } from './Glass';
 import { CoverDisc } from './CoverDisc';
+import { SwipeTrack } from './SwipeTrack';
 
 export const MINI_H = 64;
 
@@ -35,9 +36,11 @@ export function MiniPlayer() {
     const p = scenePost;
     const scene = { playing: scenePlaying };
     return (
+      <SwipeTrack onNext={skipScene} onPrev={skipSceneBack}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Открыть ${p.title}`}
+        accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
       >
         <Glass strong style={styles.pill}>
@@ -71,15 +74,18 @@ export function MiniPlayer() {
           <Progress source="scene" />
         </Glass>
       </Pressable>
+      </SwipeTrack>
     );
   }
   const t = current;
   if (!t) return null;
 
   return (
+    <SwipeTrack onNext={skipNext} onPrev={skipPrev}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Открыть ${t.title}`}
+      accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
       onPress={() => router.push({ pathname: '/track/[id]', params: { id: t.id } })}
     >
       <Glass strong style={styles.pill}>
@@ -113,6 +119,7 @@ export function MiniPlayer() {
         {loadedId === t.id && <Progress source="studio" />}
       </Glass>
     </Pressable>
+    </SwipeTrack>
   );
 }
 
