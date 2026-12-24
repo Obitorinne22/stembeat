@@ -156,6 +156,11 @@ export default function RootLayout() {
               options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
             />
             <Stack.Screen
+              name="eq/[id]"
+              // The graph takes every drag (up/down moves a band), so close with the chevron.
+              options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
+            />
+            <Stack.Screen
               name="mixer/[id]"
               // Full screen with no swipe-to-close: the vertical faders need every vertical drag.
               options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
