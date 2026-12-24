@@ -110,6 +110,26 @@ def room_reverb(head: str, amount: float, wet: float, post: str, dst: str) -> st
     )
 
 
+EQ_FREQS = (32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+EQ_Q = 1.41
+
+
+def _clean_eq(eq: "dict | None") -> tuple[list[float], float]:
+    """Band gains (-12..12 dB, exactly 10) and trim (-12..0 dB); ([], 0) when flat or missing."""
+    if not eq:
+        return [], 0.0
+    try:
+        raw = list(eq.get("gains") or [])[: len(EQ_FREQS)]
+        gains = [max(-12.0, min(12.0, float(g))) for g in raw]
+        trim = max(-12.0, min(0.0, float(eq.get("trim") or 0)))
+    except (TypeError, ValueError):
+        return [], 0.0
+    gains += [0.0] * (len(EQ_FREQS) - len(gains))
+    if not any(abs(g) >= 0.05 for g in gains):
+        return [], 0.0
+    return gains, trim
+
+
 class Fx:
     """Тон and Эффекты from the app. Neutral values leave the audio untouched."""
 
@@ -123,6 +143,7 @@ class Fx:
         normalize: bool = False,
         tempo: float = 1.0,
         bpm: float | None = None,
+        eq: "dict | None" = None,
     ) -> None:
         self.pitch = max(-6, min(6, int(pitch)))
         self.reverb = max(0.0, min(1.0, reverb))
@@ -132,6 +153,9 @@ class Fx:
         self.normalize = normalize
         self.tempo = max(0.5, min(2.0, tempo))
         self.bpm = bpm if bpm and 40 < bpm < 250 else None
+        self.eq_gains, self.eq_trim = _clean_eq(eq)
+        # Studio export: the EQ goes on the beat stems (color), since there is no master() there.
+        self.eq_in_color = False
 
     def color(self) -> list[str]:
         """Pitch (tempo kept), reverb, echo and filter: what changes how a stem sounds."""
@@ -149,6 +173,8 @@ class Fx:
         elif self.filter > 0.53:
             hz = 20 * (4000 / 20) ** ((self.filter - 0.53) / 0.47)
             f.append(f"highpass=f={hz:.0f}")
+        if self.eq_in_color:
+            f += self.eq()
         return f
 
     def graph(self, src: str, dst: str, master: bool = False) -> str:
@@ -168,7 +194,7 @@ class Fx:
 
     def master(self) -> list[str]:
         """On the finished mix only: tempo, loudness, limiter (threshold -3..0 dB as in the app)."""
-        f: list[str] = []
+        f: list[str] = [] if self.eq_in_color else self.eq()
         if abs(self.tempo - 1) > 0.001:
             f.append(f"atempo={self.tempo:.4f}")
         if self.normalize:
@@ -176,9 +202,32 @@ class Fx:
         f.append(f"alimiter=limit={10 ** (-3 * (1 - self.limit) / 20):.4f}")
         return f
 
+    def eq(self) -> list[str]:
+        """«Эквалайзер» from the app: the same 10 biquads as the phone (shelves at the ends, octave-wide
+        bells between), then the same trim, so the file sounds like what was heard."""
+        if not self.eq_gains:
+            return []
+        f: list[str] = []
+        last = len(EQ_FREQS) - 1
+        for i, (hz, g) in enumerate(zip(EQ_FREQS, self.eq_gains)):
+            if abs(g) < 0.05:
+                continue
+            if i == 0:
+                f.append(f"bass=g={g:.2f}:f={hz}:t=s:w=1")
+            elif i == last:
+                f.append(f"treble=g={g:.2f}:f={hz}:t=s:w=1")
+            else:
+                f.append(f"equalizer=f={hz}:t=q:w={EQ_Q}:g={g:.2f}")
+        if f and self.eq_trim < -0.05:
+            f.append(f"volume={self.eq_trim:.2f}dB")
+        return f
+
     def color_key(self) -> str:
         """File-name-safe key of what color() does, for caching rendered stems."""
-        return f"v2p{self.pitch}r{round(self.reverb*100)}e{round(self.echo*100)}f{round(self.filter*100)}b{round(self.bpm or 0)}"
+        key = f"v2p{self.pitch}r{round(self.reverb*100)}e{round(self.echo*100)}f{round(self.filter*100)}b{round(self.bpm or 0)}"
+        if self.eq_in_color and self.eq_gains:
+            key += "q" + "_".join(str(round(g * 10)) for g in self.eq_gains) + f"t{round(self.eq_trim * 10)}"
+        return key
 
 
 def probe_seconds(p: Path) -> float | None:

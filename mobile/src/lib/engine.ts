@@ -13,6 +13,7 @@ import { Platform } from 'react-native';
 import type * as AudioApi from 'react-native-audio-api';
 
 import { logError } from './crashlog';
+import { bandKind, EQ_FREQS, EQ_Q, EQ_RANGE } from './eq';
 
 type Api = typeof AudioApi;
 type Ctx = InstanceType<Api['AudioContext']>;
@@ -20,6 +21,7 @@ type Buffer = InstanceType<Api['AudioBuffer']>;
 type Source = InstanceType<Api['AudioBufferSourceNode']>;
 type Gain = InstanceType<Api['GainNode']>;
 type Biquad = InstanceType<Api['BiquadFilterNode']>;
+type Analyser = InstanceType<Api['AnalyserNode']>;
 type Panner = InstanceType<Api['StereoPannerNode']>;
 type Delay = InstanceType<Api['DelayNode']>;
 type Convolver = InstanceType<Api['ConvolverNode']>;
@@ -122,6 +124,11 @@ export class StemDeck<K extends string = string> {
   private limiter: Shaper;
   /** After the limiter: brings its fixed 0 dB curve down to the «Лимит» ceiling. */
   private ceilingGain: Gain;
+  /** «Эквалайзер»: 10 bands on the whole mix (lib/eq.ts), then a trim so boosts do not just clip. */
+  private geq: Biquad[] = [];
+  private geqTrim: Gain;
+  /** Taps the output for the spectrum on the EQ screen (passes the sound through unchanged). */
+  private analyser: Analyser;
   /** Gain that brings the loaded stems to about -14 LUFS (1 until they are measured). */
   private normGain = 1;
   private fx: DeckFx = NEUTRAL_FX;
@@ -193,10 +200,30 @@ export class StemDeck<K extends string = string> {
     this.limiter.oversample = '2x';
     this.limiter.curve = limiterCurve(1);
     this.ceilingGain = c.createGain();
-    this.master.connect(this.loud);
+    // Master → EQ bands → trim → normalize → limiter → analyser → out.
+    EQ_FREQS.forEach((f, i) => {
+      const b = c.createBiquadFilter();
+      const kind = bandKind(i);
+      b.type = kind === 1 ? 'lowshelf' : kind === 2 ? 'highshelf' : 'peaking';
+      b.frequency.value = f;
+      if (kind === 0) b.Q.value = EQ_Q;
+      b.gain.value = 0;
+      this.geq.push(b);
+    });
+    this.geqTrim = c.createGain();
+    this.master.connect(this.geq[0]);
+    for (let i = 1; i < this.geq.length; i++) this.geq[i - 1].connect(this.geq[i]);
+    this.geq[this.geq.length - 1].connect(this.geqTrim);
+    this.geqTrim.connect(this.loud);
     this.loud.connect(this.limiter);
     this.limiter.connect(this.ceilingGain);
-    this.ceilingGain.connect(c.destination);
+    this.analyser = c.createAnalyser();
+    this.analyser.fftSize = 2048;
+    this.analyser.smoothingTimeConstant = 0.78;
+    this.analyser.minDecibels = -90;
+    this.analyser.maxDecibels = -10;
+    this.ceilingGain.connect(this.analyser);
+    this.analyser.connect(c.destination);
     this.setFx(NEUTRAL_FX);
   }
 
@@ -525,6 +552,27 @@ export class StemDeck<K extends string = string> {
     s.pan.pan.setTargetAtTime((fx.pan - 0.5) * 2, now, 0.02);
   }
 
+  /** «Эквалайзер»: band gains in dB (lib/eq.ts EQ_FREQS order), off = all flat, trim in dB. */
+  setGraphicEq(gains: number[], on: boolean, trimDb: number) {
+    const now = this.c.currentTime;
+    this.geq.forEach((b, i) => {
+      const g = on ? Math.max(-EQ_RANGE, Math.min(EQ_RANGE, fin(gains[i], 0))) : 0;
+      b.gain.setTargetAtTime(g, now, 0.012);
+    });
+    const trim = on ? Math.max(-EQ_RANGE, Math.min(0, fin(trimDb, 0))) : 0;
+    this.geqTrim.gain.setTargetAtTime(10 ** (trim / 20), now, 0.03);
+  }
+
+  /** Bins of the output spectrum, 0..255 each (analyser.frequencyBinCount of them). */
+  get spectrumBins() {
+    return this.analyser.frequencyBinCount;
+  }
+
+  /** The output spectrum into `out` (bytes, 0 = minDecibels, 255 = maxDecibels). */
+  readSpectrum(out: Uint8Array) {
+    this.analyser.getByteFrequencyData(out);
+  }
+
   /** DJ: the deck's 3-band EQ in dB (a kill is about -50 dB). */
   setEq(low: number, mid: number, high: number) {
     low = fin(low, 0);
@@ -741,6 +789,9 @@ export class StemDeck<K extends string = string> {
       this.loud,
       this.limiter,
       this.ceilingGain,
+      ...this.geq,
+      this.geqTrim,
+      this.analyser,
     ].forEach(cut);
   }
 }

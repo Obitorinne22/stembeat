@@ -25,6 +25,7 @@ import { resplit } from '@/lib/jobs';
 import { closePlayer, formatTime, liveVolume, load, retryStems, seek, skipNext, skipPrev, toggle, usePlayer } from '@/lib/player';
 import { PRESETS, type Mix } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
+import { eqActive, eqOf } from '@/lib/eq';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
 import { dock, GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font } from '@/theme';
 
@@ -117,6 +118,7 @@ export default function TrackScreen() {
   const isPlaying = isLoaded && playing;
   const mix = effectiveMix(track);
   const tools = toolsOf(track);
+  const eqOn = eqActive(eqOf(tools.eq));
   const bpmNow = track.bpm ? Math.round(track.bpm * tools.tempo) : null;
   const keyNow = transposeKey(track.key, tools.key);
   const parsed = parseKey(keyNow);
@@ -396,6 +398,21 @@ export default function TrackScreen() {
               </Text>
             </Pressable>
           ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Эквалайзер"
+            accessibilityHint="10 полос на весь микс, живой спектр и пресеты"
+            accessibilityState={{ selected: eqOn }}
+            onPress={() => router.push({ pathname: '/eq/[id]', params: { id: track.id } })}
+            style={styles.tool}
+          >
+            <View style={[styles.toolIcon, eqOn && { backgroundColor: '#FFFFFF14', borderColor: studio.textPrimary }]}>
+              <Text style={[type.num, { fontSize: 11 }]}>EQ</Text>
+            </View>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[type.caption, { fontSize: 10, color: eqOn ? studio.textPrimary : studio.textSecondary }]}>
+              Эквалайзер
+            </Text>
+          </Pressable>
         </View>
       </View>
       <ToolSheet track={track} tool={sheet} onClose={() => setSheet(null)} />

@@ -189,7 +189,7 @@ export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Prom
     JSON.stringify({
       job_id: track.jobId,
       volumes: Object.fromEntries(STEM_ORDER.map((s) => [s, mix[s] * beatLevel])),
-      beat_fx: colorQuery(tools) ? exportFx(tools) : null,
+      beat_fx: colorQuery(tools) || exportFx(tools).eq ? exportFx(tools) : null,
       key: tuneKey(track),
       format,
       polish: true,
