@@ -13,6 +13,8 @@ import { clearCrashLog, useCrashLog } from '@/lib/crashlog';
 import { apiUrl, canChooseServer, chooseServer, jobState, serverKind, serverProbe, type ServerKind } from '@/lib/api';
 import { playerReport, usePlayer } from '@/lib/player';
 import { effectiveMix, useStore } from '@/lib/store';
+import { lastRecording } from '@/lib/voiceRecorder';
+import { VoiceSession } from '../../modules/voice-session';
 import { GUTTER, spacing, stem, STEM_LABEL, studio, type } from '@/theme';
 
 type Check = 'wait' | 'yes' | 'no';
@@ -142,6 +144,39 @@ export default function Diag() {
               bad={!s.loaded}
             />
           ))}
+        </Glass>
+
+        <SectionLabel>Запись голоса</SectionLabel>
+        <Glass style={styles.card}>
+          {(() => {
+            const now = (() => {
+              try {
+                return VoiceSession?.route() ?? null;
+              } catch {
+                return null;
+              }
+            })();
+            const last = lastRecording;
+            const r = last?.route;
+            const bt = (t?: string) => !!t && /bluetooth/i.test(t);
+            return (
+              <>
+                <Row k="Модуль записи" v={VoiceSession ? 'есть' : 'нет (Expo Go или Android)'} />
+                {now ? <Row k="Сейчас звук идёт в" v={now.output || '—'} /> : null}
+                {last ? (
+                  <>
+                    <Row k="Последний дубль: микрофон" v={r ? `${r.input || '—'}` : 'неизвестно'} bad={bt(r?.inputType)} />
+                    {r ? <Row k="Бит играл в" v={r.output || '—'} /> : null}
+                    {r ? <Row k="Частота" v={`${Math.round(r.sampleRate)} Гц`} bad={r.sampleRate > 0 && r.sampleRate < 44000} /> : null}
+                    <Row k="Эхоподавление" v={last.echoCancel ? 'вкл' : 'выкл'} />
+                    {r ? <Row k="Задержка вход / выход" v={`${Math.round(r.inputLatency * 1000)} / ${Math.round(r.outputLatency * 1000)} мс`} /> : null}
+                  </>
+                ) : (
+                  <Row k="Последний дубль" v="ещё не записывали" />
+                )}
+              </>
+            );
+          })()}
         </Glass>
 
         <SectionLabel>Сбои</SectionLabel>

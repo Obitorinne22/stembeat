@@ -7,6 +7,9 @@ import { VoiceSession, type VoiceRoute } from '../../modules/voice-session';
 import { logError } from './crashlog';
 import { nativeAudio } from './engine';
 
+/** How the last take was recorded (for «Проверка»). */
+export let lastRecording: { route: VoiceRoute | null; onSpeaker: boolean; echoCancel: boolean; at: number } | null = null;
+
 type Recorder = InstanceType<NonNullable<ReturnType<typeof nativeAudio>>['AudioRecorder']>;
 
 export class VoiceRecorder {
@@ -45,6 +48,7 @@ export class VoiceRecorder {
         // Unknown route: assume the speaker.
       }
     }
+    lastRecording = { route, onSpeaker, echoCancel: echoCancel && onSpeaker, at: Date.now() };
     return new VoiceRecorder(onSpeaker, echoCancel && onSpeaker, route);
   }
 
