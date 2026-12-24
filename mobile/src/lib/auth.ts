@@ -228,9 +228,6 @@ export async function signInWithEmail(email: string, password: string) {
   if (error) throw new AuthError(translate(error.message));
 }
 
-/** Digits in the letter (Supabase default, Authentication → Email → OTP length). */
-export const CODE_LENGTH = 6;
-
 /**
  * One-time code by e-mail, no password: signs in, and creates the account when the address is new
  * (onboarding then asks for the name and nickname). The letter shows digits only when the Supabase
