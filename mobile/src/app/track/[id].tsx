@@ -8,7 +8,6 @@ import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
-import { Glass } from '@/components/Glass';
 import { Halftone } from '@/components/Halftone';
 import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SaveButton } from '@/components/SaveButton';
@@ -27,7 +26,7 @@ import { closePlayer, formatTime, liveVolume, load, retryStems, seek, skipNext, 
 import { PRESETS, type Mix } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
-import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font } from '@/theme';
+import { dock, GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font } from '@/theme';
 
 /** Swipe up on the stems to open the console («Пульт»). */
 const swipeUp = (open: () => void) =>
@@ -351,7 +350,8 @@ export default function TrackScreen() {
         </View>
       </View>
 
-      <Glass ink style={styles.tools}>
+      {/* White island like the dock under the tabs (2026-12-24 reference). */}
+      <View style={styles.tools}>
         {/* No flex: 1 here: inside an auto-height island it collapsed the row to zero height (v0.7 bug). */}
         <View accessibilityRole="toolbar" style={{ flexDirection: 'row' }}>
           {/* «Пульт» leads the island, filled white so it reads as the main tool. */}
@@ -362,10 +362,10 @@ export default function TrackScreen() {
             onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
             style={styles.tool}
           >
-            <View style={[styles.toolIcon, { backgroundColor: studio.primary, borderColor: studio.primary }]}>
-              <SlidersVertical size={18} color={studio.onPrimary} />
+            <View style={[styles.toolIcon, { backgroundColor: dock.ink, borderColor: dock.ink }]}>
+              <SlidersVertical size={18} color={dock.card} />
             </View>
-            <Text style={[type.caption, { fontSize: 10, color: studio.textPrimary }]}>Пульт</Text>
+            <Text style={[type.caption, { fontSize: 10, color: dock.textPrimary, fontWeight: '600' }]}>Пульт</Text>
           </Pressable>
           {(
             [
@@ -384,20 +384,20 @@ export default function TrackScreen() {
               onPress={() => setSheet(t.id)}
               style={styles.tool}
             >
-              <View style={[styles.toolIcon, t.on && { backgroundColor: '#FFFFFF14', borderColor: studio.textPrimary }]}>
-                <Text style={[type.num, { fontSize: 12 }]}>{t.glyph}</Text>
+              <View style={[styles.toolIcon, t.on && { backgroundColor: dock.highlight, borderColor: dock.ink }]}>
+                <Text style={[type.num, { fontSize: 12, color: dock.textPrimary }]}>{t.glyph}</Text>
               </View>
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                style={[type.caption, { fontSize: 10, color: t.on ? studio.textPrimary : studio.textSecondary }]}
+                style={[type.caption, { fontSize: 10, color: t.on ? dock.textPrimary : dock.textSecondary }]}
               >
                 {t.cap}
               </Text>
             </Pressable>
           ))}
         </View>
-      </Glass>
+      </View>
       <ToolSheet track={track} tool={sheet} onClose={() => setSheet(null)} />
       {info && <TrackInfoSheet track={track} visible onClose={() => setInfo(false)} />}
     </SafeAreaView>
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 },
   metaBox: { borderWidth: 1.5, borderColor: studio.textPrimary, paddingHorizontal: 7, paddingVertical: 1 },
   metaRed: { backgroundColor: studio.red, borderColor: studio.red },
-  metaText: { ...font.semibold, fontSize: 13, letterSpacing: 0.5, textTransform: 'uppercase', color: studio.textPrimary },
+  metaText: { ...font.bold, fontSize: 13, letterSpacing: 0, color: studio.textPrimary },
   chip: {
     height: 34,
     flexDirection: 'row',
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1E1E1E',
   },
   chipOn: { backgroundColor: studio.primary },
-  chipText: { ...font.semibold, fontSize: 14, letterSpacing: 0.6, textTransform: 'uppercase' },
+  chipText: { ...font.semibold, fontSize: 15, letterSpacing: -0.2 },
   stemDots: { width: 12, height: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   stemDot: { width: 5, height: 5, borderRadius: 2.5 },
   ms: {
@@ -507,9 +507,15 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     marginHorizontal: spacing[4],
     marginBottom: spacing[2],
-    borderRadius: 36,
-    paddingVertical: 8,
+    borderRadius: 30,
+    paddingVertical: 9,
     paddingHorizontal: 6,
+    backgroundColor: dock.island,
+    shadowColor: dock.shadow,
+    shadowOpacity: 0.3,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 10,
   },
   tool: { flex: 1, alignItems: 'center', gap: 4 },
   toolIcon: {
@@ -517,7 +523,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: dock.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },

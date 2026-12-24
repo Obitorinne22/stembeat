@@ -57,7 +57,7 @@ export function PillButton({ label, onPress, variant = 'primary', icon, disabled
       <Text
         style={[
           type.button,
-          small && { fontSize: 12, letterSpacing: 1.6 },
+          small && { fontSize: 14, letterSpacing: -0.1 },
           { color: solid ? studio.onPrimary : studio.textPrimary },
         ]}
       >
