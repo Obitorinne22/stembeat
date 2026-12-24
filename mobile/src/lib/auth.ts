@@ -228,6 +228,45 @@ export async function signInWithEmail(email: string, password: string) {
   if (error) throw new AuthError(translate(error.message));
 }
 
+/** Digits in the letter (Supabase default, Authentication → Email → OTP length). */
+export const CODE_LENGTH = 6;
+
+/**
+ * One-time code by e-mail, no password: signs in, and creates the account when the address is new
+ * (onboarding then asks for the name and nickname). The letter shows digits only when the Supabase
+ * templates contain {{ .Token }}; with the stock template it holds a link, which works too.
+ */
+export async function sendEmailCode(email: string) {
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError('Проверь почту: похоже, в адресе ошибка');
+  if (!supabase) return;
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim(),
+    options: { shouldCreateUser: true, emailRedirectTo: redirectUri() },
+  });
+  if (error) throw new AuthError(translate(error.message));
+}
+
+/** The code from a sign-in letter or from a sign-up confirmation letter: opens the session. */
+export async function verifyEmailCode(email: string, code: string) {
+  if (!supabase) {
+    useAuth.setState({ user: { id: 'demo', email: email.trim(), provider: 'demo' } });
+    return;
+  }
+  const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: 'email' });
+  if (error) throw new AuthError(translate(error.message));
+}
+
+/** Another letter for an account that was just created with a password and is not confirmed yet. */
+export async function resendSignUpCode(email: string) {
+  if (!supabase) return;
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+    options: { emailRedirectTo: redirectUri() },
+  });
+  if (error) throw new AuthError(translate(error.message));
+}
+
 export async function resetPassword(email: string) {
   if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError('Напиши почту, на которую регистрировался');
   if (!supabase) return;
@@ -466,12 +505,18 @@ function translate(msg: string) {
   if (m.includes('invalid login credentials')) return 'Неверная почта или пароль';
   if (m.includes('already registered')) return 'Эта почта уже зарегистрирована. Войди или восстанови пароль';
   if (m.includes('same password') || m.includes('should be different')) return 'Новый пароль совпадает со старым';
-  if (m.includes('email not confirmed')) return 'Подтверди почту: ссылка в письме';
+  if (m.includes('email not confirmed')) return 'Почта не подтверждена. Нажми «Войти по коду из письма»';
+  if (m.includes('expired') || m.includes('token')) return 'Код неверный или устарел. Проверь цифры или запроси новый';
+  // «For security purposes, you can only request this after 43 seconds.»
+  const wait = m.match(/after (\d+) second/);
+  if (wait) return `Новое письмо можно запросить через ${wait[1]} с`;
+  if (m.includes('not authorized')) return 'Письма на эту почту пока не отправляются. Можно продолжить без аккаунта';
+  if (m.includes('network') || m.includes('fetch')) return 'Нет связи с сервером. Проверь интернет и попробуй ещё раз';
   if (m.includes('password')) return 'Пароль слишком простой';
   // Supabase's built-in mailer sends only a few letters an hour (and only to the project team) until
   // the project gets its own SMTP: say the letter could not go, not «too many attempts».
   if (m.includes('email rate limit') || m.includes('sending') || m.includes('smtp')) {
-    return 'Письмо сейчас не отправилось. Попробуй через час или войди через Google';
+    return 'Письмо сейчас не отправилось. Попробуй позже или продолжи без аккаунта';
   }
   if (m.includes('rate limit')) return 'Слишком много попыток, подожди минуту';
   return 'Что-то пошло не так, попробуй ещё раз';

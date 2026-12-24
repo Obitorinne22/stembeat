@@ -37,11 +37,8 @@ export default function EmailAuth() {
       if (signup) {
         const { needsConfirmation } = await signUpWithEmail(email, password, names);
         if (needsConfirmation) {
-          Alert.alert(
-            'Проверь почту',
-            `Мы отправили ссылку на ${email.trim()}. Открой её на этом телефоне, чтобы подтвердить аккаунт. Письмо может попасть в «Спам».`,
-          );
           setMode('signin');
+          router.push({ pathname: '/code', params: { email: email.trim(), sent: 'signup' } });
         }
       } else {
         await signInWithEmail(email, password);
@@ -79,7 +76,7 @@ export default function EmailAuth() {
           <View style={{ gap: spacing[2], marginTop: spacing[3] }}>
             <Text style={type.display}>{signup ? 'Регистрация' : 'Вход'}</Text>
             <Text style={type.caption}>
-              {signup ? 'Почта, пароль, имя и никнейм.' : 'Войди по почте и паролю.'}
+              {signup ? 'Почта, пароль, имя и никнейм.' : 'По паролю или по коду, который придёт на почту.'}
             </Text>
           </View>
 
@@ -133,6 +130,15 @@ export default function EmailAuth() {
             style={{ minHeight: 50 }}
           />
 
+          {!signup && (
+            <PillButton
+              label="Войти по коду из письма"
+              variant="outline"
+              onPress={() => router.push({ pathname: '/code', params: { email: email.trim() } })}
+              disabled={busy}
+              style={{ minHeight: 50 }}
+            />
+          )}
           {!signup && (
             <Pressable accessibilityRole="button" onPress={forgot} style={{ alignSelf: 'center', padding: spacing[2] }}>
               <Text style={type.caption}>Забыл пароль</Text>
