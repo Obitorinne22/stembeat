@@ -5,6 +5,7 @@
 // Without the server (demo) there are no stems: the user's original file plays instead, and its
 // volume follows the loudest stem so «all off» is silence.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
@@ -636,6 +637,7 @@ function startTicker() {
       const rate = t ? playbackRate(toolsOf(t)) : 1;
       position = demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * rate;
     }
+    checkSleep();
     if (duration && position >= duration - 0.25) {
       finished();
       return;
@@ -723,6 +725,21 @@ export function upcoming(): { lined: string[]; next: string[]; shuffled: boolean
 }
 
 let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Timers can run late while the phone sleeps: the player's own tick (and coming back to the app)
+ * checks the deadline too, so the music stops on time even if the timeout fires late.
+ */
+function checkSleep() {
+  const sl = useUpNext.getState().sleep;
+  if (sl?.kind === 'minutes' && Date.now() >= sl.at) {
+    setSleepTimer(null);
+    pause();
+  }
+}
+AppState.addEventListener('change', (s) => {
+  if (s === 'active') checkSleep();
+});
 
 /** Таймер сна: pause after `minutes`, at the end of this track ('end'), or turn it off (null). */
 export function setSleepTimer(choice: number | 'end' | null) {

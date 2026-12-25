@@ -15,7 +15,7 @@ import {
   Speaker,
   X,
 } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -84,13 +84,21 @@ export function MoreSheet({
   onEdit: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
-  // Each choice closes the menu first, then does its thing (a sheet must not open under a sheet).
+  // Each choice closes the menu first and runs once it has fully gone: a sheet opened while another
+  // Modal is still closing is often not shown on iOS, and the menu's own onClose must not undo it.
+  const next = useRef<(() => void) | null>(null);
   const pick = (close: () => void, then: () => void) => () => {
+    next.current = then;
     close();
-    setTimeout(then, 260);
+  };
+  const closed = () => {
+    onClose();
+    const then = next.current;
+    next.current = null;
+    if (then) setTimeout(then, 120);
   };
   return (
-    <PullSheet visible={visible} onClose={onClose} glass strip={(close) => <Strip title="Трек" close={close} />}>
+    <PullSheet visible={visible} onClose={closed} glass strip={(close) => <Strip title="Трек" close={close} />}>
       {(close) => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
           <Row icon={<Share2 {...ICON} />} label="Поделиться" onPress={pick(close, onShare)} />
