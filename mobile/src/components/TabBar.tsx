@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
-import { dock, font, spacing, studio } from '@/theme';
+import { dock, font, spacing } from '@/theme';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
 import { ProgressRing } from './ProgressRing';
 
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   /** The brand red, as a tiny LED under the open tab (same dot as the logo's lattice). */
-  dot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: studio.red },
+  dot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: dock.ink },
   disc: { backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
   plus: { width: ISLAND_H, height: ISLAND_H, borderRadius: ISLAND_H / 2 },
   discBusy: { width: DISC_BUSY, height: DISC_BUSY, borderRadius: DISC_BUSY / 2 },

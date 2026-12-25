@@ -3,7 +3,7 @@
 import type { TextStyle } from 'react-native';
 import { brandMotion, brandType, font, spacing, stem, studio } from './tokens';
 
-export { brandFont, brandMotion, dock, font, brandRadius, brandType, motion, radius, size, spacing, stem, studio } from './tokens';
+export { brandFont, brandMotion, brandRed, dock, font, brandRadius, brandType, motion, radius, size, spacing, stem, studio } from './tokens';
 
 export type StemId = keyof typeof stem;
 export const STEM_ORDER: StemId[] = ['vocals', 'drums', 'bass', 'other'];

@@ -194,7 +194,7 @@ export default function ReadyPlayer() {
         {/* Saved files are what people publish: the way to Сцена is right under the player. */}
         <PillButton
           label={e.postId ? 'Открыть на Сцене' : 'Выложить на Сцену'}
-          icon={<Send size={16} color={e.postId ? '#E3262B' : studio.textPrimary} />}
+          icon={<Send size={16} color={e.postId ? studio.textStrong : studio.textSecondary} />}
           style={{ alignSelf: 'stretch' }}
           onPress={() => {
             player.pause();

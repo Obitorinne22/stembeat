@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
   gear: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   waves: { borderRadius: 8, overflow: 'hidden', backgroundColor: '#0E0E0E', borderWidth: 1, borderColor: studio.hairline },
   hair: { height: 1, backgroundColor: studio.hairline },
-  playhead: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: studio.red },
+  playhead: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: studio.textStrong },
   masterLabel: { ...font.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
   vb: { width: 50, height: 34, borderRadius: 12, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
   vbText: { ...font.display, fontSize: 10, letterSpacing: 1, lineHeight: 13, color: studio.textMuted },

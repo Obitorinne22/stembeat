@@ -87,7 +87,7 @@ export default function CreateScreen() {
   const safe = Math.max(0, Math.min(index, items.length - 1));
   const current = tracks.find((t) => t.id === items[safe]) ?? null;
   const uri = current ? coverUri(current) : null;
-  const tint = current ? tintFor(current.id) : studio.red;
+  const tint = current ? tintFor(current.id) : studio.panelRaised;
 
   return (
     <View style={styles.root}>

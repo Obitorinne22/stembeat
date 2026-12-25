@@ -257,7 +257,8 @@ export const studio = {
   // Primary action = paper pill with black text.
   primary: '#EDEBE6',
   onPrimary: '#0A0A0A',
-  // The one accent: tape stickers, BPM, playhead, record dot, danger.
+  // Red only means «recording» or «danger» (delete, error) since 2026-12-25 (user: two colours).
+  // Everything else is ink and paper. The logo keeps its own red: brandRed.
   red: '#E3262B',
   onRed: '#EDEBE6',
   // Platter
@@ -266,12 +267,16 @@ export const studio = {
   vinylOff: '#262626',
 } as const;
 
-// Stem colors: the only color in the app (vinyl label, glow, stem dots, fader fills).
+/** The logo's red (mask lattice dot, S of the wordmark, app icon). Nothing else uses it. */
+export const brandRed = '#E3262B';
+
+// Stems (2026-12-25, user: «2 цвета, без жёлтых, красных, синих»): shades of paper, lightest for
+// the voice. Lanes are told apart by their names, not by colour.
 export const stem = {
-  vocals: '#FF4D8D',
-  drums: '#FFB020',
-  bass: '#7C5CFF',
-  other: '#3DD6FF',
+  vocals: '#F7F5F0',
+  drums: '#CFCCC5',
+  bass: '#ABA8A1',
+  other: '#88857F',
 } as const;
 
 // Fonts: npx expo install @expo-google-fonts/oswald @expo-google-fonts/manrope @expo-google-fonts/jetbrains-mono

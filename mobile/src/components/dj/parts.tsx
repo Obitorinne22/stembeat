@@ -211,7 +211,7 @@ export function Jog({
                   strokeWidth={1}
                 />
               )}
-              <Rect x={c - 2.5} y={3} width={5} height={size * 0.17} rx={2.5} fill={studio.red} />
+              <Rect x={c - 2.5} y={3} width={5} height={size * 0.17} rx={2.5} fill={studio.textStrong} />
             </Svg>
             {cover && (
               <>
@@ -219,7 +219,7 @@ export function Jog({
                   source={{ uri: cover }}
                   style={[styles.abs, { left: c - ring / 2, top: c - ring / 2, width: ring, height: ring, borderRadius: ring / 2 }]}
                 />
-                <View style={[styles.abs, { left: c - 2.5, top: 3, width: 5, height: size * 0.17, borderRadius: 2.5, backgroundColor: studio.red }]} />
+                <View style={[styles.abs, { left: c - 2.5, top: 3, width: 5, height: size * 0.17, borderRadius: 2.5, backgroundColor: studio.textStrong }]} />
               </>
             )}
           </Animated.View>
@@ -637,6 +637,6 @@ const styles = StyleSheet.create({
   xfTrack: { height: 22, borderRadius: 11, backgroundColor: '#111111', borderWidth: 1, borderColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
   xfMid: { width: 1, height: 14, backgroundColor: studio.textSecondary },
   xfEnd: { position: 'absolute', top: -2, ...font.display, fontSize: 9, letterSpacing: 1.5, color: studio.textMuted },
-  xfCap: { position: 'absolute', left: 0, top: 3, width: 26, height: 34, borderRadius: 4, backgroundColor: studio.red, alignItems: 'center', justifyContent: 'center' },
+  xfCap: { position: 'absolute', left: 0, top: 3, width: 26, height: 34, borderRadius: 4, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
   xfLine: { width: 2, height: 18, backgroundColor: '#0A0A0A88' },
 });

@@ -185,8 +185,8 @@ function Row({ track, last, onPress }: { track: Track; last: boolean; onPress: (
         <Heart
           size={22}
           strokeWidth={1.9}
-          color={track.liked ? studio.red : studio.textPrimary}
-          fill={track.liked ? studio.red : 'transparent'}
+          color={studio.textStrong}
+          fill={track.liked ? studio.textStrong : 'transparent'}
         />
       </Pressable>
       <Text style={styles.time}>{track.duration ? formatTime(track.duration) : '—'}</Text>
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[3],
     borderBottomLeftRadius: 34,
     borderBottomRightRadius: 34,
-    backgroundColor: '#120E0D',
+    backgroundColor: studio.backgroundSheet,
     borderWidth: StyleSheet.hairlineWidth,
     borderTopWidth: 0,
     borderColor: studio.hairline,
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   },
   heading: { ...font.heavy, fontSize: 30, letterSpacing: -0.8, color: studio.textStrong, paddingHorizontal: spacing[1] },
   row: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[2] },
-  rowOn: { backgroundColor: '#211C1A', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline },
+  rowOn: { backgroundColor: studio.panelRaised, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline },
   rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: studio.hairline },
   cover: { width: 52, height: 52, borderRadius: 11, borderWidth: 0 },
   coverVeil: {

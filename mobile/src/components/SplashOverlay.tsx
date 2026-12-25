@@ -13,7 +13,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { studio } from '@/theme';
+import { brandRed, studio } from '@/theme';
 import { Mask } from './Mask';
 import { Wordmark } from './Wordmark';
 
@@ -79,5 +79,5 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   dots: { flexDirection: 'row', gap: 7, alignItems: 'flex-end', height: 34 },
-  ball: { width: 9, height: 9, borderRadius: 5, backgroundColor: studio.red },
+  ball: { width: 9, height: 9, borderRadius: 5, backgroundColor: brandRed },
 });

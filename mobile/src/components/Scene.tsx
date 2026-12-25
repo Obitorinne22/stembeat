@@ -187,7 +187,7 @@ export function PostCard({
               </Text>
             </Pressable>
             {post.kind === 'set' ? <Tag label="сет" color={stem.bass} /> : null}
-            {post.openStems ? <Tag label="стемы" color="#E3262B" /> : null}
+            {post.openStems ? <Tag label="стемы" color={studio.textPrimary} /> : null}
             <Text style={[type.caption, { fontSize: 12, marginLeft: 'auto' }]}>{timeAgo(Date.parse(post.createdAt))}</Text>
           </View>
 
@@ -468,8 +468,8 @@ export function PostRow({
         <Heart
           size={22}
           strokeWidth={1.9}
-          color={post.liked ? studio.red : studio.textPrimary}
-          fill={post.liked ? studio.red : 'transparent'}
+          color={studio.textStrong}
+          fill={post.liked ? studio.textStrong : 'transparent'}
         />
       </Pressable>
       <Text style={rs.rowTime}>{post.duration ? clock(post.duration) : '—'}</Text>
