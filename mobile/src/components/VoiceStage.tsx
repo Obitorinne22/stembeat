@@ -2,6 +2,7 @@
 // recorders. The beat is the dim wave behind, the takes are bright on top of it, and what is being
 // recorded right now grows in red (red = recording, the only place it appears). Drag to move along
 // the track. The strip moves with a transform only; its content re-draws once per 5-second chunk.
+import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -13,7 +14,7 @@ import { apiFetch } from '@/lib/api';
 import type { Peaks } from '@/lib/dj';
 import { formatTime, seek, usePlayer } from '@/lib/player';
 import type { Track } from '@/lib/store';
-import { takeIn, takeOut, takeStart, type StudioTake } from '@/lib/studio';
+import { moveShift, takeIn, takeOut, takeStart, type StudioTake } from '@/lib/studio';
 import { font, studio } from '@/theme';
 
 const PPS = 40;
@@ -88,8 +89,14 @@ const Chunk = memo(function Chunk({ i, height, length, peaks, bpm, off, takes }:
   );
 });
 
-export function VoiceStage({ track, takes, length, recording, live, style }: {
+/** «0:12.4»: moving by a beat is less than a second. */
+export const clockTenths = (s: number) => `${formatTime(s)}.${Math.floor((Math.max(0, s) % 1) * 10)}`;
+
+export function VoiceStage({ track, takes: saved, length, recording, live, selected, onMove, style }: {
   track: Track;
+  selected: string | null;
+  /** A take was held and dragged to another place, by this many seconds. */
+  onMove: (id: string, shift: number) => void;
   takes: StudioTake[];
   length: number;
   recording: { at: number } | null;
@@ -112,6 +119,33 @@ export function VoiceStage({ track, takes, length, recording, live, style }: {
       on = false;
     };
   }, [track.jobId, track.demo]);
+
+  // Hold a take, then drag: it moves along the beat while the wave stands still.
+  const [moving, setMoving] = useState<{ id: string; d: number } | null>(null);
+  const takes = useMemo(
+    () => (moving ? saved.map((k) => (k.id === moving.id ? { ...k, recordedAt: k.recordedAt + moving.d } : k)) : saved),
+    [saved, moving],
+  );
+  const movingTake = moving ? takes.find((k) => k.id === moving.id) : null;
+  const grab = (t: number) => {
+    const under = saved.filter((k) => k.on && t >= takeIn(k) && t < takeOut(k));
+    const k = under.find((u) => u.id === selected) ?? under[under.length - 1];
+    if (!k) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setMoving({ id: k.id, d: 0 });
+  };
+  const shiftTo = (raw: number) =>
+    setMoving((m) => {
+      const k = m && saved.find((s) => s.id === m.id);
+      return m && k ? { ...m, d: moveShift(k, raw, length, track.bpm) } : m;
+    });
+  const drop = (raw: number, ok: boolean) => {
+    const k = moving && saved.find((s) => s.id === moving.id);
+    setMoving(null);
+    if (!k || !ok) return;
+    const d = moveShift(k, raw, length, track.bpm);
+    if (d) onMove(k.id, d);
+  };
 
   const position = usePlayer((p) => p.position);
   const x = useSharedValue(position);
@@ -141,6 +175,19 @@ export function VoiceStage({ track, takes, length, recording, live, style }: {
       held.set(false);
     });
 
+  const move = Gesture.Pan()
+    .enabled(!recording && saved.length > 0)
+    .activateAfterLongPress(260)
+    .onStart((e) => {
+      scheduleOnRN(grab, x.get() + (e.x - box.w / 2) / PPS);
+    })
+    .onUpdate((e) => {
+      scheduleOnRN(shiftTo, e.translationX / PPS);
+    })
+    .onEnd((e, ok) => {
+      scheduleOnRN(drop, e.translationX / PPS, ok);
+    });
+
   const waveH = Math.max(0, box.h - RULER);
   const at = Math.floor(position / CHUNK_SEC);
   const span = Math.ceil(box.w / CHUNK) + 1;
@@ -151,7 +198,7 @@ export function VoiceStage({ track, takes, length, recording, live, style }: {
   const livePath = recording && waveH ? live.levels.map((lv, i) => bar(i * BAR, waveH / 2, Math.max(1.5, Math.min(1, lv + 0.05) * waveH * 0.46))).join('') : '';
 
   return (
-    <GestureDetector gesture={drag}>
+    <GestureDetector gesture={Gesture.Race(drag, move)}>
       <View
         accessible
         accessibilityRole="adjustable"
@@ -177,6 +224,11 @@ export function VoiceStage({ track, takes, length, recording, live, style }: {
             ) : null}
           </Animated.View>
         ) : null}
+        {movingTake ? (
+          <View pointerEvents="none" style={styles.badge}>
+            <Text style={styles.badgeText}>{`${movingTake.name} с ${clockTenths(takeIn(movingTake))}`}</Text>
+          </View>
+        ) : null}
         <View pointerEvents="none" style={[styles.head, { bottom: RULER }, recording && { backgroundColor: studio.red }]}>
           <View style={[styles.headDot, recording && { backgroundColor: studio.red }]} />
         </View>
@@ -187,6 +239,8 @@ export function VoiceStage({ track, takes, length, recording, live, style }: {
 
 const styles = StyleSheet.create({
   box: { overflow: 'hidden' },
+  badge: { position: 'absolute', top: 14, alignSelf: 'center', paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: studio.primary },
+  badgeText: { ...font.semibold, fontSize: 14, color: studio.onPrimary, fontVariant: ['tabular-nums'] },
   axis: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: studio.outline },
   tick: { height: RULER, paddingTop: 6 },
   tickLine: { position: 'absolute', left: 0, top: 0, width: 1, height: 5, backgroundColor: studio.textMuted },

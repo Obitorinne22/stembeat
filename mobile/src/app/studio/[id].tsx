@@ -10,9 +10,12 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Headphones, Pause, Play, SkipBack, Trash2 } from 'lucide-react-native';
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronRight, Headphones, Pause, Play, SkipBack, SlidersHorizontal, Trash2 } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
@@ -20,7 +23,9 @@ import { Glass } from '@/components/Glass';
 import { Grabber } from '@/components/Grabber';
 import { DockPanel, dockCard } from '@/components/DockPanel';
 import { Toggle } from '@/components/Toggle';
-import { VoiceStage } from '@/components/VoiceStage';
+import { PanelRow, VoicePanel } from '@/components/VoicePanel';
+import { clockTenths, VoiceStage } from '@/components/VoiceStage';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton, SectionLabel } from '@/components/ui';
@@ -44,11 +49,13 @@ import { nativeAudio } from '@/lib/engine';
 import { requirePro } from '@/lib/pro';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import {
+  beatKey,
   dropTakeFile,
   fxOf,
   hasFx,
   keepTake,
   liveFxOf,
+  moveShift,
   needsServer,
   serverPartOf,
   NEUTRAL_FX,
@@ -73,26 +80,6 @@ import { dock, font, GUTTER, spacing, stem, studio, type } from '@/theme';
 
 // Record = the one signal red (Hella Sound).
 const REC = studio.red;
-
-type Param = { key: keyof VocalFx; label: string; min: number; max: number; step: number; unit: string };
-
-const PARAMS: Param[] = [
-  { key: 'clean', label: 'Чистка шума', min: 0, max: 1, step: 0.05, unit: '%' },
-  { key: 'comp', label: 'Компрессор', min: 0, max: 1, step: 0.05, unit: '%' },
-  { key: 'low', label: 'Низ', min: -12, max: 12, step: 0.5, unit: 'dB' },
-  { key: 'presence', label: 'Разборчивость', min: -12, max: 12, step: 0.5, unit: 'dB' },
-  { key: 'air', label: 'Воздух', min: -12, max: 12, step: 0.5, unit: 'dB' },
-  { key: 'deess', label: 'Анти-шипение', min: 0, max: 1, step: 0.05, unit: '%' },
-  { key: 'reverb', label: 'Реверб', min: 0, max: 1, step: 0.05, unit: '%' },
-  { key: 'echo', label: 'Эхо', min: 0, max: 1, step: 0.05, unit: '%' },
-  { key: 'double', label: 'Дабл', min: 0, max: 1, step: 0.05, unit: '%' },
-  { key: 'tune', label: 'Автотюн', min: 0, max: 1, step: 0.05, unit: '%' },
-  { key: 'pitch', label: 'Тон голоса', min: -12, max: 12, step: 1, unit: 'пт' },
-  { key: 'gain', label: 'Усиление', min: -12, max: 12, step: 0.5, unit: 'dB' },
-];
-
-const fmtParam = (p: Param, v: number) =>
-  p.unit === '%' ? `${Math.round(v * 100)}%` : `${v > 0 ? '+' : ''}${p.step < 1 ? v.toFixed(1) : v} ${p.unit}`;
 
 /** Settings that change how the server renders the take: a new preview is needed when they change. */
 const renderKey = (t: Track, k: StudioTake, live: boolean) =>
@@ -125,7 +112,8 @@ export default function StudioScreen() {
   const [nativeRec, setNativeRec] = useState({ level: 0, seconds: 0 });
   const recSeconds = nativeAudio() ? nativeRec.seconds : rec.durationMillis / 1000;
   const [selected, setSelected] = useState<string | null>(null);
-  const [fine, setFine] = useState(false);
+  /** Voice settings open without a take: the voice the next take starts with. */
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [mixing, setMixing] = useState(false);
   /** A short line under the timeline: what the app did by itself (aligned the take…). */
   const [note, setNote] = useState<string | null>(null);
@@ -346,8 +334,8 @@ export default function StudioScreen() {
         trimEnd: seconds,
         volume: 1,
         on: true,
-        preset: 'raw',
-        fx: { ...NEUTRAL_FX },
+        preset: track.voice ? track.voice.preset : 'raw',
+        fx: { ...NEUTRAL_FX, ...track.voice?.fx },
         levels: levels.current.slice(0, 6000),
       };
       addTake(track.id, take);
@@ -392,8 +380,32 @@ export default function StudioScreen() {
     }
   };
 
-  const setFx = (k: StudioTake, patch: Partial<VocalFx>) =>
-    updateTake(track.id, k.id, { fx: { ...fxOf(k), ...patch }, preset: null });
+  // A change to one take's voice is also what the next take starts with.
+  const setVoice = (k: StudioTake | null, preset: VocalPresetId | null, fx: VocalFx) => {
+    if (k) updateTake(track.id, k.id, { preset, fx });
+    updateTrack(track.id, { voice: { preset, fx } });
+  };
+  const nextVoice = { preset: track.voice ? track.voice.preset : ('raw' as const), fx: { ...NEUTRAL_FX, ...track.voice?.fx } };
+  const voicePanel = (k: StudioTake | null) => {
+    const v = k ? { preset: k.preset, fx: fxOf(k) } : nextVoice;
+    return (
+      <VoicePanel
+        preset={v.preset}
+        fx={v.fx}
+        onPreset={(p) => setVoice(k, p, presetFx(p))}
+        onFx={(patch) => setVoice(k, null, { ...v.fx, ...patch })}
+        voiceKey={track.voiceKey ?? null}
+        autoKey={beatKey(track)}
+        onKey={(key) => updateTrack(track.id, { voiceKey: key })}
+      />
+    );
+  };
+  const voiceName = nextVoice.preset ? VOCAL_PRESETS.find((p) => p.id === nextVoice.preset)?.label : 'Свои настройки';
+  const pickTake = (takeId: string) => setSelected((was) => (was === takeId ? null : takeId));
+  const moveTake = (takeId: string, shift: number) => {
+    const k = useStore.getState().tracks.find((t) => t.id === track.id)?.takes?.find((t) => t.id === takeId);
+    if (k) updateTake(track.id, takeId, { recordedAt: k.recordedAt + shift });
+  };
 
   const deleteTake = (k: StudioTake) =>
     Alert.alert(`Удалить «${k.name}»?`, 'Запись удалится с телефона.', [
@@ -435,14 +447,17 @@ export default function StudioScreen() {
           length={length}
           recording={recording}
           live={{ levels: tail, seconds: recSeconds }}
-          style={[styles.stage, sel ? { height: 150 } : { flex: 1, minHeight: 170 }]}
+          selected={selected}
+          onMove={moveTake}
+          style={[styles.stage, sel || (voiceOpen && !recording) ? { height: 150 } : { flex: 1, minHeight: 170 }]}
         />
         <Timeline
           track={track}
           takes={takes}
           length={length}
           selected={selected}
-          onSelect={setSelected}
+          onSelect={pickTake}
+          onMove={moveTake}
           recording={recording}
           recSeconds={recSeconds}
         />
@@ -482,19 +497,36 @@ export default function StudioScreen() {
 
         {sel ? (
           <TakePanel
-            track={track}
             take={sel}
             status={busy[sel.id] ?? null}
-            fine={fine}
-            setFine={setFine}
-            onFx={(patch) => setFx(sel, patch)}
-            onPreset={(p) => updateTake(track.id, sel.id, { preset: p, fx: presetFx(p) })}
+            voice={voicePanel(sel)}
             onPatch={(patch) => updateTake(track.id, sel.id, patch)}
             onDelete={() => deleteTake(sel)}
           />
-        ) : takes.length ? (
+        ) : null}
+        {!sel && !recording ? (
+          <Glass style={styles.panel}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: voiceOpen }}
+              accessibilityLabel={`Настройки голоса: ${voiceName}`}
+              onPress={() => setVoiceOpen(!voiceOpen)}
+              hitSlop={10}
+              style={styles.voiceHead}
+            >
+              <SlidersHorizontal size={20} color={studio.textPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={type.bodyStrong}>Настройки голоса</Text>
+                <Text numberOfLines={1} style={type.caption}>{voiceOpen ? 'Для следующей записи' : nextVoice.preset === 'raw' ? 'Тон, автотюн, тембр, эффекты' : voiceName}</Text>
+              </View>
+              <ChevronRight size={18} color={studio.textSecondary} style={voiceOpen ? { transform: [{ rotate: '90deg' }] } : undefined} />
+            </Pressable>
+            {voiceOpen ? voicePanel(null) : null}
+          </Glass>
+        ) : null}
+        {!sel && takes.length && !recording && !voiceOpen ? (
           <Text style={[type.caption, { textAlign: 'center' }]}>
-            Нажми на дубль, чтобы обрезать его, сдвинуть или добавить эффекты.
+            Нажми на дубль, чтобы его настроить. Веди пальцем, чтобы передвинуть.
           </Text>
         ) : null}
       </ScrollView>
@@ -592,6 +624,7 @@ const Timeline = memo(function Timeline({
   length,
   selected,
   onSelect,
+  onMove,
   recording,
   recSeconds,
 }: {
@@ -600,6 +633,7 @@ const Timeline = memo(function Timeline({
   length: number;
   selected: string | null;
   onSelect: (id: string) => void;
+  onMove: (id: string, shift: number) => void;
   recording: { at: number } | null;
   recSeconds: number;
 }) {
@@ -625,46 +659,19 @@ const Timeline = memo(function Timeline({
             <View key={i} style={[styles.beatBar, { height: `${Math.round(b * 100)}%` }]} />
           ))}
         </Pressable>
-        {takes.map((k) => {
-          const on = k.id === selected;
-          const left = x(takeStart(k));
-          const full = x(takeStart(k) + k.duration) - left;
-          const keepL = (k.trimStart / Math.max(0.01, k.duration)) * full;
-          const keepR = (k.trimEnd / Math.max(0.01, k.duration)) * full;
-          const n = Math.max(1, Math.min(k.levels.length, Math.floor(full / 3)));
-          const step = k.levels.length / n;
-          return (
-            <Pressable
-              key={k.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={`${k.name}, ${formatTime(takeStart(k))}`}
-              onPress={() => onSelect(k.id)}
-              style={styles.lane}
-            >
-              <View
-                style={[
-                  styles.clip,
-                  { left, width: Math.max(4, full), opacity: k.on ? 1 : 0.35 },
-                  on && { borderColor: studio.textStrong, borderWidth: 1.5 },
-                ]}
-              >
-                <View style={[styles.cut, { left: 0, width: keepL }]} />
-                <View style={[styles.cut, { left: keepR, right: 0 }]} />
-                <View style={styles.clipBars}>
-                  {Array.from({ length: n }, (_, i) => {
-                    const lv = k.levels[Math.floor(i * step)] ?? 0;
-                    return <View key={i} style={[styles.clipBar, { height: `${Math.round(10 + lv * 90)}%` }]} />;
-                  })}
-                </View>
-              </View>
-              <Text numberOfLines={1} style={[styles.laneName, left + full + 70 < w ? { left: left + full + 8 } : { left: 0, width: Math.max(0, left - 8), textAlign: 'right' }]}>
-                {k.name}
-                {hasFx(fxOf(k)) ? ' · FX' : ''}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {takes.map((k) => (
+          <TakeLane
+            key={k.id}
+            k={k}
+            on={k.id === selected}
+            w={w}
+            span={span}
+            bpm={track.bpm}
+            locked={!!recording}
+            onPress={onSelect}
+            onMove={onMove}
+          />
+        ))}
         {recording ? (
           <View style={styles.lane}>
             <View style={[styles.clip, styles.clipRec, { left: x(recording.at), width: Math.max(4, x(recording.at + recSeconds) - x(recording.at)) }]} />
@@ -677,33 +684,130 @@ const Timeline = memo(function Timeline({
   );
 });
 
+/** One take on the overview. Tap opens it, a sideways drag moves it along the beat by whole beats. */
+function TakeLane({ k, on, w, span, bpm, locked, onPress, onMove }: {
+  k: StudioTake;
+  on: boolean;
+  w: number;
+  span: number;
+  bpm: number | null;
+  locked: boolean;
+  onPress: (id: string) => void;
+  onMove: (id: string, shift: number) => void;
+}) {
+  const x = (sec: number) => (Math.max(0, Math.min(span, sec)) / span) * w;
+  const left = x(takeStart(k));
+  const full = x(takeStart(k) + k.duration) - left;
+  const keepL = (k.trimStart / Math.max(0.01, k.duration)) * full;
+  const keepR = (k.trimEnd / Math.max(0.01, k.duration)) * full;
+  const n = Math.max(1, Math.min(k.levels.length, Math.floor(full / 3)));
+  const step = k.levels.length / n;
+
+  /** Where the take would start if let go now; null = not being dragged. */
+  const [shift, setShift] = useState<number | null>(null);
+  const dx = useSharedValue(0);
+  // The new place comes from the store; the drag offset goes in the same frame, so nothing jumps.
+  useLayoutEffect(() => dx.set(0), [k.recordedAt, dx]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: dx.value }] }));
+  const toShift = (px: number) => moveShift(k, (px / Math.max(1, w)) * span, span, bpm, true);
+  const start = () => {
+    void Haptics.selectionAsync().catch(() => {});
+    setShift(0);
+  };
+  const follow = (px: number) => setShift(toShift(px));
+  const end = (px: number, ok: boolean) => {
+    const d = ok ? toShift(px) : 0;
+    setShift(null);
+    if (d) onMove(k.id, d);
+    else dx.set(withTiming(0, { duration: 140 }));
+  };
+  const pan = Gesture.Pan()
+    .enabled(!locked && w > 0)
+    .activeOffsetX([-6, 6])
+    .failOffsetY([-12, 12])
+    .onStart(() => {
+      scheduleOnRN(start);
+    })
+    .onUpdate((e) => {
+      const lo = -x(takeStart(k));
+      dx.set(Math.max(lo, Math.min(w - left - 4, e.translationX)));
+      scheduleOnRN(follow, e.translationX);
+    })
+    .onEnd((e, ok) => {
+      scheduleOnRN(end, e.translationX, ok);
+    });
+  const label = shift !== null ? `с ${clockTenths(takeIn(k) + shift)}` : `${k.name}${hasFx(fxOf(k)) ? ' · эффекты' : ''}`;
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={`${k.name}, ${formatTime(takeStart(k))}`}
+        accessibilityHint="Веди в сторону, чтобы передвинуть дубль по биту"
+        accessibilityActions={[
+          { name: 'increment', label: 'Позже на долю' },
+          { name: 'decrement', label: 'Раньше на долю' },
+        ]}
+        onAccessibilityAction={(e) => {
+          const beat = 60 / (bpm || 92);
+          const d = moveShift(k, e.nativeEvent.actionName === 'increment' ? beat : -beat, span, bpm);
+          if (d && !locked) onMove(k.id, d);
+        }}
+        onPress={() => onPress(k.id)}
+        style={styles.lane}
+      >
+        <Reanimated.View style={[StyleSheet.absoluteFill, slide]}>
+          <View
+            style={[
+              styles.clip,
+              { left, width: Math.max(4, full), opacity: k.on ? 1 : 0.35 },
+              (on || shift !== null) && { borderColor: studio.textStrong, borderWidth: 1.5 },
+            ]}
+          >
+            <View style={[styles.cut, { left: 0, width: keepL }]} />
+            <View style={[styles.cut, { left: keepR, right: 0 }]} />
+            <View style={styles.clipBars}>
+              {Array.from({ length: n }, (_, i) => {
+                const lv = k.levels[Math.floor(i * step)] ?? 0;
+                return <View key={i} style={[styles.clipBar, { height: `${Math.round(10 + lv * 90)}%` }]} />;
+              })}
+            </View>
+          </View>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.laneName,
+              shift !== null && { color: studio.textStrong },
+              left + full + 90 < w ? { left: left + full + 8 } : { left: 0, width: Math.max(0, left - 8), textAlign: 'right' },
+            ]}
+          >
+            {label}
+          </Text>
+        </Reanimated.View>
+      </Pressable>
+    </GestureDetector>
+  );
+}
+
 function Playhead({ x }: { x: (s: number) => number }) {
   const position = usePlayer((p) => p.position);
   return <View pointerEvents="none" style={[styles.playhead, { left: x(position) }]} />;
 }
 
 function TakePanel({
-  track,
   take,
   status,
-  fine,
-  setFine,
-  onFx,
-  onPreset,
+  voice,
   onPatch,
   onDelete,
 }: {
-  track: Track;
   take: StudioTake;
   status: string | null;
-  fine: boolean;
-  setFine: (v: boolean) => void;
-  onFx: (patch: Partial<VocalFx>) => void;
-  onPreset: (p: VocalPresetId) => void;
+  voice: ReactNode;
   onPatch: (patch: Partial<StudioTake>) => void;
   onDelete: () => void;
 }) {
-  const fx = fxOf(take);
   const d = Math.max(0.01, take.duration);
   return (
     <Glass style={styles.panel}>
@@ -722,8 +826,11 @@ function TakePanel({
       </View>
       {status ? <Text style={[type.caption, { fontSize: 12 }]}>{status}</Text> : null}
 
-      <SectionLabel>Дубль</SectionLabel>
-      <Row label="Громкость" value={`${Math.round(take.volume * 100)}%`}>
+      <SectionLabel>Голос</SectionLabel>
+      {voice}
+
+      <SectionLabel>Громкость и обрезка</SectionLabel>
+      <PanelRow label="Громкость" value={`${Math.round(take.volume * 100)}%`}>
         <Fader
           accessibilityLabel="Громкость дубля"
           value={take.volume / 1.5}
@@ -731,90 +838,33 @@ function TakePanel({
           onLive={(v) => setTakeVolume(take.id, v * 1.5)}
           onChange={(v) => onPatch({ volume: Math.round(v * 150) / 100 })}
         />
-      </Row>
-      <Row label="Начало" value={`${take.trimStart.toFixed(1)} с`}>
+      </PanelRow>
+      <PanelRow label="Начало" value={`${take.trimStart.toFixed(1)} с`}>
         <Fader
           accessibilityLabel="Обрезать начало дубля"
           value={take.trimStart / d}
           color={studio.textPrimary}
           onChange={(v) => onPatch({ trimStart: Math.min(v * d, take.trimEnd - 0.2) })}
         />
-      </Row>
-      <Row label="Конец" value={`${take.trimEnd.toFixed(1)} с`}>
+      </PanelRow>
+      <PanelRow label="Конец" value={`${take.trimEnd.toFixed(1)} с`}>
         <Fader
           accessibilityLabel="Обрезать конец дубля"
           value={take.trimEnd / d}
           color={studio.textPrimary}
           onChange={(v) => onPatch({ trimEnd: Math.max(v * d, take.trimStart + 0.2) })}
         />
-      </Row>
-      <Row label="Сдвиг" value={`${take.nudge > 0 ? '+' : ''}${Math.round(take.nudge * 1000)} мс`}>
+      </PanelRow>
+      <PanelRow label="Сдвиг" value={`${take.nudge > 0 ? '+' : ''}${Math.round(take.nudge * 1000)} мс`}>
         <Fader
           accessibilityLabel="Сдвинуть дубль относительно бита"
           value={take.nudge + 0.5}
           color={studio.textPrimary}
           onChange={(v) => onPatch({ nudge: Math.round((v - 0.5) * 100) / 100 })}
         />
-      </Row>
+      </PanelRow>
 
-      <SectionLabel>Эффекты</SectionLabel>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[2] }}>
-        {VOCAL_PRESETS.map((p) => (
-          <PillButton
-            key={p.id}
-            small
-            variant={take.preset === p.id ? 'solid' : 'outline'}
-            label={p.label}
-            onPress={() => onPreset(p.id)}
-          />
-        ))}
-      </ScrollView>
-      {take.preset === 'tune' || fx.tune > 0 ? (
-        <Text style={[type.caption, { fontSize: 12 }]}>
-          Автотюн подтягивает голос к нотам {tuneKey(track) ? `тональности ${tuneKey(track)}` : 'хроматической гаммы'}.
-        </Text>
-      ) : null}
-      <Pressable accessibilityRole="button" onPress={() => setFine(!fine)} hitSlop={6}>
-        <Text style={[type.bodyStrong, { fontSize: 13, color: studio.textSecondary }]}>
-          {fine ? 'Скрыть настройки ▴' : 'Тонкая настройка ▾'}
-        </Text>
-      </Pressable>
-      {fine ? (
-        <>
-          {PARAMS.map((p) => {
-            const v = fx[p.key] as number;
-            return (
-              <Row key={p.key} label={p.label} value={fmtParam(p, v)}>
-                <Fader
-                  accessibilityLabel={p.label}
-                  value={(v - p.min) / (p.max - p.min)}
-                  color={studio.textStrong}
-                  onChange={(x) => onFx({ [p.key]: Math.round((p.min + x * (p.max - p.min)) / p.step) * p.step })}
-                />
-              </Row>
-            );
-          })}
-          <PillButton
-            small
-            variant={fx.radio ? 'solid' : 'outline'}
-            label="Рация / телефон"
-            onPress={() => onFx({ radio: !fx.radio })}
-          />
-        </>
-      ) : null}
     </Glass>
-  );
-}
-
-function Row({ label, value, children }: { label: string; value: string; children: ReactNode }) {
-  return (
-    <View style={styles.row}>
-      <Text numberOfLines={1} style={[type.bodyStrong, styles.rowLabel]}>
-        {label}
-      </Text>
-      {children}
-      <Text style={[type.mono, styles.rowValue]}>{value}</Text>
-    </View>
   );
 }
 
@@ -879,8 +929,7 @@ const styles = StyleSheet.create({
   },
   panel: { borderRadius: 20, padding: 14, gap: spacing[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40 },
-  rowLabel: { width: 112, fontSize: 13 },
-  rowValue: { width: 58, textAlign: 'right', fontSize: 11 },
+  voiceHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   settings: { paddingHorizontal: 14, paddingVertical: 6 },
   setLabel: { ...font.semibold, fontSize: 14, color: dock.textPrimary },
   setSub: { ...font.regular, fontSize: 12, color: dock.textSecondary, marginTop: 1 },
