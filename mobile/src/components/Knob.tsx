@@ -49,7 +49,7 @@ export function Knob({
   const r = ring / 2 - 2;
   const gid = `k${label.replace(/[^a-zA-Zа-яА-Я0-9]/g, '')}${size}`;
 
-  const { v, gesture } = useSlider({ value, onChange, axis: 'y', length: 160, invert: true });
+  const { v, gesture } = useSlider({ value, onChange, axis: 'xy', length: 160, invert: true });
   const arcProps = useAnimatedProps(() => {
     const at = START + 270 * v.value;
     const from = bipolar ? Math.min(START + 135, at) : START;
