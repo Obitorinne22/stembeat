@@ -57,6 +57,16 @@ jobs:
           set -euo pipefail
           GRADLE=android/app/build.gradle
           sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/" "$GRADLE"
+          # app.json "locales" holds iOS permission texts (NS…UsageDescription); prebuild also copies
+          # them into Android strings, where release lint fails on them as ExtraTranslation.
+          cat >> "$GRADLE" <<'GRADLE'
+
+          android {
+              lint {
+                  disable 'ExtraTranslation'
+              }
+          }
+          GRADLE
           if [ -z "$KEYSTORE_B64" ]; then
             echo "No release key secrets: signing with the shared debug key." >> "$GITHUB_STEP_SUMMARY"
             exit 0
