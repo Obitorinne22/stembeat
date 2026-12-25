@@ -233,6 +233,7 @@ export function PullSheet({
   strip,
   children,
   style,
+  behind,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -241,6 +242,9 @@ export function PullSheet({
   strip: (close: () => void) => ReactNode;
   children: (close: () => void) => ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** The colours of the screen under it (<Backdrop still>). Android cannot blur another window, so
+   * there the sheet is made of them instead of a grey plate. */
+  behind?: ReactNode;
 }) {
   // Android «Back» slides the sheet away like a swipe does; the animated close lives in SheetBody.
   const backRef = useRef(onClose);
@@ -248,7 +252,7 @@ export function PullSheet({
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={() => (ask ?? backRef.current)()}>
       {/* A Modal is its own native window: gestures need their own root in it. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <SheetBody backRef={backRef} onClose={onClose} ask={ask} strip={strip} style={style}>
+        <SheetBody backRef={backRef} onClose={onClose} ask={ask} strip={strip} style={style} behind={behind}>
           {children}
         </SheetBody>
       </GestureHandlerRootView>
@@ -263,6 +267,7 @@ function SheetBody({
   strip,
   children,
   style,
+  behind,
 }: {
   backRef: RefObject<() => void>;
   onClose: () => void;
@@ -270,6 +275,7 @@ function SheetBody({
   strip: (close: () => void) => ReactNode;
   children: (close: () => void) => ReactNode;
   style?: StyleProp<ViewStyle>;
+  behind?: ReactNode;
 }) {
   const pull = usePull(onClose, ask);
   const { y, height, close } = pull;
@@ -284,7 +290,15 @@ function SheetBody({
       <Pressable accessibilityLabel={tr('Закрыть')} style={{ flex: 1 }} onPress={ask ?? close} />
       <PullBody pull={pull}>
         <Animated.View accessibilityViewIsModal style={[styles.sheet, style, move]}>
-          <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+          {Platform.OS === 'android' && behind ? (
+            <>
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.backgroundBody }]} />
+              {behind}
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,17,0.45)' }]} />
+            </>
+          ) : (
+            <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+          )}
           <PullStrip pull={pull}>{strip(close)}</PullStrip>
           {children(close)}
         </Animated.View>

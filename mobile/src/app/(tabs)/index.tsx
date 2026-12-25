@@ -261,6 +261,7 @@ export default function CreateScreen() {
 
       <RecentPanel
         panel={recent}
+        behind={current ? <Backdrop still uri={uri} seed={current.id} /> : null}
         onPick={(t) => {
           const i = items.indexOf(t.id);
           if (i >= 0) go(i);

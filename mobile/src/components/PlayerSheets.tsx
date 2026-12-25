@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AudioRoute, RoutePickerView, type AudioOutput } from '../../modules/audio-route';
 import { CoverDisc } from './CoverDisc';
+import { Backdrop } from './Backdrop';
 import { Grabber } from './Grabber';
 import { PullScroll, PullSheet } from './pull';
 import { coverUri } from '@/lib/files';
@@ -67,6 +68,13 @@ function Row({ icon, label, sub, onPress, right }: { icon: ReactNode; label: str
 
 const ICON = { size: 22, color: studio.textStrong, strokeWidth: 2 } as const;
 
+/** The playing track's colours, for the sheets on Android (see PullSheet's `behind`). */
+function Behind() {
+  const id = usePlayer((s) => s.trackId);
+  const track = useStore((s) => s.tracks.find((t) => t.id === (id ?? s.nowPlayingId)));
+  return track ? <Backdrop still uri={coverUri(track)} seed={track.id} /> : null;
+}
+
 // ---------- «⋯» ----------
 
 export function MoreSheet({
@@ -99,7 +107,7 @@ export function MoreSheet({
     if (then) setTimeout(then, 120);
   };
   return (
-    <PullSheet visible={visible} onClose={closed} strip={(close) => <Strip title={tr('Трек')} close={close} />}>
+    <PullSheet behind={<Behind />} visible={visible} onClose={closed} strip={(close) => <Strip title={tr('Трек')} close={close} />}>
       {(close) => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
           <Row icon={<Share2 {...ICON} />} label={tr('Поделиться')} onPress={pick(close, onShare)} />
@@ -169,6 +177,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
 
   return (
     <PullSheet
+      behind={<Behind />}
       visible={visible}
       onClose={() => {
         setPicking(false);
@@ -328,7 +337,7 @@ export function DevicesSheet({ visible, onClose }: { visible: boolean; onClose: 
   const here = onPhone(out);
 
   return (
-    <PullSheet visible={visible} onClose={onClose} strip={(close) => <Strip title={tr('Устройства')} close={close} />}>
+    <PullSheet behind={<Behind />} visible={visible} onClose={onClose} strip={(close) => <Strip title={tr('Устройства')} close={close} />}>
       {() => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
           <Text style={styles.section}>{tr('Сейчас играет на')}</Text>

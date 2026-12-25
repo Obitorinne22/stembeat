@@ -15,6 +15,7 @@ import { dock, GUTTER, spacing, studio, type } from '@/theme';
 import { Field } from './Form';
 import { glass } from './Glass';
 import { DockActions, DockPanel } from './DockPanel';
+import { Backdrop } from './Backdrop';
 import { Grabber } from './Grabber';
 import { PullSheet } from './pull';
 import { tr } from '@/lib/i18n';
@@ -100,6 +101,7 @@ export function TrackInfoSheet({
   return (
     <PullSheet
       visible={visible}
+      behind={<Backdrop still uri={coverUri(track)} seed={track.id} />}
       onClose={onClose}
       ask={dirty ? dismiss : undefined}
       strip={(close) => (
