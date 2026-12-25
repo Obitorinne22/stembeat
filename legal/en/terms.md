@@ -8,15 +8,15 @@ alt: ../ru/terms.html
 
 **Effective date:** [EFFECTIVE DATE]
 
-These Terms are an agreement between you and **[OPERATOR LEGAL NAME]**, [OPERATOR COUNTRY AND ADDRESS] ("we", "us"), the operator of the {{app}} app and its processing service ("{{app}}"). By creating an account or using the app you accept these Terms and our [Privacy Policy](privacy.html). If you do not agree, do not use {{app}}.
+These Terms are an agreement between you and **[OPERATOR NAME]**, [OPERATOR COUNTRY AND ADDRESS] ("we", "us"), the operator of the {{app}} app and its processing service ("{{app}}"). By creating an account or using the app you accept these Terms, our [Privacy Policy](privacy.html) and our [Content and Copyright Rules](copyright.html), which are part of these Terms. If you do not agree, do not use {{app}}.
 
 ## 1. Who can use {{app}}
 
-You must be at least 13 years old, or the minimum age required in your country to use online services without parental consent. If you are under 18, your parent or guardian must agree to these Terms. You are responsible for keeping your password safe and for what happens under your account.
+You need an account to use {{app}}. You must be at least 13 years old, or the minimum age required in your country to use online services without parental consent. If you are under 18, your parent or guardian must agree to these Terms. You are responsible for keeping your password safe and for what happens under your account.
 
 ## 2. What {{app}} does
 
-{{app}} splits audio into stems (vocals, drums, bass, other), lets you mix them, change tempo and key, record your voice over a beat, export the result, and publish your own music to the public feed (the "Scene"). Results of automatic separation vary and are not guaranteed.
+{{app}} splits audio into stems (vocals, drums, bass, other), lets you mix them, change tempo and key, record your voice over a beat and turn it into lyrics, export the result, and publish your own music to the public feed (the "Scene"). Results of automatic separation vary and are not guaranteed.
 
 The app is in **beta**. Features, limits and availability may change, and the service may be interrupted.
 
@@ -26,7 +26,7 @@ The app is in **beta**. Features, limits and availability may change, and the se
 
 **Licence to us.** To run the service you give us a worldwide, non-exclusive, royalty-free licence to store, process, convert and transmit your content, and, for content you publish to the Scene, to display and stream it to other users and to show it in feeds, search and artist pages. This licence ends when you delete the content or your account, except for copies that are already removed by the automatic deletion schedule in the Privacy Policy. We do **not** use your content to train AI models and we do not sell it.
 
-**Only upload what you may use.** Splitting a song does not give you any rights in it. You may process recordings you do not own only for your personal, non-commercial use (practice, karaoke, study, DJ preparation) where the law of your country allows it. Stems, beats and minus tracks made from other people's recordings remain their works.
+**Only send what you may use.** Splitting a song does not give you any rights in it. You may process recordings you do not own only for your personal, non-commercial use (practice, karaoke, study, DJ preparation) where the law of your country allows it. Stems, beats and minus tracks made from other people's recordings remain their works.
 
 **Publishing.** You may publish to the Scene only content you have the rights to publish. In particular:
 
@@ -54,9 +54,7 @@ You can report a post or a user and block users from the "⋯" menu. We may revi
 
 ## 5. Copyright complaints
 
-If you believe content on {{app}} infringes your copyright, send a notice to **[COPYRIGHT EMAIL / DMCA AGENT]** with: your contact details; the work you own; a link to or description of the content; a statement that you believe in good faith the use is not authorised; a statement, under penalty of perjury, that your notice is accurate and that you are the owner or authorised to act for them; and your signature.
-
-We will remove or disable the content and notify the uploader. The uploader can send a counter-notice within 7 days explaining why the removal was a mistake. We close the accounts of repeat infringers (as a rule, after three valid complaints within 12 months).
+If you believe content on {{app}} infringes your rights, follow the notice procedure in the [Content and Copyright Rules](copyright.html). We remove infringing content, give the uploader a chance to respond, and close the accounts of repeat infringers.
 
 ## 6. Free and Pro plans
 
@@ -84,7 +82,7 @@ You agree to compensate us for claims by third parties caused by content you upl
 
 ## 11. Law and disputes
 
-These Terms are governed by the laws of **[GOVERNING LAW COUNTRY]**, without regard to its conflict-of-law rules. Disputes go to the courts of **[COURTS]**. If you are a consumer, you keep the protection of the mandatory laws of the country where you live and may bring a claim there. Before going to court, please write to us so we can try to solve the problem.
+These Terms are governed by the laws of **the Russian Federation**, without regard to its conflict-of-law rules. Disputes go to the competent court at the operator's location, unless the law gives you the right to choose another court. If you are a consumer, you keep the protection of the mandatory laws of the country where you live and may bring a claim there. Before going to court, please write to us so we can try to solve the problem.
 
 ## 12. Changes
 
@@ -92,5 +90,5 @@ We may update these Terms. We will post the new version here and, for significan
 
 ## 13. Contact
 
-[OPERATOR LEGAL NAME], [OPERATOR COUNTRY AND ADDRESS]
+[OPERATOR NAME], [OPERATOR COUNTRY AND ADDRESS]
 E-mail: [CONTACT EMAIL]
