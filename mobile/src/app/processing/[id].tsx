@@ -88,7 +88,7 @@ export default function Processing() {
     // First: the screen is leaving, so the «done» below does not navigate a second time.
     collapse();
     stopTracking(track.id);
-    if (track.jobId) void cancelJob(track.jobId);
+    if (track.jobId) void cancelJob(track.jobId).catch(() => {});
     if (track.plain) {
       // Split from the player: stop the split only. The track stays in Медиатека and keeps playing
       // (before, «Отменить» deleted the song and its file while it played).
