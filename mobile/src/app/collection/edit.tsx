@@ -1,3 +1,4 @@
+
 // New or edited album/playlist (user asked, 2026-11-23): kind, name, description, own cover and
 // whether everyone sees it. A new one opens right away so tracks can be added.
 import * as ImagePicker from 'expo-image-picker';
@@ -5,9 +6,10 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ImagePlus, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Field } from '@/components/Form';
+import { Toggle } from '@/components/Toggle';
 import { Glass, glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
@@ -194,7 +196,7 @@ export default function EditCollection() {
               {isPublic ? 'Появится в твоём профиле и в поиске.' : 'Только для тебя: в Медиатеке.'}
             </Text>
           </View>
-          <Switch value={isPublic} onValueChange={setIsPublic} trackColor={{ true: studio.primary, false: '#FFFFFF26' }} thumbColor={isPublic ? studio.onPrimary : studio.textSecondary} ios_backgroundColor="#FFFFFF26" />
+          <Toggle value={isPublic} onValueChange={setIsPublic} accessibilityLabel="Видно всем" />
         </Glass>
 
         <PillButton

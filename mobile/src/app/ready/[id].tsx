@@ -4,12 +4,13 @@
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Pause, Pencil, Play, Send, Share2, SkipBack, SkipForward } from 'lucide-react-native';
+import { Pause, Pencil, Play, Send, Share2, SkipBack, SkipForward } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SeekBar } from '@/components/SeekBar';
+import { Grabber } from '@/components/Grabber';
 import { useDragToClose } from '@/components/useDragToClose';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
 import { IconButton, PillButton } from '@/components/ui';
@@ -101,18 +102,13 @@ export default function ReadyPlayer() {
     <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
     <SafeAreaView style={{ flex: 1 }}>
       <View {...drag.handlers}>
+      <Grabber onClose={() => router.back()} />
       <View style={styles.top}>
-        <IconButton label="Закрыть" onPress={() => router.back()}>
-          <ChevronDown size={20} color={studio.textPrimary} />
-        </IconButton>
+        <View style={{ width: 44 }} />
         <Text style={type.label}>Готовый трек</Text>
         <IconButton label="Отправить файл" onPress={share}>
           <Share2 size={18} color={studio.textPrimary} />
         </IconButton>
-      </View>
-
-      <View style={styles.grab}>
-        <View style={styles.handle} />
       </View>
       </View>
 
@@ -236,8 +232,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#161616',
   },
-  grab: { alignItems: 'center', paddingBottom: spacing[1] },
-  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#EDEBE633' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], alignSelf: 'stretch' },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[8] },
