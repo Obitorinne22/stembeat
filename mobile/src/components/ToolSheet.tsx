@@ -161,7 +161,9 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             )}
 
             {(tool === 'key' || tool === 'fx') && (
-              <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
+              // Fixed room for three lines: the note changes length while a knob turns, and a sheet that
+              // grows or shrinks moves the knobs from under the finger (2026-12-25 slider check).
+              <Text style={[type.caption, { fontSize: 11, lineHeight: 15, minHeight: 45, marginTop: spacing[2] }]}>
                 {live
                   ? tool === 'fx'
                     ? 'Все эффекты слышно сразу, так же будет звучать сохранённый файл.'
