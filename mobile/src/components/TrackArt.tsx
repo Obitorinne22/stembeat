@@ -1,6 +1,6 @@
-// Track art from the Hella Sound concept (replaces the big record on the track screen): a paper
-// frame with the cover, or without one the mask drawn as a halftone of dots that pulses on the beat
-// (DotMask), plus a BPM tape sticker. No fixed red band any more (user, 2026-11-28: «почему квадрат
+// Track art from the Hella Sound concept (replaces the big record on the track screen): 
+// the cover, or without one the mask drawn as a halftone of dots that pulses on the beat
+// (DotMask), in a rounded square like every cover. No fixed red band any more (user, 2026-11-28: «почему квадрат
 // внизу красный»): red now only flashes with the beat and lights the mouth EQ.
 // The art is a plain square in the middle (cover or dot mask), like an album cover; the wide crop
 // cut pictures badly (user, 2026-11-28). Tapping it opens the cover big, like Spotify.
@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { studio } from '@/theme';
 import { DotMask } from './DotMask';
-import { Tape } from './ui';
+import { DOCK_CARD_RADIUS } from './DockPanel';
 
 export const TrackArt = memo(function TrackArt({
   width,
@@ -44,10 +44,9 @@ export const TrackArt = memo(function TrackArt({
           </Pressable>
         ) : (
           <View style={[styles.frame, { width: side, height: side }]}>
-            <DotMask width={side - 4} height={side - 4} playing={playing} bpm={bpm} beatBpm={beatBpm} beatOffset={beatOffset} />
+            <DotMask width={side} height={side} playing={playing} bpm={bpm} beatBpm={beatBpm} beatOffset={beatOffset} />
           </View>
         )}
-        {bpm ? <Tape label={`${Math.round(bpm)} BPM`} rotate={-3} style={styles.tape} /> : null}
       </View>
       {cover ? <CoverViewer uri={cover} visible={open} onClose={() => setOpen(false)} /> : null}
     </View>
@@ -64,7 +63,7 @@ function CoverViewer({ uri, visible, onClose }: { uri: string; visible: boolean;
       <Pressable accessibilityLabel="Закрыть обложку" onPress={onClose} style={styles.viewer}>
         <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,8,0.72)' }]} />
-        <Image source={{ uri }} style={{ width: side, height: side, borderRadius: 6 }} contentFit="cover" />
+        <Image source={{ uri }} style={{ width: side, height: side, borderRadius: DOCK_CARD_RADIUS }} contentFit="cover" />
         <View style={[styles.close, { top: top + 12 }]}>
           <X size={20} color={studio.textPrimary} />
         </View>
@@ -75,7 +74,7 @@ function CoverViewer({ uri, visible, onClose }: { uri: string; visible: boolean;
 
 const styles = StyleSheet.create({
   area: { alignItems: 'center', justifyContent: 'center' },
-  cover: { borderRadius: 6 },
+  cover: { borderRadius: DOCK_CARD_RADIUS },
   viewer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   close: {
     position: 'absolute',
@@ -87,6 +86,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.1)',
   },
-  frame: { borderWidth: 2, borderColor: studio.textPrimary, overflow: 'hidden', backgroundColor: studio.backgroundBody },
-  tape: { position: 'absolute', left: 10, top: 12 },
+  // The dots themselves are cut by the rounded square: no frame or second square inside.
+  frame: { borderRadius: DOCK_CARD_RADIUS, overflow: 'hidden', backgroundColor: studio.backgroundBody },
 });

@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SplitWave } from '@/components/SplitWave';
-import { useDragToClose } from '@/components/useDragToClose';
+import { Grabber } from '@/components/Grabber';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { PillButton } from '@/components/ui';
 import { cancelJob } from '@/lib/api';
@@ -33,34 +34,12 @@ export default function Processing() {
   const removeTrack = useStore((s) => s.removeTrack);
   const topInset = useTopInset();
   const insets = useSafeAreaInsets();
-  const { height: screenH } = useWindowDimensions();
   const [retrying, setRetrying] = useState(false);
 
-  // A sheet that stops below the status bar (user, 2026-12-24): slides up on open, and closes by
-  // pulling the top strip (grabber + title) down, by tapping the dimmed strip above, or with «Свернуть».
-  // Closing only hides the screen: the split keeps going and shows in the mini-player.
-  // Transforms and opacity only (Reanimated/Fabric rule: never animate layout props).
-  const [enter] = useState(() => new Animated.Value(0));
-  const closing = useRef(false);
-  useEffect(() => {
-    Animated.timing(enter, { toValue: 1, duration: 260, useNativeDriver: true }).start();
-  }, [enter]);
-  const collapse = useCallback(() => {
-    if (closing.current) return;
-    closing.current = true;
-    Animated.timing(enter, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => router.back());
-  }, [enter]);
-  const drag = useDragToClose(() => {
-    closing.current = true;
-    router.back();
-  });
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      collapse();
-      return true;
-    });
-    return () => sub.remove();
-  }, [collapse]);
+  // A sheet that stops below the status bar (user, 2026-12-24): pull the grabber strip down, tap the
+  // strip above it or press «Свернуть». Closing only hides it, the split keeps going.
+  const pull = usePull();
+  const collapse = pull.close;
 
   // Done: go straight to the track screen.
   useEffect(() => {
@@ -72,11 +51,11 @@ export default function Processing() {
   // Never a blank black screen (user report, 2026-11-28): say what happened and offer a way out.
   if (!track) {
     return (
-      <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: GUTTER }}>
+      <PullScreen pull={pull} style={{ alignItems: 'center', justifyContent: 'center', gap: 16, padding: GUTTER }}>
         <Text style={type.title}>Трек не найден</Text>
         <Text style={[type.caption, { textAlign: 'center' }]}>Он мог быть удалён. Новые треки лежат в Медиатеке.</Text>
         <PillButton label="В Медиатеку" onPress={() => router.replace('/library')} />
-      </SafeAreaView>
+      </PullScreen>
     );
   }
 
@@ -105,29 +84,14 @@ export default function Processing() {
     collapse();
   };
 
-  const sheetTop = topInset + spacing[3];
   return (
-    <View style={{ flex: 1 }}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: enter }]} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Свернуть, обработка продолжится"
-        onPress={collapse}
-        style={{ height: sheetTop }}
-      />
-      <Animated.View
-        style={[
-          { flex: 1 },
-          { transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [screenH, 0] }) }] },
-        ]}
-      >
-      <Animated.View accessibilityViewIsModal style={[styles.sheet, drag.style]}>
+    <PullScreen pull={pull} top={topInset + spacing[3]}>
       <SafeAreaView edges={['left', 'right']} style={{ flex: 1, paddingHorizontal: GUTTER, paddingBottom: insets.bottom }}>
       {/* Grabber + title: pull down from here to close (the wave and buttons below keep their taps). */}
-      <View {...drag.handlers} accessibilityHint="Потяни вниз, чтобы свернуть" style={styles.top}>
-        <View style={styles.handle} />
-        <Text style={[type.tab, { letterSpacing: 0, color: studio.textPrimary, marginTop: 14 }]}>Разделяем</Text>
-      </View>
+      <PullStrip pull={pull} style={styles.top}>
+        <Grabber label="Свернуть, обработка продолжится" onClose={collapse} />
+        <Text style={[type.tab, { letterSpacing: 0, color: studio.textPrimary, marginTop: 8 }]}>Разделяем</Text>
+      </PullStrip>
 
       {/* Concept: the title, one white wave that splits into the 4 stem waves behind the progress
           line, then the big percent and the current step. */}
@@ -180,25 +144,11 @@ export default function Processing() {
         )}
       </View>
       </SafeAreaView>
-      </Animated.View>
-      </Animated.View>
-    </View>
+    </PullScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: '#0A0A0AB3' },
-  sheet: {
-    flex: 1,
-    // Same black as the wave and buttons paint behind themselves, so they sit in the sheet seamlessly.
-    backgroundColor: studio.backgroundBody,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: '#FFFFFF2E',
-    overflow: 'hidden',
-  },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#FFFFFF40' },
   // Tall touch strip so the pull is easy to start from the top of the sheet.
   top: { alignItems: 'center', paddingTop: 10, paddingBottom: spacing[3] },
   status: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing[3] },

@@ -27,8 +27,6 @@ import { ProgressRing } from './ProgressRing';
 
 const ISLAND_H = 58;
 const PAD = 5;
-/** Hidden from the bar (opened from Создать), still a route of the tabs navigator. */
-const HIDDEN = new Set(['studio']);
 
 const ICONS: Record<string, { Icon: typeof Music2; label: string }> = {
   index: { Icon: Music2, label: 'Создать' },
@@ -45,7 +43,7 @@ const spring = { damping: 18, stiffness: 180, mass: 0.7 };
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
-  const routes = state.routes.filter((r) => !HIDDEN.has(r.name));
+  const routes = state.routes;
   const count = routes.length;
   const activeKey = state.routes[state.index]?.key;
   const active = routes.findIndex((r) => r.key === activeKey);

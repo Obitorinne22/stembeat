@@ -312,7 +312,7 @@ function StudioBanner() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Открыть Студию"
-      onPress={() => router.navigate('/studio')}
+      onPress={() => router.navigate('/')}
       style={({ pressed }) => [styles.banner, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
       <View style={styles.bannerIcon}>

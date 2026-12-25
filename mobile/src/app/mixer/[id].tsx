@@ -1,16 +1,16 @@
 // «Пульт»: the hardware-style console, full screen. Opens from the track toolbar (or a swipe up on the stems);
 // no swipe-to-close, so vertical fader drags never dismiss it.
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Pause, Play } from 'lucide-react-native';
 import { useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Knob } from '@/components/Knob';
 import { IconButton, PillButton } from '@/components/ui';
 import { SaveButton } from '@/components/SaveButton';
 import { Grabber } from '@/components/Grabber';
-import { useDragToClose } from '@/components/useDragToClose';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { CAP, MARKS, VerticalFader } from '@/components/VerticalFader';
 import { liveVolume, toggle, usePlayer } from '@/lib/player';
@@ -49,7 +49,7 @@ export default function Mixer() {
   // The faders take whatever height is left, so the whole console fits on screen without scrolling.
   const [fader, setFader] = useState({ y: 0, h: 0 });
   const topInset = useTopInset();
-  const drag = useDragToClose(() => router.back(), 120);
+  const pull = usePull();
 
   if (!track) return null;
   const loaded = trackId === track.id;
@@ -59,16 +59,16 @@ export default function Mixer() {
   const tempo = toolsOf(track).tempo;
 
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
+    <PullScreen pull={pull}>
       <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: spacing[4], paddingTop: topInset }}>
         {/* Pull down here (handle, title row) to close; the faders below never close the screen. */}
-        <View {...drag.handlers}>
-          <Grabber label="Свернуть пульт" onClose={() => router.back()} />
+        <PullStrip pull={pull}>
+          <Grabber label="Свернуть пульт" onClose={pull.close} />
           <View style={styles.top}>
             <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Пульт</Text>
             <SaveButton track={track} />
           </View>
-        </View>
+        </PullStrip>
 
         <View style={[styles.panel, styles.transport]}>
           <CoverDisc size={40} uri={coverUri(track)} seed={track.id} />
@@ -177,10 +177,10 @@ export default function Mixer() {
 
         <View style={styles.actions}>
           <PillButton label="Сбросить" variant="outline" onPress={() => resetConsole(track.id)} style={{ flex: 1 }} />
-          <PillButton label="Готово" onPress={() => router.back()} style={{ flex: 1 }} />
+          <PillButton label="Готово" onPress={pull.close} style={{ flex: 1 }} />
         </View>
       </SafeAreaView>
-    </Animated.View>
+    </PullScreen>
   );
 }
 

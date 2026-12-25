@@ -19,7 +19,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="scene" options={{ title: 'Сцена' }} />
       <Tabs.Screen name="search" options={{ title: 'Поиск' }} />
       <Tabs.Screen name="library" options={{ title: 'Медиатека' }} />
-      <Tabs.Screen name="studio" options={{ href: null }} />
     </Tabs>
   );
 }

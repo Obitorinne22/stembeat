@@ -51,7 +51,7 @@ const PAD_COLORS = [stem.vocals, stem.drums, stem.bass, stem.other];
 
 /** Hidden for the beta (lib/features.ts): an old link or a stray push goes back to the Studio. */
 export default function DjScreen() {
-  if (!DJ_ENABLED) return <Redirect href="/studio" />;
+  if (!DJ_ENABLED) return <Redirect href="/" />;
   return <DjConsole />;
 }
 

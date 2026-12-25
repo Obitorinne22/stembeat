@@ -19,6 +19,17 @@ import { resumePending } from '@/lib/jobs';
 import { startNowPlaying } from '@/lib/nowPlaying';
 import { studio } from '@/theme';
 
+/**
+ * Screens that slide up and are pulled down by hand (components/pull.tsx). They move themselves, so the
+ * navigator adds no animation of its own, and the screen below stays visible behind them.
+ */
+const PULL = {
+  presentation: 'transparentModal',
+  animation: 'none',
+  gestureEnabled: false,
+  contentStyle: { backgroundColor: 'transparent' },
+} as const;
+
 installCrashGuards();
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -125,47 +136,31 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={inApp} redirectTo={showOnboarding ? '/onboarding' : '/welcome'}>
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen
-              name="processing/[id]"
-              // A sheet below the status bar that slides itself in and closes by pull-down (processing/[id].tsx).
-              options={{ presentation: 'transparentModal', animation: 'none', gestureEnabled: false }}
-            />
+            <Stack.Screen name="track/[id]" options={PULL} />
+            <Stack.Screen name="processing/[id]" options={PULL} />
             <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="pro" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="diag" options={{ presentation: 'modal' }} />
             <Stack.Screen name="report" options={{ presentation: 'modal' }} />
             <Stack.Screen name="artist/[username]" options={{ animation: 'slide_from_right' }} />
-            <Stack.Screen name="post/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="post/[id]" options={PULL} />
             <Stack.Screen name="publish/[id]" options={{ presentation: 'modal' }} />
             <Stack.Screen name="lyrics/[id]" options={{ presentation: 'modal' }} />
             <Stack.Screen name="video/[id]" options={{ presentation: 'modal' }} />
             <Stack.Screen name="publish/pick" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="ready/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="ready/[id]" options={PULL} />
             <Stack.Screen name="collection/[id]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="collection/edit" options={{ presentation: 'modal' }} />
             <Stack.Screen name="collection/add" options={{ presentation: 'modal' }} />
             <Stack.Screen name="collect/[postId]" options={{ presentation: 'modal' }} />
-            <Stack.Screen
-              name="studio/[id]"
-              // Faders and the timeline need horizontal and vertical drags: close with the chevron.
-              options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
-            />
+            <Stack.Screen name="studio/[id]" options={PULL} />
             <Stack.Screen
               name="dj"
               // Landscape console: jogs, waves and faders take every drag, so no swipe-to-close.
               options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
             />
-            <Stack.Screen
-              name="eq/[id]"
-              // The graph takes every drag (up/down moves a band): the screen closes by pulling its top strip down.
-              options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
-            />
-            <Stack.Screen
-              name="mixer/[id]"
-              // Full screen with no swipe-to-close: the vertical faders need every vertical drag.
-              options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
-            />
+            <Stack.Screen name="eq/[id]" options={PULL} />
+            <Stack.Screen name="mixer/[id]" options={PULL} />
           </Stack.Protected>
         </Stack>
         <SplashOverlay />

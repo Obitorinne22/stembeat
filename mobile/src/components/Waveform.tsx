@@ -95,7 +95,7 @@ export function Waveform({
         </View>
       </GestureDetector>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={[type.mono, { fontSize: 10, color: dragTime !== null ? studio.textPrimary : undefined }]}>
+        <Text style={[type.mono, { fontSize: 10, color: dragTime !== null ? studio.textPrimary : studio.textSecondary }]}>
           {formatTime(dragTime ?? position)}
         </Text>
         <Text style={[type.mono, { fontSize: 10 }]}>{formatTime(duration)}</Text>

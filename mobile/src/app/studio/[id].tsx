@@ -13,7 +13,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Captions, ChevronRight, Headphones, Pause, Play, ScrollText, SkipBack, SlidersHorizontal, Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +27,7 @@ import { Toggle } from '@/components/Toggle';
 import { PanelRow, VoicePanel } from '@/components/VoicePanel';
 import { clockTenths, VoiceStage } from '@/components/VoiceStage';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useDragToClose } from '@/components/useDragToClose';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton, SectionLabel } from '@/components/ui';
 import { exportUri, shareFile } from '@/lib/files';
@@ -100,7 +100,7 @@ export default function StudioScreen() {
   const duration = usePlayer((p) => p.duration);
   const problem = usePlayer((p) => p.problem);
   const topInset = useTopInset();
-  const drag = useDragToClose(() => router.back(), 110);
+  const pull = usePull();
   const echoCancel = useStore((s) => !!s.echoCancel);
   const setEchoCancel = useStore((s) => s.setEchoCancel);
 
@@ -250,10 +250,10 @@ export default function StudioScreen() {
 
   if (!track) {
     return (
-      <SafeAreaView style={styles.center}>
+      <PullScreen pull={pull} style={styles.center}>
         <Text style={type.title}>Трек не найден</Text>
-        <PillButton label="Назад" onPress={() => router.back()} />
-      </SafeAreaView>
+        <PillButton label="Назад" onPress={pull.close} />
+      </PullScreen>
     );
   }
 
@@ -460,11 +460,11 @@ export default function StudioScreen() {
     ]);
 
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
+    <PullScreen pull={pull}>
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
       {/* Grabber instead of a chevron: pull the header down (or tap the bar) to close. */}
-      <View {...drag.handlers} style={{ paddingTop: topInset }}>
-      <Grabber label="Закрыть студию" onClose={() => router.back()} />
+      <PullStrip pull={pull} style={{ paddingTop: topInset }}>
+      <Grabber label="Закрыть студию" onClose={pull.close} />
       <View style={styles.top}>
         <View style={{ flex: 1 }}>
           <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Запись</Text>
@@ -484,7 +484,7 @@ export default function StudioScreen() {
           <ScrollText size={20} color={showLyrics ? studio.onPrimary : studio.textStrong} />
         </Pressable>
       </View>
-      </View>
+      </PullStrip>
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* The stage takes all free height, so the screen has no empty middle; with a take open it
@@ -660,7 +660,7 @@ export default function StudioScreen() {
         </View>
       </DockPanel>
     </SafeAreaView>
-    </Animated.View>
+    </PullScreen>
   );
 }
 

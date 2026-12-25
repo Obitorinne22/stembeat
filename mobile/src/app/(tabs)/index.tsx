@@ -5,10 +5,11 @@
 // (audio or video file, as before). The white dock with the mini-player sits below.
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { ChevronDown, Pause, Play, Plus, Radio, SlidersHorizontal } from 'lucide-react-native';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
   useAnimatedScrollHandler,
@@ -21,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProfileButton } from '@/components/AppHeader';
 import { CoverDisc } from '@/components/CoverDisc';
-import { RecentPanel } from '@/components/RecentPanel';
+import { RecentPanel, useRecentPanel } from '@/components/RecentPanel';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { DotMask } from '@/components/DotMask';
 import { coverUri } from '@/lib/files';
@@ -59,7 +60,9 @@ export default function CreateScreen() {
   const tracks = useStore((s) => s.tracks);
   const items = useMemo(() => [...tracks.map((t) => t.id), NEW], [tracks]);
   const [index, setIndex] = useState(0);
-  const [recentOpen, setRecentOpen] = useState(false);
+  const recent = useRecentPanel();
+  const { makeGesture } = recent;
+  const pullDown = useMemo(() => makeGesture('down'), [makeGesture]);
   const scroller = useRef<Animated.ScrollView>(null);
 
   // Cover size: big, but the title and the button must fit above the dock on small phones too.
@@ -85,8 +88,25 @@ export default function CreateScreen() {
   );
 
   const safe = Math.max(0, Math.min(index, items.length - 1));
-  const current = tracks.find((t) => t.id === items[safe]) ?? null;
+  const byId = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
+  const current = byId.get(items[safe]) ?? null;
   const uri = current ? coverUri(current) : null;
+
+  // Stable, so a swipe does not redraw every card each time the centre changes.
+  const at = useRef({ safe, items, byId });
+  useLayoutEffect(() => {
+    at.current = { safe, items, byId };
+  });
+  const press = useCallback(
+    (i: number) => {
+      const { safe: centre, items: ids, byId: map } = at.current;
+      if (i !== centre) return go(i);
+      if (ids[i] === NEW) return void pickAndProcess('beat');
+      const t = map.get(ids[i]);
+      if (t) openTrack(t);
+    },
+    [go],
+  );
   const tint = current ? tintFor(current.id) : studio.panelRaised;
 
   return (
@@ -112,13 +132,15 @@ export default function CreateScreen() {
         />
       </View>
 
-      <View style={[styles.top, { paddingTop: insets.top + spacing[2] }]}>
+      {/* Pull the top of the screen down (or tap the pill) for «Недавно слушали». */}
+      <GestureDetector gesture={pullDown}>
+      <View collapsable={false} style={[styles.top, { paddingTop: insets.top + spacing[2] }]}>
         <View style={styles.side} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Недавнее"
           accessibilityHint="Открывает список недавно слушанных треков"
-          onPress={() => setRecentOpen(true)}
+          onPress={recent.show}
           disabled={tracks.length === 0}
           style={({ pressed }) => [styles.pill, pressed && styles.pressed, tracks.length === 0 && { opacity: 0.5 }]}
         >
@@ -132,6 +154,7 @@ export default function CreateScreen() {
           <ProfileButton />
         </View>
       </View>
+      </GestureDetector>
 
       <View style={styles.stage}>
         <Animated.ScrollView
@@ -153,13 +176,10 @@ export default function CreateScreen() {
               x={x}
               item={item}
               cover={cover}
-              track={tracks.find((t) => t.id === id) ?? null}
-              onPress={() => {
-                if (i !== safe) return go(i);
-                if (id === NEW) return void pickAndProcess('beat');
-                const t = tracks.find((tr) => tr.id === id);
-                if (t) openTrack(t);
-              }}
+              track={byId.get(id) ?? null}
+              // Only the cards in sight draw their art: a hundred dot masks would choke the swipe.
+              near={Math.abs(i - safe) <= 2}
+              onPress={press}
             />
           ))}
         </Animated.ScrollView>
@@ -188,9 +208,10 @@ export default function CreateScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Студия"
-                onPress={() => router.push('/studio')}
-                style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+                accessibilityLabel="Эквалайзер"
+                disabled={current.status !== 'done'}
+                onPress={() => router.push({ pathname: '/eq/[id]', params: { id: current.id } })}
+                style={({ pressed }) => [styles.round, current.status !== 'done' && { opacity: 0.4 }, pressed && styles.pressed]}
               >
                 <SlidersHorizontal size={19} color={studio.textPrimary} strokeWidth={2} />
               </Pressable>
@@ -210,8 +231,7 @@ export default function CreateScreen() {
       </View>
 
       <RecentPanel
-        open={recentOpen}
-        onClose={() => setRecentOpen(false)}
+        panel={recent}
         onPick={(t) => {
           const i = items.indexOf(t.id);
           if (i >= 0) go(i);
@@ -253,12 +273,13 @@ function PlayButton({ track }: { track: Track }) {
  * One card of the carousel. Its distance from the centre (in cards) turns it away like a page of a
  * drum, shrinks it and dims it; transforms and opacity only (never layout props, see reveal.ts).
  */
-function CarouselCard({
+const CarouselCard = memo(function CarouselCard({
   i,
   x,
   item,
   cover,
   track,
+  near,
   onPress,
 }: {
   i: number;
@@ -266,7 +287,8 @@ function CarouselCard({
   item: number;
   cover: number;
   track: Track | null;
-  onPress: () => void;
+  near: boolean;
+  onPress: (i: number) => void;
 }) {
   const style = useAnimatedStyle(() => {
     const d = (x.value - i * item) / item; // < 0: card is right of centre
@@ -285,11 +307,11 @@ function CarouselCard({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={track ? `Трек ${track.title}` : 'Новый трек'}
-        onPress={onPress}
+        onPress={() => onPress(i)}
         style={[styles.card, { width: cover, height: cover }]}
       >
         {track ? (
-          <CardArt track={track} size={cover} />
+          near && <CardArt track={track} size={cover} />
         ) : (
           <View style={styles.newCard}>
             <View style={styles.newPlus}>
@@ -302,17 +324,17 @@ function CarouselCard({
       </Pressable>
     </Animated.View>
   );
-}
+});
 
 /** The cover, or without one the dot mask that pulses on the beat while this track plays. */
 function CardArt({ track, size }: { track: Track; size: number }) {
+  // Still while another screen covers this one: the beat is drawn once.
+  const focused = useIsFocused();
   const playing = usePlayer((s) => s.playing && s.trackId === track.id);
   const uri = coverUri(track);
   if (uri) return <Image source={{ uri }} style={{ width: size, height: size }} contentFit="cover" transition={200} />;
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: studio.panel }}>
-      <DotMask width={size - 8} height={size - 8} playing={playing} bpm={track.bpm} beatOffset={track.beatOffset} />
-    </View>
+    <DotMask width={size} height={size} playing={playing && focused} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
   );
 }
 

@@ -251,7 +251,7 @@ export const studio = {
   textPrimary: '#EDEBE6',    // paper
   textStrong: '#F7F5F0',
   textSecondary: '#9B9890',
-  textMuted: '#66645F',
+  textMuted: '#827F78',     // still 4.5:1 on ink
   hairline: '#EDEBE61A',     // separators between rows
   outline: '#EDEBE638',      // outlined buttons, icon buttons
   // Primary action = paper pill with black text.

@@ -6,12 +6,12 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pause, Pencil, Play, Send, Share2, SkipBack, SkipForward } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SeekBar } from '@/components/SeekBar';
 import { Grabber } from '@/components/Grabber';
-import { useDragToClose } from '@/components/useDragToClose';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
 import { IconButton, PillButton } from '@/components/ui';
 import { coverUri, exportUri, shareFile } from '@/lib/files';
@@ -32,7 +32,7 @@ export default function ReadyPlayer() {
   const [dragAt, setDragAt] = useState<number | null>(null);
   // Swipe down on the header or the cover closes the player (user, 2026-11-28); the seek bar and
   // buttons below keep their own touches.
-  const drag = useDragToClose(() => router.back(), 110);
+  const pull = usePull();
 
   // Every saved file, newest first: the same order as the «Готовые» list, for previous / next.
   const all = tracks.flatMap((t) => (t.exports ?? []).map((e) => ({ t, e }))).sort((a, b) => b.e.at - a.e.at);
@@ -70,10 +70,10 @@ export default function ReadyPlayer() {
 
   if (!here) {
     return (
-      <SafeAreaView style={styles.center}>
+      <PullScreen pull={pull} style={styles.center}>
         <Text style={type.title}>Файл не найден</Text>
-        <PillButton label="Назад" onPress={() => router.back()} />
-      </SafeAreaView>
+        <PillButton label="Назад" onPress={pull.close} />
+      </PullScreen>
     );
   }
 
@@ -99,10 +99,10 @@ export default function ReadyPlayer() {
   };
 
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
+    <PullScreen pull={pull}>
     <SafeAreaView style={{ flex: 1 }}>
-      <View {...drag.handlers}>
-      <Grabber onClose={() => router.back()} />
+      <PullStrip pull={pull}>
+      <Grabber onClose={pull.close} />
       <View style={styles.top}>
         <View style={{ width: 44 }} />
         <Text style={type.label}>Готовый трек</Text>
@@ -110,16 +110,16 @@ export default function ReadyPlayer() {
           <Share2 size={18} color={studio.textPrimary} />
         </IconButton>
       </View>
-      </View>
+      </PullStrip>
 
       <View style={styles.body}>
-        <View {...drag.handlers} style={[styles.art, { width: art, height: art }]}>
+        <PullStrip pull={pull} style={[styles.art, { width: art, height: art }]}>
           {cover ? (
             <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
             <CoverDisc size={art * 0.78} seed={t.id} />
           )}
-        </View>
+        </PullStrip>
 
         <View style={styles.titleRow}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -211,7 +211,7 @@ export default function ReadyPlayer() {
         />
       )}
     </SafeAreaView>
-    </Animated.View>
+    </PullScreen>
   );
 }
 

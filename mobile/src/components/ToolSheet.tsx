@@ -1,16 +1,16 @@
 // Bottom sheet for one tool on the track screen (Темп, Тон, Луп, Метроном, Эффекты), as in the mockup:
-// title + note, big value, option chips (or knobs for FX), one switch, «Сбросить» and «Готово».
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// title + note, big value, option chips (or knobs for FX); its white bottom holds one switch, reset and «Готово».
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Toggle } from '@/components/Toggle';
 import { usePlayer } from '@/lib/player';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } from '@/lib/tools';
-import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { dock, GUTTER, spacing, studio, type, font } from '@/theme';
 import { Knob } from './Knob';
-import { PillButton } from './ui';
-import { useDragToClose } from './useDragToClose';
+import { DockActions, DockPanel, dockCard } from './DockPanel';
+import { Grabber } from './Grabber';
+import { PullSheet } from './pull';
 
 export type ToolId = 'tempo' | 'key' | 'loop' | 'metro' | 'fx';
 
@@ -25,8 +25,6 @@ type Sheet = {
 };
 
 export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId | null; onClose: () => void }) {
-  const insets = useSafeAreaInsets();
-  const drag = useDragToClose(onClose);
   const setTools = useStore((s) => s.setTools);
   const t = toolsOf(track);
   const set = (patch: Partial<Tools>) => setTools(track.id, patch);
@@ -96,23 +94,25 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   const filterText = Math.abs(fx.filter - 0.5) < 0.02 ? 'выкл' : fx.filter < 0.5 ? 'низы' : 'верха';
 
   return (
-    <Modal visible={!!sh} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable accessibilityLabel="Закрыть" style={{ flex: 1 }} onPress={onClose} />
-        {sh && (
-          <Animated.View
-            accessibilityViewIsModal
-            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing[6]) }, drag.style]}
-          >
-            {/* Pull the top strip down to close. */}
-            <View {...drag.handlers} style={{ paddingBottom: 4 }}>
-              <View style={styles.handle} />
-              <View style={styles.head}>
-                <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{sh.title}</Text>
-                <Text style={[type.mono, { fontSize: 13 }]}>{sh.note}</Text>
-              </View>
+    <PullSheet
+      visible={!!sh}
+      onClose={onClose}
+      strip={(close) =>
+        sh ? (
+          <View style={styles.strip}>
+            <Grabber onClose={close} />
+            <View style={styles.head}>
+              <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{sh.title}</Text>
+              <Text style={[type.mono, { fontSize: 13 }]}>{sh.note}</Text>
             </View>
-
+          </View>
+        ) : null
+      }
+    >
+      {(close) =>
+        sh ? (
+          <>
+            <View style={{ paddingHorizontal: GUTTER, paddingBottom: spacing[4] }}>
             {sh.big !== '' && (
               <>
                 <Text style={[styles.big, { fontVariant: ['tabular-nums'] }]}>{sh.big}</Text>
@@ -130,7 +130,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
                     onPress={o.pick}
                     style={[styles.chip, o.on && styles.chipOn]}
                   >
-                    <Text style={[type.tab, { fontSize: 13, color: o.on ? studio.onPrimary : '#B4B4BC' }]}>{o.label}</Text>
+                    <Text style={[type.tab, { fontSize: 14, letterSpacing: 0, color: o.on ? studio.onPrimary : studio.textPrimary }]}>{o.label}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -139,20 +139,20 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             {tool === 'fx' && (
               <View style={styles.knobs}>
                 <Knob
-                  label="РЕВЕРБ"
+                  label="Реверб"
                   value={fx.reverb}
                   onChange={(v) => setFx({ reverb: v })}
                   valueText={`${Math.round(fx.reverb * 100)}%`}
                 />
                 <Knob
-                  label="ЭХО"
+                  label="Эхо"
                   value={fx.echo}
                   onChange={(v) => setFx({ echo: v })}
                   valueText={`${Math.round(fx.echo * 100)}%`}
                 />
-                <Knob label="ФИЛЬТР" bipolar value={fx.filter} onChange={(v) => setFx({ filter: v })} valueText={filterText} />
+                <Knob label="Фильтр" bipolar value={fx.filter} onChange={(v) => setFx({ filter: v })} valueText={filterText} />
                 <Knob
-                  label="ЛИМИТ"
+                  label="Лимит"
                   value={fx.limit}
                   onChange={(v) => setFx({ limit: v })}
                   valueText={`-${(3 * (1 - fx.limit)).toFixed(1)} dB`}
@@ -160,10 +160,6 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
               </View>
             )}
 
-            <View style={styles.toggle}>
-              <Text style={[type.bodyStrong, { flex: 1, fontSize: 14 }]}>{sh.toggle.label}</Text>
-              <Toggle accessibilityLabel={sh.toggle.label} value={sh.toggle.value} onValueChange={sh.toggle.set} />
-            </View>
             {(tool === 'key' || tool === 'fx') && (
               <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
                 {live
@@ -188,30 +184,25 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
               </Text>
             )}
 
-            <View style={styles.actions}>
-              <PillButton label="Сбросить" variant="outline" onPress={sh.reset} style={{ flex: 1 }} />
-              <PillButton label="Готово" onPress={onClose} style={{ flex: 2 }} />
             </View>
-          </Animated.View>
-        )}
-      </View>
-    </Modal>
+            {/* The white bottom of every tool, like the dock on the home screen. */}
+            <DockPanel>
+              <View style={[dockCard, styles.toggle]}>
+                <Text style={styles.toggleText}>{sh.toggle.label}</Text>
+                <Toggle onLight accessibilityLabel={sh.toggle.label} value={sh.toggle.value} onValueChange={sh.toggle.set} />
+              </View>
+              <DockActions onReset={sh.reset} onDone={close} />
+            </DockPanel>
+          </>
+        ) : null
+      }
+    </PullSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: '#0A0A0AB3' },
-  sheet: {
-    backgroundColor: studio.backgroundSheet,
-    borderTopWidth: 1,
-    borderTopColor: '#FFFFFF1F',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 10,
-    paddingHorizontal: GUTTER,
-  },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#FFFFFF40', marginTop: 2 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  strip: { paddingTop: 6, paddingHorizontal: GUTTER, paddingBottom: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   big: {
     ...font.bold,
     fontSize: 56,
@@ -221,17 +212,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   chips: { gap: spacing[2], paddingVertical: spacing[4], flexGrow: 1, justifyContent: 'center' },
-  chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 16, borderWidth: 1, borderColor: '#FFFFFF26' },
-  chipOn: { backgroundColor: studio.primary, borderColor: studio.primary },
+  chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 16, backgroundColor: studio.panelRaised },
+  chipOn: { backgroundColor: studio.primary },
   knobs: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: spacing[5], paddingBottom: spacing[2] },
-  toggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    marginTop: spacing[4],
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: studio.hairline,
-  },
-  actions: { flexDirection: 'row', gap: spacing[2], marginTop: 18 },
+  toggle: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: 16 },
+  toggleText: { ...font.semibold, flex: 1, fontSize: 16, color: dock.textPrimary },
 });

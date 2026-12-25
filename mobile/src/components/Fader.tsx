@@ -92,7 +92,7 @@ export function Fader({
     const x = Math.max(0, Math.min(size.value - STICK_W, v.value * size.value - STICK_W / 2));
     return { transform: [{ translateX: x }, { scaleY: 1 + (6 / stickH) * grow.value }], opacity: v.value > 0.001 ? 1 : 0.5 };
   });
-  const dim = useMemo(() => row(bars, bars ? '#2E2D2A' : onLight ? dock.highlight : '#EDEBE61A'), [bars, onLight]);
+  const dim = useMemo(() => row(bars, bars ? '#EDEBE62E' : onLight ? dock.highlight : '#EDEBE61A'), [bars, onLight]);
   const lit = useMemo(() => row(bars, tint), [bars, tint]);
   const shown = dragLevel ?? value;
 
@@ -127,7 +127,7 @@ export function Fader({
                 width: STICK_W,
                 height: stickH,
                 marginTop: -stickH / 2,
-                borderRadius: 1,
+                borderRadius: STICK_W / 2,
                 backgroundColor: onLight ? dock.ink : studio.textStrong,
               },
               stickStyle,
@@ -136,7 +136,7 @@ export function Fader({
         </View>
       </GestureDetector>
       {showLevel ? (
-        <Text style={[type.mono, { fontSize: 11, width: 38, textAlign: 'right', color: onLight ? dock.textSecondary : dragLevel !== null ? studio.textPrimary : undefined }]}>
+        <Text style={[type.mono, { fontSize: 12, width: 40, textAlign: 'right', color: onLight ? dock.textSecondary : dragLevel !== null ? studio.textStrong : studio.textSecondary }]}>
           {shown < 0.005 ? 'выкл' : `${Math.round(shown * 100)}%`}
         </Text>
       ) : null}
@@ -146,12 +146,13 @@ export function Fader({
 
 function row(bars: number[] | null, c: string) {
   return (bars ?? [1]).map((h, i) => (
-    <View key={i} style={{ flex: 1, height: `${Math.round(h * 100)}%`, borderRadius: 1, backgroundColor: c }} />
+    <View key={i} style={{ flex: 1, height: `${Math.round(h * 100)}%`, borderRadius: 2, backgroundColor: c }} />
   ));
 }
 
 const styles = StyleSheet.create({
-  lane: { backgroundColor: '#121212', borderRadius: 4, overflow: 'hidden', justifyContent: 'center' },
+  // No plate behind the wave: only the wave itself (user, 2026-12-25).
+  lane: { borderRadius: 3, overflow: 'hidden', justifyContent: 'center' },
   bars: { position: 'absolute', left: 0, top: 3, bottom: 3, right: 0, flexDirection: 'row', alignItems: 'center', gap: 1.5 },
   flat: { top: 0, bottom: 0, gap: 0 },
   // Full width, slid left so only the level shows; the bars inside slide back by the same amount.

@@ -3,10 +3,10 @@
 // resets a band. The knobs and the curve move on the UI thread every frame; the sound follows within
 // a frame on the native engine; the store gets the value when the finger lifts. The same numbers go
 // into the exported file (lib/tools.ts exportFx → backend audio.Fx.eq), so what you hear is what you save.
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Pause, Play, RotateCcw } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated as RNAnimated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedProps,
@@ -24,7 +24,7 @@ import { CoverDisc } from '@/components/CoverDisc';
 import { DockPanel } from '@/components/DockPanel';
 import { Grabber } from '@/components/Grabber';
 import { Toggle } from '@/components/Toggle';
-import { useDragToClose } from '@/components/useDragToClose';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { useBeatPulse } from '@/lib/beat';
 import {
@@ -91,7 +91,7 @@ export default function EqScreen() {
   const lastText = useRef(0);
   // Pull the top strip (grabber + title) down to close, like every sheet in the app. The graph
   // below keeps every drag for the bands.
-  const drag = useDragToClose(() => router.back());
+  const pull = usePull();
   const onLive = useCallback(
     (band: number, g: number[], final: boolean) => {
       const next = { ...eqRef.current, on: true, gains: g, preset: '' };
@@ -142,16 +142,16 @@ export default function EqScreen() {
           : (preset?.note ?? 'твоя кривая');
 
   return (
-    <RNAnimated.View style={[styles.root, drag.style]}>
+    <PullScreen pull={pull}>
       <Backdrop uri={coverUri(track)} />
 
-      <View {...drag.handlers} style={{ paddingTop: topInset }}>
-        <Grabber label="Закрыть эквалайзер" onClose={() => router.back()} style={{ marginTop: spacing[1] }} />
+      <PullStrip pull={pull} style={{ paddingTop: topInset }}>
+        <Grabber label="Закрыть эквалайзер" onClose={pull.close} style={{ marginTop: spacing[1] }} />
         <View style={styles.top}>
           <Text style={styles.title}>Эквалайзер</Text>
           <Toggle value={eq.on} onValueChange={setOn} accessibilityLabel="Эквалайзер" />
         </View>
-      </View>
+      </PullStrip>
 
       <View style={styles.trackRow}>
         <View style={styles.trackPill}>
@@ -231,12 +231,12 @@ export default function EqScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="Сбросить" hitSlop={6} onPress={reset} style={styles.resetBtn}>
             <RotateCcw size={20} color={dock.textPrimary} />
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Готово" onPress={() => router.back()} style={styles.done}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Готово" onPress={pull.close} style={styles.done}>
             <Text style={[styles.softText, { color: dock.card }]}>Готово</Text>
           </Pressable>
         </View>
       </DockPanel>
-    </RNAnimated.View>
+    </PullScreen>
   );
 }
 
