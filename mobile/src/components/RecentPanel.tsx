@@ -6,7 +6,7 @@
 // Transforms and opacity only.
 import { Image } from 'expo-image';
 import { Heart, Pause } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -83,7 +83,7 @@ export function useRecentPanel() {
   return { at, open, show, hide, makeGesture, panelH };
 }
 
-export function RecentPanel({ panel, onPick }: { panel: ReturnType<typeof useRecentPanel>; onPick?: (t: Track) => void }) {
+export function RecentPanel({ panel, behind, onPick }: { panel: ReturnType<typeof useRecentPanel>; behind?: ReactNode; onPick?: (t: Track) => void }) {
   const { at, open, hide, makeGesture, panelH } = panel;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -112,7 +112,7 @@ export function RecentPanel({ panel, onPick }: { panel: ReturnType<typeof useRec
       </Animated.View>
       <Animated.View style={[styles.panel, { width: panelW, height: panelH }, move]}>
         {/* Runs on above the screen's edge, so only the lower corners are round. */}
-        <LiquidGlass radius={34} style={styles.glass} />
+        <LiquidGlass radius={34} style={styles.glass} behind={behind} />
         <GestureDetector gesture={byHead}>
           <View collapsable={false} style={[styles.head, { height: insets.top + HEAD_H }]}>
             <Text accessibilityRole="header" style={styles.heading}>

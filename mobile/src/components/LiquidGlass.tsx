@@ -5,9 +5,11 @@
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { create } from 'zustand';
+
+import { studio } from '@/theme';
 
 /** Apple's real glass is there (iOS 26+, and not one of the early betas without the API). */
 export const LIQUID = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
@@ -17,14 +19,16 @@ type Target = NonNullable<React.ComponentProps<typeof BlurView>['blurTarget']>['
 const useTargets = create<{ nodes: Record<string, Target> }>(() => ({ nodes: {} }));
 
 export function GlassBackground({ name, children }: { name: string; children: ReactNode }) {
+  // Stable: a new callback on every render would take the target away from the glass and give it back.
+  const keep = useCallback(
+    (node: Target) => {
+      if (useTargets.getState().nodes[name] !== node) useTargets.setState((s) => ({ nodes: { ...s.nodes, [name]: node } }));
+    },
+    [name],
+  );
   if (Platform.OS !== 'android') return children;
   return (
-    <BlurTargetView
-      style={{ flex: 1 }}
-      ref={(node) => {
-        if (useTargets.getState().nodes[name] !== node) useTargets.setState((s) => ({ nodes: { ...s.nodes, [name]: node } }));
-      }}
-    >
+    <BlurTargetView style={{ flex: 1 }} ref={keep}>
       {children}
     </BlurTargetView>
   );
@@ -37,6 +41,7 @@ export function LiquidGlass({
   interactive,
   light,
   over,
+  behind,
 }: {
   radius: number;
   style?: StyleProp<ViewStyle>;
@@ -47,8 +52,13 @@ export function LiquidGlass({
   light?: boolean;
   /** Android: the tab route whose screen is behind. */
   over?: string;
+  /** Android, where the glass cannot blur (it lies inside the screen itself): the colours to show
+   * through it instead of a grey plate, a <Backdrop still>. */
+  behind?: ReactNode;
 }) {
-  const node = useTargets((s) => (over ? s.nodes[over] : null)) ?? null;
+  const target = useTargets((s) => (over ? s.nodes[over] : null)) ?? null;
+  // Below Android 12 there is no fast blur: a dark plate that text reads on.
+  const node = Number(Platform.Version) >= 31 ? target : null;
   if (LIQUID) {
     return (
       <GlassView
@@ -76,10 +86,16 @@ export function LiquidGlass({
             style={StyleSheet.absoluteFill}
           />
         )}
+        {solid && !light && behind ? (
+          <>
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.backgroundBody }]} />
+            {behind}
+          </>
+        ) : null}
         <View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: light ? 'rgba(237,235,230,0.10)' : solid ? 'rgba(26,26,26,0.94)' : 'rgba(22,22,22,0.6)' },
+            { backgroundColor: light ? 'rgba(237,235,230,0.10)' : solid ? (behind ? 'rgba(16,16,16,0.42)' : 'rgba(20,20,20,0.92)') : 'rgba(22,22,22,0.6)' },
           ]}
         />
         <LinearGradient

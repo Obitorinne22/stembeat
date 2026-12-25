@@ -9,6 +9,8 @@ import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } 
 import { dock, GUTTER, spacing, studio, type, font } from '@/theme';
 import { Knob } from './Knob';
 import { DockActions, DockPanel, dockCard } from './DockPanel';
+import { Backdrop } from './Backdrop';
+import { coverUri } from '@/lib/files';
 import { Grabber } from './Grabber';
 import { PullSheet } from './pull';
 import { tr } from '@/lib/i18n';
@@ -97,6 +99,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   return (
     <PullSheet
       visible={!!sh}
+      behind={<Backdrop still uri={coverUri(track)} seed={track.id} />}
       onClose={onClose}
       strip={(close) =>
         sh ? (

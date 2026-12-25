@@ -184,7 +184,7 @@ function QuickGrid({ posts }: { posts: Post[] }) {
           onPress={() => openPost(p)}
           style={({ pressed }) => [styles.quickTile, { width: w, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
         >
-          <PostCover post={p} size={56} radius={0} />
+          <PostCover post={p} size={44} radius={10} />
           <Text numberOfLines={2} style={[type.bodyStrong, { flex: 1, fontSize: 13, lineHeight: 17 }]}>
             {p.title}
           </Text>
@@ -346,10 +346,11 @@ const styles = StyleSheet.create({
     height: 56,
     flexDirection: 'row',
     alignItems: 'center',
+    // The cover lies inside the tile with the same gap on all sides (user, 2026-12-25: it was cut off).
     gap: 10,
+    paddingLeft: 6,
     paddingRight: 10,
     borderRadius: 16,
-    overflow: 'hidden',
     backgroundColor: studio.glass,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: studio.glassEdge,
