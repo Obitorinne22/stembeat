@@ -64,5 +64,5 @@ test('a track keeps its art colour and ids spread over all of them', () => {
   assert.equal(artColor('abc'), artColor('abc'));
   const n = ART_COLORS.map(() => 0);
   for (let i = 0; i < 800; i++) n[artIndex(`17${i}-track`)]++;
-  assert.ok(Math.min(...n) > 60 && Math.max(...n) < 145, n.join(' '));
+  assert.ok(n.length === 5 && Math.min(...n) > 110 && Math.max(...n) < 215, n.join(' '));
 });

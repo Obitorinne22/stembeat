@@ -107,6 +107,9 @@ type State = {
   proInterest?: string[];
   /** Track currently loaded in the player (mini-player shows it). */
   nowPlayingId: string | null;
+  /** Ids of the tracks last listened to, newest first («Недавно слушали»). */
+  heard: string[];
+  markHeard: (id: string) => void;
   addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo' | 'sourceFile' | 'plain'> & { preset?: PresetId | null }) => Track;
   updateTrack: (id: string, patch: Partial<Track>) => void;
   removeTrack: (id: string) => void;
@@ -155,6 +158,10 @@ export const useStore = create<State>()(
       setEchoCancel: (echoCancel) => set({ echoCancel }),
       uploads: [],
       nowPlayingId: null,
+      heard: [],
+      markHeard: (id) => {
+        if (get().heard[0] !== id) set({ heard: [id, ...get().heard.filter((x) => x !== id)].slice(0, 30) });
+      },
 
       addTrack: ({ title, sourceName, demo, preset, sourceFile, plain }) => {
         const p = plain ? 'original' : (preset ?? 'beat');
@@ -272,12 +279,21 @@ export const useStore = create<State>()(
         uploads: s.uploads,
         proInterest: s.proInterest,
         nowPlayingId: s.nowPlayingId,
+        heard: s.heard,
         splitQuality: s.splitQuality,
         echoCancel: s.echoCancel,
       }),
     },
   ),
 );
+
+/** The last tracks listened to; until there are enough, the newest ones fill the list. */
+export function recentTracks(tracks: Track[], heard: string[], n = 10): Track[] {
+  const byId = new Map(tracks.map((t) => [t.id, t]));
+  const first = heard.map((id) => byId.get(id)).filter((t): t is Track => !!t);
+  const seen = new Set(first.map((t) => t.id));
+  return [...first, ...tracks.filter((t) => !seen.has(t.id))].slice(0, n);
+}
 
 /** Effective level each stem plays at, after mute and solo. */
 export function effectiveMix(t: Pick<Track, 'mix' | 'muted' | 'solo'>): Mix {

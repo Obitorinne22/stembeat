@@ -138,7 +138,7 @@ function TrackLine({ track, onPress, right }: { track: Track; onPress?: () => vo
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
     >
-      <CoverDisc size={44} uri={coverUri(track)} seed={track.id} style={{ borderRadius: 10 }} />
+      <CoverDisc size={44} uri={coverUri(track)} style={{ borderRadius: 10 }} />
       <Text numberOfLines={1} style={[styles.rowLabel, { flex: 1 }]}>
         {track.title}
       </Text>

@@ -26,7 +26,7 @@ import { artColor } from '@/lib/artColor';
 import { useAuth } from '@/lib/auth';
 import { coverUri, sourceUri } from '@/lib/files';
 import { useStore } from '@/lib/store';
-import { dock, font, GUTTER, spacing, studio } from '@/theme';
+import { font, GUTTER, spacing, studio } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type Bg = 'cover' | 'ink' | 'paper' | 'dots';
@@ -57,7 +57,7 @@ export default function ShareScreen() {
   const cardW = Math.round((cardH * 9) / 16);
   const art = Math.round(cardW * 0.74);
   const light = bg === 'paper';
-  const ink = light ? dock.ink : studio.textStrong;
+  const ink = light ? studio.onPrimary : studio.textStrong;
 
   const shareImage = async () => {
     if (Platform.OS === 'web') return;
@@ -101,7 +101,7 @@ export default function ShareScreen() {
               {cover ? (
                 <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" />
               ) : (
-                <DotMask width={art} height={art} seed={track.id} playing={false} />
+                <DotMask width={art} height={art} playing={false} />
               )}
             </View>
             <View style={{ width: art, gap: 2 }}>
@@ -116,7 +116,7 @@ export default function ShareScreen() {
             </View>
           </View>
           <View style={styles.brand}>
-            <Mask width={Math.round(cardW * 0.07)} cable={false} color={light ? dock.ink : undefined} />
+            <Mask width={Math.round(cardW * 0.07)} cable={false} color={light ? studio.onPrimary : undefined} />
             <Wordmark size={Math.round(cardW * 0.05)} style={{ color: ink }} />
           </View>
         </View>

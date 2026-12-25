@@ -314,21 +314,19 @@ export const font = {
 } as const;
 
 /**
- * The white bottom dock (2026-12-24 reference): mini-player and tab bar sit on a paper-white panel
- * under the black screens. Ink glyphs, one grey for the open tab, red only for progress and likes.
+ * The bottom panels (tab bar, mini-player, tools): dark glass since 2026-12-25 (user: glass like Apple
+ * Music, more of it on the recording screen); before that they were paper-white. The glass itself is
+ * components/LiquidGlass.tsx, these are the colours of what lies on it.
  */
 export const dock = {
-  background: '#F6F5F2',
-  card: '#FFFFFF',
-  island: '#FFFFFF',
-  highlight: '#E9E7E2',
-  hairline: '#0A0A0A14',
-  ink: '#0A0A0A',
-  textPrimary: '#0A0A0A',
-  textSecondary: '#7A7873',
-  icon: '#2A2A2A',
-  iconMuted: '#8E8C87',
-  shadow: '#000000',
+  card: 'rgba(237,235,230,0.09)',
+  highlight: 'rgba(237,235,230,0.16)',
+  hairline: 'rgba(237,235,230,0.16)',
+  /** The filled button and what is written on it. */
+  ink: '#F7F5F0',
+  onInk: '#0A0A0A',
+  textPrimary: '#F7F5F0',
+  textSecondary: '#C3C0B8',
 } as const;
 
 export const brandRadius = { icon: 9999, sheet: 28, full: 9999 } as const;

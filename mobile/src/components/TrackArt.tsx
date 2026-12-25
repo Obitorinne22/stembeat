@@ -18,7 +18,6 @@ import { tr } from '@/lib/i18n';
 export const TrackArt = memo(function TrackArt({
   width,
   height,
-  seed,
   cover,
   playing,
   bpm,
@@ -27,8 +26,6 @@ export const TrackArt = memo(function TrackArt({
 }: {
   width: number;
   height: number;
-  /** The track's id, for the colour behind the mask. */
-  seed: string;
   cover?: string | null;
   playing: boolean;
   bpm?: number | null;
@@ -48,7 +45,7 @@ export const TrackArt = memo(function TrackArt({
           </Pressable>
         ) : (
           <View style={[styles.frame, { width: side, height: side }]}>
-            <DotMask width={side} height={side} seed={seed} playing={playing} bpm={bpm} beatBpm={beatBpm} beatOffset={beatOffset} />
+            <DotMask width={side} height={side} playing={playing} bpm={bpm} beatBpm={beatBpm} beatOffset={beatOffset} />
           </View>
         )}
       </View>

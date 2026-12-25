@@ -154,7 +154,7 @@ export default function EditCollection() {
               <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" />
             ) : (
               <>
-                <CoverDisc size={120} seed="new-collection" />
+                <CoverDisc size={120} />
                 <View style={styles.coverBadge}>
                   <ImagePlus size={16} color={studio.textPrimary} />
                 </View>

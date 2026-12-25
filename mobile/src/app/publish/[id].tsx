@@ -172,7 +172,7 @@ export default function Publish() {
 
         <View style={{ flexGrow: 1, gap: 14, marginTop: spacing[3] }}>
           <View style={styles.card}>
-            <CoverDisc size={76} uri={cover} seed={track.id} />
+            <CoverDisc size={76} uri={cover} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <TextInput
                 accessibilityLabel={tr('Название')}

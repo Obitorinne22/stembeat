@@ -2,12 +2,11 @@
 // cover big and its neighbours turned away to the sides, the screen tinted by the centred cover.
 // On top a «Недавнее» pill opens the dark «Недавно слушали» panel; under the cover the title and one
 // «Микс» button that opens the track's mixer. The last card of the carousel is «Новый трек»
-// (audio or video file, as before). The white dock with the mini-player sits below.
+// (audio or video file, as before). The glass mini-player and tab bar float below.
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useIsFocused } from 'expo-router';
 import { ChevronDown, Pause, Play, Plus, Radio, SlidersHorizontal } from 'lucide-react-native';
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -21,15 +20,17 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProfileButton } from '@/components/AppHeader';
+import { Backdrop } from '@/components/Backdrop';
 import { CoverDisc } from '@/components/CoverDisc';
 import { RecentPanel, useRecentPanel } from '@/components/RecentPanel';
 import { BOTTOM_SPACE } from '@/components/TabBar';
+import { LiquidGlass } from '@/components/LiquidGlass';
 import { DotMask } from '@/components/DotMask';
-import { artColor } from '@/lib/artColor';
 import { coverUri } from '@/lib/files';
-import { load, play, toggle, usePlayer } from '@/lib/player';
+import { choose, load, pause, play, toggle, usePlayer } from '@/lib/player';
+import { pauseScene, useScenePlayer } from '@/lib/scenePlayer';
 import { presetById } from '@/lib/presets';
-import { isSplit, useStore, type Track } from '@/lib/store';
+import { isSplit, recentTracks, useStore, type Track } from '@/lib/store';
 import { pickAndImport } from '@/lib/upload';
 import { font, spacing, studio } from '@/theme';
 import { tr } from '@/lib/i18n';
@@ -54,7 +55,10 @@ export default function CreateScreen() {
   const { width, height } = useWindowDimensions();
   const tracks = useStore((s) => s.tracks);
   const items = useMemo(() => [...tracks.map((t) => t.id), NEW], [tracks]);
-  const [index, setIndex] = useState(0);
+  const nowId = useStore((s) => s.nowPlayingId);
+  const [start] = useState(() => Math.max(0, items.indexOf(nowId ?? '')));
+  const [index, setIndex] = useState(start);
+  const lastHeard = useStore((s) => recentTracks(s.tracks, s.heard, 1)[0]);
   const recent = useRecentPanel();
   const { makeGesture } = recent;
   const pullDown = useMemo(() => makeGesture('down'), [makeGesture]);
@@ -66,14 +70,39 @@ export default function CreateScreen() {
   const item = cover + 8;
   const side = (width - item) / 2;
 
-  const x = useSharedValue(0);
-  const last = useSharedValue(0);
+  const x = useSharedValue(start * item);
+  const last = useSharedValue(start);
+  // Flipping to another cover stops what played; once the carousel rests, the mini-player holds the new
+  // track and waits for Play (user, 2026-12-25). When the player itself went on to another track, the
+  // carousel follows it, and nothing is stopped on the way.
+  const follow = useRef<number | null>(null);
+  const chosen = useRef<string | null>(nowId);
+  const rest = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const live = useRef({ items, byId: new Map<string, Track>() });
+  const centred = useCallback((i: number) => {
+    setIndex(i);
+    if (rest.current) clearTimeout(rest.current);
+    if (follow.current !== null) {
+      if (i === follow.current) follow.current = null;
+      return;
+    }
+    if (usePlayer.getState().playing) pause();
+    if (useScenePlayer.getState().playing) pauseScene();
+    rest.current = setTimeout(() => {
+      const t = live.current.byId.get(live.current.items[i]);
+      const shown = useStore.getState().nowPlayingId || useScenePlayer.getState().post;
+      if (t?.status !== 'done' || !shown) return;
+      chosen.current = t.id;
+      choose(t);
+    }, 350);
+  }, []);
+  useEffect(() => () => void (rest.current && clearTimeout(rest.current)), []);
   const onScroll = useAnimatedScrollHandler((e) => {
     x.set(e.contentOffset.x);
     const i = Math.round(e.contentOffset.x / item);
     if (i !== last.get()) {
       last.set(i);
-      scheduleOnRN(setIndex, i);
+      scheduleOnRN(centred, i);
     }
   });
 
@@ -81,6 +110,14 @@ export default function CreateScreen() {
     (i: number) => scroller.current?.scrollTo({ x: i * item, animated: true }),
     [item],
   );
+  useEffect(() => {
+    if (nowId === chosen.current) return;
+    chosen.current = nowId;
+    const i = nowId ? live.current.items.indexOf(nowId) : -1;
+    if (i < 0 || i === last.get()) return;
+    follow.current = i;
+    go(i);
+  }, [nowId, go, last]);
 
   const safe = Math.max(0, Math.min(index, items.length - 1));
   const byId = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
@@ -91,6 +128,7 @@ export default function CreateScreen() {
   const at = useRef({ safe, items, byId });
   useLayoutEffect(() => {
     at.current = { safe, items, byId };
+    live.current = { items, byId };
   });
   const press = useCallback(
     (i: number) => {
@@ -102,30 +140,11 @@ export default function CreateScreen() {
     },
     [go],
   );
-  const tint = current ? artColor(current.id).glow : studio.panelRaised;
 
   return (
     <View style={styles.root}>
-      {/* The screen takes the centred cover's colour: the cover itself, blurred, under a black veil;
-          a track without a cover tints it with the dark colour of its art. */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        {uri ? (
-          <Image
-            source={{ uri }}
-            blurRadius={60}
-            contentFit="cover"
-            transition={450}
-            style={[StyleSheet.absoluteFill, { opacity: 0.75 }]}
-          />
-        ) : (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.8 }]} />
-        )}
-        <LinearGradient
-          colors={['rgba(10,10,10,0.35)', 'rgba(10,10,10,0.55)', 'rgba(10,10,10,0.92)']}
-          locations={[0, 0.5, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
+      {/* The screen takes the centred cover's colour, or the track's own dark one without a cover. */}
+      {current ? <Backdrop uri={uri} seed={current.id} /> : null}
 
       {/* Pull the top of the screen down (or tap the pill) for «Недавно слушали». */}
       <GestureDetector gesture={pullDown}>
@@ -139,8 +158,9 @@ export default function CreateScreen() {
           disabled={tracks.length === 0}
           style={({ pressed }) => [styles.pill, pressed && styles.pressed, tracks.length === 0 && { opacity: 0.5 }]}
         >
-          {tracks[0] ? (
-            <CoverDisc size={24} uri={coverUri(tracks[0])} seed={tracks[0].id} style={styles.pillCover} />
+          <LiquidGlass light radius={20} style={StyleSheet.absoluteFill} />
+          {lastHeard ? (
+            <CoverDisc size={24} uri={coverUri(lastHeard)} style={styles.pillCover} />
           ) : null}
           <Text style={styles.pillText}>{tr('Недавнее')}</Text>
           <ChevronDown size={16} color={studio.textSecondary} strokeWidth={2.2} />
@@ -160,6 +180,14 @@ export default function CreateScreen() {
           decelerationRate="fast"
           disableIntervalMomentum
           onScroll={onScroll}
+          onScrollBeginDrag={() => {
+            follow.current = null;
+          }}
+          // The offset prop alone is not honoured everywhere before the cards are laid out.
+          onLayout={() => {
+            if (start > 0 && last.get() === start) scroller.current?.scrollTo({ x: start * item, animated: false });
+          }}
+          contentOffset={{ x: start * item, y: 0 }}
           scrollEventThrottle={16}
           contentContainerStyle={{ paddingHorizontal: side, alignItems: 'center' }}
           style={{ flexGrow: 0, height: cover + 40 }}
@@ -213,6 +241,7 @@ export default function CreateScreen() {
                 onPress={() => router.push({ pathname: '/eq/[id]', params: { id: current.id } })}
                 style={({ pressed }) => [styles.round, pressed && styles.pressed]}
               >
+                <LiquidGlass light interactive radius={23} style={StyleSheet.absoluteFill} />
                 <SlidersHorizontal size={19} color={studio.textPrimary} strokeWidth={2} />
               </Pressable>
             </>
@@ -260,6 +289,7 @@ function PlayButton({ track }: { track: Track }) {
       }}
       style={({ pressed }) => [styles.round, !ready && { opacity: 0.4 }, pressed && styles.pressed]}
     >
+      <LiquidGlass light interactive radius={23} style={StyleSheet.absoluteFill} />
       {playing ? (
         <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
       ) : (
@@ -334,7 +364,7 @@ function CardArt({ track, size }: { track: Track; size: number }) {
   const uri = coverUri(track);
   if (uri) return <Image source={{ uri }} style={{ width: size, height: size }} contentFit="cover" transition={200} />;
   return (
-    <DotMask seed={track.id} width={size} height={size} playing={playing && focused} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
+    <DotMask width={size} height={size} playing={playing && focused} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
   );
 }
 
@@ -355,9 +385,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: 'rgba(237,235,230,0.12)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: studio.outline,
   },
   pillCover: { borderRadius: 12, borderWidth: 0 },
   pillText: { ...font.semibold, fontSize: 15, color: studio.textStrong },
@@ -413,9 +440,6 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: 'rgba(237,235,230,0.12)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: studio.outline,
     alignItems: 'center',
     justifyContent: 'center',
   },

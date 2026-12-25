@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Backdrop } from '@/components/Backdrop';
 import { DOCK_CARD_RADIUS } from '@/components/DockPanel';
+import { LiquidGlass } from '@/components/LiquidGlass';
 import { DotMask } from '@/components/DotMask';
 import { Grabber } from '@/components/Grabber';
 import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
@@ -187,7 +188,7 @@ export default function PlayerScreen() {
               ) : (
                 // The dot lattice fills the whole rounded square (no square inside a square); the mask
                 // itself sits well inside it, so the corners cut only background dots.
-                <DotMask seed={track.id} width={art} height={art} playing={isPlaying && !loading} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
+                <DotMask width={art} height={art} playing={isPlaying && !loading} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
               )}
             </Pressable>
           </SwipeTrack>
@@ -332,6 +333,7 @@ function SmallButton({
       hitSlop={6}
       style={({ pressed }) => [styles.round, on && styles.roundOn, { opacity: pressed ? 0.75 : 1 }]}
     >
+      {on ? null : <LiquidGlass light interactive radius={23} style={StyleSheet.absoluteFill} />}
       {children}
     </Pressable>
   );
@@ -390,10 +392,7 @@ const styles = StyleSheet.create({
     borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.14)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(247,245,240,0.3)',
   },
-  roundOn: { backgroundColor: studio.primary, borderColor: studio.primary },
+  roundOn: { backgroundColor: studio.primary },
   note: { ...font.regular, fontSize: 13, lineHeight: 18, color: studio.textSecondary, textAlign: 'center' },
 });

@@ -10,7 +10,7 @@ import { Backdrop } from '@/components/Backdrop';
 import { Glass } from '@/components/Glass';
 import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SwipeTrack } from '@/components/SwipeTrack';
-import { AuthorRow, Tag, toggleLike } from '@/components/Scene';
+import { ArtistName, AuthorRow, Tag, toggleLike } from '@/components/Scene';
 import { Grabber } from '@/components/Grabber';
 import { PullScreen, PullScroll, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
@@ -143,7 +143,7 @@ export default function PostScreen() {
               <Image source={{ uri: post.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
             </>
           ) : (
-            <CoverDisc size={240} seed={postSeed(post.id)} />
+            <CoverDisc size={240} />
           )}
         </SwipeTrack>
 
@@ -155,6 +155,9 @@ export default function PostScreen() {
             {post.genre ? <Tag label={post.genre} /> : null}
           </View>
           <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{post.title}</Text>
+          <Text numberOfLines={1} style={[type.caption, { fontSize: 15 }]}>
+            <ArtistName username={post.author.username} />
+          </Text>
           <Text style={type.mono}>
             {[post.bpm ? `${post.bpm} BPM` : null, clock(post.duration)].filter(Boolean).join(' · ')}
           </Text>

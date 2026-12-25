@@ -9,8 +9,6 @@
 import { Asset } from 'expo-asset';
 import { Platform } from 'react-native';
 
-import { artColor } from './artColor';
-import { postSeed } from './artSeed';
 import { nativeAudio } from './engine';
 import { coverUri } from './files';
 import { logError } from './crashlog';
@@ -33,38 +31,8 @@ type Info = {
   state: 'playing' | 'paused';
 };
 
-/** Our logo on each art colour, as picture files: the artwork of what has no cover of its own. */
-const LOGO_ART: Record<string, number> = {
-  burgundy: require('../../assets/art/burgundy.png'),
-  forest: require('../../assets/art/forest.png'),
-  navy: require('../../assets/art/navy.png'),
-  cocoa: require('../../assets/art/cocoa.png'),
-  violet: require('../../assets/art/violet.png'),
-  petrol: require('../../assets/art/petrol.png'),
-  plum: require('../../assets/art/plum.png'),
-  olive: require('../../assets/art/olive.png'),
-};
-const logoFiles: Record<string, string | undefined> = {};
-let onLogoReady = () => {};
-
-/** The system wants a file, so a packed picture is unpacked the first time its colour plays. */
-function logoArt(seed: string): string | undefined {
-  const { id } = artColor(seed);
-  if (!(id in logoFiles)) {
-    logoFiles[id] = undefined;
-    Asset.fromModule(LOGO_ART[id])
-      .downloadAsync()
-      .then((a) => {
-        logoFiles[id] = a.localUri ?? undefined;
-        onLogoReady();
-      })
-      .catch((e) => {
-        delete logoFiles[id];
-        logError(e, 'nowPlaying logo');
-      });
-  }
-  return logoFiles[id];
-}
+/** Our logo on black as a picture file: the artwork of what has no cover of its own. */
+let logoArt: string | undefined;
 
 /** What plays now, or null when both players are closed. */
 function current(): Info | null {
@@ -76,7 +44,7 @@ function current(): Info | null {
       title: p.title,
       artist: p.author.username,
       album: 'Hella Sound',
-      artwork: p.coverUrl || logoArt(postSeed(p.id)),
+      artwork: p.coverUrl || logoArt,
       duration: sc.duration || p.duration || 0,
       elapsedTime: sc.position,
       speed: 1,
@@ -90,7 +58,7 @@ function current(): Info | null {
     title: t.title,
     artist: t.preset ? presetById(t.preset).label : tr('Свой микс'),
     album: 'Hella Sound',
-    artwork: coverUri(t) ?? logoArt(t.id),
+    artwork: coverUri(t) ?? logoArt,
     duration: pl.duration || t.duration || 0,
     elapsedTime: pl.trackId ? livePosition() : 0,
     speed: playbackRate(toolsOf(t)),
@@ -146,7 +114,14 @@ export function startNowPlaying() {
   const sync = () => {
     queue = queue.then(update).catch((e) => logError(e, 'nowPlaying'));
   };
-  onLogoReady = sync;
+  // The system wants a file, so the packed picture is unpacked once.
+  Asset.fromModule(require('../../assets/art/cover.png'))
+    .downloadAsync()
+    .then((a) => {
+      logoArt = a.localUri ?? undefined;
+      sync();
+    })
+    .catch((e) => logError(e, 'nowPlaying logo'));
   usePlayer.subscribe(sync);
   useScenePlayer.subscribe(sync);
   useAudioFocus.subscribe(sync);

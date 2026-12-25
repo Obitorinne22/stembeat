@@ -122,7 +122,7 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
       style={({ pressed }) => [styles.row, current && styles.rowOn, { opacity: pressed ? 0.7 : 1 }]}
     >
       <View>
-        <CoverDisc size={54} uri={coverUri(track)} seed={track.id} style={styles.cover} />
+        <CoverDisc size={54} uri={coverUri(track)} style={styles.cover} />
         {playing ? (
           <View style={styles.veil}>
             <Pause size={20} color="#FFFFFF" fill="#FFFFFF" />

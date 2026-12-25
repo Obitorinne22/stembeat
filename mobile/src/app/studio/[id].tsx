@@ -592,7 +592,7 @@ export default function StudioScreen() {
         ) : null}
       </PullScroll>
 
-      {/* The same white panel as the dock on the home screen. */}
+      {/* The same glass as the tab bar and the mini-player. */}
       <DockPanel>
         <View style={[dockCard, styles.settings]}>
           <View style={styles.row}>
@@ -1042,5 +1042,5 @@ const styles = StyleSheet.create({
   recStop: { width: 28, height: 28, borderRadius: 7, backgroundColor: REC },
   mix: { height: 48, paddingHorizontal: 20, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: dock.ink },
   mixOff: { backgroundColor: dock.highlight },
-  mixText: { ...font.semibold, fontSize: 15, color: dock.card },
+  mixText: { ...font.semibold, fontSize: 15, color: dock.onInk },
 });

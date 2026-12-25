@@ -482,9 +482,15 @@ initPractice({
 
 export async function play() {
   claimAudio('studio');
+  // Only chosen so far (the home carousel, or the app was just opened): load it now.
+  if (!usePlayer.getState().trackId) {
+    const chosen = trackById(useStore.getState().nowPlayingId);
+    if (chosen?.status === 'done') load(chosen);
+  }
   await ensureMode();
   const s = usePlayer.getState();
   if (!s.trackId) return;
+  useStore.getState().markHeard(s.trackId);
   prepareDeck();
   const list = all();
   if (deck) {
@@ -594,6 +600,18 @@ export function closePlayer() {
   resetLoop();
   usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, fxFailed: false, problem: null, loading: false, stemsPending: false });
   useStore.getState().setNowPlaying(null);
+}
+
+/**
+ * Put a track into the mini-player without sound (the home carousel stopped on it): what played
+ * before stops, and Play starts this one. It is loaded only then, so flipping through covers does
+ * not download and decode every track on the way.
+ */
+export function choose(track: Track) {
+  claimAudio('studio');
+  if (usePlayer.getState().trackId === track.id) return;
+  closePlayer();
+  useStore.getState().setNowPlaying(track.id);
 }
 
 export function toggle() {

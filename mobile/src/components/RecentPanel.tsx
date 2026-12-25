@@ -1,8 +1,9 @@
 // «Недавно слушали» (2026-12-24 reference): a dark panel that drops from the top over the home
-// carousel. Rows of cover, title, subtitle, heart and length; the playing track sits on a raised
-// plate with a pause glyph over its cover. Rows come in pages of four that are flipped sideways.
-// It moves with the finger both ways: pulled down from the pill, pushed up from anywhere on it. A tap
-// on the dim area or the grabber also closes. Transforms and opacity only.
+// carousel, about half the screen high. The last ten tracks listened to, scrolled up and down (user,
+// 2026-12-25; it was sideways pages of four). The playing track sits on a raised plate with a pause
+// glyph over its cover. It is pulled down from the pill and pushed back up by its heading or by the
+// strip with the grabber, so closing never fights the list. A tap on the dim area also closes.
+// Transforms and opacity only.
 import { Image } from 'expo-image';
 import { Heart, Pause } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -15,23 +16,27 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { coverUri } from '@/lib/files';
 import { formatTime, load, play, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
-import { useStore, type Track } from '@/lib/store';
+import { recentTracks, useStore, type Track } from '@/lib/store';
 import { font, spacing, studio } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { Grabber } from './Grabber';
+import { LiquidGlass } from './LiquidGlass';
 import { flyTime } from './pull';
 import { tr } from '@/lib/i18n';
 
-const PER_PAGE = 4;
+const SHOWN = 10;
 const ROW_H = 72;
+const HEAD_H = 72;
+const GRAB_H = 40;
 
 /** 0 = hidden above the screen, 1 = fully open. The home screen owns it: its «Недавнее» pill pulls the
  * panel down with the finger, the panel itself is pushed back up the same way. */
 export function useRecentPanel() {
   const at = useSharedValue(0);
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const count = useStore((s) => s.tracks.length);
-  const panelH = insets.top + 96 + Math.min(PER_PAGE, Math.max(1, count)) * ROW_H + 60;
+  const panelH = Math.min(Math.round(height * 0.54), insets.top + HEAD_H + Math.min(SHOWN, Math.max(1, count)) * ROW_H + GRAB_H);
   const from = useSharedValue(0);
   const wasOpen = useSharedValue(false);
   const [open, setOpen] = useState(false);
@@ -83,15 +88,11 @@ export function RecentPanel({ panel, onPick }: { panel: ReturnType<typeof useRec
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const tracks = useStore((s) => s.tracks);
-  const pages = useMemo(() => {
-    const out: Track[][] = [];
-    for (let i = 0; i < tracks.length; i += PER_PAGE) out.push(tracks.slice(i, i + PER_PAGE));
-    return out.slice(0, 5);
-  }, [tracks]);
-  const [page, setPage] = useState(0);
+  const heard = useStore((s) => s.heard);
+  const list = useMemo(() => recentTracks(tracks, heard, SHOWN), [tracks, heard]);
   const panelW = width - spacing[3] * 2;
-  const inner = panelW - spacing[4] * 2;
-  const gesture = useMemo(() => makeGesture('up'), [makeGesture]);
+  const byHead = useMemo(() => makeGesture('up'), [makeGesture]);
+  const byGrabber = useMemo(() => makeGesture('up'), [makeGesture]);
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: (at.value - 1) * (panelH + 30) }] }));
   const dim = useAnimatedStyle(() => ({ opacity: at.value }));
 
@@ -109,40 +110,35 @@ export function RecentPanel({ panel, onPick }: { panel: ReturnType<typeof useRec
       <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, dim]}>
         <Pressable accessibilityLabel={tr('Закрыть')} style={StyleSheet.absoluteFill} onPress={hide} />
       </Animated.View>
-      <GestureDetector gesture={gesture}>
-        <Animated.View style={[styles.panel, { width: panelW, height: panelH, paddingTop: insets.top + spacing[6] }, move]}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {tr('Недавно слушали')}
-          </Text>
-          <ScrollView
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / inner))}
-            style={{ marginTop: spacing[3] }}
-          >
-            {pages.map((list, p) => (
-              <View key={p} style={{ width: inner }}>
-                {list.map((t, i) => (
-                  <Row
-                    key={t.id}
-                    track={t}
-                    last={i === list.length - 1}
-                    onPress={() => {
-                      onPick?.(t);
-                      hide();
-                    }}
-                  />
-                ))}
-              </View>
-            ))}
-          </ScrollView>
-          <View style={styles.dots}>
-            {pages.length > 1 ? pages.map((_, i) => <View key={i} style={[styles.dotPage, i === page && styles.dotOn]} />) : null}
+      <Animated.View style={[styles.panel, { width: panelW, height: panelH }, move]}>
+        {/* Runs on above the screen's edge, so only the lower corners are round. */}
+        <LiquidGlass radius={34} style={styles.glass} />
+        <GestureDetector gesture={byHead}>
+          <View collapsable={false} style={[styles.head, { height: insets.top + HEAD_H }]}>
+            <Text accessibilityRole="header" style={styles.heading}>
+              {tr('Недавно слушали')}
+            </Text>
           </View>
-          <Grabber label={tr('Свернуть')} onClose={hide} />
-        </Animated.View>
-      </GestureDetector>
+        </GestureDetector>
+        <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing[3] }}>
+          {list.map((t, i) => (
+            <Row
+              key={t.id}
+              track={t}
+              last={i === list.length - 1}
+              onPress={() => {
+                onPick?.(t);
+                hide();
+              }}
+            />
+          ))}
+        </ScrollView>
+        <GestureDetector gesture={byGrabber}>
+          <View collapsable={false} style={styles.foot}>
+            <Grabber label={tr('Свернуть')} onClose={hide} />
+          </View>
+        </GestureDetector>
+      </Animated.View>
     </View>
   );
 }
@@ -174,7 +170,7 @@ function Row({ track, last, onPress }: { track: Track; last: boolean; onPress: (
         {uri ? (
           <Image source={{ uri }} style={styles.cover} contentFit="cover" />
         ) : (
-          <CoverDisc size={52} seed={track.id} style={styles.cover} />
+          <CoverDisc size={52} style={styles.cover} />
         )}
         {playing ? (
           <View style={styles.coverVeil}>
@@ -210,25 +206,11 @@ function Row({ track, last, onPress }: { track: Track; last: boolean; onPress: (
 
 const styles = StyleSheet.create({
   scrim: { backgroundColor: 'rgba(0,0,0,0.5)' },
-  panel: {
-    position: 'absolute',
-    top: 0,
-    alignSelf: 'center',
-    paddingHorizontal: spacing[4],
-    paddingBottom: spacing[3],
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
-    backgroundColor: studio.backgroundSheet,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderTopWidth: 0,
-    borderColor: studio.hairline,
-    shadowColor: '#000',
-    shadowOpacity: 0.6,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 16 },
-    elevation: 20,
-  },
-  heading: { ...font.heavy, fontSize: 30, letterSpacing: -0.8, color: studio.textStrong, paddingHorizontal: spacing[1] },
+  panel: { position: 'absolute', top: 0, alignSelf: 'center', borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
+  glass: { position: 'absolute', left: 0, right: 0, bottom: 0, top: -60 },
+  head: { justifyContent: 'flex-end', paddingBottom: spacing[3], paddingHorizontal: spacing[5] },
+  heading: { ...font.heavy, fontSize: 30, letterSpacing: -0.8, color: studio.textStrong },
+  foot: { height: GRAB_H, justifyContent: 'center' },
   row: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[2] },
   rowOn: { backgroundColor: studio.glass, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline },
   rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: studio.hairline },
@@ -244,7 +226,4 @@ const styles = StyleSheet.create({
   title: { ...font.bold, fontSize: 17, letterSpacing: -0.3, color: studio.textStrong },
   sub: { ...font.regular, fontSize: 14, color: studio.textSecondary },
   time: { ...font.semibold, fontSize: 15, color: studio.textSecondary, minWidth: 40, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, height: 14, alignItems: 'center' },
-  dotPage: { width: 6, height: 6, borderRadius: 3, backgroundColor: studio.outline },
-  dotOn: { backgroundColor: studio.textPrimary },
 });

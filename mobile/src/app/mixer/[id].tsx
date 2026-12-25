@@ -74,7 +74,7 @@ export default function Mixer() {
         </PullStrip>
 
         <View style={[styles.panel, styles.transport]}>
-          <CoverDisc size={40} uri={coverUri(track)} seed={track.id} />
+          <CoverDisc size={40} uri={coverUri(track)} />
           <IconButton label={isPlaying ? tr('Пауза') : tr('Играть')} filled diameter={40} onPress={toggle}>
             {isPlaying ? (
               <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Glass, glass } from '@/components/Glass';
-import { AuthorRow, EmptyState, PostCard, PostCover, Tag } from '@/components/Scene';
+import { ArtistName, AuthorRow, EmptyState, PostCard, PostCover, Tag } from '@/components/Scene';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import {
@@ -169,7 +169,7 @@ export default function CollectionScreen() {
                   <Image source={{ uri: c.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
                 </>
               ) : (
-                <CoverDisc size={220} seed={c.id} />
+                <CoverDisc size={220} />
               )}
             </View>
             <Glass strong glow intensity={60} style={styles.panel}>
@@ -271,7 +271,7 @@ export default function CollectionScreen() {
                   {item.title}
                 </Text>
                 <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-                  {item.author.username}
+                  <ArtistName username={item.author.username} />
                 </Text>
               </View>
               <IconButton label={tr('Выше')} onPress={() => move(index, -1)}>

@@ -207,7 +207,6 @@ export default function TrackScreen() {
               <TrackArt
                 width={area.w}
                 height={Math.max(96, Math.min(300, area.h - 4))}
-                seed={track.id}
                 cover={coverUri(track)}
                 playing={isPlaying && !loadingAudio}
                 bpm={track.bpm ? track.bpm * tools.tempo : null}
@@ -372,7 +371,7 @@ export default function TrackScreen() {
             style={styles.tool}
           >
             <View style={[styles.toolIcon, { backgroundColor: dock.ink, borderColor: dock.ink }]}>
-              <SlidersVertical size={18} color={dock.card} />
+              <SlidersVertical size={18} color={dock.onInk} />
             </View>
             <Text style={[type.caption, { fontSize: 10, color: dock.textPrimary, fontWeight: '600' }]}>{tr('Пульт')}</Text>
           </Pressable>

@@ -1,6 +1,7 @@
-// White card on the dock, right above the tab island (2026-12-24 reference): cover, title and author,
-// a heart and a black pause pill; a thin progress line on a pale rail runs along the card's bottom edge. Swipe it left / right for the next / previous track. A track being split no longer takes the pill over: its progress is on the «+» of the
-// tab bar, and the player stays as it is (user asked, 2026-12-21).
+// The mini-player: a capsule of glass right above the tab bar, like Apple Music (user, 2026-12-25):
+// cover, title and author, a heart, play, a thin progress line. Swipe it left / right for the next /
+// previous track: only what lies on the glass moves, the glass stays. A track being split does not take
+// it over: its progress is on the «+» of the tab bar (user asked, 2026-12-21).
 import { router } from 'expo-router';
 import { Heart, Pause, Play, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -16,124 +17,129 @@ import { closeScene, skipScene, skipSceneBack, toggleScene, useScenePlayer } fro
 import { useStore } from '@/lib/store';
 import { dock, font, spacing } from '@/theme';
 import { CoverDisc } from './CoverDisc';
+import { LiquidGlass } from './LiquidGlass';
 import { SwipeTrack } from './SwipeTrack';
-import { postSeed } from '@/lib/artSeed';
 import { tr } from '@/lib/i18n';
 
-export const MINI_H = 66;
+export const MINI_H = 60;
 
-// The play position changes 4×/s. Only <Progress> listens to it, so the pill (blur, record, texts)
-// is not rebuilt on every tick, and the line glides on the UI thread between ticks.
-export function MiniPlayer() {
-  const current = useStore((s) => s.tracks.find((t) => t.id === s.nowPlayingId));
-  const playing = usePlayer((s) => s.playing);
+export function MiniPlayer({ over }: { over?: string }) {
+  const track = useStore((s) => s.tracks.find((t) => t.id === s.nowPlayingId));
+  const studioPlaying = usePlayer((s) => s.playing);
   const loadedId = usePlayer((s) => s.trackId);
   const owner = useAudioFocus((s) => s.owner);
-  const scenePost = useScenePlayer((s) => s.post);
+  const post = useScenePlayer((s) => s.post);
   const scenePlaying = useScenePlayer((s) => s.playing);
 
-  // A track from Сцена is playing: the pill shows it.
-  if (owner === 'scene' && scenePost) {
-    const p = scenePost;
-    const scene = { playing: scenePlaying };
+  // A track from Сцена is playing: the capsule shows it, and its author's name leads to their page.
+  if (owner === 'scene' && post) {
     return (
-      <SwipeTrack onNext={skipScene} onPrev={skipSceneBack}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={tr('Открыть {title}', { title: p.title })}
-        accessibilityHint={tr('Смахни влево или вправо, чтобы переключить трек')}
-        onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
-      >
-        <View style={styles.pill}>
-          <CoverDisc size={46} uri={p.coverUrl} seed={postSeed(p.id)} style={styles.cover} />
-          <View style={styles.copy}>
-            <Text numberOfLines={1} style={styles.title}>
-              {p.title}
-            </Text>
-            <Text numberOfLines={1} style={styles.sub}>
-              {p.author.username}
-            </Text>
-          </View>
-          <Like
-            on={p.liked}
-            onPress={() => {
-              const next = !p.liked;
-              useScenePlayer.setState((st) => (st.post && st.post.id === p.id ? { post: { ...st.post, liked: next } } : st));
-              void setLiked(p.id, next).catch(() => {});
-            }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={scene.playing ? tr('Пауза') : tr('Играть')}
-            onPress={toggleScene}
-            hitSlop={8}
-            style={styles.play}
-          >
-            {scene.playing ? (
-              <View style={styles.playDisc}>
-                <Pause size={16} color={dock.card} fill={dock.card} />
-              </View>
-            ) : (
-              <View style={styles.playDisc}>
-                <Play size={16} color={dock.card} fill={dock.card} />
-              </View>
-            )}
-          </Pressable>
-          {!scene.playing && <Close onPress={closeScene} />}
-          <Progress source="scene" />
-        </View>
-      </Pressable>
-      </SwipeTrack>
+      <Capsule
+        over={over}
+        title={post.title}
+        sub={post.author.username}
+        onSub={() => router.push({ pathname: '/artist/[username]', params: { username: post.author.username } })}
+        uri={post.coverUrl}
+        playing={scenePlaying}
+        liked={post.liked}
+        source="scene"
+        onOpen={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
+        onLike={() => {
+          const next = !post.liked;
+          useScenePlayer.setState((st) => (st.post && st.post.id === post.id ? { post: { ...st.post, liked: next } } : st));
+          void setLiked(post.id, next).catch(() => {});
+        }}
+        onToggle={toggleScene}
+        onClose={closeScene}
+        onNext={skipScene}
+        onPrev={skipSceneBack}
+      />
     );
   }
-  const t = current;
-  if (!t) return null;
-
+  if (!track) return null;
   return (
-    <SwipeTrack onNext={skipNext} onPrev={skipPrev}>
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={tr('Открыть {title}', { title: t.title })}
-      accessibilityHint={tr('Смахни влево или вправо, чтобы переключить трек')}
-      onPress={() => router.push({ pathname: '/player/[id]', params: { id: t.id } })}
-    >
-      <View style={styles.pill}>
-        <CoverDisc size={46} uri={coverUri(t)} seed={t.id} style={styles.cover} />
-        <View style={styles.copy}>
-          <Text numberOfLines={1} style={styles.title}>
-            {t.title}
-          </Text>
-          <Text numberOfLines={1} style={styles.sub}>
-            {t.preset ? presetById(t.preset).label : tr('Свой микс')}
-          </Text>
-        </View>
-        <Like on={!!t.liked} onPress={() => useStore.getState().updateTrack(t.id, { liked: !t.liked })} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={playing ? tr('Пауза') : tr('Играть')}
-          onPress={toggle}
-          hitSlop={8}
-          style={styles.play}
-        >
-          {playing ? (
-            <View style={styles.playDisc}>
-            <Pause size={16} color={dock.card} fill={dock.card} />
-          </View>
-          ) : (
-            <View style={styles.playDisc}>
-            <Play size={16} color={dock.card} fill={dock.card} />
-          </View>
-          )}
-        </Pressable>
-        {!playing && <Close onPress={closePlayer} />}
-        {loadedId === t.id && <Progress source="studio" />}
-      </View>
-    </Pressable>
-    </SwipeTrack>
+    <Capsule
+      over={over}
+      title={track.title}
+      sub={track.preset ? presetById(track.preset).label : tr('Свой микс')}
+      uri={coverUri(track)}
+      playing={studioPlaying}
+      liked={!!track.liked}
+      source={loadedId === track.id ? 'studio' : null}
+      onOpen={() => router.push({ pathname: '/player/[id]', params: { id: track.id } })}
+      onLike={() => useStore.getState().updateTrack(track.id, { liked: !track.liked })}
+      onToggle={toggle}
+      onClose={closePlayer}
+      onNext={skipNext}
+      onPrev={skipPrev}
+    />
   );
 }
 
-/** Thin line along the pill's bottom edge. Each tick glides to the next position over the tick's
+function Capsule({ over, title, sub, onSub, uri, playing, liked, source, onOpen, onLike, onToggle, onClose, onNext, onPrev }: {
+  over?: string;
+  title: string;
+  sub: string;
+  onSub?: () => void;
+  uri: string | null | undefined;
+  playing: boolean;
+  liked: boolean;
+  source: 'scene' | 'studio' | null;
+  onOpen: () => void;
+  onLike: () => void;
+  onToggle: () => void;
+  onClose: () => void;
+  onNext: () => void;
+  onPrev: () => void;
+}) {
+  const Glyph = playing ? Pause : Play;
+  return (
+    <LiquidGlass radius={MINI_H / 2} over={over} style={{ height: MINI_H }}>
+      <View style={styles.clip}>
+        <SwipeTrack onNext={onNext} onPrev={onPrev}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tr('Открыть {title}', { title })}
+            accessibilityHint={tr('Смахни влево или вправо, чтобы переключить трек')}
+            onPress={onOpen}
+            style={styles.pill}
+          >
+            <CoverDisc size={42} uri={uri} style={styles.cover} />
+            <View style={styles.copy}>
+              <Text numberOfLines={1} style={styles.title}>
+                {title}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.sub, onSub && styles.subLink]}
+                onPress={onSub ? (e) => (e.stopPropagation?.(), onSub()) : undefined}
+                accessibilityRole={onSub ? 'link' : undefined}
+                accessibilityLabel={onSub ? tr('Профиль {username}', { username: sub }) : undefined}
+                suppressHighlighting
+              >
+                {sub}
+              </Text>
+            </View>
+            <Like on={liked} onPress={onLike} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={playing ? tr('Пауза') : tr('Играть')}
+              onPress={onToggle}
+              hitSlop={6}
+              style={styles.play}
+            >
+              <Glyph size={23} color={dock.ink} fill={dock.ink} />
+            </Pressable>
+            {!playing && <Close onPress={onClose} />}
+          </Pressable>
+        </SwipeTrack>
+        {source ? <Progress source={source} /> : null}
+      </View>
+    </LiquidGlass>
+  );
+}
+
+/** Thin line along the capsule's bottom edge. Each tick glides to the next position over the tick's
  * length, so it moves continuously instead of jumping 4 times a second. */
 function Progress({ source }: { source: 'scene' | 'studio' }) {
   const studioDone = usePlayer((s) => (s.duration > 0 ? Math.min(1, s.position / s.duration) : 0));
@@ -165,7 +171,7 @@ function Like({ on, onPress }: { on: boolean; onPress: () => void }) {
       hitSlop={6}
       style={styles.like}
     >
-      <Heart size={22} strokeWidth={1.9} color={on ? dock.ink : dock.icon} fill={on ? dock.ink : 'transparent'} />
+      <Heart size={22} strokeWidth={1.9} color={dock.ink} fill={on ? dock.ink : 'transparent'} />
     </Pressable>
   );
 }
@@ -174,38 +180,23 @@ function Like({ on, onPress }: { on: boolean; onPress: () => void }) {
 function Close({ onPress }: { onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={tr('Закрыть плеер')} onPress={onPress} hitSlop={8} style={styles.close}>
-      <X size={18} color={dock.iconMuted} strokeWidth={2.2} />
+      <X size={18} color={dock.textSecondary} strokeWidth={2.2} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: {
-    height: MINI_H,
-    borderRadius: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    paddingLeft: 9,
-    paddingRight: 9,
-    backgroundColor: dock.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: dock.hairline,
-    shadowColor: dock.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
-  },
-  cover: { borderRadius: 11, borderWidth: 0 },
-  copy: { flex: 1, minWidth: 0, gap: 1 },
+  clip: { height: MINI_H, borderRadius: MINI_H / 2, overflow: 'hidden' },
+  pill: { height: MINI_H, flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingLeft: 12, paddingRight: 12 },
+  cover: { borderRadius: 11 },
+  copy: { flex: 1, minWidth: 0, gap: 1, marginLeft: 3 },
   title: { ...font.bold, fontSize: 15, color: dock.textPrimary, letterSpacing: -0.2 },
   sub: { ...font.regular, fontSize: 13, color: dock.textSecondary },
-  like: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
-  play: { height: 44, alignItems: 'center', justifyContent: 'center' },
-  // Black pill with a white glyph, as in the reference.
-  playDisc: { width: 54, height: 38, borderRadius: 19, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
-  close: { width: 30, height: 44, marginLeft: -spacing[1], alignItems: 'center', justifyContent: 'center' },
-  track: { position: 'absolute', left: 20, right: 20, bottom: 4, height: 2, borderRadius: 1, overflow: 'hidden', backgroundColor: dock.highlight },
+  // The link is as wide as the name, the rest of the line still opens the track.
+  subLink: { alignSelf: 'flex-start', paddingRight: 12, paddingBottom: 3 },
+  like: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  play: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
+  track: { position: 'absolute', left: 30, right: 30, bottom: 3, height: 2, borderRadius: 1, overflow: 'hidden', backgroundColor: dock.highlight },
   line: { height: 2, backgroundColor: dock.ink },
 });

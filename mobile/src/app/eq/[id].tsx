@@ -157,7 +157,7 @@ export default function EqScreen() {
 
       <View style={styles.trackRow}>
         <View style={styles.trackPill}>
-          <CoverDisc uri={coverUri(track)} seed={track.id} size={30} />
+          <CoverDisc uri={coverUri(track)} size={30} />
           <Text numberOfLines={1} style={styles.trackTitle}>
             {track.title}
           </Text>
@@ -206,7 +206,7 @@ export default function EqScreen() {
 
       <View style={{ flex: 1 }} />
 
-      {/* White panel at the bottom, like the dock on the home screen. */}
+      {/* Glass panel at the bottom, like in every tool. */}
       <DockPanel style={styles.sheet}>
         {/* The presets run to the panel's own edges, which are the screen's, and are simply cut there:
             a fade left a milky smear on the black chip (user, 2026-12-25). */}
@@ -228,7 +228,7 @@ export default function EqScreen() {
                 onPress={() => pick(p.id)}
                 style={[styles.chip, sel && styles.chipOn]}
               >
-                <Text style={[styles.chipText, sel && { color: dock.card }]}>{tr(p.label)}</Text>
+                <Text style={[styles.chipText, sel && { color: dock.onInk }]}>{tr(p.label)}</Text>
               </Pressable>
             );
           })}
@@ -250,7 +250,7 @@ export default function EqScreen() {
             <RotateCcw size={20} color={dock.textPrimary} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Готово')} onPress={pull.close} style={styles.done}>
-            <Text style={[styles.softText, { color: dock.card }]}>{tr('Готово')}</Text>
+            <Text style={[styles.softText, { color: dock.onInk }]}>{tr('Готово')}</Text>
           </Pressable>
         </View>
       </DockPanel>
@@ -584,9 +584,9 @@ const styles = StyleSheet.create({
   hzRow: { height: 16, marginTop: 8 },
   hz: { ...font.medium, position: 'absolute', width: 32, textAlign: 'center', fontSize: 11, color: studio.textSecondary },
   // DockPanel gives the shape (edge to edge, top corners 30, bottom inset); rows here keep the gutter.
-  sheet: { marginTop: spacing[4], paddingTop: spacing[4], paddingHorizontal: 0, gap: spacing[4] },
+  sheet: { marginTop: spacing[4], paddingVertical: spacing[4], paddingHorizontal: 0, gap: spacing[4] },
   chipsClip: { overflow: 'hidden' },
-  chips: { gap: spacing[2], paddingHorizontal: GUTTER },
+  chips: { gap: spacing[2], paddingHorizontal: spacing[4] },
   chip: {
     justifyContent: 'center',
     height: 38,
@@ -598,10 +598,10 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: dock.ink, borderColor: dock.ink },
   chipText: { ...font.semibold, fontSize: 15, color: dock.textPrimary },
-  option: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER },
+  option: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[4] },
   optionTitle: { ...font.semibold, fontSize: 16, color: dock.textPrimary },
   optionSub: { ...font.regular, fontSize: 13, color: dock.textSecondary, marginTop: 1 },
-  bottom: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: GUTTER },
+  bottom: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: spacing[4] },
   softText: { ...font.semibold, fontSize: 16, color: dock.textPrimary },
   resetBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: dock.highlight, alignItems: 'center', justifyContent: 'center' },
   done: { flex: 1, height: 50, borderRadius: 25, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },

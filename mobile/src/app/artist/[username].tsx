@@ -175,7 +175,7 @@ export default function Artist() {
             <Image source={{ uri: page.author.bannerUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
           ) : (
             <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingTop: top }]}>
-              <DotMask seed={String(username)} width={width} height={bannerH - top} playing={ownPlaying} />
+              <DotMask width={width} height={bannerH - top} playing={ownPlaying} />
             </View>
           )}
           <LinearGradient

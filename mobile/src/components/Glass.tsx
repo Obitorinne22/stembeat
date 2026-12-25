@@ -9,6 +9,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 
 import { studio } from '@/theme';
+import { LIQUID, LiquidGlass } from './LiquidGlass';
 
 const paper = studio.textPrimary;
 
@@ -94,20 +95,20 @@ export function Glass({
         style={[{ flexGrow: 1, overflow: 'hidden', borderRadius: radius }, inner as ViewStyle]}
       >
         {/* Clear cards lie on a dark, already blurred backdrop: a dark blur over it only made them grey. */}
-        {clear ? null : <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />}
+        {clear ? (LIQUID ? <LiquidGlass light radius={radius} style={StyleSheet.absoluteFill} /> : null) : <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />}
         <View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: ink ? glass.fillInk : dark ? glass.fillDark : island ? glass.fillIsland : strong ? glass.fillStrong : glass.fill,
+              backgroundColor: clear && LIQUID ? 'transparent' : ink ? glass.fillInk : dark ? glass.fillDark : island ? glass.fillIsland : strong ? glass.fillStrong : glass.fill,
             },
           ]}
         />
         {/* Sheen: light falls on the top half of the glass. */}
         <LinearGradient
           pointerEvents="none"
-          colors={[clear ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
+          colors={[clear ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 0.6 }}
           style={StyleSheet.absoluteFill}
@@ -116,9 +117,9 @@ export function Glass({
           <Svg pointerEvents="none" width={box.w} height={box.h} style={StyleSheet.absoluteFill}>
             <Defs>
               <SvgGradient id={`${gid}e`} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={strong ? 0.5 : clear ? 0.2 : 0.36} />
+                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={strong ? 0.5 : 0.36} />
                 <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.1} />
-                <Stop offset="1" stopColor="#FFFFFF" stopOpacity={clear ? 0.12 : 0.2} />
+                <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.2} />
               </SvgGradient>
             </Defs>
             {glow && (

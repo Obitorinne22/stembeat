@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 
+import { GlassBackground } from '@/components/LiquidGlass';
 import { TabBar } from '@/components/TabBar';
 import { studio } from '@/theme';
 import { tr } from '@/lib/i18n';
@@ -7,6 +8,7 @@ import { tr } from '@/lib/i18n';
 export default function TabsLayout() {
   return (
     <Tabs
+      screenLayout={({ route, children }) => <GlassBackground name={route.name}>{children}</GlassBackground>}
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
         headerShown: false,
