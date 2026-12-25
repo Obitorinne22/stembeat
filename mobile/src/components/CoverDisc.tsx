@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { themed } from '@/theme';
 import { DotMask } from './DotMask';
 import { LogoCover } from './LogoCover';
 
@@ -36,6 +37,6 @@ export const CoverDisc = memo(function CoverDisc({
   return <LogoCover size={size} radius={ring.borderRadius} style={style} />;
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   base: { overflow: 'hidden' },
-});
+}));

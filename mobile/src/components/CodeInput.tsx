@@ -4,9 +4,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
-import { ERROR_COLOR } from '@/components/Form';
 import { CODE_LENGTH, extractCode } from '@/lib/code';
-import { studio, font } from '@/theme';
+import { studio, font, themed, shine, scheme } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type Props = {
@@ -32,7 +31,7 @@ export function CodeInput({ value, onChange, error, disabled }: Props) {
               styles.cell,
               !!value[i] && styles.filled,
               active && styles.active,
-              error && { borderColor: ERROR_COLOR },
+              error && { borderColor: studio.red },
               disabled && { opacity: 0.6 },
             ]}
           >
@@ -49,7 +48,7 @@ export function CodeInput({ value, onChange, error, disabled }: Props) {
         editable={!disabled}
         autoFocus
         keyboardType="number-pad"
-        keyboardAppearance="dark"
+        keyboardAppearance={scheme()}
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
         caretHidden
@@ -72,7 +71,7 @@ function Caret() {
   return <Animated.View style={[styles.caret, style]} />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   cell: {
     flex: 1,
@@ -82,9 +81,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: studio.outline,
-    backgroundColor: '#FFFFFF0A',
+    backgroundColor: shine(0.04),
   },
-  filled: { borderColor: '#FFFFFF59' },
+  filled: { borderColor: shine(0.35) },
   active: { borderColor: studio.textPrimary, borderWidth: 1.5 },
   digit: { ...font.heading, fontSize: 30, lineHeight: 38, color: studio.textPrimary },
   caret: { width: 2, height: 26, borderRadius: 1, backgroundColor: studio.textPrimary },
@@ -97,4 +96,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     padding: 0,
   },
-});
+}));

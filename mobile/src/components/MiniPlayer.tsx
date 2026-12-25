@@ -15,7 +15,7 @@ import { presetById } from '@/lib/presets';
 import { setLiked } from '@/lib/scene';
 import { closeScene, skipScene, skipSceneBack, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
-import { dock, font, spacing } from '@/theme';
+import { dock, font, spacing, themed } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { LiquidGlass } from './LiquidGlass';
 import { SwipeTrack } from './SwipeTrack';
@@ -185,7 +185,7 @@ function Close({ onPress }: { onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   clip: { height: MINI_H, borderRadius: MINI_H / 2, overflow: 'hidden' },
   pill: { height: MINI_H, flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingLeft: 12, paddingRight: 12 },
   cover: { borderRadius: 11 },
@@ -199,4 +199,4 @@ const styles = StyleSheet.create({
   close: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
   track: { position: 'absolute', left: 30, right: 30, bottom: 3, height: 2, borderRadius: 1, overflow: 'hidden', backgroundColor: dock.highlight },
   line: { height: 2, backgroundColor: dock.ink },
-});
+}));

@@ -1221,5 +1221,9 @@
  "lead vocal step failed, keeping all vocals in «Вокал»": "lead vocal step failed, keeping all vocals in «Vocals»",
  "Запускаем разделение": "Ayrıştırma başlatılıyor",
  "Файл больше {0} МБ": "Dosya {0} MB'tan büyük",
- "Видео больше {0} МБ": "Video {0} MB'tan büyük"
+ "Видео больше {0} МБ": "Video {0} MB'tan büyük",
+ "Тема": "Tema",
+ "Как в системе": "Sistem",
+ "Светлая": "Açık",
+ "Тёмная": "Koyu"
 }

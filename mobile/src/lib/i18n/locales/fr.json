@@ -1221,5 +1221,9 @@
  "lead vocal step failed, keeping all vocals in «Вокал»": "lead vocal step failed, keeping all vocals in «Vocals»",
  "Запускаем разделение": "Lancement de la séparation",
  "Файл больше {0} МБ": "Le fichier dépasse {0} Mo",
- "Видео больше {0} МБ": "La vidéo dépasse {0} Mo"
+ "Видео больше {0} МБ": "La vidéo dépasse {0} Mo",
+ "Тема": "Thème",
+ "Как в системе": "Système",
+ "Светлая": "Clair",
+ "Тёмная": "Sombre"
 }

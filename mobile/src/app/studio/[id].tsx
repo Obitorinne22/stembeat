@@ -80,11 +80,11 @@ import { playbackRate } from '@/lib/tools';
 import { VoiceRecorder } from '@/lib/voiceRecorder';
 import { alignTake } from '@/lib/align';
 import { addLines, lyricsText, placeHeard } from '@/lib/lyrics';
-import { dock, font, GUTTER, spacing, stem, studio, type } from '@/theme';
+import { dock, font, GUTTER, spacing, stem, studio, type, themed, tint, night, isLight, veil } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 // Record = the one signal red (Hella Sound).
-const REC = studio.red;
+const REC = night.red;
 
 /** Settings that change how the server renders the take: a new preview is needed when they change. */
 const renderKey = (t: Track, k: StudioTake, live: boolean) =>
@@ -981,7 +981,7 @@ function confirmVoiceOnly(): Promise<boolean> {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
   scroll: { flexGrow: 1, paddingHorizontal: GUTTER, paddingBottom: spacing[4], gap: spacing[3] },
@@ -992,7 +992,7 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.12)',
+    backgroundColor: tint(0.12),
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: studio.outline,
   },
@@ -1013,7 +1013,7 @@ const styles = StyleSheet.create({
     borderColor: `${studio.textPrimary}55`,
   },
   clipRec: { backgroundColor: `${REC}66`, borderColor: REC },
-  cut: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#000000AA', zIndex: 1 },
+  cut: { position: 'absolute', top: 0, bottom: 0, backgroundColor: isLight() ? veil(0.72) : '#000000AA', zIndex: 1 },
   clipBars: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 1, paddingHorizontal: 2 },
   clipBar: { flex: 1, borderRadius: 1, backgroundColor: studio.textStrong },
   laneName: { ...font.medium, position: 'absolute', top: 11, fontSize: 12, color: studio.textSecondary },
@@ -1043,4 +1043,4 @@ const styles = StyleSheet.create({
   mix: { height: 48, paddingHorizontal: 20, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: dock.ink },
   mixOff: { backgroundColor: dock.highlight },
   mixText: { ...font.semibold, fontSize: 15, color: dock.onInk },
-});
+}));

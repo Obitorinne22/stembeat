@@ -11,7 +11,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { coverUri, dropCover, keepCover } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
-import { dock, GUTTER, spacing, studio, type } from '@/theme';
+import { dock, GUTTER, spacing, studio, type, themed } from '@/theme';
 import { Field } from './Form';
 import { glass } from './Glass';
 import { DockActions, DockPanel } from './DockPanel';
@@ -171,7 +171,7 @@ export function TrackInfoSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   strip: { paddingTop: 6, paddingHorizontal: GUTTER, paddingBottom: spacing[3] },
   cover: { width: 112, height: 112, borderRadius: 22 },
   coverEmpty: {
@@ -183,4 +183,4 @@ const styles = StyleSheet.create({
     borderColor: glass.borderStrong,
     backgroundColor: glass.fill,
   },
-});
+}));

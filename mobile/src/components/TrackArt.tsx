@@ -10,7 +10,7 @@ import { memo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { studio } from '@/theme';
+import { themed, night as studio } from '@/theme';
 import { DotMask } from './DotMask';
 import { DOCK_CARD_RADIUS } from './DockPanel';
 import { tr } from '@/lib/i18n';
@@ -73,7 +73,7 @@ function CoverViewer({ uri, visible, onClose }: { uri: string; visible: boolean;
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   area: { alignItems: 'center', justifyContent: 'center' },
   cover: { borderRadius: DOCK_CARD_RADIUS },
   viewer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -89,4 +89,4 @@ const styles = StyleSheet.create({
   },
   // The dots themselves are cut by the rounded square: no frame or second square inside.
   frame: { borderRadius: DOCK_CARD_RADIUS, overflow: 'hidden', backgroundColor: studio.backgroundBody },
-});
+}));

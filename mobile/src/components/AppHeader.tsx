@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
-import { spacing, studio, type } from '@/theme';
+import { spacing, studio, type, themed } from '@/theme';
 import { Mask } from './Mask';
 import { Avatar } from './ui';
 import { Wordmark } from './Wordmark';
@@ -60,7 +60,7 @@ export function AppHeader({ title, actions }: { title?: string; actions?: ReactN
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   pro: { borderWidth: 1.5, borderColor: studio.outline, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-});
+}));

@@ -32,7 +32,7 @@ import {
 } from '@/lib/dj';
 import { coverUri } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
-import { stem, STEM_ORDER, studio, type StemId, font } from '@/theme';
+import { STEM_ORDER, type StemId, font, themed, night as studio, nightStem as stem } from '@/theme';
 import { HalftoneDefs } from '../Halftone';
 import { useSlider } from '../useSlider';
 import { tr } from '@/lib/i18n';
@@ -610,7 +610,7 @@ export function Crossfader({ value, onChange, width }: { value: number; onChange
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   abs: { position: 'absolute', left: 0, top: 0 },
   readout: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#EDEBE633' },
   rdLabel: { ...font.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
@@ -640,4 +640,4 @@ const styles = StyleSheet.create({
   xfEnd: { position: 'absolute', top: -2, ...font.display, fontSize: 9, letterSpacing: 1.5, color: studio.textMuted },
   xfCap: { position: 'absolute', left: 0, top: 3, width: 26, height: 34, borderRadius: 4, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
   xfLine: { width: 2, height: 18, backgroundColor: '#0A0A0A88' },
-});
+}));

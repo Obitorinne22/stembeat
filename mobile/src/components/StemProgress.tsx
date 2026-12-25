@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { stem, STEM_LABEL, STEM_ORDER, studio, type, type StemId } from '@/theme';
+import { stem, STEM_LABEL, STEM_ORDER, studio, type, type StemId, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const BARS = 40;
@@ -114,7 +114,7 @@ export function StemProgress({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   lane: { gap: 6 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   swatch: { width: 10, height: 10, borderRadius: 3, borderWidth: 1.5 },
@@ -132,4 +132,4 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 0 },
   },
-});
+}));

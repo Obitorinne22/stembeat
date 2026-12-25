@@ -32,7 +32,7 @@ import {
 import { coverUri } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
-import { stem, studio, font } from '@/theme';
+import { font, themed, night as studio, nightStem as stem } from '@/theme';
 import { Glass } from '../Glass';
 import { Knob } from '../Knob';
 import { XeroxCover } from '../Scene';
@@ -92,29 +92,29 @@ export function MixerPanel({ id, onClose, side }: { id: DeckId; onClose: () => v
       <View style={styles.knobs}>
         {tab === 'eq' ? (
           <>
-            <Knob label={tr('ФИЛЬТР')} bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
-            <Knob label={tr('НИЗ · БАС')} bipolar value={d.eq.low} onChange={(v) => setEq(id, 'low', v)} valueText={db(d.eq.low)} size={46} color={stem.bass} />
-            <Knob label={tr('СЕРЕД')} bipolar value={d.eq.mid} onChange={(v) => setEq(id, 'mid', v)} valueText={db(d.eq.mid)} size={46} color={stem.vocals} />
-            <Knob label={tr('ВЕРХ')} bipolar value={d.eq.high} onChange={(v) => setEq(id, 'high', v)} valueText={db(d.eq.high)} size={46} color={stem.drums} />
+            <Knob night label={tr('ФИЛЬТР')} bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
+            <Knob night label={tr('НИЗ · БАС')} bipolar value={d.eq.low} onChange={(v) => setEq(id, 'low', v)} valueText={db(d.eq.low)} size={46} color={stem.bass} />
+            <Knob night label={tr('СЕРЕД')} bipolar value={d.eq.mid} onChange={(v) => setEq(id, 'mid', v)} valueText={db(d.eq.mid)} size={46} color={stem.vocals} />
+            <Knob night label={tr('ВЕРХ')} bipolar value={d.eq.high} onChange={(v) => setEq(id, 'high', v)} valueText={db(d.eq.high)} size={46} color={stem.drums} />
           </>
         ) : (
           <>
-            <Knob label={tr('ГЕЙТ')} value={d.fx.gate} onChange={(v) => setFx(id, 'gate', v)} valueText={`${Math.round(d.fx.gate * 100)}%`} size={46} />
-            <Knob
+            <Knob night label={tr('ГЕЙТ')} value={d.fx.gate} onChange={(v) => setFx(id, 'gate', v)} valueText={`${Math.round(d.fx.gate * 100)}%`} size={46} />
+            <Knob night
               label={tr('РИТМ')}
               value={d.fx.rhythm}
               onChange={(v) => setFx(id, 'rhythm', v)}
               valueText={[tr('1 доля'), '1/2', '1/4'][Math.min(GATE_DIVS.length - 1, Math.floor(d.fx.rhythm * 3))]}
               size={46}
             />
-            <Knob
+            <Knob night
               label={tr('БРЕЙК')}
               value={d.fx.brake}
               onChange={(v) => setFx(id, 'brake', v)}
               valueText={d.fx.brake < 0.34 ? tr('медленно') : d.fx.brake < 0.67 ? tr('средне') : tr('быстро')}
               size={46}
             />
-            <Knob label={tr('ФИЛЬТР')} bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
+            <Knob night label={tr('ФИЛЬТР')} bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
           </>
         )}
       </View>
@@ -465,7 +465,7 @@ export function KeyPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   panel: { position: 'absolute', borderRadius: 22, padding: 10, gap: 8 },
   row: { height: 36, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   trow: { height: 50, borderRadius: 12, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -529,4 +529,4 @@ const styles = StyleSheet.create({
   swOn: { backgroundColor: studio.primary },
   swKnob: { width: 22, height: 22, borderRadius: 11, backgroundColor: studio.textSecondary },
   swKnobOn: { backgroundColor: studio.onPrimary, transform: [{ translateX: 18 }] },
-});
+}));

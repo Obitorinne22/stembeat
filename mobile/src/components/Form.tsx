@@ -2,7 +2,7 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { studio, type, font } from '@/theme';
+import { studio, type, font, scheme } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type FieldProps = React.ComponentProps<typeof TextInput> & {
@@ -15,7 +15,6 @@ type FieldProps = React.ComponentProps<typeof TextInput> & {
   password?: boolean;
 };
 
-export const ERROR_COLOR = studio.red;
 
 /** Labelled text input on the v3 tokens: outline, uppercase label, pink error line. */
 export function Field({ label, prefix, hint, error, optional, password, style, ...input }: FieldProps) {
@@ -32,7 +31,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
           alignItems: 'center',
           gap: 2,
           borderWidth: 1,
-          borderColor: error ? ERROR_COLOR : studio.outline,
+          borderColor: error ? studio.red : studio.outline,
           borderRadius: 14,
           paddingHorizontal: 14,
         }}
@@ -41,7 +40,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={studio.textMuted}
-          keyboardAppearance="dark"
+          keyboardAppearance={scheme()}
           selectionColor={studio.textPrimary}
           {...input}
           style={[
@@ -68,7 +67,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
         )}
       </View>
       {error ? (
-        <Text style={[type.caption, { fontSize: 12, color: ERROR_COLOR }]}>{error}</Text>
+        <Text style={[type.caption, { fontSize: 12, color: studio.red }]}>{error}</Text>
       ) : hint ? (
         <Text style={[type.caption, { fontSize: 12 }]}>{hint}</Text>
       ) : null}
@@ -79,7 +78,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <Text accessibilityLiveRegion="polite" style={[type.caption, { color: ERROR_COLOR, textAlign: 'center' }]}>
+    <Text accessibilityLiveRegion="polite" style={[type.caption, { color: studio.red, textAlign: 'center' }]}>
       {message}
     </Text>
   );

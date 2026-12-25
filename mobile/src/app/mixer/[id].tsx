@@ -17,7 +17,7 @@ import { liveVolume, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, stripsOf, toolsOf, useStore } from '@/lib/store';
 import { volumeDb } from '@/lib/tools';
-import { spacing, stem, STEM_ORDER, studio, type, type StemId, font } from '@/theme';
+import { spacing, stem, STEM_ORDER, studio, type, type StemId, font, themed, shine } from '@/theme';
 import { Backdrop } from '@/components/Backdrop';
 import { CoverDisc } from '@/components/CoverDisc';
 import { coverUri } from '@/lib/files';
@@ -218,7 +218,7 @@ function MS({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -230,10 +230,10 @@ const styles = StyleSheet.create({
   transport: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   clock: { ...font.bold, fontSize: 24, fontVariant: ['tabular-nums'], color: studio.textPrimary },
   console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 22 },
-  scale: { width: 22, borderRightWidth: 1, borderRightColor: '#FFFFFF0F' },
+  scale: { width: 22, borderRightWidth: 1, borderRightColor: shine(0.06) },
   scaleText: { position: 'absolute', right: 3, ...font.semibold, fontSize: 8, color: studio.textMuted },
   strip: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 10 },
-  stripBorder: { borderLeftWidth: 1, borderLeftColor: '#FFFFFF0F' },
+  stripBorder: { borderLeftWidth: 1, borderLeftColor: shine(0.06) },
   plate: {
     ...font.semibold,
     fontSize: 12,
@@ -242,4 +242,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   actions: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: spacing[2], paddingBottom: spacing[4] },
-});
+}));

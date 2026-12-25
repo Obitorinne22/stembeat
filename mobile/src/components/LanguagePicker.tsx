@@ -10,7 +10,7 @@ import { Grabber } from './Grabber';
 import { PullScroll, PullSheet } from './pull';
 import { SectionLabel } from './ui';
 import { LANGUAGES, phoneLang, tr, useLang, type Lang } from '@/lib/i18n';
-import { font, GUTTER, spacing, studio, type } from '@/theme';
+import { font, GUTTER, spacing, studio, type, themed } from '@/theme';
 
 const nameOf = (id: Lang) => LANGUAGES.find((l) => l.id === id)?.name ?? id;
 
@@ -98,7 +98,7 @@ export function LanguagePicker({ style }: { style?: object }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   current: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -115,4 +115,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER, paddingVertical: 10, minHeight: 52 },
   rowLabel: { ...font.semibold, fontSize: 16, color: studio.textStrong },
   rowSub: { ...type.caption, fontSize: 13, marginTop: 1 },
-});
+}));

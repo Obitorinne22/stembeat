@@ -16,7 +16,7 @@ import { DJ_ENABLED } from '@/lib/features';
 import { FREE_PER_DAY, nextFreeAt, setPlan, wantPro, type ProReason } from '@/lib/pro';
 import { buy, PLANS, purchasesReady, restore, TRIAL_DAYS, type PlanId } from '@/lib/purchases';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { GUTTER, spacing, studio, type, font, themed } from '@/theme';
 import { locale, tr } from '@/lib/i18n';
 
 
@@ -198,7 +198,7 @@ export default function ProScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: studio.backgroundBody, paddingHorizontal: GUTTER, gap: spacing[2] },
   hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 0 },
   active: { borderRadius: 22, padding: 18, gap: 8, alignItems: 'center' },
@@ -234,4 +234,4 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-3deg' }],
   },
   badgeText: { ...font.bold, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: studio.onPrimary },
-});
+}));

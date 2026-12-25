@@ -18,7 +18,7 @@ import {
   type Collection,
 } from '@/lib/collections';
 import { clock, search, type Post } from '@/lib/scene';
-import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { GUTTER, spacing, studio, type, font, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type Source = 'mine' | 'liked' | 'search';
@@ -183,7 +183,7 @@ export default function AddTracks() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   search: {
     borderWidth: 1,
     borderColor: studio.outline,
@@ -214,4 +214,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   boxOn: { backgroundColor: studio.primary, borderColor: studio.primary },
-});
+}));

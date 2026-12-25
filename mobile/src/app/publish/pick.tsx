@@ -13,7 +13,7 @@ import { coverUri } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
 import { useStore, type Track, type TrackExport, isSplit } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 import { tr } from '@/lib/i18n';
 
@@ -127,7 +127,7 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER, paddingBottom: spacing[3] },
   section: { marginTop: spacing[3], marginBottom: 2 },
   row: {
@@ -143,4 +143,4 @@ const styles = StyleSheet.create({
   cover: { width: 48, height: 48, borderRadius: 12 },
   coverEmpty: { backgroundColor: studio.panel, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[3], paddingHorizontal: GUTTER * 2 },
-});
+}));

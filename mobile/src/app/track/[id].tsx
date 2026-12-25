@@ -31,7 +31,7 @@ import { PRESETS } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { eqActive, eqOf } from '@/lib/eq';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
-import { dock, GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font } from '@/theme';
+import { dock, GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font, themed, tint } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 /** Swipe up on the stems to open the console («Пульт»). */
@@ -512,7 +512,7 @@ function MS({ label, on, a11y, onPress }: { label: string; on: boolean; a11y: st
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   notice: {
     alignSelf: 'stretch',
     marginTop: 10,
@@ -541,7 +541,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: 'rgba(237,235,230,0.12)',
+    backgroundColor: tint(0.12),
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: studio.outline,
   },
@@ -583,4 +583,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

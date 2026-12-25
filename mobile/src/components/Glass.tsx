@@ -8,12 +8,10 @@ import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 
-import { studio } from '@/theme';
+import { studio, themed, isLight, night, veil } from '@/theme';
 import { LIQUID, LiquidGlass } from './LiquidGlass';
 
-const paper = studio.textPrimary;
-
-export const glass = {
+export const glass = themed(() => ({
   // Cards and chips: clear glass, hardly a tint (user, 2026-12-25: the grey panels hit the eyes).
   fill: studio.glass,
   // Islands and pills: a dark smoky tint, not grey (user, 2026-11-09: «цвет островков серый»).
@@ -26,7 +24,14 @@ export const glass = {
   fillInk: 'rgba(7,7,7,0.92)',
   border: 'rgba(237,235,230,0.16)',
   borderStrong: 'rgba(237,235,230,0.3)',
-} as const;
+  ...(isLight() && {
+    fillStrong: 'rgba(255,255,255,0.66)',
+    fillDark: 'rgba(255,255,255,0.6)',
+    fillInk: 'rgba(255,255,255,0.86)',
+    border: 'rgba(10,10,10,0.1)',
+    borderStrong: 'rgba(10,10,10,0.2)',
+  }),
+}));
 
 // Style keys that shape the content inside the glass; everything else (size, margins, flex) stays on
 // the outer view so the glow is not clipped.
@@ -75,6 +80,9 @@ export function Glass({
   for (const [k, v] of Object.entries(flat)) (INNER_KEYS.has(k) ? inner : outer)[k] = v;
 
   const clear = !strong && !dark && !ink && !island;
+  // The island is only on the DJ console, dark in both themes.
+  const day = isLight() && !island;
+  const rim = day ? '#0A0A0A' : '#FFFFFF';
   const edge = 1;
   const r = Math.max(0, Math.min(radius, box.h / 2, box.w / 2) - edge / 2);
 
@@ -82,7 +90,7 @@ export function Glass({
     <View
       style={[
         outer as ViewStyle,
-        glow && !island && { backgroundColor: 'rgba(10,10,10,0.35)' },
+        glow && !island && { backgroundColor: veil(0.35) },
       ]}
     >
       <View
@@ -95,7 +103,7 @@ export function Glass({
         style={[{ flexGrow: 1, overflow: 'hidden', borderRadius: radius }, inner as ViewStyle]}
       >
         {/* Clear cards lie on a dark, already blurred backdrop: a dark blur over it only made them grey. */}
-        {clear ? (LIQUID ? <LiquidGlass light radius={radius} style={StyleSheet.absoluteFill} /> : null) : <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />}
+        {clear ? (LIQUID ? <LiquidGlass light radius={radius} style={StyleSheet.absoluteFill} /> : null) : <BlurView intensity={intensity} tint={day ? 'light' : 'dark'} style={StyleSheet.absoluteFill} />}
         <View
           pointerEvents="none"
           style={[
@@ -108,7 +116,7 @@ export function Glass({
         {/* Sheen: light falls on the top half of the glass. */}
         <LinearGradient
           pointerEvents="none"
-          colors={[clear ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
+          colors={[`rgba(255,255,255,${day ? 0.4 : clear ? 0.11 : 0.06})`, 'rgba(255,255,255,0)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 0.6 }}
           style={StyleSheet.absoluteFill}
@@ -117,9 +125,9 @@ export function Glass({
           <Svg pointerEvents="none" width={box.w} height={box.h} style={StyleSheet.absoluteFill}>
             <Defs>
               <SvgGradient id={`${gid}e`} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={strong ? 0.5 : 0.36} />
-                <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.1} />
-                <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.2} />
+                <Stop offset="0" stopColor={rim} stopOpacity={day ? 0.08 : strong ? 0.5 : 0.36} />
+                <Stop offset="0.5" stopColor={rim} stopOpacity={0.1} />
+                <Stop offset="1" stopColor={rim} stopOpacity={day ? 0.16 : 0.2} />
               </SvgGradient>
             </Defs>
             {glow && (
@@ -130,7 +138,7 @@ export function Glass({
                 height={box.h - edge}
                 rx={r}
                 fill="none"
-                stroke={paper}
+                stroke={island ? night.textPrimary : studio.textPrimary}
                 strokeOpacity={island ? 0.5 : 0.9}
                 strokeWidth={edge * 2}
               />

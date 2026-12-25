@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '@/lib/store';
 import { pickAndImport } from '@/lib/upload';
-import { dock, font, spacing } from '@/theme';
+import { dock, font, spacing, themed, veil, shine, scheme, isLight } from '@/theme';
 import { LIQUID, LiquidGlass } from './LiquidGlass';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
 import { ProgressRing } from './ProgressRing';
@@ -125,7 +125,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 8, spacing[3]) }]}>
       {/* A soft shade so glass and icons read over a bright cover too. */}
-      <LinearGradient pointerEvents="none" colors={['rgba(10,10,10,0)', 'rgba(10,10,10,0.3)', 'rgba(10,10,10,0.6)']} style={styles.shade} />
+      <LinearGradient pointerEvents="none" colors={[veil(0), veil(0.3), veil(0.6)]} style={styles.shade} />
       <MiniPlayer over={over} />
       <View style={styles.row}>
         <LiquidGlass radius={ISLAND_H / 2} over={over} style={styles.island}>
@@ -156,7 +156,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
                 <Animated.View pointerEvents="none" style={[styles.highlight, { width: slot }, lens]}>
                   {LIQUID ? (
                     <GlassView
-                      colorScheme="dark"
+                      colorScheme={scheme()}
                       glassEffectStyle={{ style: holding ? 'clear' : 'none', animate: true, animationDuration: 0.22 }}
                       style={[StyleSheet.absoluteFill, { borderRadius: LENS_R }]}
                     />
@@ -164,7 +164,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
                     <View style={[StyleSheet.absoluteFill, styles.lens]}>
                       <Animated.View style={[styles.shine, shine]}>
                         <LinearGradient
-                          colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.34)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']}
+                          colors={isLight() ? ['rgba(255,255,255,0)', 'rgba(255,255,255,0.9)', 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0)'] : ['rgba(255,255,255,0)', 'rgba(255,255,255,0.34)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']}
                           locations={[0.18, 0.4, 0.5, 0.6, 0.8]}
                           start={{ x: 0, y: 0.1 }}
                           end={{ x: 1, y: 0.9 }}
@@ -236,7 +236,7 @@ function PlusButton({ over }: { over?: string }) {
 
 const LENS_R = (ISLAND_H - PAD * 2) / 2;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing[4], paddingTop: spacing[6], gap: spacing[2] },
   shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
@@ -244,11 +244,11 @@ const styles = StyleSheet.create({
   tabs: { flex: 1, flexDirection: 'row' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   highlight: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: LENS_R },
-  rest: { backgroundColor: 'rgba(255,255,255,0.15)' },
-  lens: { borderRadius: LENS_R, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.07)' },
+  rest: { backgroundColor: shine(0.15) },
+  lens: { borderRadius: LENS_R, overflow: 'hidden', backgroundColor: shine(0.07) },
   shine: { position: 'absolute', top: 0, bottom: 0, left: '-50%', width: '200%' },
-  rim: { borderRadius: LENS_R, borderWidth: 1.2, borderColor: 'rgba(255,255,255,0.34)', borderTopColor: 'rgba(255,255,255,0.75)', borderBottomColor: 'rgba(255,255,255,0.5)' },
+  rim: { borderRadius: LENS_R, borderWidth: 1.2, borderColor: shine(0.34), borderTopColor: isLight() ? '#FFFFFF' : shine(0.75), borderBottomColor: shine(0.5) },
   plus: { width: ISLAND_H, height: ISLAND_H, alignItems: 'center', justifyContent: 'center' },
   pct: { ...font.numeric, fontSize: 13, color: dock.ink, fontVariant: ['tabular-nums'] },
   pctSign: { fontSize: 9 },
-});
+}));

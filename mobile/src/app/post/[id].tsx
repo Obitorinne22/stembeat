@@ -22,7 +22,7 @@ import { Waveform } from '@/components/Waveform';
 import { useAuth } from '@/lib/auth';
 import { clock, deletePost, fetchCredit, fetchPost, type Credit, type Post } from '@/lib/scene';
 import { pauseScene, playPost, seekScene, skipScene, skipSceneBack, useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, spacing, stem, studio, type } from '@/theme';
+import { GUTTER, spacing, stem, studio, type, themed, shine } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 import { postSeed } from '@/lib/artSeed';
 import { tr } from '@/lib/i18n';
@@ -342,7 +342,7 @@ export default function PostScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   center: {
     flex: 1,
     alignItems: 'center',
@@ -393,8 +393,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   tlNow: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: shine(0.08),
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: shine(0.16),
   },
-});
+}));
