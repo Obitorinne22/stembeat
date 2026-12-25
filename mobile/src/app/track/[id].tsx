@@ -199,7 +199,7 @@ export default function TrackScreen() {
             <View style={styles.meta}>
               {bpmNow ? (
                 <View style={[styles.metaBox, styles.metaRed]}>
-                  <Text style={styles.metaText}>{bpmNow} BPM</Text>
+                  <Text style={[styles.metaText, { color: studio.onPrimary }]}>{bpmNow} BPM</Text>
                 </View>
               ) : null}
               {keyNow ? (
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
   stemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 42 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 },
   metaBox: { borderWidth: 1.5, borderColor: studio.textPrimary, paddingHorizontal: 7, paddingVertical: 1 },
-  metaRed: { backgroundColor: studio.red, borderColor: studio.red },
+  metaRed: { backgroundColor: studio.textPrimary, borderColor: studio.textPrimary },
   metaText: { ...font.bold, fontSize: 13, letterSpacing: 0, color: studio.textPrimary },
   chip: {
     height: 34,

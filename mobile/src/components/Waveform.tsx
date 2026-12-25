@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 2,
-    backgroundColor: studio.red,
+    backgroundColor: studio.textStrong,
   },
   knob: { position: 'absolute', left: 0, top: -KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: studio.textStrong },
 });

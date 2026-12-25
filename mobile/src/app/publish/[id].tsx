@@ -247,7 +247,7 @@ export default function Publish() {
                 <Text style={[type.bodyStrong, { fontSize: 15 }]}>Открытые стемы</Text>
                 <Text style={[type.caption, { fontSize: 12 }]}>Другие смогут взять дорожки для своей версии</Text>
               </View>
-              <Switch value={openStems} onValueChange={setOpenStems} trackColor={{ true: '#E3262B' }} />
+              <Switch value={openStems} onValueChange={setOpenStems} trackColor={{ true: studio.primary, false: '#FFFFFF26' }} thumbColor={openStems ? studio.onPrimary : studio.textSecondary} ios_backgroundColor="#FFFFFF26" />
             </View>
           )}
 

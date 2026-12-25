@@ -12,10 +12,10 @@ import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import { useBeatPulse } from '@/lib/beat';
 import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
-import { studio } from '@/theme';
+import { brandRed, studio } from '@/theme';
 
 const PAPER = studio.textPrimary;
-const RED = studio.red;
+const RED = brandRed;
 const DIM = '#45443f';
 
 function build(width: number, height: number) {

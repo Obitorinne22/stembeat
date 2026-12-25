@@ -136,8 +136,8 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
             <Heart
               size={22}
               strokeWidth={1.9}
-              color={track.liked ? studio.red : studio.textPrimary}
-              fill={track.liked ? studio.red : 'transparent'}
+              color={studio.textStrong}
+              fill={track.liked ? studio.textStrong : 'transparent'}
             />
           </Pressable>
           <Text style={styles.time}>{track.duration ? formatTime(track.duration) : '—'}</Text>
