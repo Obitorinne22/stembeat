@@ -6,10 +6,11 @@ import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
 import { apiUrl, serverHint, serverKind, serverProbe, SIGN_IN_NEEDED, type UploadFile } from './api';
 import { ensureServerSession, leaveGuest } from './auth';
-import { keepCover } from './files';
-import { startProcessing } from './jobs';
+import { keepCover, keepSource } from './files';
+import { splitPlain, startProcessing, titleFromFile } from './jobs';
 import { logUpload, requirePro, uploadsLeft } from './pro';
 import type { PresetId } from './presets';
+import { useStore, type Track } from './store';
 
 const MAX_BYTES = 60 * 1024 * 1024; // ~6 min of WAV; MP3/M4A are far smaller.
 // A video also carries the picture; only its sound is split (the server takes it out with ffmpeg).
@@ -63,17 +64,64 @@ export async function pickAndProcess(preset: PresetId | null = null, { open = tr
   return id;
 }
 
+/**
+ * «+» (2026-12-25, user: «изначально у нас будет просто плеер»): add the user's own audio or video to
+ * Медиатека to listen to, with no server, no limit and no waiting. It opens in the player, which has
+ * the «Разделить на дорожки» button for when they want the stems.
+ */
+export async function pickAndImport({ open = true }: { open?: boolean } = {}): Promise<string | undefined> {
+  const from = await askSource('import');
+  if (!from) return;
+  const file = from === 'gallery' ? await pickVideo() : await pickFile();
+  if (!file) return;
+  const sourceFile = keepSource(file.uri, file.name);
+  if (!sourceFile) {
+    Alert.alert('Не получилось добавить', 'Файл не сохранился в приложении. Попробуй выбрать его ещё раз.');
+    return;
+  }
+  const cover = file.video ? await videoCover(file.uri) : undefined;
+  const { addTrack, updateTrack } = useStore.getState();
+  const track = addTrack({ title: titleFromFile(file.name), sourceName: file.name, demo: false, sourceFile, plain: true });
+  if (cover) updateTrack(track.id, { cover });
+  if (open) router.push({ pathname: '/player/[id]', params: { id: track.id, autoplay: '1' } });
+  return track.id;
+}
+
+/**
+ * The player's «Разделить на дорожки»: the same checks as an upload to split (Free limit, a session
+ * for the cloud, the server answering), then the track goes to the server and the progress opens.
+ * Returns false when the user stopped at one of the checks.
+ */
+export async function splitFromPlayer(track: Track): Promise<boolean> {
+  if (uploadsLeft() <= 0 && !requirePro('limit')) return false;
+  if (serverKind() === 'cloud' && (await ensureServerSession()) !== 'ok') {
+    askSignIn();
+    return false;
+  }
+  for (let probe = await serverProbe(); !probe.ok; probe = await serverProbe()) {
+    if ((await askNoServer(probe.reason)) === 'cancel') return false;
+  }
+  splitPlain(track.id);
+  logUpload();
+  router.push({ pathname: '/processing/[id]', params: { id: track.id } });
+  return true;
+}
+
 /** Where the track is: a file (audio or video, from «Файлы») or a video from the photo gallery. */
-function askSource(): Promise<Source | null> {
+function askSource(kind: 'split' | 'import' = 'split'): Promise<Source | null> {
   if (Platform.OS === 'web') return Promise.resolve('files');
   const files = 'Аудио или видео из «Файлов»';
   const gallery = 'Видео из галереи';
+  const message =
+    kind === 'import'
+      ? 'Трек появится в Медиатеке. Из видео возьмём только звук'
+      : 'Из видео возьмём только звук и разделим его на дорожки';
   return new Promise((resolve) => {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           title: 'Откуда взять трек?',
-          message: 'Из видео возьмём только звук и разделим его на дорожки',
+          message,
           options: [files, gallery, 'Отмена'],
           cancelButtonIndex: 2,
         },
@@ -83,7 +131,7 @@ function askSource(): Promise<Source | null> {
     }
     Alert.alert(
       'Откуда взять трек?',
-      'Из видео возьмём только звук и разделим его на дорожки',
+      message,
       [
         { text: files, onPress: () => resolve('files') },
         { text: gallery, onPress: () => resolve('gallery') },
@@ -152,8 +200,10 @@ function askNoServer(reason: string): Promise<'retry' | 'cancel'> {
   if (Platform.OS === 'web') return Promise.resolve('cancel');
   return new Promise((resolve) => {
     Alert.alert(
-      'Сервер разделения не найден',
-      `Приложение не видит сервер по адресу ${apiUrl()}: ${reason}. ${serverHint()} Без сервера трек не разделится на дорожки.`,
+      'Сервер не отвечает',
+      __DEV__
+        ? `Адрес ${apiUrl()}: ${reason}. ${serverHint()}`
+        : 'Сейчас не получается разделить трек. Проверь интернет и попробуй ещё раз через минуту.',
       [
         { text: 'Проверить ещё раз', onPress: () => resolve('retry') },
         { text: 'Отмена', style: 'cancel', onPress: () => resolve('cancel') },

@@ -348,7 +348,7 @@ export function loadTrack(id: DeckId, track: Track) {
   const was = deck(id);
   if (was.playing) pauseDeck(id);
   release(id);
-  const wantsStems = !track.demo && !!track.jobId && track.status === 'done';
+  const wantsStems = !track.demo && !track.plain && !!track.jobId && track.status === 'done';
   const c = audioContext();
   if (c) {
     // The track screen's player gives its memory to the decks.

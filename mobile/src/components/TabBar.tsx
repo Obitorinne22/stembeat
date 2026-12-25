@@ -19,7 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '@/lib/store';
-import { pickAndProcess } from '@/lib/upload';
+import { pickAndImport } from '@/lib/upload';
 import { dock, font, spacing } from '@/theme';
 import { dockPanel } from './DockPanel';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
@@ -162,7 +162,7 @@ function PlusButton() {
       accessibilityLabel={busy ? `Трек делится: ${pct}%. Открыть` : 'Загрузить трек'}
       onPress={() => {
         if (busy) router.push({ pathname: '/processing/[id]', params: { id: busy.id } });
-        else void pickAndProcess();
+        else void pickAndImport();
       }}
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.92 : 1 }] })}
     >

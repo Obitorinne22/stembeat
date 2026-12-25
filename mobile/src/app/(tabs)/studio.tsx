@@ -13,7 +13,7 @@ import { CARD_BG, PresetArt, type ArtKind } from '@/components/PresetArt';
 import { DJ_ENABLED } from '@/lib/features';
 import { coverUri } from '@/lib/files';
 import { GOALS, presetById } from '@/lib/presets';
-import { effectiveMix, useStore } from '@/lib/store';
+import { effectiveMix, useStore, isSplit } from '@/lib/store';
 import { deleteTrack } from '@/lib/trash';
 import { pickAndProcess } from '@/lib/upload';
 import { timeAgo } from '@/lib/format';
@@ -32,7 +32,7 @@ const GOAL_CARDS: { goal: number; kind: ArtKind; color: string; col: 0 | 1; tall
 
 export default function Studio() {
   const tracks = useStore((s) => s.tracks);
-  const done = tracks.filter((t) => t.status === 'done');
+  const done = tracks.filter(isSplit);
   const last = done[0];
 
   return (

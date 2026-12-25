@@ -93,7 +93,7 @@ export function MiniPlayer() {
       accessibilityRole="button"
       accessibilityLabel={`Открыть ${t.title}`}
       accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
-      onPress={() => router.push({ pathname: '/track/[id]', params: { id: t.id } })}
+      onPress={() => router.push({ pathname: '/player/[id]', params: { id: t.id } })}
     >
       <View style={styles.pill}>
         <CoverDisc size={46} uri={coverUri(t)} seed={t.id} style={styles.cover} />

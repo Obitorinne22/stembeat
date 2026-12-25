@@ -125,6 +125,7 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={inApp} redirectTo={showOnboarding ? '/onboarding' : '/welcome'}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="player/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="track/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen
               name="processing/[id]"

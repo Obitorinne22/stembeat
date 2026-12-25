@@ -20,7 +20,7 @@ import { timeAgo } from '@/lib/format';
 import { useStore, type Track, type TrackExport } from '@/lib/store';
 import { deleteTrack } from '@/lib/trash';
 import { sceneAvailable } from '@/lib/scene';
-import { pickAndProcess } from '@/lib/upload';
+import { pickAndImport } from '@/lib/upload';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
 type TabId = 'ready' | 'drafts' | 'sources' | 'lists' | 'liked';
@@ -35,13 +35,13 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
   {
     id: 'drafts',
     label: 'Черновики',
-    note: 'Миксы, которые ты настроил, но ещё не сохранил в файл.',
-    filter: (t) => t.status === 'done',
+    note: 'Разделённые треки: миксы, которые ты настроил, но ещё не сохранил в файл.',
+    filter: (t) => t.status === 'done' && !t.plain,
   },
   {
     id: 'sources',
     label: 'Исходники',
-    note: 'Загруженные треки, разложенные на 4 дорожки. В Free хранятся 7 дней.',
+    note: 'Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.',
     filter: () => true,
   },
   {
@@ -63,7 +63,7 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
 export default function Library() {
   const tracks = useStore((s) => s.tracks);
   const { width: W } = useWindowDimensions();
-  const START = 1; // «Черновики»
+  const START = 2; // «Исходники»: every track, the player's library (2026-12-25)
   const [tab, setTab] = useState<TabId>(TABS[START].id);
   const [lay, setLay] = useState(() => TABS.map(() => ({ x: 0, w: 0 })));
   const pager = useAnimatedRef<Animated.ScrollView>();
@@ -211,7 +211,7 @@ export default function Library() {
                       ? 'Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV. Отсюда его можно выложить на Сцену.'
                       : 'Загрузи трек, и он появится здесь.'
                   }
-                  action={!ready ? <PillButton label="Загрузить трек" onPress={() => pickAndProcess()} /> : undefined}
+                  action={!ready ? <PillButton label="Загрузить трек" onPress={() => pickAndImport()} /> : undefined}
                 />
               )}
             </ScrollView>
