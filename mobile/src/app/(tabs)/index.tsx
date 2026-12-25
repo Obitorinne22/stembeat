@@ -189,7 +189,7 @@ export default function CreateScreen() {
           <Text numberOfLines={1} style={styles.title}>
             {current ? current.title : tracks.length ? tr('Новый трек') : tr('Твой первый бит')}
           </Text>
-          <Text numberOfLines={1} style={styles.sub}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.sub}>
             {current ? trackSubtitle(current) : tr('Песня или видео · MP3, M4A, WAV, MP4, MOV')}
           </Text>
         </View>

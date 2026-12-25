@@ -136,13 +136,13 @@ export default function EqScreen() {
       ? tr('{0} дБ', { 0: fmtDb(eq.gains[active]) })
       : !eq.on
         ? tr('Без эквалайзера')
-        : (preset?.label ?? tr('Свой звук'));
+        : (preset ? tr(preset.label) : tr('Свой звук'));
   const small =
     active >= 0
       ? tr('{0} Гц', { 0: tr(EQ_LABELS[active]) })
       : !eq.on
           ? tr('включи, чтобы слышать настройку')
-          : (preset?.note ?? tr('твоя кривая'));
+          : (preset ? tr(preset.note) : tr('твоя кривая'));
 
   return (
     <PullScreen pull={pull}>
@@ -232,11 +232,11 @@ export default function EqScreen() {
                 key={p.id}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: sel }}
-                accessibilityHint={p.note}
+                accessibilityHint={tr(p.note)}
                 onPress={() => pick(p.id)}
                 style={[styles.chip, sel && styles.chipOn]}
               >
-                <Text style={[styles.chipText, sel && { color: dock.card }]}>{p.label}</Text>
+                <Text style={[styles.chipText, sel && { color: dock.card }]}>{tr(p.label)}</Text>
               </Pressable>
             );
           })}

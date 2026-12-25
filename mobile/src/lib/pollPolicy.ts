@@ -1,4 +1,3 @@
-import { tr } from '@/lib/i18n';
 // What the progress poll does when asking the server fails. Pure, so it is unit tested
 // (tests/pollPolicy.test.mjs) without React Native.
 
@@ -16,10 +15,10 @@ export type PollVerdict = { stop: false } | { stop: true; error: string };
  */
 export function pollVerdict(status: number | null, offlineSinceMs: number | null, nowMs: number): PollVerdict {
   if (status === 404) {
-    return { stop: true, error: tr('Сервер больше не помнит этот трек (его могли перезапустить). Нажми «Попробовать снова».') };
+    return { stop: true, error: 'Сервер больше не помнит этот трек (его могли перезапустить). Нажми «Попробовать снова».' };
   }
   if (status === 401 || status === 403) {
-    return { stop: true, error: tr('Вход истёк. Открой профиль, войди снова и нажми «Попробовать снова».') };
+    return { stop: true, error: 'Вход истёк. Открой профиль, войди снова и нажми «Попробовать снова».' };
   }
   if (status === null && offlineSinceMs !== null && nowMs - offlineSinceMs > OFFLINE_GIVE_UP_MS) {
     return { stop: true, error: NO_SERVER_ERROR };
