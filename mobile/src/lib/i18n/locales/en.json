@@ -1225,5 +1225,9 @@
  "Тема": "Theme",
  "Как в системе": "System",
  "Светлая": "Light",
- "Тёмная": "Dark"
+ "Тёмная": "Dark",
+ "@{0} свободен": "@{0} is available",
+ "@{0} уже занят": "@{0} is taken",
+ "Похожие свободные:": "Similar and available:",
+ "Уже открыл ссылку? Войти с паролем": "Already opened the link? Sign in with password"
 }

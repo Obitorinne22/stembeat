@@ -1225,5 +1225,9 @@
  "Тема": "Design",
  "Как в системе": "System",
  "Светлая": "Hell",
- "Тёмная": "Dunkel"
+ "Тёмная": "Dunkel",
+ "@{0} свободен": "@{0} ist frei",
+ "@{0} уже занят": "@{0} ist schon vergeben",
+ "Похожие свободные:": "Ähnlich und frei:",
+ "Уже открыл ссылку? Войти с паролем": "Link schon geöffnet? Mit Passwort anmelden"
 }

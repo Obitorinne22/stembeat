@@ -17,6 +17,7 @@ import { logError } from './crashlog';
 import { setPlan } from './pro';
 import { syncPurchases } from './purchases';
 import { supabase } from './supabase';
+import { similarUsernames } from './usernames';
 import { tr } from '@/lib/i18n';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -421,6 +422,25 @@ export async function isUsernameFree(username: string): Promise<boolean> {
   const me = useAuth.getState().user?.id;
   const { data } = await supabase.from('profiles').select('id').eq('username', username).maybeSingle();
   return !data || data.id === me;
+}
+
+/** Which of these nicknames are taken (the database compares them whatever the case); null = could not ask. */
+export async function takenUsernames(names: string[]): Promise<Set<string> | null> {
+  if (!supabase) return new Set();
+  try {
+    const { data, error } = await supabase.from('profiles').select('username').in('username', names);
+    if (error) return null;
+    return new Set((data ?? []).map((p: { username: string }) => p.username.toLowerCase()));
+  } catch {
+    return null;
+  }
+}
+
+/** Up to three free nicknames close to a taken one. */
+export async function freeSimilarUsernames(name: string): Promise<string[]> {
+  const offers = similarUsernames(name);
+  const taken = await takenUsernames(offers);
+  return taken ? offers.filter((x) => !taken.has(x)).slice(0, 3) : [];
 }
 
 /** Create or update the signed-in user's profile. */

@@ -149,6 +149,13 @@ export default function CodeAuth() {
               style={{ minHeight: 50 }}
             />
           )}
+          {/* The letter may hold a link instead of digits, and it may be opened on another device: the
+              account is then confirmed, and the sign-in form behind still has the e-mail and password. */}
+          {onCode && confirming && router.canGoBack() && (
+            <Pressable accessibilityRole="button" onPress={() => router.back()} disabled={busy} style={{ alignSelf: 'center', padding: spacing[2] }}>
+              <Text style={[type.caption, { color: studio.textPrimary }]}>{tr('Уже открыл ссылку? Войти с паролем')}</Text>
+            </Pressable>
+          )}
           {onCode && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Pressable accessibilityRole="button" onPress={changeEmail} disabled={busy} style={{ paddingVertical: spacing[2] }}>
