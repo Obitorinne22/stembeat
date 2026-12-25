@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { brandFont, size as touch, spacing, stem, studio, type } from '@/theme';
+import { size as touch, spacing, stem, studio, type, font } from '@/theme';
 import { glass } from './Glass';
 import { MaskAvatar } from './Mask';
 
@@ -57,7 +57,7 @@ export function PillButton({ label, onPress, variant = 'primary', icon, disabled
       <Text
         style={[
           type.button,
-          small && { fontSize: 12, letterSpacing: 1.6 },
+          small && { fontSize: 14, letterSpacing: -0.1 },
           { color: solid ? studio.onPrimary : studio.textPrimary },
         ]}
       >
@@ -141,7 +141,7 @@ export function Segmented<T extends string>({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={[type.tab, { fontSize: 13, letterSpacing: 1.2, color: on ? studio.onPrimary : studio.textPrimary }]}
+              style={[type.tab, { fontSize: 13, letterSpacing: 0, color: on ? studio.onPrimary : studio.textPrimary }]}
             >
               {o.label}
             </Text>
@@ -218,7 +218,7 @@ export function Tape({
       <Text
         numberOfLines={1}
         style={{
-          fontFamily: brandFont.headingSemi,
+          ...font.headingSemi,
           fontSize: size,
           lineHeight: Math.round(size * 1.35),
           letterSpacing: size * 0.06,

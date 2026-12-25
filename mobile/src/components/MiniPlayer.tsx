@@ -1,9 +1,8 @@
-// Glass pill that floats right above the bottom island (decided 2026-11-09: player and menu stack as
-// one bottom block, like Apple Music). Cover, title, play/pause and a thin progress line along the
-// bottom edge. Swipe it left / right for the next / previous track. A track being split no longer takes the pill over: its progress is on the «+» of the
+// White card on the dock, right above the tab island (2026-12-24 reference): cover, title and author,
+// a heart and a black pause pill; a thin red progress line runs along the card's top edge. Swipe it left / right for the next / previous track. A track being split no longer takes the pill over: its progress is on the «+» of the
 // tab bar, and the player stays as it is (user asked, 2026-12-21).
 import { router } from 'expo-router';
-import { Pause, Play, X } from 'lucide-react-native';
+import { Heart, Pause, Play, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -12,14 +11,14 @@ import { coverUri } from '@/lib/files';
 import { useAudioFocus } from '@/lib/focus';
 import { closePlayer, skipNext, skipPrev, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
+import { setLiked } from '@/lib/scene';
 import { closeScene, skipScene, skipSceneBack, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
-import { spacing, studio, type } from '@/theme';
-import { Glass } from './Glass';
+import { dock, font, spacing, studio } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { SwipeTrack } from './SwipeTrack';
 
-export const MINI_H = 64;
+export const MINI_H = 66;
 
 // The play position changes 4×/s. Only <Progress> listens to it, so the pill (blur, record, texts)
 // is not rebuilt on every tick, and the line glides on the UI thread between ticks.
@@ -43,16 +42,24 @@ export function MiniPlayer() {
         accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
       >
-        <Glass strong style={styles.pill}>
-          <CoverDisc round size={44} uri={p.coverUrl} seed={p.id} />
-          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
+        <View style={styles.pill}>
+          <CoverDisc size={46} uri={p.coverUrl} seed={p.id} style={styles.cover} />
+          <View style={styles.copy}>
+            <Text numberOfLines={1} style={styles.title}>
               {p.title}
             </Text>
-            <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+            <Text numberOfLines={1} style={styles.sub}>
               {p.author.username}
             </Text>
           </View>
+          <Like
+            on={p.liked}
+            onPress={() => {
+              const next = !p.liked;
+              useScenePlayer.setState((st) => (st.post && st.post.id === p.id ? { post: { ...st.post, liked: next } } : st));
+              void setLiked(p.id, next).catch(() => {});
+            }}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={scene.playing ? 'Пауза' : 'Играть'}
@@ -62,17 +69,17 @@ export function MiniPlayer() {
           >
             {scene.playing ? (
               <View style={styles.playDisc}>
-                <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+                <Pause size={16} color={dock.card} fill={dock.card} />
               </View>
             ) : (
               <View style={styles.playDisc}>
-                <Play size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+                <Play size={16} color={dock.card} fill={dock.card} />
               </View>
             )}
           </Pressable>
           {!scene.playing && <Close onPress={closeScene} />}
           <Progress source="scene" />
-        </Glass>
+        </View>
       </Pressable>
       </SwipeTrack>
     );
@@ -88,16 +95,17 @@ export function MiniPlayer() {
       accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
       onPress={() => router.push({ pathname: '/track/[id]', params: { id: t.id } })}
     >
-      <Glass strong style={styles.pill}>
-        <CoverDisc round size={44} uri={coverUri(t)} seed={t.id} />
-        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-          <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
+      <View style={styles.pill}>
+        <CoverDisc size={46} uri={coverUri(t)} seed={t.id} style={styles.cover} />
+        <View style={styles.copy}>
+          <Text numberOfLines={1} style={styles.title}>
             {t.title}
           </Text>
-          <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
+          <Text numberOfLines={1} style={styles.sub}>
             {t.preset ? presetById(t.preset).label : 'Свой микс'}
           </Text>
         </View>
+        <Like on={!!t.liked} onPress={() => useStore.getState().updateTrack(t.id, { liked: !t.liked })} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={playing ? 'Пауза' : 'Играть'}
@@ -107,17 +115,17 @@ export function MiniPlayer() {
         >
           {playing ? (
             <View style={styles.playDisc}>
-            <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+            <Pause size={16} color={dock.card} fill={dock.card} />
           </View>
           ) : (
             <View style={styles.playDisc}>
-            <Play size={14} color={studio.onPrimary} fill={studio.onPrimary} />
+            <Play size={16} color={dock.card} fill={dock.card} />
           </View>
           )}
         </Pressable>
         {!playing && <Close onPress={closePlayer} />}
         {loadedId === t.id && <Progress source="studio" />}
-      </Glass>
+      </View>
     </Pressable>
     </SwipeTrack>
   );
@@ -144,11 +152,27 @@ function Progress({ source }: { source: 'scene' | 'studio' }) {
   );
 }
 
+/** Heart: a like for a Сцена post, «в избранное» for an own track (the ♥ shelf in Медиатека). */
+function Like({ on, onPress }: { on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={on ? 'Убрать из любимых' : 'В любимые'}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      hitSlop={6}
+      style={styles.like}
+    >
+      <Heart size={22} strokeWidth={1.9} color={on ? studio.red : dock.icon} fill={on ? studio.red : 'transparent'} />
+    </Pressable>
+  );
+}
+
 /** Shown only on pause (user asked, 2026-11-12): closes the player and hides the pill. */
 function Close({ onPress }: { onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Закрыть плеер" onPress={onPress} hitSlop={8} style={styles.close}>
-      <X size={18} color={studio.textSecondary} strokeWidth={2.2} />
+      <X size={18} color={dock.iconMuted} strokeWidth={2.2} />
     </Pressable>
   );
 }
@@ -156,17 +180,30 @@ function Close({ onPress }: { onPress: () => void }) {
 const styles = StyleSheet.create({
   pill: {
     height: MINI_H,
-    borderRadius: MINI_H / 2,
+    borderRadius: 22,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
-    paddingLeft: 10,
-    paddingRight: spacing[3],
+    paddingLeft: 9,
+    paddingRight: 9,
+    backgroundColor: dock.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: dock.hairline,
+    shadowColor: dock.shadow,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
-  play: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  // Concept: a paper disc with a black glyph.
-  playDisc: { width: 34, height: 34, borderRadius: 17, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
-  close: { width: 36, height: 44, marginLeft: -spacing[2], alignItems: 'center', justifyContent: 'center' },
-  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, overflow: 'hidden' },
-  line: { height: 2, backgroundColor: studio.textPrimary, opacity: 0.8 },
+  cover: { borderRadius: 11, borderWidth: 0 },
+  copy: { flex: 1, minWidth: 0, gap: 1 },
+  title: { ...font.bold, fontSize: 15, color: dock.textPrimary, letterSpacing: -0.2 },
+  sub: { ...font.regular, fontSize: 13, color: dock.textSecondary },
+  like: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  play: { height: 44, alignItems: 'center', justifyContent: 'center' },
+  // Black pill with a white glyph, as in the reference.
+  playDisc: { width: 54, height: 38, borderRadius: 19, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 30, height: 44, marginLeft: -spacing[1], alignItems: 'center', justifyContent: 'center' },
+  track: { position: 'absolute', left: 18, right: 18, top: 0, height: 2, borderRadius: 1, overflow: 'hidden' },
+  line: { height: 2, backgroundColor: studio.red },
 });

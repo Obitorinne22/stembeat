@@ -20,7 +20,7 @@ import { compact, plural } from '@/lib/format';
 import { setBlocked } from '@/lib/moderation';
 import { clock, fetchArtist, setBanner, setFollowing, type ArtistPage, type Post } from '@/lib/scene';
 import { playPost, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, font } from '@/theme';
 
 const TOP_SHORT = 5;
 /** «13,4 млн прослушиваний», not «прослушивания»: a shortened number takes the «many» form. */
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   avatarRing: { borderRadius: 60, padding: 4, backgroundColor: studio.backgroundBody },
   name: { fontSize: 40, lineHeight: 44, marginTop: spacing[3] },
   stats: { marginTop: spacing[2] },
-  statN: { fontFamily: 'Manrope_700Bold', color: studio.textPrimary },
+  statN: { ...font.bold, color: studio.textPrimary },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing[5] },
   bigPlay: {
     width: 60,

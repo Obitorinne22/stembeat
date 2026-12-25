@@ -16,7 +16,7 @@ import { liveVolume, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, stripsOf, toolsOf, useStore } from '@/lib/store';
 import { volumeDb } from '@/lib/tools';
-import { spacing, stem, STEM_ORDER, studio, type, type StemId } from '@/theme';
+import { spacing, stem, STEM_ORDER, studio, type, type StemId, font } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 import { coverUri } from '@/lib/files';
 
@@ -67,7 +67,7 @@ export default function Mixer() {
             <IconButton label="Свернуть пульт" onPress={() => router.back()}>
               <ChevronDown size={18} color={studio.textPrimary} />
             </IconButton>
-            <Text style={[type.tab, { fontSize: 20, letterSpacing: 2, color: studio.textPrimary }]}>Пульт</Text>
+            <Text style={[type.tab, { fontSize: 20, letterSpacing: 0, color: studio.textPrimary }]}>Пульт</Text>
             <SaveButton track={track} />
           </View>
           <Text style={[type.caption, { fontSize: 11, textAlign: 'center', marginTop: 6, color: studio.textMuted }]}>
@@ -244,14 +244,14 @@ const styles = StyleSheet.create({
   },
   panel: { backgroundColor: '#121212', borderWidth: 1, borderColor: '#FFFFFF14', borderRadius: 16 },
   transport: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  clock: { fontFamily: 'Manrope_700Bold', fontSize: 24, fontVariant: ['tabular-nums'], color: studio.textPrimary },
+  clock: { ...font.bold, fontSize: 24, fontVariant: ['tabular-nums'], color: studio.textPrimary },
   console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 18 },
   scale: { width: 22, borderRightWidth: 1, borderRightColor: '#FFFFFF0F' },
-  scaleText: { position: 'absolute', right: 3, fontFamily: 'Manrope_600SemiBold', fontSize: 8, color: studio.textMuted },
+  scaleText: { position: 'absolute', right: 3, ...font.semibold, fontSize: 8, color: studio.textMuted },
   strip: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 10 },
   stripBorder: { borderLeftWidth: 1, borderLeftColor: '#FFFFFF0F' },
   plate: {
-    fontFamily: 'Oswald_500Medium',
+    ...font.semibold,
     fontSize: 11,
     letterSpacing: 0.5,
     textTransform: 'uppercase',

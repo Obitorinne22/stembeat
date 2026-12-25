@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePlayer } from '@/lib/player';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } from '@/lib/tools';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, font } from '@/theme';
 import { Knob } from './Knob';
 import { PillButton } from './ui';
 import { useDragToClose } from './useDragToClose';
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#FFFFFF40', marginTop: 2 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
   big: {
-    fontFamily: 'Manrope_700Bold',
+    ...font.bold,
     fontSize: 56,
     lineHeight: 64,
     color: studio.textPrimary,

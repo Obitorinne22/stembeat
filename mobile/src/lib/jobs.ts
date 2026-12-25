@@ -128,7 +128,8 @@ function poll(trackId: string, jobId: string) {
       offlineSince = null;
       useStore.getState().updateTrack(trackId, {
         status: j.status,
-        progress: j.progress,
+        // A status without a number (old server, odd reply) must not show «NaN%» anywhere.
+        progress: Number.isFinite(j.progress) ? Math.max(0, Math.min(1, j.progress)) : (useStore.getState().tracks.find((t) => t.id === trackId)?.progress ?? 0),
         stage: j.stage,
         stemsReady: j.stems_ready,
         bpm: j.bpm,

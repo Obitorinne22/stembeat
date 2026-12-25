@@ -146,8 +146,8 @@ function fxQuery(fx: VocalFx) {
  * The take trimmed and with its effects, as an MP3 in the cache, for listening in the studio.
  * Starts at trimStart (and runs tailOf(fx) past trimEnd).
  */
-export async function renderPreview(track: Track, k: StudioTake): Promise<string> {
-  const fx = fxOf(k);
+export async function renderPreview(track: Track, k: StudioTake, only?: VocalFx): Promise<string> {
+  const fx = only ?? fxOf(k);
   const q = [
     `trim_start=${k.trimStart.toFixed(2)}`,
     `trim_end=${k.trimEnd.toFixed(2)}`,
@@ -189,7 +189,7 @@ export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Prom
     JSON.stringify({
       job_id: track.jobId,
       volumes: Object.fromEntries(STEM_ORDER.map((s) => [s, mix[s] * beatLevel])),
-      beat_fx: colorQuery(tools) ? exportFx(tools) : null,
+      beat_fx: colorQuery(tools) || exportFx(tools).eq ? exportFx(tools) : null,
       key: tuneKey(track),
       format,
       polish: true,
@@ -220,14 +220,37 @@ export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Prom
   return { file: file.name, format, at: Date.now(), label: 'Студия' };
 }
 
-/** Parts of VocalFx only the server can do (noise reduction, compressor, de-esser, double, tune). */
-const SERVER_ONLY: (keyof VocalFx)[] = ['clean', 'comp', 'deess', 'double', 'tune', 'pitch'];
+/** Parts of VocalFx only the server can do (noise reduction, compressor, de-esser, tune). */
+const SERVER_ONLY: (keyof VocalFx)[] = ['clean', 'comp', 'deess', 'tune'];
+
+/** The take needs the server for some of its effects (with the native engine). */
+export const needsServer = (fx: VocalFx) => SERVER_ONLY.some((key) => fx[key] !== NEUTRAL_FX[key]);
+
+/** Only the server's part of the effects: the native engine renders just this and plays the rest live. */
+export function serverPartOf(fx: VocalFx): VocalFx {
+  const out: VocalFx = { ...NEUTRAL_FX };
+  SERVER_ONLY.forEach((key) => {
+    (out as Record<string, unknown>)[key] = fx[key];
+  });
+  return out;
+}
 
 /**
- * Native engine: the take's effects the phone plays live, or null when some need the server
- * (then the server's preview, which has everything, plays instead).
+ * Native engine: what the phone plays live on top of the take (or on top of the server's render of
+ * the clean-up / compressor / de-esser / tune part). Every slider but those four acts while the
+ * finger moves; before, any of them sent the whole take to the server and the raw take played
+ * until it came back («ползунки не работают», user 2026-12-24).
  */
-export function liveFxOf(fx: VocalFx): ClipFx | null {
-  if (SERVER_ONLY.some((key) => fx[key] !== NEUTRAL_FX[key])) return null;
-  return { gain: fx.gain, low: fx.low, presence: fx.presence, air: fx.air, reverb: fx.reverb, echo: fx.echo, radio: fx.radio };
+export function liveFxOf(fx: VocalFx): ClipFx {
+  return {
+    gain: fx.gain,
+    low: fx.low,
+    presence: fx.presence,
+    air: fx.air,
+    reverb: fx.reverb,
+    echo: fx.echo,
+    radio: fx.radio,
+    pitch: fx.pitch,
+    double: fx.double,
+  };
 }

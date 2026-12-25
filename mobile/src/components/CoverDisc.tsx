@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { memo } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { studio } from '@/theme';
+import { studio, font } from '@/theme';
 import { Halftone, halftoneFor } from './Halftone';
 
 export const CoverDisc = memo(function CoverDisc({
@@ -40,7 +40,7 @@ export const CoverDisc = memo(function CoverDisc({
       <View style={[styles.center, { width: badge, height: badge, borderRadius: badge / 2, backgroundColor: studio.backgroundBody }]}>
         <Text
           accessibilityLabel="Без обложки"
-          style={{ fontFamily: 'Oswald_700Bold', fontSize: badge * 0.68, lineHeight: badge * 0.86, color: studio.textPrimary }}
+          style={{ ...font.heavy, fontSize: badge * 0.68, lineHeight: badge * 0.86, color: studio.textPrimary }}
         >
           ?
         </Text>

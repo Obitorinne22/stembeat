@@ -285,15 +285,54 @@ export const brandFont = {
   numeric: 'Manrope_700Bold', // big times and values
 } as const;
 
+/**
+ * Text faces (2026-12-24, user: «шрифт как у Apple»). No fontFamily: the system face is used, SF Pro
+ * on iPhone and Roboto on Android (Apple does not license SF for Android). Weight carries the
+ * hierarchy: heavy for headings like the reference, regular for body. Spread into a style:
+ * `{ ...font.heading, fontSize: 28 }`. brandFont (Oswald/Manrope) stays only for the HELLA SOUND
+ * wordmark, which is part of the logo and must not change, and for old code until it is migrated
+ * (scripts/system-font.py does that).
+ */
+export const font = {
+  display: { fontWeight: '600' },
+  heading: { fontWeight: '800' },
+  headingSemi: { fontWeight: '700' },
+  regular: { fontWeight: '400' },
+  medium: { fontWeight: '500' },
+  semibold: { fontWeight: '600' },
+  bold: { fontWeight: '700' },
+  heavy: { fontWeight: '800' },
+  mono: { fontWeight: '600' },
+  numeric: { fontWeight: '700' },
+} as const;
+
+/**
+ * The white bottom dock (2026-12-24 reference): mini-player and tab bar sit on a paper-white panel
+ * under the black screens. Ink glyphs, one grey for the open tab, red only for progress and likes.
+ */
+export const dock = {
+  background: '#F6F5F2',
+  card: '#FFFFFF',
+  island: '#FFFFFF',
+  highlight: '#E9E7E2',
+  hairline: '#0A0A0A14',
+  ink: '#0A0A0A',
+  textPrimary: '#0A0A0A',
+  textSecondary: '#7A7873',
+  icon: '#2A2A2A',
+  iconMuted: '#8E8C87',
+  shadow: '#000000',
+} as const;
+
 export const brandRadius = { icon: 9999, sheet: 28, full: 9999 } as const;
 
 export const brandType = {
   display: { fontSize: 38, lineHeight: 42 },  // Oswald, uppercase
   title: { fontSize: 30, lineHeight: 34 },    // Oswald, uppercase
-  tab: { fontSize: 14, letterSpacing: 1.5 },  // Oswald, uppercase
+  tab: { fontSize: 14, letterSpacing: 0 },
   body: { fontSize: 15, lineHeight: 21 },
   caption: { fontSize: 13, lineHeight: 18 },
-  label: { fontSize: 11, letterSpacing: 2 },  // Manrope 600, uppercase, textSecondary
+  label: { fontSize: 11, letterSpacing: 1.2 },  // semibold, uppercase, textSecondary
 } as const;
 
 // Motion. While playing, the whole record spins at 33 1/3 rpm (1.8 s per turn); the sheen stays still.

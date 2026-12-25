@@ -1,9 +1,9 @@
 // Hella Sound theme («ксерокс-зин»): toner black, paper white, one signal red; stems keep their colors.
 // Base scales come from the Astryx Neutral port in ./tokens.ts. Screens never use raw hex values.
 import type { TextStyle } from 'react-native';
-import { brandFont, brandMotion, brandType, spacing, stem, studio } from './tokens';
+import { brandMotion, brandType, font, spacing, stem, studio } from './tokens';
 
-export { brandFont, brandMotion, brandRadius, brandType, motion, radius, size, spacing, stem, studio } from './tokens';
+export { brandFont, brandMotion, dock, font, brandRadius, brandType, motion, radius, size, spacing, stem, studio } from './tokens';
 
 export type StemId = keyof typeof stem;
 export const STEM_ORDER: StemId[] = ['vocals', 'drums', 'bass', 'other'];
@@ -17,46 +17,43 @@ export const STEM_LABEL: Record<StemId, string> = {
 /** Screen side padding from the mockups (24pt). */
 export const GUTTER = spacing[6];
 
-/** Text presets. Oswald = uppercase display, Manrope = text and numbers (tabular digits). */
+/** Text presets: the system face (SF Pro / Roboto) in sentence case, heavy headings like the
+ * 2026-12-24 reference; numbers stay tabular. */
 export const type = {
   display: {
-    fontFamily: brandFont.heading,
+    ...font.heading,
     ...brandType.display,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: -0.8,
     color: studio.textPrimary,
   },
   title: {
-    fontFamily: brandFont.heading,
+    ...font.heading,
     fontSize: 28,
-    lineHeight: 32,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    lineHeight: 33,
+    letterSpacing: -0.6,
     color: studio.textPrimary,
   },
   button: {
-    fontFamily: brandFont.headingSemi,
-    fontSize: 13,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
+    ...font.headingSemi,
+    fontSize: 15,
+    letterSpacing: -0.1,
   },
   tab: {
-    fontFamily: brandFont.display,
+    ...font.display,
     ...brandType.tab,
-    textTransform: 'uppercase',
   },
-  body: { fontFamily: brandFont.regular, ...brandType.body, color: studio.textPrimary },
-  bodyStrong: { fontFamily: brandFont.semibold, ...brandType.body, color: studio.textPrimary },
-  caption: { fontFamily: brandFont.regular, ...brandType.caption, color: studio.textSecondary },
+  body: { ...font.regular, ...brandType.body, color: studio.textPrimary },
+  bodyStrong: { ...font.semibold, ...brandType.body, color: studio.textPrimary },
+  caption: { ...font.regular, ...brandType.caption, color: studio.textSecondary },
   label: {
-    fontFamily: brandFont.semibold,
+    ...font.semibold,
     ...brandType.label,
     textTransform: 'uppercase',
     color: studio.textSecondary,
   },
-  mono: { fontFamily: brandFont.mono, fontSize: 12, color: studio.textSecondary, fontVariant: ['tabular-nums'] },
+  mono: { ...font.mono, fontSize: 12, color: studio.textSecondary, fontVariant: ['tabular-nums'] },
   /** Times and values: bold, tabular, like «0:48 | 1:36». */
-  num: { fontFamily: brandFont.numeric, fontSize: 15, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
+  num: { ...font.numeric, fontSize: 15, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
 
 export const motionSpec = brandMotion;

@@ -324,6 +324,8 @@ class FxRequest(BaseModel):
     limit: float = 0.6
     normalize: bool = False
     tempo: float = 1.0
+    # «Эквалайзер»: {"gains": [10 x dB], "trim": dB}; None = off.
+    eq: dict | None = None
 
 
 class MixRequest(BaseModel):
@@ -476,6 +478,8 @@ def studio_mix(req: StudioMixRequest, request: Request, user_id: str = Depends(r
         if job.status != "done":
             raise HTTPException(404, "Трек ещё не готов")
         fx = audio.Fx(**{**req.beat_fx.model_dump(), "tempo": 1.0}, bpm=job.bpm) if req.beat_fx else None
+        if fx:
+            fx.eq_in_color = True
         for s in STEMS:
             path = settings.data_dir / req.job_id / "stems" / f"{s}.mp3"
             if fx and fx.color():

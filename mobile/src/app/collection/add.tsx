@@ -18,7 +18,7 @@ import {
   type Collection,
 } from '@/lib/collections';
 import { clock, search, type Post } from '@/lib/scene';
-import { brandFont, GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, font } from '@/theme';
 
 type Source = 'mine' | 'liked' | 'search';
 
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: studio.textPrimary,
-    fontFamily: brandFont.regular,
+    ...font.regular,
     fontSize: 15,
   },
   row: {

@@ -1,5 +1,6 @@
 // Per-track tool settings (Темп, Тон, Луп, Метроном, Эффекты) and per-stem console settings (Пульт).
 import type { StemId } from '@/theme';
+import { DEFAULT_EQ, eqExport, eqOf, type EqSettings } from './eq';
 
 export type Tools = {
   tempo: number; // playback rate, 0.5..1.25
@@ -12,6 +13,8 @@ export type Tools = {
   accent: boolean;
   fx: { reverb: number; echo: number; filter: number; limit: number }; // 0..1, filter 0.5 = off
   normalize: boolean;
+  /** «Эквалайзер»: 10 bands on the whole mix, live and in the export. Optional for old saves: read eqOf(). */
+  eq?: EqSettings;
 };
 
 export type StripSettings = { high: number; low: number; pan: number }; // 0..1, 0.5 = flat / centre
@@ -27,6 +30,7 @@ export const DEFAULT_TOOLS: Tools = {
   accent: true,
   fx: { reverb: 0, echo: 0, filter: 0.5, limit: 0.6 },
   normalize: true,
+  eq: DEFAULT_EQ,
 };
 
 export const DEFAULT_STRIP: StripSettings = { high: 0.5, low: 0.5, pan: 0.5 };
@@ -90,5 +94,6 @@ export function exportFx(t: Tools) {
     limit: t.fx.limit,
     normalize: t.normalize,
     tempo: vari ? t.tempo * 2 ** (t.key / 12) : t.tempo,
+    eq: eqExport(eqOf(t.eq)),
   };
 }

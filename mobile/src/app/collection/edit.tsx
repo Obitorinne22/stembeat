@@ -128,7 +128,7 @@ export default function EditCollection() {
                   onPress={() => setKind(k.id)}
                   style={[styles.kind, on && styles.kindOn]}
                 >
-                  <Text style={[type.tab, { fontSize: 16, letterSpacing: 1, color: on ? studio.onPrimary : studio.textPrimary }]}>
+                  <Text style={[type.tab, { fontSize: 16, letterSpacing: 0, color: on ? studio.onPrimary : studio.textPrimary }]}>
                     {kindLabel(k.id)}
                   </Text>
                   <Text style={[type.caption, { fontSize: 12, color: on ? studio.onPrimary : studio.textSecondary }]}>

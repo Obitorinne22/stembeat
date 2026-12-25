@@ -196,7 +196,7 @@ export default function CollectionScreen() {
                   style={[styles.playAll, !posts.length && { opacity: 0.4 }]}
                 >
                   <Play size={18} color={studio.onPrimary} fill={studio.onPrimary} />
-                  <Text style={[type.tab, { color: studio.onPrimary, fontSize: 14, letterSpacing: 1.2 }]}>ИГРАТЬ</Text>
+                  <Text style={[type.tab, { color: studio.onPrimary, fontSize: 14, letterSpacing: 0 }]}>ИГРАТЬ</Text>
                 </Pressable>
                 <IconButton label="Вперемешку" onPress={shuffle}>
                   <Shuffle size={18} color={studio.textPrimary} />

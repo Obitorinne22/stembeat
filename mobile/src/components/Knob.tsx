@@ -5,7 +5,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedProps } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 
-import { studio, type } from '@/theme';
+import { studio, type, font } from '@/theme';
 import { useSlider } from './useSlider';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -96,7 +96,7 @@ export function Knob({
         </Svg>
       </View>
       </GestureDetector>
-      <Text style={[type.label, { fontSize: size > 30 ? 10 : 8, letterSpacing: 1, fontFamily: 'Manrope_700Bold' }]}>{label}</Text>
+      <Text style={[type.label, { fontSize: size > 30 ? 10 : 8, letterSpacing: 1, ...font.bold }]}>{label}</Text>
       {valueText !== undefined && <Text style={[type.mono, { fontSize: 11, color: studio.textPrimary }]}>{valueText}</Text>}
     </View>
   );
