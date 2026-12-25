@@ -76,6 +76,8 @@ export default function PostScreen() {
   if (!post) {
     return (
       <View style={[styles.center, { paddingTop: top }]}>
+        {/* A post that never loads must still be closable. */}
+        <Grabber onClose={() => router.back()} style={{ position: 'absolute', top }} />
         <Text style={type.caption}>{missing ? 'Трек удалён или недоступен.' : 'Загружаю…'}</Text>
       </View>
     );
