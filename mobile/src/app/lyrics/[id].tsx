@@ -51,7 +51,7 @@ export default function LyricsEditor() {
     ]);
 
   return (
-    <PullScreen pull={pull}>
+    <PullScreen pull={pull} body={false}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <PullStrip pull={pull}>
       <View style={{ paddingTop: top }}>

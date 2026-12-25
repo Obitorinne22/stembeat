@@ -248,6 +248,8 @@ export const studio = {
   backgroundSheet: '#111111',
   panel: '#141414',          // cards, tiles, wave lanes
   panelRaised: '#1C1C1C',
+  glass: 'rgba(237,235,230,0.06)',      // see-through panels, chips, rows: never an opaque grey
+  glassEdge: 'rgba(237,235,230,0.16)',  // their thin edge
   textPrimary: '#EDEBE6',    // paper
   textStrong: '#F7F5F0',
   textSecondary: '#9B9890',

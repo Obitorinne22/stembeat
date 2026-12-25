@@ -14,14 +14,15 @@ import { clock, setLiked, type Author, type Post } from '@/lib/scene';
 import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, stem, studio, type, font } from '@/theme';
 import { Glass, glass } from './Glass';
-import { Halftone, halftoneFor } from './Halftone';
+import { LogoCover } from './LogoCover';
+import { artColor } from '@/lib/artColor';
+import { postSeed } from '@/lib/artSeed';
 import { Mask } from './Mask';
 import { Avatar } from './ui';
 import { tr } from '@/lib/i18n';
 
 /**
- * A post's cover, or (without a picture) a xerox halftone with the mini mask, picked from the post's
- * id so each one keeps its own look (Hella Sound, 2026-11-26).
+ * A post's cover, or (without a picture) our logo on a dark colour picked from the post's id.
  */
 export function PostCover({
   post,
@@ -35,25 +36,12 @@ export function PostCover({
   return post.coverUrl ? (
     <Image source={{ uri: post.coverUrl }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" transition={200} />
   ) : (
-    <XeroxCover seed={post.id ?? post.title ?? ''} size={size} radius={radius} />
+    <XeroxCover seed={post.id ? postSeed(post.id) : (post.title ?? '')} size={size} radius={radius} />
   );
 }
 
 export function XeroxCover({ seed, size, radius = 14 }: { seed: string; size: number; radius?: number }) {
-  // The paper mask needs an ink halftone behind it: on the light one it cannot be seen.
-  const picked = halftoneFor(seed);
-  const kind = picked === 'paper' ? 'ink' : picked;
-  return (
-    <Halftone
-      kind={kind}
-      width={size}
-      height={size}
-      scale={size < 80 ? 0.8 : 1}
-      style={{ borderRadius: Math.min(radius, size / 2), alignItems: 'center', justifyContent: 'center' }}
-    >
-      {size >= 40 ? <Mask width={size * 0.5} cable={false} grain={size >= 120} /> : null}
-    </Halftone>
-  );
+  return <LogoCover seed={seed} size={size} radius={Math.min(radius, size / 2)} />;
 }
 
 export function Chips<T extends string>({
@@ -175,7 +163,7 @@ export function PostCard({
         {post.coverUrl ? (
           <Image source={{ uri: post.coverUrl }} style={styles.cardBg} contentFit="cover" transition={200} blurRadius={40} />
         ) : (
-          <View style={[styles.cardBg, { backgroundColor: studio.panel }]} />
+          <View style={[styles.cardBg, { backgroundColor: artColor(postSeed(post.id)).glow }]} />
         )}
         <Glass dark={!!post.coverUrl} style={styles.card} glow={current}>
           <View style={styles.cardHead}>
@@ -546,7 +534,7 @@ const rs = StyleSheet.create({
   bubbleRing: { borderWidth: 1.5, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   bubbleName: { ...font.semibold, fontSize: 14, color: studio.textPrimary, textAlign: 'center' },
   row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, borderRadius: 18 },
-  rowOn: { backgroundColor: studio.panelRaised },
+  rowOn: { backgroundColor: studio.glass },
   veil: {
     position: 'absolute',
     top: 0,

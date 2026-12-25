@@ -183,7 +183,8 @@ const styles = StyleSheet.create({
     // Opaque so the red button only shows where the row has slid away.
     backgroundColor: studio.backgroundBody,
   },
-  rowOn: { backgroundColor: studio.panelRaised },
+  // The same shade as glass over black, but opaque (see above).
+  rowOn: { backgroundColor: '#171716' },
   cover: { borderRadius: 12, borderWidth: 0 },
   veil: {
     position: 'absolute',

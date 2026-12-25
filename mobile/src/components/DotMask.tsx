@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
+import { artColor } from '@/lib/artColor';
 import { useBeatPulse } from '@/lib/beat';
 import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
 import { brandRed, studio } from '@/theme';
@@ -17,7 +18,6 @@ import { tr } from '@/lib/i18n';
 
 const PAPER = studio.textPrimary;
 const RED = brandRed;
-const DIM = '#45443f';
 
 function build(width: number, height: number) {
   const H = height * 0.9;
@@ -50,6 +50,7 @@ function Beat({ pulse, gain, children }: { pulse: SharedValue<number>; gain: num
 export const DotMask = memo(function DotMask({
   width,
   height,
+  seed,
   playing,
   bpm,
   beatBpm,
@@ -57,6 +58,8 @@ export const DotMask = memo(function DotMask({
 }: {
   width: number;
   height: number;
+  /** Track or post id: picks the dark colour behind the mask (lib/artColor.ts). */
+  seed: string;
   playing: boolean;
   /** Tempo as heard (with the Темп tool), for the mouth EQ steps. */
   bpm?: number | null;
@@ -65,6 +68,7 @@ export const DotMask = memo(function DotMask({
   beatOffset?: number | null;
 }) {
   const reduce = useReducedMotion();
+  const color = artColor(seed);
   const live = playing && !reduce;
   const art = useMemo(() => build(width, height), [width, height]);
   const pulse = useBeatPulse(beatBpm, beatOffset, live);
@@ -72,12 +76,12 @@ export const DotMask = memo(function DotMask({
     <View style={{ width, height }} pointerEvents="none" accessibilityRole="image" accessibilityLabel={tr('Маска Hella Sound из точек')}>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
-          <Pattern id="dotmaskbg" width={art.p} height={art.p} patternUnits="userSpaceOnUse">
-            <Circle cx={art.p / 2} cy={art.p / 2} r={art.p * 0.17} fill={DIM} />
+          <Pattern id={`dots-${color.id}`} width={art.p} height={art.p} patternUnits="userSpaceOnUse">
+            <Circle cx={art.p / 2} cy={art.p / 2} r={art.p * 0.17} fill={color.dot} />
           </Pattern>
         </Defs>
-        <Rect width={width} height={height} fill={studio.backgroundBody} />
-        <Rect width={width} height={height} fill="url(#dotmaskbg)" />
+        <Rect width={width} height={height} fill={color.base} />
+        <Rect width={width} height={height} fill={`url(#dots-${color.id})`} />
       </Svg>
       <Beat pulse={pulse} gain={1}>
         <Dots dots={art.ring} fill={RED} w={width} h={height} />

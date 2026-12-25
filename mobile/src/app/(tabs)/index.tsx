@@ -25,12 +25,13 @@ import { CoverDisc } from '@/components/CoverDisc';
 import { RecentPanel, useRecentPanel } from '@/components/RecentPanel';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { DotMask } from '@/components/DotMask';
+import { artColor } from '@/lib/artColor';
 import { coverUri } from '@/lib/files';
 import { load, play, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { isSplit, useStore, type Track } from '@/lib/store';
 import { pickAndImport } from '@/lib/upload';
-import { font, spacing, stem, STEM_ORDER, studio } from '@/theme';
+import { font, spacing, studio } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const NEW = '__new__';
@@ -46,13 +47,6 @@ export function trackSubtitle(t: Track) {
   if (t.status !== 'done') return tr('Делится · {0}%', { 0: Math.round(t.progress * 100) });
   if (t.demo || t.plain) return tr('Трек');
   return (t.preset && presetById(t.preset)?.label) || tr('Свой микс');
-}
-
-/** A colour for a track without a cover: one of the stem colours, stable per track. */
-function tintFor(seed: string) {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
-  return stem[STEM_ORDER[Math.abs(h) % STEM_ORDER.length]];
 }
 
 export default function CreateScreen() {
@@ -108,12 +102,12 @@ export default function CreateScreen() {
     },
     [go],
   );
-  const tint = current ? tintFor(current.id) : studio.panelRaised;
+  const tint = current ? artColor(current.id).glow : studio.panelRaised;
 
   return (
     <View style={styles.root}>
       {/* The screen takes the centred cover's colour: the cover itself, blurred, under a black veil;
-          a track without a cover tints it with its stem colour. */}
+          a track without a cover tints it with the dark colour of its art. */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         {uri ? (
           <Image
@@ -124,7 +118,7 @@ export default function CreateScreen() {
             style={[StyleSheet.absoluteFill, { opacity: 0.75 }]}
           />
         ) : (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.22 }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.8 }]} />
         )}
         <LinearGradient
           colors={['rgba(10,10,10,0.35)', 'rgba(10,10,10,0.55)', 'rgba(10,10,10,0.92)']}
@@ -340,7 +334,7 @@ function CardArt({ track, size }: { track: Track; size: number }) {
   const uri = coverUri(track);
   if (uri) return <Image source={{ uri }} style={{ width: size, height: size }} contentFit="cover" transition={200} />;
   return (
-    <DotMask width={size} height={size} playing={playing && focused} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
+    <DotMask seed={track.id} width={size} height={size} playing={playing && focused} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
   );
 }
 
@@ -387,7 +381,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: studio.outline,
-    backgroundColor: studio.panel,
+    backgroundColor: studio.glass,
   },
   newPlus: {
     width: 72,

@@ -4,13 +4,13 @@
 // two things of ours: the equalizer and «Разделить на дорожки». Splitting starts only from that button;
 // once a track is split the same button opens its stems screen (modes, faders, record, publish).
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Heart, ListMusic, MonitorSpeaker, MoreHorizontal, Pause, Play, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Backdrop } from '@/components/Backdrop';
 import { DOCK_CARD_RADIUS } from '@/components/DockPanel';
 import { DotMask } from '@/components/DotMask';
 import { Grabber } from '@/components/Grabber';
@@ -152,17 +152,7 @@ export default function PlayerScreen() {
 
   return (
     <PullScreen pull={pull}>
-      {/* The screen takes the cover's colour, like the home carousel: the cover blurred under a veil. */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        {cover ? (
-          <Image source={{ uri: cover }} blurRadius={60} contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: 0.7 }]} />
-        ) : null}
-        <LinearGradient
-          colors={['rgba(10,10,10,0.35)', 'rgba(10,10,10,0.6)', 'rgba(10,10,10,0.96)']}
-          locations={[0, 0.45, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
+      <Backdrop uri={cover} seed={track.id} />
 
       {/* Pull this strip (or the cover) down, or tap the bar, to fold into the mini-player. */}
       <PullStrip pull={pull} style={{ paddingTop: topInset + 4 }}>
@@ -197,7 +187,7 @@ export default function PlayerScreen() {
               ) : (
                 // The dot lattice fills the whole rounded square (no square inside a square); the mask
                 // itself sits well inside it, so the corners cut only background dots.
-                <DotMask width={art} height={art} playing={isPlaying && !loading} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
+                <DotMask seed={track.id} width={art} height={art} playing={isPlaying && !loading} bpm={track.bpm} beatBpm={track.bpm} beatOffset={track.beatOffset} />
               )}
             </Pressable>
           </SwipeTrack>
@@ -400,9 +390,9 @@ const styles = StyleSheet.create({
     borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.3)',
+    backgroundColor: 'rgba(237,235,230,0.14)',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(247,245,240,0.45)',
+    borderColor: 'rgba(247,245,240,0.3)',
   },
   roundOn: { backgroundColor: studio.primary, borderColor: studio.primary },
   note: { ...font.regular, fontSize: 13, lineHeight: 18, color: studio.textSecondary, textAlign: 'center' },

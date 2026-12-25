@@ -22,6 +22,7 @@ import { Halftone } from '@/components/Halftone';
 import { Mask, Wordmark } from '@/components/Mask';
 import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
+import { artColor } from '@/lib/artColor';
 import { useAuth } from '@/lib/auth';
 import { coverUri, sourceUri } from '@/lib/files';
 import { useStore } from '@/lib/store';
@@ -63,8 +64,8 @@ export default function ShareScreen() {
     setBusy(true);
     try {
       // Full HD story size, whatever the preview's size on screen.
-      const uri = await captureRef(card, { format: 'png', quality: 1, width: 1080, height: 1920 });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: tr('Поделиться треком') });
+      const uri = await captureRef(card, { format: 'jpg', quality: 0.95, width: 1080, height: 1920 });
+      await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: tr('Поделиться треком') });
     } catch (e) {
       Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
@@ -90,15 +91,17 @@ export default function ShareScreen() {
       </PullStrip>
 
       <View style={styles.body}>
-        {/* What goes out: captured from this view, so the preview is exactly the picture. */}
-        <View ref={card} collapsable={false} style={[styles.card, { width: cardW, height: cardH }]}>
-          <Background kind={bg} cover={cover} />
+        {/* What goes out is the inner view: a full 9:16 rectangle, edge to edge. Only the preview is
+            rounded, by the frame around it: rounded corners in the file came out white in other apps. */}
+        <View style={styles.card}>
+        <View ref={card} collapsable={false} style={{ width: cardW, height: cardH, backgroundColor: studio.backgroundBody }}>
+          <Background kind={bg} cover={cover} seed={track.id} />
           <View style={styles.cardContent}>
             <View style={[styles.art, { width: art, height: art }]}>
               {cover ? (
                 <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" />
               ) : (
-                <DotMask width={art} height={art} playing={false} />
+                <DotMask width={art} height={art} seed={track.id} playing={false} />
               )}
             </View>
             <View style={{ width: art, gap: 2 }}>
@@ -116,6 +119,7 @@ export default function ShareScreen() {
             <Mask width={Math.round(cardW * 0.07)} cable={false} color={light ? dock.ink : undefined} />
             <Wordmark size={Math.round(cardW * 0.05)} style={{ color: ink }} />
           </View>
+        </View>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, alignSelf: 'stretch' }} contentContainerStyle={styles.bgs}>
@@ -158,7 +162,7 @@ export default function ShareScreen() {
   );
 }
 
-function Background({ kind, cover }: { kind: Bg; cover: string | null }) {
+function Background({ kind, cover, seed }: { kind: Bg; cover: string | null; seed: string }) {
   if (kind === 'paper') return <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.textStrong }]} />;
   if (kind === 'ink') return <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.backgroundBody }]} />;
   if (kind === 'dots')
@@ -168,7 +172,7 @@ function Background({ kind, cover }: { kind: Bg; cover: string | null }) {
       </View>
     );
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.panelRaised }]}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: artColor(seed).glow }]}>
       {cover ? <Image source={{ uri: cover }} blurRadius={50} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
       <LinearGradient
         colors={['rgba(10,10,10,0.15)', 'rgba(10,10,10,0.55)', 'rgba(10,10,10,0.9)']}
@@ -193,9 +197,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 19,
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.2)',
+    backgroundColor: studio.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.glassEdge,
   },
-  chipOn: { backgroundColor: studio.primary },
+  chipOn: { backgroundColor: studio.primary, borderColor: studio.primary },
   chipText: { ...font.semibold, fontSize: 15, color: studio.textStrong },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], alignSelf: 'stretch', paddingHorizontal: GUTTER },
   round: {
@@ -204,7 +210,9 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.22)',
+    backgroundColor: studio.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.glassEdge,
   },
   main: {
     flex: 1,

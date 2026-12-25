@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   },
   heading: { ...font.heavy, fontSize: 30, letterSpacing: -0.8, color: studio.textStrong, paddingHorizontal: spacing[1] },
   row: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[2] },
-  rowOn: { backgroundColor: studio.panelRaised, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline },
+  rowOn: { backgroundColor: studio.glass, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline },
   rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: studio.hairline },
   cover: { width: 52, height: 52, borderRadius: 11, borderWidth: 0 },
   coverVeil: {

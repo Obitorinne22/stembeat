@@ -122,7 +122,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             )}
 
             {sh.options.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={styles.chips}>
                 {sh.options.map((o) => (
                   <Pressable
                     key={o.label}
@@ -214,8 +214,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 10,
   },
-  chips: { gap: spacing[2], paddingVertical: spacing[4], flexGrow: 1, justifyContent: 'center' },
-  chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 16, backgroundColor: studio.panelRaised },
+  chips: { gap: spacing[2], paddingHorizontal: GUTTER, paddingVertical: spacing[4], flexGrow: 1, justifyContent: 'center' },
+  chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 16, backgroundColor: studio.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.glassEdge },
   chipOn: { backgroundColor: studio.primary },
   knobs: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: spacing[5], paddingBottom: spacing[2] },
   toggle: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: 16 },

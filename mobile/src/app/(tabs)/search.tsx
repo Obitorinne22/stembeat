@@ -142,6 +142,6 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: studio.panelRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.outline },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: studio.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.glassEdge },
   input: { flex: 1, color: studio.textPrimary, ...font.regular, fontSize: 17 },
 });

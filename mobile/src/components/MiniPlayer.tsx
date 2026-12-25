@@ -17,6 +17,7 @@ import { useStore } from '@/lib/store';
 import { dock, font, spacing } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { SwipeTrack } from './SwipeTrack';
+import { postSeed } from '@/lib/artSeed';
 import { tr } from '@/lib/i18n';
 
 export const MINI_H = 66;
@@ -44,7 +45,7 @@ export function MiniPlayer() {
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
       >
         <View style={styles.pill}>
-          <CoverDisc size={46} uri={p.coverUrl} seed={p.id} style={styles.cover} />
+          <CoverDisc size={46} uri={p.coverUrl} seed={postSeed(p.id)} style={styles.cover} />
           <View style={styles.copy}>
             <Text numberOfLines={1} style={styles.title}>
               {p.title}
