@@ -188,8 +188,10 @@ export default function CreateScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Студия"
-                onPress={() => router.push('/studio')}
+                accessibilityLabel="Эквалайзер"
+                // The sliders read as an equalizer (user, 2026-12-25); the old hidden «Студия» tab it
+                // pointed at never opened. Works for any track, split or not: EQ is on the whole mix.
+                onPress={() => router.push({ pathname: '/eq/[id]', params: { id: current.id } })}
                 style={({ pressed }) => [styles.round, pressed && styles.pressed]}
               >
                 <SlidersHorizontal size={19} color={studio.textPrimary} strokeWidth={2} />
