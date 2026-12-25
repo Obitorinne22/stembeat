@@ -7,7 +7,7 @@
 // Sheets over a screen: <PullSheet visible onClose>.
 import { BlurView } from 'expo-blur';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import {
   BackHandler,
   KeyboardAvoidingView,
@@ -180,11 +180,13 @@ export function PullSheet({
   children: (close: () => void) => ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  // Android «Back» slides the sheet away like a swipe does; the animated close lives in SheetBody.
+  const backRef = useRef(onClose);
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={ask ?? onClose}>
+    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={() => (ask ?? backRef.current)()}>
       {/* A Modal is its own native window: gestures need their own root in it. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <SheetBody onClose={onClose} ask={ask} strip={strip} style={style} glass={glass}>
+        <SheetBody backRef={backRef} onClose={onClose} ask={ask} strip={strip} style={style} glass={glass}>
           {children}
         </SheetBody>
       </GestureHandlerRootView>
@@ -193,6 +195,7 @@ export function PullSheet({
 }
 
 function SheetBody({
+  backRef,
   onClose,
   ask,
   strip,
@@ -200,6 +203,7 @@ function SheetBody({
   style,
   glass,
 }: {
+  backRef: RefObject<() => void>;
   onClose: () => void;
   ask?: () => void;
   strip: (close: () => void) => ReactNode;
@@ -209,6 +213,9 @@ function SheetBody({
 }) {
   const pull = usePull(onClose, ask);
   const { y, height, close } = pull;
+  useEffect(() => {
+    backRef.current = close;
+  }, [backRef, close]);
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, height * 0.6], [1, 0], 'clamp') }));
   return (
