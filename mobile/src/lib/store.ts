@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { StemId } from '@/theme';
 import type { JobStatus } from './api';
 import type { StudioTake, VocalFx, VocalPresetId } from './studio';
+import type { LyricLine } from './lyrics';
 import { presetById, type Mix, type PresetId } from './presets';
 import { DEFAULT_QUALITY, type SplitQuality } from './quality';
 import { DEFAULT_STRIP, DEFAULT_TOOLS, type StripMap, type Tools } from './tools';
@@ -51,6 +52,8 @@ export type Track = {
   voice?: { preset: VocalPresetId | null; fx: VocalFx };
   /** Студия: the key «Автотюн» snaps to, chosen by hand; absent = the track's own. */
   voiceKey?: string | null;
+  /** Студия: «Текст песни», a line each; recognised lines carry when they are sung (lib/lyrics). */
+  lyrics?: LyricLine[];
   /** An open beat taken from «Сцена»: whose it is. A track published over it credits that post. */
   basedOn?: BeatCredit;
 };
