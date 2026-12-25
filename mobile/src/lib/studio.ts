@@ -9,6 +9,7 @@ import type { ClipFx } from './engine';
 import { apiFetch, errorText, postFile } from './api';
 import { useAuth } from './auth';
 import { dir, safeName } from './files';
+import type { HeardLine } from './lyrics';
 import { effectiveMix, toolsOf, useStore, type Track, type TrackExport } from './store';
 import { colorQuery, exportFx, transposeKey } from './tools';
 
@@ -152,6 +153,25 @@ async function serverTake(track: Track, k: StudioTake, again = false): Promise<s
   const { id } = (await res.json()) as { id: string };
   useStore.getState().updateTake(track.id, k.id, { serverId: id });
   return id;
+}
+
+/**
+ * «Распознать текст»: the words of the take's used part, heard by the server (Whisper), as lines
+ * placed on the beat. `hint`: the lyrics typed so far, so names and slang come out spelled the same.
+ */
+export async function transcribeTake(track: Track, k: StudioTake, hint: string): Promise<HeardLine[]> {
+  const body = JSON.stringify({
+    trim_start: Number(k.trimStart.toFixed(2)),
+    trim_end: Number(k.trimEnd.toFixed(2)),
+    hint: hint.slice(-2000),
+  });
+  const post = (id: string) =>
+    apiFetch(`/takes/${id}/transcribe`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+  let res = await post(await serverTake(track, k));
+  if (res.status === 404) res = await post(await serverTake(track, k, true));
+  if (!res.ok) throw new Error(await errorText(res));
+  const out = (await res.json()) as { lines?: HeardLine[] };
+  return out.lines ?? [];
 }
 
 function fxQuery(fx: VocalFx) {
