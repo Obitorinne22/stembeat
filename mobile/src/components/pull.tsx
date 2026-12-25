@@ -6,7 +6,7 @@
 // Screens: routes with `pullScreen` options (app/_layout.tsx) + <PullScreen pull={usePull(...)}>.
 // Sheets over a screen: <PullSheet visible onClose>.
 import { BlurView } from 'expo-blur';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 import {
   BackHandler,
@@ -27,6 +27,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { studio, themed, isLight, scheme } from '@/theme';
 import { DOCK_RADIUS } from './DockPanel';
+import { logFreeze, note } from '@/lib/crashlog';
 import { tr } from '@/lib/i18n';
 
 /** Settles without a bounce: a panel that overshoots looks broken. */
@@ -64,7 +65,29 @@ export function usePull(onClosed: () => void = goBack, ask?: () => void) {
   useLayoutEffect(() => {
     live.current = { onClosed, ask };
   });
-  const finish = useCallback(() => live.current.onClosed(), []);
+  // A screen that has slid away but is still there lies invisibly over everything and eats every tap
+  // (a suspect for «приложение зависло, а музыка играет», 2026-12-25). Write it down and go back once
+  // more, so the app does not stay dead.
+  const navigation = useNavigation();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const finish = useCallback(() => {
+    const closer = live.current.onClosed;
+    closer();
+    if (closer !== goBack) return;
+    note('экран смахнут');
+    setTimeout(() => {
+      // Gone, or another screen is on top of it now: nothing lies over the app.
+      if (!mounted.current || !navigation.isFocused()) return;
+      logFreeze(tr('Экран не закрылся после смахивания'));
+      goBack();
+    }, 1500);
+  }, [navigation]);
   const askNow = useCallback(() => live.current.ask?.(), []);
   const asks = !!ask;
 
@@ -127,7 +150,10 @@ export function usePull(onClosed: () => void = goBack, ask?: () => void) {
     [asks, askNow, finish, free, from, gone, height, owner, scrolled, y],
   );
 
-  return { y, height, close, makeGesture, scrolled };
+  /** The panel is already on its way out (a pull or close started it): do not navigate from it again. */
+  const leaving = useCallback(() => gone.get(), [gone]);
+
+  return { y, height, close, makeGesture, scrolled, leaving };
 }
 
 const PullContext = createContext<{ body: GestureType; pull: Pull } | null>(null);

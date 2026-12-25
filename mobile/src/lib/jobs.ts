@@ -2,6 +2,7 @@
 // Without a reachable server the track fails with the reason and «Попробовать снова»: nothing is
 // ever shown as «Готово» unless the server really split it.
 import { ApiError, apiUrl, createJob, serverHint, getJob, serverProbe, type UploadFile } from './api';
+import { note } from './crashlog';
 import { keepSource, sourceUri } from './files';
 import { NO_SERVER_ERROR, pollVerdict } from './pollPolicy';
 import type { PresetId } from './presets';
@@ -106,6 +107,7 @@ export function splitPlain(trackId: string): void {
     updateTrack(trackId, { splitError: tr('Файл трека не нашёлся в телефоне. Загрузи его заново.') });
     return;
   }
+  note('разделение из плеера: отправка');
   updateTrack(trackId, {
     status: 'queued',
     progress: 0,
@@ -117,9 +119,11 @@ export function splitPlain(trackId: string): void {
   void (async () => {
     try {
       const job = await createJob({ uri, name: t.sourceName }, useStore.getState().splitQuality);
+      note(`разделение: файл принят, ${job.status}`);
       updateTrack(trackId, { jobId: job.id, status: job.status, stage: trServer(job.stage) });
       poll(trackId, job.id);
     } catch (e) {
+      note('разделение: отправка не удалась');
       if (openLimitScreen(e)) return failSplit(trackId, tr('Лимит на сегодня исчерпан.'));
       failSplit(trackId, tr('Не получилось отправить трек. Проверь интернет и попробуй ещё раз.'));
     }
@@ -165,11 +169,16 @@ export function stopTracking(trackId: string) {
 function poll(trackId: string, jobId: string) {
   stopTracking(trackId);
   let offlineSince: number | null = null;
+  let lastStatus = '';
   const tick = async () => {
     if (!timers.has(trackId)) return; // stopped while a request was in flight
     try {
       const j = await getJob(jobId);
       offlineSince = null;
+      if (j.status !== lastStatus) {
+        lastStatus = j.status;
+        note(`разделение: ${j.status} ${Math.round((Number(j.progress) || 0) * 100)}%`);
+      }
       useStore.getState().updateTrack(trackId, {
         status: j.status,
         // A status without a number (old server, odd reply) must not show «NaN%» anywhere.

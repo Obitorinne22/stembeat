@@ -1229,5 +1229,11 @@
  "@{0} свободен": "@{0} est disponible",
  "@{0} уже занят": "@{0} est déjà pris",
  "Похожие свободные:": "Proches et disponibles :",
- "Уже открыл ссылку? Войти с паролем": "Lien déjà ouvert ? Se connecter avec le mot de passe"
+ "Уже открыл ссылку? Войти с паролем": "Lien déjà ouvert ? Se connecter avec le mot de passe",
+ "зависание": "blocage",
+ "Экран не закрылся после смахивания": "L'écran ne s'est pas fermé après le balayage",
+ "Интерфейс снова отвечает, не отвечал {0} с": "L'interface répond de nouveau, bloquée pendant {0} s",
+ "Интерфейс не отвечает с {0}": "L'interface ne répond plus depuis {0}",
+ "Приложение не отвечало {0} с": "L'app n'a pas répondu pendant {0} s",
+ "последний отклик в {0}": "dernière réponse à {0}"
 }

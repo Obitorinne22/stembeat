@@ -1229,5 +1229,11 @@
  "@{0} свободен": "@{0} ist frei",
  "@{0} уже занят": "@{0} ist schon vergeben",
  "Похожие свободные:": "Ähnlich und frei:",
- "Уже открыл ссылку? Войти с паролем": "Link schon geöffnet? Mit Passwort anmelden"
+ "Уже открыл ссылку? Войти с паролем": "Link schon geöffnet? Mit Passwort anmelden",
+ "зависание": "Hänger",
+ "Экран не закрылся после смахивания": "Der Bildschirm hat sich nach dem Wischen nicht geschlossen",
+ "Интерфейс снова отвечает, не отвечал {0} с": "Die Oberfläche reagiert wieder, sie hing {0} s",
+ "Интерфейс не отвечает с {0}": "Die Oberfläche reagiert seit {0} nicht",
+ "Приложение не отвечало {0} с": "Die App hat {0} s nicht reagiert",
+ "последний отклик в {0}": "letzte Reaktion um {0}"
 }
