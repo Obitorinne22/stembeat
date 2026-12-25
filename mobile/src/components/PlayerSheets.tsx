@@ -359,7 +359,7 @@ function OutputButton() {
     return (
       <View accessible accessibilityRole="button" accessibilityLabel="Bluetooth и AirPlay" style={styles.output}>
         {label}
-        <RoutePickerView tint="transparent" activeTint="transparent" style={StyleSheet.absoluteFill} />
+        <RoutePickerView tint="#00000000" activeTint="#00000000" style={StyleSheet.absoluteFill} />
       </View>
     );
   }
