@@ -2,7 +2,7 @@ import { JetBrainsMono_400Regular, JetBrainsMono_600SemiBold } from '@expo-googl
 import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { Oswald_400Regular, Oswald_500Medium, Oswald_600SemiBold, Oswald_700Bold } from '@expo-google-fonts/oswald';
 import { useFonts } from 'expo-font';
-import { router, Stack, usePathname, type Href, type ErrorBoundaryProps } from 'expo-router';
+import { router, Stack, useNavigationContainerRef, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
@@ -126,12 +126,19 @@ export default function RootLayout() {
     if (pathname) markScreen(pathname);
   }, [pathname]);
 
-  // A new theme draws every screen again (the key below), so the one that was open is opened anew.
+  // A new theme draws every screen again (the key below); the way here (every open screen, with its
+  // parameters) is put back, so «back» still leads where it did.
+  const nav = useNavigationContainerRef();
   useEffect(() => {
     if (!themeReady || wanted === scheme || (!byHand && BUSY.test(pathname))) return;
+    const open = nav.getRootState();
     settleTheme();
-    if (inApp && pathname !== '/') setTimeout(() => router.navigate(pathname as Href), 0);
-  }, [themeReady, wanted, scheme, byHand, pathname, inApp]);
+    if (!open) return;
+    setTimeout(() => {
+      const target = nav.getRootState()?.key ?? open.key;
+      nav.dispatch({ type: 'RESET', payload: { ...open, key: target }, target });
+    }, 0);
+  }, [themeReady, wanted, scheme, byHand, pathname, nav]);
 
   // Fonts or sign-in that never answer must not keep the app on an empty screen.
   const [waited, setWaited] = useState(false);

@@ -227,7 +227,8 @@ function PlusButton({ over }: { over?: string }) {
             </Text>
           </ProgressRing>
         ) : (
-          <Plus size={27} color={dock.ink} strokeWidth={2.2} />
+          // In a View: on the web a bare svg would lie under the glass.
+          <View><Plus size={27} color={dock.ink} strokeWidth={2.2} /></View>
         )}
       </LiquidGlass>
     </Pressable>

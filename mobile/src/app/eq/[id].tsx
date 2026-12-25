@@ -24,7 +24,7 @@ import { CoverDisc } from '@/components/CoverDisc';
 import { DockPanel } from '@/components/DockPanel';
 import { Grabber } from '@/components/Grabber';
 import { Toggle } from '@/components/Toggle';
-import { PullScreen, PullStrip, usePull } from '@/components/pull';
+import { PullScreen, PullStrip, usePull, usePullBody } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { useBeatPulse } from '@/lib/beat';
 import {
@@ -271,6 +271,7 @@ type GraphProps = {
 };
 
 function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOffset, onLive }: GraphProps) {
+  const body = usePullBody();
   const mid = H / 2;
   const half = H / 2 - 10;
   const bandX = useMemo(() => EQ_FREQS.map((f) => freqToX(f) * W), [W]);
@@ -416,6 +417,8 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
       if (activeBand.value >= 0) report(activeBand.value, true);
       activeBand.value = -1;
     });
+
+  if (body) pan.blocksExternalGesture(body);
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)

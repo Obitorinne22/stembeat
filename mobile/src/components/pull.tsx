@@ -147,6 +147,12 @@ function PullBody({ pull, children }: { pull: Pull; children: ReactElement }) {
   );
 }
 
+/**
+ * For a drag inside the panel that starts at the first touch (minDistance 0): it must say
+ * `.blocksExternalGesture(body)`, else the panel's own pull takes the finger away as it goes down.
+ */
+export const usePullBody = () => use(PullContext)?.body ?? null;
+
 /** A vertical list inside a panel: at its top a pull down closes the panel, else it just scrolls. */
 export function PullScroll({ children, ...props }: Omit<ScrollViewProps, 'onScroll'>) {
   const ctx = use(PullContext);
