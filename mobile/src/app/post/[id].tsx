@@ -3,7 +3,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Heart, ListPlus, MoreHorizontal, Pause, Play, Trash2 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Backdrop } from '@/components/Backdrop';
@@ -12,7 +12,7 @@ import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SwipeTrack } from '@/components/SwipeTrack';
 import { ArtistName, AuthorRow, Tag, toggleLike } from '@/components/Scene';
 import { Grabber } from '@/components/Grabber';
-import { PullScreen, PullScroll, PullStrip, usePull } from '@/components/pull';
+import { PullPreview, PullScreen, PullScroll, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { takeBeat } from '@/lib/beats';
@@ -28,9 +28,15 @@ import { postSeed } from '@/lib/artSeed';
 import { tr } from '@/lib/i18n';
 
 export default function PostScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, up } = useLocalSearchParams<{ id: string; up?: string }>();
+  return <PostPanel id={id} up={up === '1'} />;
+}
+
+/** `up`: pulled up from the mini-player, so already in its place (components/PullUp.tsx). */
+export function PostPanel({ id, up }: { id: string; up?: boolean }) {
+  const preview = use(PullPreview);
   const top = useTopInset();
-  const pull = usePull();
+  const pull = usePull(undefined, undefined, up);
   const [post, setPost] = useState<Post | null>(() => {
     const s = useScenePlayer.getState();
     return s.post?.id === id ? s.post : (s.queue.find((p) => p.id === id) ?? null);
@@ -49,15 +55,16 @@ export default function PostScreen() {
   useEffect(
     () =>
       useScenePlayer.subscribe((s, prev) => {
-        if (prev.post?.id === id && s.post && s.post.id !== id) {
+        if (!preview && prev.post?.id === id && s.post && s.post.id !== id) {
           setPost(s.post);
           router.setParams({ id: s.post.id });
         }
       }),
-    [id],
+    [id, preview],
   );
 
   useEffect(() => {
+    if (preview) return;
     let live = true;
     fetchPost(id)
       .then((p) => {
@@ -74,7 +81,7 @@ export default function PostScreen() {
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, preview]);
 
   if (!post) {
     return (

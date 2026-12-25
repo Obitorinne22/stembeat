@@ -1,11 +1,13 @@
 // The mini-player: a capsule of glass right above the tab bar, like Apple Music (user, 2026-12-25):
 // cover, title and author, a heart, play, a thin progress line. Swipe it left / right for the next /
-// previous track: only what lies on the glass moves, the glass stays. A track being split does not take
+// previous track: only what lies on the glass moves, the glass stays. Pull it up and it unfolds into
+// the full player (PullUp.tsx). A track being split does not take
 // it over: its progress is on the «+» of the tab bar (user asked, 2026-12-21).
 import { router } from 'expo-router';
 import { Heart, Pause, Play, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { coverUri } from '@/lib/files';
@@ -18,6 +20,7 @@ import { useStore } from '@/lib/store';
 import { dock, font, spacing, themed } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { LiquidGlass } from './LiquidGlass';
+import { usePullUp, type Playing } from './PullUp';
 import { SwipeTrack } from './SwipeTrack';
 import { tr } from '@/lib/i18n';
 
@@ -42,6 +45,7 @@ export function MiniPlayer({ over }: { over?: string }) {
         uri={post.coverUrl}
         playing={scenePlaying}
         liked={post.liked}
+        kind="scene"
         source="scene"
         onOpen={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
         onLike={() => {
@@ -65,6 +69,7 @@ export function MiniPlayer({ over }: { over?: string }) {
       uri={coverUri(track)}
       playing={studioPlaying}
       liked={!!track.liked}
+      kind="track"
       source={loadedId === track.id ? 'studio' : null}
       onOpen={() => router.push({ pathname: '/player/[id]', params: { id: track.id } })}
       onLike={() => useStore.getState().updateTrack(track.id, { liked: !track.liked })}
@@ -76,7 +81,7 @@ export function MiniPlayer({ over }: { over?: string }) {
   );
 }
 
-function Capsule({ over, title, sub, onSub, uri, playing, liked, source, onOpen, onLike, onToggle, onClose, onNext, onPrev }: {
+function Capsule({ over, title, sub, onSub, uri, playing, liked, kind, source, onOpen, onLike, onToggle, onClose, onNext, onPrev }: {
   over?: string;
   title: string;
   sub: string;
@@ -84,6 +89,7 @@ function Capsule({ over, title, sub, onSub, uri, playing, liked, source, onOpen,
   uri: string | null | undefined;
   playing: boolean;
   liked: boolean;
+  kind: Playing;
   source: 'scene' | 'studio' | null;
   onOpen: () => void;
   onLike: () => void;
@@ -93,7 +99,10 @@ function Capsule({ over, title, sub, onSub, uri, playing, liked, source, onOpen,
   onPrev: () => void;
 }) {
   const Glyph = playing ? Pause : Play;
+  const pullUp = usePullUp(kind);
   return (
+    <GestureDetector gesture={pullUp.gesture}>
+    <Animated.View collapsable={false} style={pullUp.style}>
     <LiquidGlass radius={MINI_H / 2} over={over} style={{ height: MINI_H }}>
       <View style={styles.clip}>
         <SwipeTrack onNext={onNext} onPrev={onPrev}>
@@ -136,6 +145,8 @@ function Capsule({ over, title, sub, onSub, uri, playing, liked, source, onOpen,
         {source ? <Progress source={source} /> : null}
       </View>
     </LiquidGlass>
+    </Animated.View>
+    </GestureDetector>
   );
 }
 

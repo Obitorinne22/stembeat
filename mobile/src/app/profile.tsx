@@ -182,7 +182,7 @@ export default function ProfileScreen() {
               {tr('Здесь будут треки, которыми ты поделился. Публиковать можно свою музыку и биты; ремиксы чужих песен остаются приватными.')}
             </Text>
             {tracks.slice(0, 3).map((t) => (
-              <TrackRow key={t.id} track={t} />
+              <TrackRow key={t.id} track={t} opens />
             ))}
           </View>
 

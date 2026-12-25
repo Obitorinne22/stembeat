@@ -1,7 +1,8 @@
 // Starts processing for a picked file and keeps the track's progress in the store up to date.
 // Without a reachable server the track fails with the reason and «Попробовать снова»: nothing is
 // ever shown as «Готово» unless the server really split it.
-import { ApiError, apiUrl, createJob, serverHint, getJob, serverProbe, type UploadFile } from './api';
+import { ApiError, apiUrl, cancelJob, createJob, serverHint, getJob, serverProbe, type UploadFile } from './api';
+import { note } from './crashlog';
 import { keepSource, sourceUri } from './files';
 import { NO_SERVER_ERROR, pollVerdict } from './pollPolicy';
 import type { PresetId } from './presets';
@@ -11,6 +12,18 @@ import { tr, trServer } from '@/lib/i18n';
 
 const POLL_MS = 1500;
 const timers = new Map<string, ReturnType<typeof setInterval>>();
+/** Uploads on their way, by track: «Отменить» or a delete meanwhile takes the entry out. */
+const sending = new Map<string, symbol>();
+
+/** The upload is over: true when the user still wants it. Otherwise the new job is dropped on the server. */
+function stillWanted(trackId: string, mine: symbol, jobId?: string): boolean {
+  if (sending.get(trackId) === mine) {
+    sending.delete(trackId);
+    return true;
+  }
+  if (jobId) void cancelJob(jobId).catch(() => {});
+  return false;
+}
 
 export const titleFromFile = (name: string) => {
   const base = name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
@@ -36,19 +49,25 @@ export async function startProcessing(
   const sourceFile = keepSource(file.uri, file.name);
   const track = addTrack({ title: titleFromFile(file.name), sourceName: file.name, demo: false, preset, sourceFile });
   updateTrack(track.id, { stage: tr('Отправляем трек на сервер'), ...(cover ? { cover } : {}) });
+  const mine = Symbol(track.id);
+  sending.set(track.id, mine);
   void (async () => {
     try {
       if (!serverOk) {
         const probe = await serverProbe();
+        if (!sending.has(track.id)) return;
         if (!probe.ok) {
+          sending.delete(track.id);
           updateTrack(track.id, { status: 'failed', stage: tr('Сервер недоступен'), error: tr(NO_SERVER_ERROR) });
           return;
         }
       }
       const job = await createJob(file, useStore.getState().splitQuality);
+      if (!stillWanted(track.id, mine, job.id)) return;
       updateTrack(track.id, { jobId: job.id, status: job.status, stage: trServer(job.stage) });
       poll(track.id, job.id);
     } catch (e) {
+      if (!stillWanted(track.id, mine)) return;
       updateTrack(track.id, { status: 'failed', error: (e as Error)?.message ?? String(e), stage: tr('Не удалось загрузить') });
       openLimitScreen(e);
     }
@@ -106,6 +125,7 @@ export function splitPlain(trackId: string): void {
     updateTrack(trackId, { splitError: tr('Файл трека не нашёлся в телефоне. Загрузи его заново.') });
     return;
   }
+  note('разделение из плеера: отправка');
   updateTrack(trackId, {
     status: 'queued',
     progress: 0,
@@ -114,12 +134,18 @@ export function splitPlain(trackId: string): void {
     error: null,
     splitError: null,
   });
+  const mine = Symbol(trackId);
+  sending.set(trackId, mine);
   void (async () => {
     try {
       const job = await createJob({ uri, name: t.sourceName }, useStore.getState().splitQuality);
+      if (!stillWanted(trackId, mine, job.id)) return note('разделение: отменено во время отправки');
+      note(`разделение: файл принят, ${job.status}`);
       updateTrack(trackId, { jobId: job.id, status: job.status, stage: trServer(job.stage) });
       poll(trackId, job.id);
     } catch (e) {
+      if (!stillWanted(trackId, mine)) return;
+      note('разделение: отправка не удалась');
       if (openLimitScreen(e)) return failSplit(trackId, tr('Лимит на сегодня исчерпан.'));
       failSplit(trackId, tr('Не получилось отправить трек. Проверь интернет и попробуй ещё раз.'));
     }
@@ -160,16 +186,24 @@ export function stopTracking(trackId: string) {
   const timer = timers.get(trackId);
   if (timer) clearInterval(timer);
   timers.delete(trackId);
+  sending.delete(trackId);
 }
 
 function poll(trackId: string, jobId: string) {
   stopTracking(trackId);
   let offlineSince: number | null = null;
+  let lastStatus = '';
   const tick = async () => {
-    if (!timers.has(trackId)) return; // stopped while a request was in flight
+    if (timers.get(trackId) !== timer) return;
     try {
       const j = await getJob(jobId);
+      // «Отменить» while this answer was on its way: it must not bring the split back.
+      if (timers.get(trackId) !== timer) return;
       offlineSince = null;
+      if (j.status !== lastStatus) {
+        lastStatus = j.status;
+        note(`разделение: ${j.status} ${Math.round((Number(j.progress) || 0) * 100)}%`);
+      }
       useStore.getState().updateTrack(trackId, {
         status: j.status,
         // A status without a number (old server, odd reply) must not show «NaN%» anywhere.
@@ -187,6 +221,7 @@ function poll(trackId: string, jobId: string) {
       if (j.status === 'failed' && wasPlain(trackId)) failSplit(trackId, tr('Не получилось разделить этот трек. Попробуй ещё раз.'));
       if (j.status === 'done' || j.status === 'failed') stopTracking(trackId);
     } catch (e) {
+      if (timers.get(trackId) !== timer) return;
       // A network blip keeps polling; a job the server lost (404) or a refused session stops it
       // with the reason, instead of «в очереди» forever.
       const now = Date.now();
@@ -200,6 +235,7 @@ function poll(trackId: string, jobId: string) {
       }
     }
   };
-  timers.set(trackId, setInterval(tick, POLL_MS));
+  const timer = setInterval(tick, POLL_MS);
+  timers.set(trackId, timer);
   void tick();
 }

@@ -127,9 +127,27 @@ export default function CreateScreen() {
   // Stable, so a swipe does not redraw every card each time the centre changes.
   const at = useRef({ safe, items, byId });
   useLayoutEffect(() => {
+    const was = at.current;
     at.current = { safe, items, byId };
     live.current = { items, byId };
-  });
+    if (was.items === items) return;
+    // A track came or went: the cover in the centre stays there, whatever its new place, and nothing
+    // that plays is touched. From the «Новый трек» card the carousel goes to the track just added.
+    const centre = was.items[was.safe];
+    const added = centre === NEW && items.length > was.items.length;
+    const i = added ? 0 : items.indexOf(centre);
+    if (i < 0 || (i === was.safe && !added)) return;
+    if (added) {
+      if (was.safe === 0) return;
+      follow.current = 0;
+      return go(0);
+    }
+    if (rest.current) clearTimeout(rest.current);
+    last.set(i);
+    x.set(i * item);
+    setIndex(i);
+    scroller.current?.scrollTo({ x: i * item, animated: false });
+  }, [safe, items, byId, item, go, last, x]);
   const press = useCallback(
     (i: number) => {
       const { safe: centre, items: ids, byId: map } = at.current;
@@ -144,7 +162,7 @@ export default function CreateScreen() {
   return (
     <View style={styles.root}>
       {/* The screen takes the centred cover's colour, or the track's own dark one without a cover. */}
-      {current ? <Backdrop uri={uri} seed={current.id} /> : null}
+      <Backdrop uri={uri} seed={current?.id ?? null} />
 
       {/* Pull the top of the screen down (or tap the pill) for «Недавно слушали». */}
       <GestureDetector gesture={pullDown}>

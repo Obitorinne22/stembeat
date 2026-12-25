@@ -15,13 +15,14 @@ import { AudioLines, LibraryBig, Music2, Plus, Search } from 'lucide-react-nativ
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useNotice } from '@/lib/notice';
 import { useStore } from '@/lib/store';
 import { pickAndImport } from '@/lib/upload';
-import { dock, font, spacing, themed, veil, shine, scheme, isLight } from '@/theme';
+import { dock, font, spacing, studio, themed, veil, shine, scheme, isLight } from '@/theme';
 import { LIQUID, LiquidGlass } from './LiquidGlass';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
 import { ProgressRing } from './ProgressRing';
@@ -126,6 +127,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
     <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 8, spacing[3]) }]}>
       {/* A soft shade so glass and icons read over a bright cover too. */}
       <LinearGradient pointerEvents="none" colors={[veil(0), veil(0.3), veil(0.6)]} style={styles.shade} />
+      <Notice />
       <MiniPlayer over={over} />
       <View style={styles.row}>
         <LiquidGlass radius={ISLAND_H / 2} over={over} style={styles.island}>
@@ -185,6 +187,23 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   );
 }
 
+/** «Добавлено в Медиатеку»: a line that comes and goes over the mini-player. */
+function Notice() {
+  const text = useNotice((s) => s.text);
+  if (!text) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityLiveRegion="polite"
+      entering={FadeIn.duration(180)}
+      exiting={FadeOut.duration(220)}
+      style={styles.notice}
+    >
+      <Text style={styles.noticeText}>{text}</Text>
+    </Animated.View>
+  );
+}
+
 /** An icon grows and lights up as the lens comes over it. */
 function TabIcon({ i, x, held, shown, slot, children }: {
   i: number;
@@ -241,6 +260,9 @@ const styles = themed(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing[4], paddingTop: spacing[6], gap: spacing[2] },
   shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  // Outside the column: coming and going, it moves nothing under it.
+  notice: { position: 'absolute', top: spacing[6] - 38 - spacing[2], alignSelf: 'center', height: 38, borderRadius: 19, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: studio.primary },
+  noticeText: { ...font.semibold, fontSize: 14, color: studio.onPrimary },
   island: { flex: 1, height: ISLAND_H, padding: PAD },
   tabs: { flex: 1, flexDirection: 'row' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },

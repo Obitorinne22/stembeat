@@ -67,7 +67,7 @@
  "Черновики": "Bozze",
  "Разделённые треки: миксы, которые ты настроил, но ещё не сохранил в файл.": "Brani separati: mix che hai regolato ma non ancora salvato in un file.",
  "Исходники": "Originali",
- "Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.": "Tutti i tuoi brani e video. Tocca per ascoltare; puoi separare le tracce nel player.",
+ "Нажми на трек, чтобы слушать. Потяни плеер внизу вверх: там эквалайзер и дорожки.": "Tocca un brano per ascoltarlo. Trascina su il player in basso: lì trovi equalizzatore e tracce.",
  "Плейлисты": "Playlist",
  "Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.": "I tuoi album e playlist di brani di Scena. Quelli col lucchetto li vedi solo tu.",
  "Понравившиеся": "Mi piace",
@@ -409,6 +409,7 @@
  "Очередь": "Coda",
  "Режимы, громкость дорожек, запись голоса и Сцена": "Modalità, volume tracce, registrazione voce e Scena",
  "Разделит трек на голос, ударные, бас и остальное": "Separa il brano in voce, batteria, basso e il resto",
+ "Добавлено в Медиатеку": "Aggiunto alla libreria",
  "Добавлено в очередь": "Aggiunto alla coda",
  "Трек удалён или недоступен.": "Il brano è stato eliminato o non è disponibile.",
  "Удалить со Сцены?": "Eliminare da Scena?",
@@ -1229,5 +1230,11 @@
  "@{0} свободен": "@{0} è libero",
  "@{0} уже занят": "@{0} è già in uso",
  "Похожие свободные:": "Simili e liberi:",
- "Уже открыл ссылку? Войти с паролем": "Hai già aperto il link? Accedi con la password"
+ "Уже открыл ссылку? Войти с паролем": "Hai già aperto il link? Accedi con la password",
+ "зависание": "blocco",
+ "Экран не закрылся после смахивания": "La schermata non si è chiusa dopo lo scorrimento",
+ "Интерфейс снова отвечает, не отвечал {0} с": "L'interfaccia risponde di nuovo, era bloccata per {0} s",
+ "Интерфейс не отвечает с {0}": "L'interfaccia non risponde dalle {0}",
+ "Приложение не отвечало {0} с": "L'app non ha risposto per {0} s",
+ "последний отклик в {0}": "ultima risposta alle {0}"
 }

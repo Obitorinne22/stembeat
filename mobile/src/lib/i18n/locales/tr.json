@@ -67,7 +67,7 @@
  "Черновики": "Taslaklar",
  "Разделённые треки: миксы, которые ты настроил, но ещё не сохранил в файл.": "Ayrılmış parçalar: ayarladığın ama henüz dosyaya kaydetmediğin miksler.",
  "Исходники": "Kaynaklar",
- "Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.": "Tüm parçaların ve videoların. Dinlemek için dokun; oynatıcıda kanallara ayırabilirsin.",
+ "Нажми на трек, чтобы слушать. Потяни плеер внизу вверх: там эквалайзер и дорожки.": "Dinlemek için parçaya dokun. Alttaki oynatıcıyı yukarı çek: ekolayzır ve kanallar orada.",
  "Плейлисты": "Çalma listeleri",
  "Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.": "Sahne parçalarından albümlerin ve çalma listelerin. Kilitli olanları yalnızca sen görürsün.",
  "Понравившиеся": "Beğenilenler",
@@ -409,6 +409,7 @@
  "Очередь": "Sıra",
  "Режимы, громкость дорожек, запись голоса и Сцена": "Modlar, kanal sesleri, ses kaydı ve Sahne",
  "Разделит трек на голос, ударные, бас и остальное": "Parçayı vokal, davul, bas ve kalanına ayırır",
+ "Добавлено в Медиатеку": "Kitaplığa eklendi",
  "Добавлено в очередь": "Sıraya eklendi",
  "Трек удалён или недоступен.": "Parça silindi veya erişilemiyor.",
  "Удалить со Сцены?": "Sahne'den silinsin mi?",
@@ -1229,5 +1230,11 @@
  "@{0} свободен": "@{0} uygun",
  "@{0} уже занят": "@{0} alınmış",
  "Похожие свободные:": "Benzer ve uygun:",
- "Уже открыл ссылку? Войти с паролем": "Bağlantıyı açtın mı? Şifreyle giriş yap"
+ "Уже открыл ссылку? Войти с паролем": "Bağlantıyı açtın mı? Şifreyle giriş yap",
+ "зависание": "donma",
+ "Экран не закрылся после смахивания": "Kaydırdıktan sonra ekran kapanmadı",
+ "Интерфейс снова отвечает, не отвечал {0} с": "Arayüz yeniden yanıt veriyor, {0} sn takılı kaldı",
+ "Интерфейс не отвечает с {0}": "Arayüz {0} itibarıyla yanıt vermiyor",
+ "Приложение не отвечало {0} с": "Uygulama {0} sn yanıt vermedi",
+ "последний отклик в {0}": "son yanıt {0}"
 }

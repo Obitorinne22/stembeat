@@ -8,6 +8,7 @@ import { apiUrl, serverHint, serverKind, serverProbe, SIGN_IN_NEEDED, type Uploa
 import { hasServerSession, signOut } from './auth';
 import { keepCover, keepSource } from './files';
 import { splitPlain, startProcessing, titleFromFile } from './jobs';
+import { say } from './notice';
 import { logUpload, requirePro, uploadsLeft } from './pro';
 import type { PresetId } from './presets';
 import { useStore, type Track } from './store';
@@ -67,10 +68,10 @@ export async function pickAndProcess(preset: PresetId | null = null, { open = tr
 
 /**
  * «+» (2026-12-25, user: «изначально у нас будет просто плеер»): add the user's own audio or video to
- * Медиатека to listen to, with no server, no limit and no waiting. It opens in the player, which has
- * the «Разделить на дорожки» button for when they want the stems.
+ * Медиатека to listen to, with no server, no limit and no waiting. What plays goes on playing and the
+ * new track does not start by itself (user, 2026-12-25): it is in the list, and a line says so.
  */
-export async function pickAndImport({ open = true }: { open?: boolean } = {}): Promise<string | undefined> {
+export async function pickAndImport(): Promise<string | undefined> {
   const from = await askSource('import');
   if (!from) return;
   const file = from === 'gallery' ? await pickVideo() : await pickFile();
@@ -84,7 +85,7 @@ export async function pickAndImport({ open = true }: { open?: boolean } = {}): P
   const { addTrack, updateTrack } = useStore.getState();
   const track = addTrack({ title: titleFromFile(file.name), sourceName: file.name, demo: false, sourceFile, plain: true });
   if (cover) updateTrack(track.id, { cover });
-  if (open) router.push({ pathname: '/player/[id]', params: { id: track.id, autoplay: '1' } });
+  say(tr('Добавлено в Медиатеку'));
   return track.id;
 }
 
