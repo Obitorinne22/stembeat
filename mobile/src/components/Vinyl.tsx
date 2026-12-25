@@ -185,7 +185,7 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
           )}
           <Path
             d={`M${disc.c},${disc.rim + 1} L${disc.c},${disc.c - disc.labelR * (logo && !cover ? LOGO_LABEL : 1) - size * 0.06}`}
-            stroke={studio.red}
+            stroke={studio.textPrimary}
             strokeWidth={Math.max(1.5, size * 0.022)}
             strokeLinecap="round"
           />

@@ -405,7 +405,7 @@ function TopRow({
       onPress={onPress}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
     >
-      <Text style={[type.num, styles.rank, current && { color: studio.red }]}>{rank}</Text>
+      <Text style={[type.num, styles.rank, current && { color: studio.textStrong }]}>{rank}</Text>
       <View>
         <PostCover post={post} size={56} radius={2} />
         {current ? (
@@ -415,7 +415,7 @@ function TopRow({
         ) : null}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 16 }, current && { color: studio.red }]}>
+        <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 16 }, current && { textDecorationLine: 'underline' }]}>
           {post.title}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>

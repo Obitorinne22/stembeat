@@ -2,12 +2,15 @@
 // paper frame, mask with the EQ mouth) takes whatever height is left after title, presets, transport,
 // stem lanes and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Heart, Mic, Pause, Pencil, Play, Send, SlidersHorizontal, SlidersVertical } from 'lucide-react-native';
+import { Heart, Mic, Pause, Pencil, Play, Send, SlidersHorizontal, SlidersVertical } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
+import { DockPanel, dockCard } from '@/components/DockPanel';
+import { Grabber } from '@/components/Grabber';
+import { useDragToClose } from '@/components/useDragToClose';
 import { Halftone } from '@/components/Halftone';
 import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SaveButton } from '@/components/SaveButton';
@@ -65,6 +68,7 @@ export default function TrackScreen() {
   const trackId = usePlayer((p) => p.trackId);
   const [sheet, setSheet] = useState<ToolId | null>(null);
   const topInset = useTopInset();
+  const drag = useDragToClose(() => router.back(), 110);
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [info, setInfo] = useState(false);
   const [splitting, setSplitting] = useState(false);
@@ -126,9 +130,10 @@ export default function TrackScreen() {
   const meta = [bpmNow ? `${bpmNow} BPM` : null, keyNow].filter(Boolean).join(' · ');
 
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1 }}>
+    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
       {/* The record's glow runs under the top buttons, which float over it with no bar behind. */}
-      <View style={[styles.content, { paddingTop: topInset + 60 }]}>
+      <View style={[styles.content, { paddingTop: topInset + 72 }]}>
         <View
           style={styles.recordArea}
           onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
@@ -199,7 +204,7 @@ export default function TrackScreen() {
             <View style={styles.meta}>
               {bpmNow ? (
                 <View style={[styles.metaBox, styles.metaRed]}>
-                  <Text style={styles.metaText}>{bpmNow} BPM</Text>
+                  <Text style={[styles.metaText, { color: studio.onPrimary }]}>{bpmNow} BPM</Text>
                 </View>
               ) : null}
               {keyNow ? (
@@ -326,10 +331,9 @@ export default function TrackScreen() {
         </View>
       </View>
 
-      <View style={[styles.top, { top: topInset + spacing[2] }]} pointerEvents="box-none">
-        <IconButton label="Свернуть в мини-плеер" onPress={() => router.back()}>
-          <ChevronDown size={18} color={studio.textPrimary} />
-        </IconButton>
+      {/* Grabber, not a chevron: pull this strip down (or tap the bar) to fold into the mini-player. */}
+      <View {...drag.handlers} style={[styles.top, { top: topInset }]}>
+        <Grabber label="Свернуть в мини-плеер" onClose={() => router.back()} style={styles.grab} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
           {/* Step 2 of «Создать» is recording a verse: it gets the labelled button, publishing is
               secondary (audit 2026-12-17: the first session must not push towards publishing). */}
@@ -353,9 +357,9 @@ export default function TrackScreen() {
       </View>
 
       {/* White island like the dock under the tabs (2026-12-24 reference). */}
-      <View style={styles.tools}>
+      <DockPanel>
         {/* No flex: 1 here: inside an auto-height island it collapsed the row to zero height (v0.7 bug). */}
-        <View accessibilityRole="toolbar" style={{ flexDirection: 'row' }}>
+        <View accessibilityRole="toolbar" style={[dockCard, { flexDirection: 'row', paddingVertical: 9, paddingHorizontal: 4 }]}>
           {/* «Пульт» leads the island, filled white so it reads as the main tool. */}
           <Pressable
             accessibilityRole="button"
@@ -414,10 +418,11 @@ export default function TrackScreen() {
             </Text>
           </Pressable>
         </View>
-      </View>
+      </DockPanel>
       <ToolSheet track={track} tool={sheet} onClose={() => setSheet(null)} />
       {info && <TrackInfoSheet track={track} visible onClose={() => setInfo(false)} />}
     </SafeAreaView>
+    </Animated.View>
   );
 }
 
@@ -486,16 +491,19 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingHorizontal: GUTTER,
+    paddingTop: 22,
+    paddingBottom: 4,
   },
+  grab: { position: 'absolute', top: 2, left: '50%', marginLeft: -32 },
   content: { flex: 1, paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
   recordArea: { flex: 1, minHeight: 96, alignItems: 'center', justifyContent: 'center' },
   transport: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },
   stemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 42 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 },
   metaBox: { borderWidth: 1.5, borderColor: studio.textPrimary, paddingHorizontal: 7, paddingVertical: 1 },
-  metaRed: { backgroundColor: studio.red, borderColor: studio.red },
+  metaRed: { backgroundColor: studio.textPrimary, borderColor: studio.textPrimary },
   metaText: { ...font.bold, fontSize: 13, letterSpacing: 0, color: studio.textPrimary },
   chip: {
     height: 34,
@@ -519,20 +527,6 @@ const styles = StyleSheet.create({
     borderColor: studio.outline,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tools: {
-    flexShrink: 0,
-    marginHorizontal: spacing[4],
-    marginBottom: spacing[2],
-    borderRadius: 30,
-    paddingVertical: 9,
-    paddingHorizontal: 6,
-    backgroundColor: dock.island,
-    shadowColor: dock.shadow,
-    shadowOpacity: 0.3,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
   },
   tool: { flex: 1, alignItems: 'center', gap: 4 },
   toolIcon: {

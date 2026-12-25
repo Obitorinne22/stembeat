@@ -1,7 +1,7 @@
 // «Пульт»: the hardware-style console, full screen. Opens from the track toolbar (or a swipe up on the stems);
 // no swipe-to-close, so vertical fader drags never dismiss it.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Pause, Play } from 'lucide-react-native';
+import { Pause, Play } from 'lucide-react-native';
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Knob } from '@/components/Knob';
 import { IconButton, PillButton } from '@/components/ui';
 import { SaveButton } from '@/components/SaveButton';
+import { Grabber } from '@/components/Grabber';
 import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
 import { CAP, MARKS, VerticalFader } from '@/components/VerticalFader';
@@ -62,17 +63,11 @@ export default function Mixer() {
       <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: spacing[4], paddingTop: topInset }}>
         {/* Pull down here (handle, title row) to close; the faders below never close the screen. */}
         <View {...drag.handlers}>
-          <View style={styles.grab} />
+          <Grabber label="Свернуть пульт" onClose={() => router.back()} />
           <View style={styles.top}>
-            <IconButton label="Свернуть пульт" onPress={() => router.back()}>
-              <ChevronDown size={18} color={studio.textPrimary} />
-            </IconButton>
-            <Text style={[type.tab, { fontSize: 20, letterSpacing: 0, color: studio.textPrimary }]}>Пульт</Text>
+            <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Пульт</Text>
             <SaveButton track={track} />
           </View>
-          <Text style={[type.caption, { fontSize: 11, textAlign: 'center', marginTop: 6, color: studio.textMuted }]}>
-            Потяни за верх, чтобы закрыть
-          </Text>
         </View>
 
         <View style={[styles.panel, styles.transport]}>
@@ -226,15 +221,6 @@ function MS({
 }
 
 const styles = StyleSheet.create({
-  grab: {
-    alignSelf: 'center',
-    width: 40,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#FFFFFF40',
-    marginTop: 4,
-    marginBottom: 2,
-  },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -252,9 +238,7 @@ const styles = StyleSheet.create({
   stripBorder: { borderLeftWidth: 1, borderLeftColor: '#FFFFFF0F' },
   plate: {
     ...font.semibold,
-    fontSize: 11,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: 12,
     paddingVertical: 3,
     width: 58,
     textAlign: 'center',

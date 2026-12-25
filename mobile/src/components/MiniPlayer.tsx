@@ -14,7 +14,7 @@ import { presetById } from '@/lib/presets';
 import { setLiked } from '@/lib/scene';
 import { closeScene, skipScene, skipSceneBack, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
-import { dock, font, spacing, studio } from '@/theme';
+import { dock, font, spacing } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { SwipeTrack } from './SwipeTrack';
 
@@ -163,7 +163,7 @@ function Like({ on, onPress }: { on: boolean; onPress: () => void }) {
       hitSlop={6}
       style={styles.like}
     >
-      <Heart size={22} strokeWidth={1.9} color={on ? studio.red : dock.icon} fill={on ? studio.red : 'transparent'} />
+      <Heart size={22} strokeWidth={1.9} color={on ? dock.ink : dock.icon} fill={on ? dock.ink : 'transparent'} />
     </Pressable>
   );
 }
@@ -205,5 +205,5 @@ const styles = StyleSheet.create({
   playDisc: { width: 54, height: 38, borderRadius: 19, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
   close: { width: 30, height: 44, marginLeft: -spacing[1], alignItems: 'center', justifyContent: 'center' },
   track: { position: 'absolute', left: 18, right: 18, top: 0, height: 2, borderRadius: 1, overflow: 'hidden' },
-  line: { height: 2, backgroundColor: studio.red },
+  line: { height: 2, backgroundColor: dock.ink },
 });

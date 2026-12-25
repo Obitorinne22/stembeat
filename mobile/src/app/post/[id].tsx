@@ -2,14 +2,16 @@
 // user's reference (a bright shape under a glass card). Sets show their tracklist: tap a line to jump.
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Heart, ListPlus, MoreHorizontal, Pause, Play, Trash2 } from 'lucide-react-native';
+import { Heart, ListPlus, MoreHorizontal, Pause, Play, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Glass } from '@/components/Glass';
 import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SwipeTrack } from '@/components/SwipeTrack';
 import { AuthorRow, Tag, toggleLike } from '@/components/Scene';
+import { Grabber } from '@/components/Grabber';
+import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { takeBeat } from '@/lib/beats';
@@ -25,6 +27,7 @@ import { CoverDisc } from '@/components/CoverDisc';
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const top = useTopInset();
+  const drag = useDragToClose(() => router.back(), 110);
   const [post, setPost] = useState<Post | null>(() => {
     const s = useScenePlayer.getState();
     return s.post?.id === id ? s.post : (s.queue.find((p) => p.id === id) ?? null);
@@ -73,6 +76,8 @@ export default function PostScreen() {
   if (!post) {
     return (
       <View style={[styles.center, { paddingTop: top }]}>
+        {/* A post that never loads must still be closable. */}
+        <Grabber onClose={() => router.back()} style={{ position: 'absolute', top }} />
         <Text style={type.caption}>{missing ? 'Трек удалён или недоступен.' : 'Загружаю…'}</Text>
       </View>
     );
@@ -119,7 +124,7 @@ export default function PostScreen() {
     ]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: studio.backgroundBody }}>
+    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
       <ScrollView contentContainerStyle={{ paddingTop: top + 64, paddingBottom: 48 }}>
         <SwipeTrack style={styles.art} onNext={skipScene} onPrev={skipSceneBack} disabled={!isCurrent}>
           {post.coverUrl ? (
@@ -142,7 +147,7 @@ export default function PostScreen() {
         <Glass strong glow={playing} intensity={60} style={styles.panel}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {post.kind === 'set' ? <Tag label="диджей-сет" color={stem.bass} /> : null}
-            {post.openStems ? <Tag label="открытые стемы" color="#E3262B" /> : null}
+            {post.openStems ? <Tag label="открытые стемы" color={studio.textPrimary} /> : null}
             {post.genre ? <Tag label={post.genre} /> : null}
           </View>
           <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{post.title}</Text>
@@ -304,11 +309,8 @@ export default function PostScreen() {
         )}
       </ScrollView>
 
-      <View style={[styles.top, { top: top + spacing[2] }]} pointerEvents="box-none">
-        <IconButton label="Назад" onPress={() => router.back()}>
-          <ChevronDown size={18} color={studio.textPrimary} />
-        </IconButton>
-        <View style={{ flex: 1 }} />
+      <View {...drag.handlers} style={[styles.top, { top }]}>
+        <Grabber onClose={() => router.back()} style={styles.grab} />
         {post.author.id !== myId ? (
           <IconButton
             label="Пожаловаться или заблокировать"
@@ -327,7 +329,7 @@ export default function PostScreen() {
           </IconButton>
         ) : null}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -340,10 +342,15 @@ const styles = StyleSheet.create({
   },
   top: {
     position: 'absolute',
-    left: GUTTER,
-    right: GUTTER,
+    left: 0,
+    right: 0,
+    minHeight: 56,
+    paddingTop: spacing[2],
+    paddingHorizontal: GUTTER,
     flexDirection: 'row',
+    justifyContent: 'flex-end',
   },
+  grab: { position: 'absolute', top: 2, left: '50%', marginLeft: -32 },
   art: { alignItems: 'center', justifyContent: 'center', height: 280 },
   halo: {
     position: 'absolute',

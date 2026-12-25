@@ -29,16 +29,18 @@ export type EqPreset = { id: string; label: string; gains: number[]; note: strin
 
 // Curves tuned by ear for rap and beats over phone speakers and earbuds.
 export const EQ_PRESETS: EqPreset[] = [
-  { id: 'flat', label: 'Ровно', gains: FLAT, note: 'как в оригинале' },
-  { id: 'bass', label: 'Бас', gains: [6, 5, 3.5, 1.5, 0, -0.5, 0, 0, 0.5, 1], note: 'плотный низ для 808' },
-  { id: 'beat', label: 'Бит', gains: [3, 4.5, 2, -1.5, -2, -0.5, 1.5, 3, 2, 1], note: 'удар бочки и щелчок снейра' },
+  { id: 'flat', label: 'Оригинал', gains: FLAT, note: 'без изменений' },
+  { id: 'bass', label: 'Больше баса', gains: [6, 5, 3.5, 1.5, 0, -0.5, 0, 0, 0.5, 1], note: 'плотный низ для 808' },
+  { id: 'beat', label: 'Хип-хоп', gains: [3, 4.5, 2, -1.5, -2, -0.5, 1.5, 3, 2, 1], note: 'удар бочки и щелчок снейра' },
   { id: 'vocal', label: 'Вокал', gains: [-2, -1.5, -1, 0, 1, 2.5, 3.5, 3, 1.5, 0.5], note: 'голос вперёд' },
-  { id: 'clear', label: 'Ясность', gains: [0, 0, -1, -2, -1, 0, 1.5, 3, 4, 4.5], note: 'убирает муть, добавляет воздух' },
-  { id: 'club', label: 'Клуб', gains: [5, 4, 2, 0, -1.5, -1.5, 0, 2, 3.5, 3], note: 'улыбка: низ и верх' },
+  { id: 'clear', label: 'Чёткость', gains: [0, 0, -1, -2, -1, 0, 1.5, 3, 4, 4.5], note: 'меньше мути, больше воздуха' },
+  { id: 'club', label: 'Клуб', gains: [5, 4, 2, 0, -1.5, -1.5, 0, 2, 3.5, 3], note: 'мощный низ и яркий верх' },
+  { id: 'concert', label: 'Концерт', gains: [3, 2, 0.5, -1, -1.5, 0, 1.5, 2.5, 3, 2.5], note: 'как со сцены' },
   { id: 'warm', label: 'Тёплый', gains: [2, 2.5, 2, 1, 0.5, 0, -1, -2, -2.5, -3], note: 'мягко, без резкости' },
   { id: 'lofi', label: 'Лоу-фай', gains: [-6, -3, 0, 2, 3, 2, 0, -3, -7, -10], note: 'как с кассеты' },
-  { id: 'night', label: 'Ночь', gains: [-3, -2, 0, 0, 0, 0, 0, -1.5, -3, -4], note: 'тише низ и шипящие' },
-  { id: 'phone', label: 'Динамик', gains: [-6, -3, 2, 3, 2, 1, 1.5, 1, 0, -1], note: 'для динамика телефона' },
+  { id: 'bassdown', label: 'Меньше баса', gains: [-6, -5, -3, -1, 0, 0, 0, 0, 0, 0], note: 'для громких колонок' },
+  { id: 'night', label: 'Ночью', gains: [-3, -2, 0, 0, 0, 0, 0, -1.5, -3, -4], note: 'тише низ и шипящие' },
+  { id: 'phone', label: 'Динамик телефона', gains: [-6, -3, 2, 3, 2, 1, 1.5, 1, 0, -1], note: 'слышно без наушников' },
 ];
 
 export function presetOf(id: string) {

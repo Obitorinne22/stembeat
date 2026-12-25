@@ -20,7 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
-import { dock, font, spacing, studio } from '@/theme';
+import { dock, font, spacing } from '@/theme';
+import { dockPanel } from './DockPanel';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
 import { ProgressRing } from './ProgressRing';
 
@@ -187,23 +188,7 @@ const DISC_BUSY = ISLAND_H - 14;
 
 const styles = StyleSheet.create({
   // The dock: paper-white, full width, rounded top corners and a soft shadow up into the black screen.
-  wrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: spacing[3],
-    paddingHorizontal: spacing[3],
-    gap: spacing[2],
-    backgroundColor: dock.background,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    shadowColor: dock.shadow,
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: -6 },
-    elevation: 16,
-  },
+  wrap: { ...dockPanel, position: 'absolute', left: 0, right: 0, bottom: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   island: {
     flex: 1,
@@ -225,7 +210,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   /** The brand red, as a tiny LED under the open tab (same dot as the logo's lattice). */
-  dot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: studio.red },
+  dot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: dock.ink },
   disc: { backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
   plus: { width: ISLAND_H, height: ISLAND_H, borderRadius: ISLAND_H / 2 },
   discBusy: { width: DISC_BUSY, height: DISC_BUSY, borderRadius: DISC_BUSY / 2 },

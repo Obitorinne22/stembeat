@@ -9,10 +9,10 @@ import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
-import { stem, studio } from '@/theme';
+import { brandRed, stem, studio } from '@/theme';
 
 const P = studio.textPrimary;
-const RED = studio.red;
+const RED = brandRed;
 export const EQ_IDLE = [0, 0, 0, 0, 0];
 
 type Props = {
@@ -126,7 +126,7 @@ const AVATARS: [string, number[]][] = [
   [stem.drums, [30, 12, 30, 12, 30]],
   [stem.bass, [8, 18, 34, 18, 8]],
   [stem.other, [20, 34, 10, 26, 16]],
-  [RED, [34, 24, 14, 24, 34]],
+  [studio.panelRaised, [34, 24, 14, 24, 34]],
 ];
 
 export function avatarIndex(seed: string) {

@@ -207,7 +207,9 @@ export function Tape({
       style={[
         {
           alignSelf: 'flex-start',
-          backgroundColor: red ? studio.red : studio.textPrimary,
+          backgroundColor: red ? studio.backgroundBody : studio.textPrimary,
+          borderWidth: red ? 1.5 : 0,
+          borderColor: studio.textPrimary,
           paddingHorizontal: Math.round(size * 0.7),
           paddingVertical: Math.round(size * 0.18),
           transform: [{ rotate: `${rotate}deg` }],
@@ -223,7 +225,7 @@ export function Tape({
           lineHeight: Math.round(size * 1.35),
           letterSpacing: size * 0.06,
           textTransform: 'uppercase',
-          color: red ? studio.onRed : studio.onPrimary,
+          color: red ? studio.textPrimary : studio.onPrimary,
         }}
       >
         {label}

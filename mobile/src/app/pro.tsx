@@ -231,8 +231,8 @@ const styles = StyleSheet.create({
     right: 16,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    backgroundColor: studio.red,
+    backgroundColor: studio.primary,
     transform: [{ rotate: '-3deg' }],
   },
-  badgeText: { ...font.bold, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: studio.onRed },
+  badgeText: { ...font.bold, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: studio.onPrimary },
 });

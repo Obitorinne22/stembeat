@@ -15,7 +15,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
   ScrollView,
   TextInput,
@@ -24,6 +23,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Field } from '@/components/Form';
+import { Toggle } from '@/components/Toggle';
 import { glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
@@ -247,7 +247,7 @@ export default function Publish() {
                 <Text style={[type.bodyStrong, { fontSize: 15 }]}>Открытые стемы</Text>
                 <Text style={[type.caption, { fontSize: 12 }]}>Другие смогут взять дорожки для своей версии</Text>
               </View>
-              <Switch value={openStems} onValueChange={setOpenStems} trackColor={{ true: '#E3262B' }} />
+              <Toggle value={openStems} onValueChange={setOpenStems} accessibilityLabel="Открытые дорожки" />
             </View>
           )}
 

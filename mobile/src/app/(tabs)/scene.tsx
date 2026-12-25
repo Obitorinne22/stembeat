@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: studio.panel,
   },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: studio.red },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: studio.textStrong },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   cover: {
     width: TILE,

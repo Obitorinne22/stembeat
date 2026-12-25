@@ -4,9 +4,9 @@
 // a frame on the native engine; the store gets the value when the finger lifts. The same numbers go
 // into the exported file (lib/tools.ts exportFx → backend audio.Fx.eq), so what you hear is what you save.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Pause, Play, RotateCcw } from 'lucide-react-native';
+import { Pause, Play, RotateCcw } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { Animated as RNAnimated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedProps,
@@ -15,11 +15,16 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { LinearGradient as ExpoGradient } from 'expo-linear-gradient';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverDisc } from '@/components/CoverDisc';
+import { DockPanel } from '@/components/DockPanel';
+import { Grabber } from '@/components/Grabber';
+import { Toggle } from '@/components/Toggle';
+import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
 import { useBeatPulse } from '@/lib/beat';
 import {
@@ -37,7 +42,7 @@ import {
 import { coverUri } from '@/lib/files';
 import { liveEq, readSpectrum, toggle, usePlayer } from '@/lib/player';
 import { toolsOf, useStore } from '@/lib/store';
-import { GUTTER, spacing, stem, studio, type } from '@/theme';
+import { dock, font, GUTTER, spacing, studio } from '@/theme';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -48,25 +53,6 @@ const BARS = 48;
 /** The graph shows ±SCALE dB, a little more than the ±12 a band can do, so the knobs never touch the edge. */
 const SCALE = EQ_RANGE + 3;
 const GRID_DB = [12, 6, 0, -6, -12];
-/** Frequency labels under the graph. */
-const GRID_HZ: [number, string][] = [
-  [50, '50'],
-  [100, '100'],
-  [200, '200'],
-  [500, '500'],
-  [1000, '1к'],
-  [2000, '2к'],
-  [5000, '5к'],
-  [10000, '10к'],
-];
-/** What each part of the range is, in a rapper's words, colored like the stem that lives there. */
-const ZONES: { from: number; to: number; label: string; color: string }[] = [
-  { from: 20, to: 120, label: 'Саб', color: stem.bass },
-  { from: 120, to: 500, label: 'Тело', color: stem.drums },
-  { from: 500, to: 4000, label: 'Голос', color: stem.vocals },
-  { from: 4000, to: 20000, label: 'Воздух', color: stem.other },
-];
-
 const fmtDb = (g: number) => `${g > 0 ? '+' : g < 0 ? '−' : ''}${Math.abs(g).toFixed(1)}`;
 
 export default function EqScreen() {
@@ -82,7 +68,6 @@ export default function EqScreen() {
   const saved = eqOf(track ? toolsOf(track).eq : undefined);
   const [eq, setEq] = useState<EqSettings>(saved);
   const [active, setActive] = useState(-1);
-  const [comparing, setComparing] = useState(false);
   // The screen keeps its own copy while open and writes the store on release / pick, so a drag
   // never re-renders the lists behind it.
   const eqRef = useRef(saved);
@@ -104,6 +89,9 @@ export default function EqScreen() {
 
   // The finger moves a band: sound now, readout ~25×/s, store on release.
   const lastText = useRef(0);
+  // Pull the top strip (grabber + title) down to close, like every sheet in the app. The graph
+  // below keeps every drag for the bands.
+  const drag = useDragToClose(() => router.back());
   const onLive = useCallback(
     (band: number, g: number[], final: boolean) => {
       const next = { ...eqRef.current, on: true, gains: g, preset: '' };
@@ -137,47 +125,39 @@ export default function EqScreen() {
     commit({ ...eq, on: v });
   };
   const reset = () => pick('flat');
-  const compare = (hold: boolean) => {
-    setComparing(hold);
-    on.value = hold ? 0 : eq.on ? 1 : 0;
-    liveEq(track.id, eq, hold);
-  };
 
   const graphW = width - GUTTER * 2;
   const preset = presetOf(eq.preset);
-  const readout =
+  const big =
     active >= 0
-      ? `${EQ_LABELS[active]} Гц  ${fmtDb(eq.gains[active])} дБ`
-      : comparing
+      ? `${fmtDb(eq.gains[active])} дБ`
+      : !eq.on
         ? 'Без эквалайзера'
-        : preset
-          ? `${preset.label} · ${preset.note}`
-          : 'Свой звук';
+        : (preset?.label ?? 'Свой звук');
+  const small =
+    active >= 0
+      ? `${EQ_LABELS[active]} Гц`
+      : !eq.on
+          ? 'включи, чтобы слышать настройку'
+          : (preset?.note ?? 'твоя кривая');
 
   return (
-    <SafeAreaView edges={['bottom']} style={[styles.root, { paddingTop: topInset }]}>
-      <View style={styles.top}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" hitSlop={12} onPress={() => router.back()} style={styles.round}>
-          <ChevronDown size={22} color={studio.textPrimary} />
-        </Pressable>
-        <Text style={[type.title, { fontSize: 22, lineHeight: 26, flex: 1, textAlign: 'center' }]}>Эквалайзер</Text>
-        <Switch
-          accessibilityLabel="Эквалайзер включён"
-          value={eq.on}
-          onValueChange={setOn}
-          trackColor={{ true: studio.red, false: '#2A2A2A' }}
-          thumbColor={studio.textStrong}
-        />
+    <RNAnimated.View style={[styles.root, drag.style]}>
+      <Backdrop uri={coverUri(track)} />
+
+      <View {...drag.handlers} style={{ paddingTop: topInset }}>
+        <Grabber label="Закрыть эквалайзер" onClose={() => router.back()} style={{ marginTop: spacing[1] }} />
+        <View style={styles.top}>
+          <Text style={styles.title}>Эквалайзер</Text>
+          <Toggle value={eq.on} onValueChange={setOn} accessibilityLabel="Эквалайзер" />
+        </View>
       </View>
 
       <View style={styles.trackRow}>
-        <CoverDisc uri={coverUri(track)} seed={track.id} size={40} />
-        <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={type.bodyStrong}>
+        <View style={styles.trackPill}>
+          <CoverDisc uri={coverUri(track)} seed={track.id} size={30} />
+          <Text numberOfLines={1} style={styles.trackTitle}>
             {track.title}
-          </Text>
-          <Text numberOfLines={1} style={[type.caption, { fontVariant: ['tabular-nums'] }]}>
-            {readout}
           </Text>
         </View>
         <Pressable
@@ -185,15 +165,27 @@ export default function EqScreen() {
           accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
           disabled={!loaded}
           onPress={toggle}
-          style={[styles.play, !loaded && { opacity: 0.4 }]}
+          style={[styles.round, { width: 46, height: 46, borderRadius: 23 }, !loaded && { opacity: 0.4 }]}
         >
-          {isPlaying ? <Pause size={20} color={studio.onPrimary} fill={studio.onPrimary} /> : <Play size={20} color={studio.onPrimary} fill={studio.onPrimary} />}
+          {isPlaying ? (
+            <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+          ) : (
+            <Play size={18} color={studio.textPrimary} fill={studio.textPrimary} />
+          )}
         </Pressable>
+      </View>
+
+      {/* The big readout: the dragged band while a finger is on the graph, otherwise the preset. */}
+      <View style={styles.readout}>
+        <Text style={styles.readoutBig}>{big}</Text>
+        <Text numberOfLines={1} style={styles.readoutSub}>
+          {small}
+        </Text>
       </View>
 
       <EqGraph
         width={graphW}
-        height={Math.max(240, Math.min(460, height - 540))}
+        height={Math.max(200, Math.min(400, height - 480))}
         gains={gains}
         on={on}
         native={native}
@@ -201,104 +193,69 @@ export default function EqScreen() {
         bpm={track.bpm}
         beatOffset={track.beatOffset}
         onLive={onLive}
-        values={eq.on ? eq.gains : eq.gains.map(() => 0)}
-        activeIndex={active}
       />
-
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ flexGrow: 0 }}>
-        {EQ_PRESETS.map((p) => {
-          const sel = eq.preset === p.id;
-          return (
-            <Pressable
-              key={p.id}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: sel }}
-              accessibilityHint={p.note}
-              onPress={() => pick(p.id)}
-              style={[styles.chip, sel && styles.chipOn]}
-            >
-              <PresetGlyph gains={p.gains} color={sel ? studio.onPrimary : studio.textSecondary} />
-              <Text style={[type.tab, { fontSize: 14, color: sel ? studio.onPrimary : studio.textPrimary }]}>{p.label}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      <View style={styles.option}>
-        <View style={{ flex: 1 }}>
-          <Text style={type.bodyStrong}>Авто-громкость</Text>
-          <Text style={type.caption}>Подъём полос не делает трек громче и не перегружает звук</Text>
-        </View>
-        <Switch
-          accessibilityLabel="Авто-громкость"
-          value={eq.autoGain}
-          onValueChange={(v) => commit({ ...eq, autoGain: v })}
-          trackColor={{ true: studio.textPrimary, false: '#2A2A2A' }}
-          thumbColor={studio.textStrong}
-        />
-      </View>
-
-      <Text style={[type.caption, styles.note]}>
-        {native
-          ? 'Тяни точку вверх или вниз, веди пальцем вбок к соседней полосе. Двойной тап сбрасывает полосу. Настройка попадает в сохранённый файл.'
-          : 'В Expo Go звук эквалайзера слышно только в сохранённом файле. В установленном приложении он работает вживую.'}
-      </Text>
 
       <View style={{ flex: 1 }} />
 
-      <View style={styles.bottom}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Сбросить" onPress={reset} style={styles.ghost}>
-          <RotateCcw size={16} color={studio.textPrimary} />
-          <Text style={[type.button, { color: studio.textPrimary }]}>Сбросить</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Сравнить: держи, чтобы послушать без эквалайзера"
-          onPressIn={() => compare(true)}
-          onPressOut={() => compare(false)}
-          style={[styles.ghost, comparing && { backgroundColor: studio.textPrimary }]}
-        >
-          <Text style={[type.button, { color: comparing ? studio.onPrimary : studio.textPrimary }]}>Сравнить</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Готово" onPress={() => router.back()} style={styles.done}>
-          <Text style={[type.button, { color: studio.onPrimary }]}>Готово</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+      {/* White panel at the bottom, like the dock on the home screen. */}
+      <DockPanel style={styles.sheet}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ flexGrow: 0 }}>
+          {EQ_PRESETS.map((p) => {
+            const sel = eq.preset === p.id;
+            return (
+              <Pressable
+                key={p.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: sel }}
+                accessibilityHint={p.note}
+                onPress={() => pick(p.id)}
+                style={[styles.chip, sel && styles.chipOn]}
+              >
+                <Text style={[styles.chipText, sel && { color: dock.card }]}>{p.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <View style={styles.option}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.optionTitle}>Авто-громкость</Text>
+            <Text style={styles.optionSub}>
+              {native ? 'Подъём полос не перегружает звук' : 'В Expo Go эквалайзер слышно в сохранённом файле'}
+            </Text>
+          </View>
+          <Toggle onLight accessibilityLabel="Авто-громкость" value={eq.autoGain} onValueChange={(v) => commit({ ...eq, autoGain: v })} />
+        </View>
+
+        <View style={styles.bottom}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Сбросить" hitSlop={6} onPress={reset} style={styles.resetBtn}>
+            <RotateCcw size={20} color={dock.textPrimary} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Готово" onPress={() => router.back()} style={styles.done}>
+            <Text style={[styles.softText, { color: dock.card }]}>Готово</Text>
+          </Pressable>
+        </View>
+      </DockPanel>
+    </RNAnimated.View>
   );
 }
 
-/** Ten values under the graph, each under its knob, the dragged one lit. */
-function BandValues({ values, active, x, width }: { values: number[]; active: number; x: number[]; width: number }) {
+/** The screen takes the cover's colour like the home screen: the cover blurred under a dark veil,
+ * or plain graphite for a track without one. */
+function Backdrop({ uri }: { uri: string | null }) {
   return (
-    <View style={{ width, height: 18 }}>
-      {values.map((g, i) => (
-        <Text
-          key={EQ_FREQS[i]}
-          style={[
-            type.num,
-            styles.value,
-            { left: x[i] - 20, color: i === active ? studio.red : Math.abs(g) >= 0.25 ? studio.textPrimary : studio.textMuted },
-          ]}
-        >
-          {Math.abs(g) < 0.05 ? '0' : fmtDb(g)}
-        </Text>
-      ))}
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {uri ? (
+        <Image source={{ uri }} blurRadius={60} contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: 0.75 }]} />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.panelRaised }]} />
+      )}
+      <ExpoGradient
+        colors={['rgba(10,10,10,0.35)', 'rgba(10,10,10,0.6)', 'rgba(10,10,10,0.94)']}
+        locations={[0, 0.45, 1]}
+        style={StyleSheet.absoluteFill}
+      />
     </View>
-  );
-}
-
-/** Tiny curve on each preset chip, so the shape is visible before tapping. */
-function PresetGlyph({ gains, color }: { gains: number[]; color: string }) {
-  const d = useMemo(() => {
-    const c = eqCurve(gains, 24);
-    return c.map((db, i) => `${i ? 'L' : 'M'}${((i / 23) * 26).toFixed(1)} ${(8 - (db / SCALE) * 7).toFixed(1)}`).join(' ');
-  }, [gains]);
-  return (
-    <Svg width={26} height={16}>
-      <Path d={d} stroke={color} strokeWidth={1.6} fill="none" strokeLinecap="round" />
-    </Svg>
   );
 }
 
@@ -312,11 +269,9 @@ type GraphProps = {
   bpm: number | null;
   beatOffset?: number | null;
   onLive: (band: number, gains: number[], final: boolean) => void;
-  values: number[];
-  activeIndex: number;
 };
 
-function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOffset, onLive, values, activeIndex }: GraphProps) {
+function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOffset, onLive }: GraphProps) {
   const mid = H / 2;
   const half = H / 2 - 10;
   const bandX = useMemo(() => EQ_FREQS.map((f) => freqToX(f) * W), [W]);
@@ -390,7 +345,7 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
   // The glow breathes with the beat while the track plays.
   const glowProps = useAnimatedProps(() => ({
     d: curve.value,
-    strokeOpacity: (on.value ? 0.22 : 0.06) + (on.value ? 0.45 : 0) * pulse.value,
+    strokeOpacity: (on.value ? 0.06 : 0.02) + (on.value ? 0.2 : 0) * pulse.value,
   }));
   const specProps = useAnimatedProps(() => {
     const s = spectrum.value;
@@ -464,31 +419,28 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
   /* eslint-enable react-hooks/immutability */
 
   return (
-    <View style={{ marginHorizontal: GUTTER, marginTop: spacing[3] }}>
+    <View style={{ marginHorizontal: GUTTER, marginTop: spacing[2] }}>
       <GestureDetector gesture={gesture}>
         <View
           accessible
           accessibilityLabel="График эквалайзера"
           accessibilityHint="Проведи пальцем вверх или вниз, чтобы поднять или опустить полосу"
-          style={[styles.graph, { width: W, height: H }]}
+          style={{ width: W, height: H }}
         >
           <Svg width={W} height={H}>
             <Defs>
               <LinearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={studio.red} stopOpacity={0.38} />
-                <Stop offset="0.5" stopColor={studio.red} stopOpacity={0.04} />
-                <Stop offset="1" stopColor={studio.red} stopOpacity={0.38} />
+                <Stop offset="0" stopColor={studio.textStrong} stopOpacity={0.2} />
+                <Stop offset="0.5" stopColor={studio.textStrong} stopOpacity={0.02} />
+                <Stop offset="1" stopColor={studio.textStrong} stopOpacity={0.2} />
               </LinearGradient>
               <LinearGradient id="eqSpec" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={studio.textPrimary} stopOpacity={0.22} />
-                <Stop offset="1" stopColor={studio.textPrimary} stopOpacity={0.04} />
+                <Stop offset="0" stopColor={studio.textPrimary} stopOpacity={0.14} />
+                <Stop offset="1" stopColor={studio.textPrimary} stopOpacity={0.02} />
               </LinearGradient>
             </Defs>
-            {ZONES.slice(1).map((z) => (
-              <Line key={z.label} x1={freqToX(z.from) * W} x2={freqToX(z.from) * W} y1={20} y2={H} stroke={studio.textPrimary} strokeOpacity={0.05} />
-            ))}
-            {GRID_HZ.map(([hz]) => (
-              <Line key={hz} x1={freqToX(hz) * W} x2={freqToX(hz) * W} y1={H - 4} y2={H} stroke={studio.textPrimary} strokeOpacity={0.25} />
+            {bandX.map((x, i) => (
+              <Line key={i} x1={x} x2={x} y1={0} y2={H} stroke={studio.textPrimary} strokeOpacity={0.05} />
             ))}
             {GRID_DB.map((db) => (
               <Line
@@ -498,34 +450,21 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
                 y1={mid - (db / SCALE) * half}
                 y2={mid - (db / SCALE) * half}
                 stroke={studio.textPrimary}
-                strokeOpacity={db === 0 ? 0.22 : 0.07}
+                strokeOpacity={db === 0 ? 0.2 : 0.06}
                 strokeDasharray={db === 0 ? undefined : '2 5'}
               />
             ))}
             <AnimatedPath animatedProps={specProps} fill="url(#eqSpec)" />
             <AnimatedPath animatedProps={fillProps} fill="url(#eqFill)" />
-            <AnimatedPath animatedProps={glowProps} stroke={studio.red} strokeWidth={9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <AnimatedPath animatedProps={lineProps} stroke={studio.textStrong} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <AnimatedPath animatedProps={glowProps} stroke={studio.textStrong} strokeWidth={10} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <AnimatedPath animatedProps={lineProps} stroke={studio.textStrong} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
-          {/* Labels as RN Text (system face, like the rest of the app): SVG text fell back to a serif. */}
-          {ZONES.map((z) => {
-            const x1 = freqToX(z.from) * W;
-            const x2 = freqToX(z.to) * W;
-            return (
-              <Text
-                key={z.label}
-                pointerEvents="none"
-                style={[type.caption, styles.zone, { left: (x1 + x2) / 2 - 30, color: z.color }]}
-              >
-                {z.label}
-              </Text>
-            );
-          })}
+          {/* Labels as RN Text (system face): SVG text fell back to a serif. */}
           {GRID_DB.filter((db) => db !== 0).map((db) => (
             <Text
               key={`t${db}`}
               pointerEvents="none"
-              style={[type.caption, styles.dbMark, { top: mid - (db / SCALE) * half - 14 }]}
+              style={[styles.dbMark, { top: mid - (db / SCALE) * half - 14 }]}
             >
               {db > 0 ? `+${db}` : `${db}`}
             </Text>
@@ -537,17 +476,16 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
       </GestureDetector>
       <View style={[styles.hzRow, { width: W }]}>
         {EQ_FREQS.map((hz, i) => (
-          <Text key={hz} style={[type.caption, styles.hz, { left: bandX[i] - 16 }]}>
+          <Text key={hz} style={[styles.hz, { left: bandX[i] - 16 }]}>
             {EQ_LABELS[i]}
           </Text>
         ))}
       </View>
-      <BandValues values={values} active={activeIndex} x={bandX} width={W} />
     </View>
   );
 }
 
-const KNOB = 18;
+const KNOB = 16;
 
 function Knob({
   i,
@@ -570,36 +508,52 @@ function Knob({
     const sel = active.value === i;
     const g = on.value ? gains.value[i] : 0;
     const y = yOf(Math.max(-SCALE + 0.6, Math.min(SCALE - 0.6, level.value[i] ?? 0)));
+    // Paper dots on the line; a flat band is a ring, the dragged one grows a soft halo.
+    const moved = Math.abs(g) >= 0.25;
     return {
-      transform: [{ translateX: x - KNOB / 2 }, { translateY: y - KNOB / 2 }, { scale: sel ? 1.35 : 1 }],
-      backgroundColor: sel ? studio.red : Math.abs(g) >= 0.25 ? studio.textStrong : '#1C1C1C',
-      borderColor: sel ? studio.textStrong : Math.abs(g) >= 0.25 ? studio.textStrong : '#EDEBE680',
+      transform: [{ translateX: x - KNOB / 2 }, { translateY: y - KNOB / 2 }, { scale: sel ? 1.5 : 1 }],
+      backgroundColor: moved || sel ? studio.textStrong : studio.backgroundBody,
+      borderColor: sel ? studio.outline : studio.textStrong,
+      borderWidth: sel ? 4 : 2,
     };
   });
   return <Animated.View pointerEvents="none" style={[styles.knob, style]} />;
 }
 
+const ROUND_BG = 'rgba(237,235,230,0.12)';
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: studio.backgroundBody },
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER, paddingVertical: spacing[2] },
+  top: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
+  title: { ...font.heavy, flex: 1, fontSize: 28, letterSpacing: -0.6, color: studio.textStrong },
   round: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: ROUND_BG,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: studio.outline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  trackRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER, marginTop: spacing[2] },
-  play: { width: 44, height: 44, borderRadius: 22, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
-  graph: {
-    borderRadius: 20,
-    backgroundColor: studio.panel,
-    borderWidth: 1,
-    borderColor: studio.hairline,
-    overflow: 'hidden',
+  trackRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingHorizontal: GUTTER, marginTop: spacing[2] },
+  trackPill: {
+    flex: 1,
+    height: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingLeft: 8,
+    paddingRight: 16,
+    borderRadius: 23,
+    backgroundColor: ROUND_BG,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
   },
+  trackTitle: { ...font.semibold, flex: 1, fontSize: 16, color: studio.textStrong },
+  readout: { alignItems: 'center', marginTop: spacing[5], gap: 2 },
+  readoutBig: { ...font.heavy, fontSize: 30, letterSpacing: -0.8, color: studio.textStrong, fontVariant: ['tabular-nums'] },
+  readoutSub: { ...font.regular, fontSize: 15, color: studio.textSecondary },
   knob: {
     position: 'absolute',
     left: 0,
@@ -607,44 +561,33 @@ const styles = StyleSheet.create({
     width: KNOB,
     height: KNOB,
     borderRadius: KNOB / 2,
-    borderWidth: 2,
     shadowColor: '#000',
-    shadowOpacity: 0.6,
+    shadowOpacity: 0.5,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
-  zone: { position: 'absolute', top: 4, width: 60, textAlign: 'center', fontSize: 10, opacity: 0.85 },
-  dbMark: { position: 'absolute', right: 6, fontSize: 9, color: studio.textMuted, fontVariant: ['tabular-nums'] },
-  hzRow: { height: 16, marginTop: 6 },
-  hz: { position: 'absolute', width: 32, textAlign: 'center', fontSize: 10, color: studio.textMuted },
-  value: { position: 'absolute', width: 40, textAlign: 'center', fontSize: 11 },
-  chips: { gap: spacing[2], paddingHorizontal: GUTTER, paddingVertical: spacing[4] },
+  dbMark: { ...font.medium, position: 'absolute', right: 2, fontSize: 10, color: studio.textMuted, fontVariant: ['tabular-nums'] },
+  hzRow: { height: 16, marginTop: 8 },
+  hz: { ...font.medium, position: 'absolute', width: 32, textAlign: 'center', fontSize: 11, color: studio.textSecondary },
+  // DockPanel gives the shape (edge to edge, top corners 30, bottom inset); rows here keep the gutter.
+  sheet: { marginTop: spacing[4], paddingTop: spacing[4], paddingHorizontal: 0, gap: spacing[4] },
+  chips: { gap: spacing[2], paddingHorizontal: GUTTER },
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 40,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: studio.panelRaised,
-    borderWidth: 1,
-    borderColor: studio.hairline,
-  },
-  chipOn: { backgroundColor: studio.primary, borderColor: studio.primary },
-  option: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER },
-  note: { paddingHorizontal: GUTTER, marginTop: spacing[3] },
-  bottom: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: GUTTER, paddingTop: spacing[3], paddingBottom: spacing[2] },
-  ghost: {
-    flex: 1,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: studio.outline,
-    flexDirection: 'row',
-    gap: 6,
-    alignItems: 'center',
     justifyContent: 'center',
+    height: 38,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: dock.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: dock.hairline,
   },
-  done: { flex: 1, height: 48, borderRadius: 24, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
+  chipOn: { backgroundColor: dock.ink, borderColor: dock.ink },
+  chipText: { ...font.semibold, fontSize: 15, color: dock.textPrimary },
+  option: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER },
+  optionTitle: { ...font.semibold, fontSize: 16, color: dock.textPrimary },
+  optionSub: { ...font.regular, fontSize: 13, color: dock.textSecondary, marginTop: 1 },
+  bottom: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: GUTTER },
+  softText: { ...font.semibold, fontSize: 16, color: dock.textPrimary },
+  resetBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: dock.highlight, alignItems: 'center', justifyContent: 'center' },
+  done: { flex: 1, height: 50, borderRadius: 25, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
 });
-
