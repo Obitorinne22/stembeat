@@ -1229,5 +1229,16 @@
  "@{0} свободен": "@{0} tersedia",
  "@{0} уже занят": "@{0} sudah dipakai",
  "Похожие свободные:": "Mirip dan tersedia:",
- "Уже открыл ссылку? Войти с паролем": "Sudah membuka tautan? Masuk dengan kata sandi"
+ "Уже открыл ссылку? Войти с паролем": "Sudah membuka tautan? Masuk dengan kata sandi",
+ "Мне исполнилось 13 лет. Я принимаю [Условия использования] и [Политику конфиденциальности]": "Saya berusia 13 tahun atau lebih dan menerima [Ketentuan Penggunaan] serta [Kebijakan Privasi]",
+ "Даю согласие на [обработку персональных данных]": "Saya menyetujui [pemrosesan data pribadi saya]",
+ "Показывать [мой профиль] другим пользователям": "Tampilkan profil saya kepada pengguna lain",
+ "Не удалось сохранить согласие. Проверь интернет и попробуй ещё раз": "Persetujuan tidak tersimpan. Periksa koneksi lalu coba lagi",
+ "Правила и данные": "Aturan dan data",
+ "Отметь пункты ниже, чтобы пользоваться приложением дальше.": "Centang poin di bawah untuk terus memakai aplikasi.",
+ "Документы": "Dokumen",
+ "Политика конфиденциальности": "Kebijakan Privasi",
+ "Условия использования": "Ketentuan Penggunaan",
+ "Правила контента": "Aturan konten",
+ "Как удалить аккаунт": "Cara menghapus akun"
 }

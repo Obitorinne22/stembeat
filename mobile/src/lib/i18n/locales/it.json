@@ -1229,5 +1229,16 @@
  "@{0} свободен": "@{0} è libero",
  "@{0} уже занят": "@{0} è già in uso",
  "Похожие свободные:": "Simili e liberi:",
- "Уже открыл ссылку? Войти с паролем": "Hai già aperto il link? Accedi con la password"
+ "Уже открыл ссылку? Войти с паролем": "Hai già aperto il link? Accedi con la password",
+ "Мне исполнилось 13 лет. Я принимаю [Условия использования] и [Политику конфиденциальности]": "Ho almeno 13 anni e accetto i [Termini di utilizzo] e l'[Informativa sulla privacy]",
+ "Даю согласие на [обработку персональных данных]": "Acconsento al [trattamento dei miei dati personali]",
+ "Показывать [мой профиль] другим пользователям": "Mostra il mio profilo agli altri utenti",
+ "Не удалось сохранить согласие. Проверь интернет и попробуй ещё раз": "Consenso non salvato. Controlla la connessione e riprova",
+ "Правила и данные": "Regole e dati",
+ "Отметь пункты ниже, чтобы пользоваться приложением дальше.": "Spunta le voci qui sotto per continuare a usare l'app.",
+ "Документы": "Documenti",
+ "Политика конфиденциальности": "Informativa sulla privacy",
+ "Условия использования": "Termini di utilizzo",
+ "Правила контента": "Regole sui contenuti",
+ "Как удалить аккаунт": "Come eliminare l'account"
 }
