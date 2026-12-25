@@ -15,13 +15,14 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { LinearGradient as ExpoGradient } from 'expo-linear-gradient';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverDisc } from '@/components/CoverDisc';
+import { DockPanel } from '@/components/DockPanel';
+import { Grabber } from '@/components/Grabber';
 import { Toggle } from '@/components/Toggle';
 import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
@@ -63,7 +64,6 @@ export default function EqScreen() {
   const native = usePlayer((p) => p.engine === 'native');
   const topInset = useTopInset();
   const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
 
   const saved = eqOf(track ? toolsOf(track).eq : undefined);
   const [eq, setEq] = useState<EqSettings>(saved);
@@ -146,9 +146,7 @@ export default function EqScreen() {
       <Backdrop uri={coverUri(track)} />
 
       <View {...drag.handlers} style={{ paddingTop: topInset }}>
-        <View style={styles.grabberZone} accessibilityLabel="Потяни вниз, чтобы закрыть">
-          <View style={styles.grabber} />
-        </View>
+        <Grabber label="Закрыть эквалайзер" onClose={() => router.back()} style={{ marginTop: spacing[1] }} />
         <View style={styles.top}>
           <Text style={styles.title}>Эквалайзер</Text>
           <Toggle value={eq.on} onValueChange={setOn} accessibilityLabel="Эквалайзер" />
@@ -200,7 +198,7 @@ export default function EqScreen() {
       <View style={{ flex: 1 }} />
 
       {/* White panel at the bottom, like the dock on the home screen. */}
-      <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing[4]) }]}>
+      <DockPanel style={styles.sheet}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ flexGrow: 0 }}>
           {EQ_PRESETS.map((p) => {
             const sel = eq.preset === p.id;
@@ -237,7 +235,7 @@ export default function EqScreen() {
             <Text style={[styles.softText, { color: dock.card }]}>Готово</Text>
           </Pressable>
         </View>
-      </View>
+      </DockPanel>
     </RNAnimated.View>
   );
 }
@@ -526,8 +524,6 @@ const ROUND_BG = 'rgba(237,235,230,0.12)';
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: studio.backgroundBody },
-  grabberZone: { alignItems: 'center', paddingTop: spacing[2], paddingBottom: spacing[3] },
-  grabber: { width: 40, height: 5, borderRadius: 2.5, backgroundColor: 'rgba(237,235,230,0.38)' },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
   title: { ...font.heavy, flex: 1, fontSize: 28, letterSpacing: -0.6, color: studio.textStrong },
   round: {
@@ -573,15 +569,8 @@ const styles = StyleSheet.create({
   dbMark: { ...font.medium, position: 'absolute', right: 2, fontSize: 10, color: studio.textMuted, fontVariant: ['tabular-nums'] },
   hzRow: { height: 16, marginTop: 8 },
   hz: { ...font.medium, position: 'absolute', width: 32, textAlign: 'center', fontSize: 11, color: studio.textSecondary },
-  sheet: {
-    marginTop: spacing[4],
-    paddingTop: spacing[4],
-    // Same corners as the white dock on the home screen (TabBar).
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    backgroundColor: dock.background,
-    gap: spacing[4],
-  },
+  // DockPanel gives the shape (edge to edge, top corners 30, bottom inset); rows here keep the gutter.
+  sheet: { marginTop: spacing[4], paddingTop: spacing[4], paddingHorizontal: 0, gap: spacing[4] },
   chips: { gap: spacing[2], paddingHorizontal: GUTTER },
   chip: {
     justifyContent: 'center',
