@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 
-import { studio, type } from '@/theme';
+import { dock, studio, type } from '@/theme';
 import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
 
@@ -44,7 +44,10 @@ export function Fader({
   accessibilityLabel,
   seed,
   showLevel,
+  onLight,
 }: {
+  /** On a white panel (dock): dark stick, light lane. */
+  onLight?: boolean;
   /** Draw the lane as this stem's wave (each stem gets its own); without it, a plain bar. */
   seed?: string;
   value: number;
@@ -89,7 +92,7 @@ export function Fader({
     const x = Math.max(0, Math.min(size.value - STICK_W, v.value * size.value - STICK_W / 2));
     return { transform: [{ translateX: x }, { scaleY: 1 + (6 / stickH) * grow.value }], opacity: v.value > 0.001 ? 1 : 0.5 };
   });
-  const dim = useMemo(() => row(bars, bars ? '#2E2D2A' : '#EDEBE61A'), [bars]);
+  const dim = useMemo(() => row(bars, bars ? '#2E2D2A' : onLight ? dock.highlight : '#EDEBE61A'), [bars, onLight]);
   const lit = useMemo(() => row(bars, tint), [bars, tint]);
   const shown = dragLevel ?? value;
 
@@ -108,7 +111,7 @@ export function Fader({
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
           style={{ flex: 1, height: 40, justifyContent: 'center', opacity: disabled && dragLevel === null ? 0.45 : 1 }}
         >
-          <Animated.View pointerEvents="none" style={[styles.lane, { height: bars ? 30 : 6 }, laneStyle]}>
+          <Animated.View pointerEvents="none" style={[styles.lane, { height: bars ? 30 : 6 }, onLight && { backgroundColor: dock.highlight }, laneStyle]}>
             <View style={[styles.bars, !bars && styles.flat]}>{dim}</View>
             <Animated.View style={[styles.fill, outer]}>
               <Animated.View style={[styles.bars, !bars && styles.flat, inner]}>{lit}</Animated.View>
@@ -125,7 +128,7 @@ export function Fader({
                 height: stickH,
                 marginTop: -stickH / 2,
                 borderRadius: 1,
-                backgroundColor: studio.textStrong,
+                backgroundColor: onLight ? dock.ink : studio.textStrong,
               },
               stickStyle,
             ]}
@@ -133,7 +136,7 @@ export function Fader({
         </View>
       </GestureDetector>
       {showLevel ? (
-        <Text style={[type.mono, { fontSize: 11, width: 38, textAlign: 'right', color: dragLevel !== null ? studio.textPrimary : undefined }]}>
+        <Text style={[type.mono, { fontSize: 11, width: 38, textAlign: 'right', color: onLight ? dock.textSecondary : dragLevel !== null ? studio.textPrimary : undefined }]}>
           {shown < 0.005 ? 'выкл' : `${Math.round(shown * 100)}%`}
         </Text>
       ) : null}
