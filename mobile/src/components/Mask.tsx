@@ -9,7 +9,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
-import { brandRed, stem, studio } from '@/theme';
+import { brandRed, studio } from '@/theme';
 
 const P = studio.textPrimary;
 const RED = brandRed;
@@ -121,12 +121,13 @@ function MaskEq({
 // wave, picked from the user's id or name so profiles don't all look the same.
 // ---------------------------------------------------------------------------
 
+// Ink shades only: the paper mask disappeared on light discs.
 const AVATARS: [string, number[]][] = [
-  [stem.vocals, [12, 26, 34, 18, 8]],
-  [stem.drums, [30, 12, 30, 12, 30]],
-  [stem.bass, [8, 18, 34, 18, 8]],
-  [stem.other, [20, 34, 10, 26, 16]],
-  [studio.panelRaised, [34, 24, 14, 24, 34]],
+  [studio.panel, [12, 26, 34, 18, 8]],
+  [studio.panelRaised, [30, 12, 30, 12, 30]],
+  ['#2B2A28', [8, 18, 34, 18, 8]],
+  ['#363532', [20, 34, 10, 26, 16]],
+  ['#22211F', [34, 24, 14, 24, 34]],
 ];
 
 export function avatarIndex(seed: string) {

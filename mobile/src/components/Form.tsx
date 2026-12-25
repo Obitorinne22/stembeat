@@ -14,7 +14,7 @@ type FieldProps = React.ComponentProps<typeof TextInput> & {
   password?: boolean;
 };
 
-export const ERROR_COLOR = '#FF8FB4';
+export const ERROR_COLOR = studio.red;
 
 /** Labelled text input on the v3 tokens: outline, uppercase label, pink error line. */
 export function Field({ label, prefix, hint, error, optional, password, style, ...input }: FieldProps) {

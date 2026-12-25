@@ -5,6 +5,7 @@
 // Without the server (demo) there are no stems: the user's original file plays instead, and its
 // volume follows the loudest stem so «all off» is silence.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
@@ -12,7 +13,8 @@ import { authHeadersSync, jobState, stemUrl } from './api';
 import { anchorBeat } from './beat';
 import { audioContext, StemDeck, type Clip } from './engine';
 import { markAudio, onLowMemory } from './crashlog';
-import { createQueue, RESTART_AFTER } from './playMode';
+import { createQueue, RESTART_AFTER, usePlayMode } from './playMode';
+import { takeUpNext, useUpNext } from './upNext';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
@@ -132,7 +134,7 @@ function release() {
 /** Load a track's stems (no-op if it is already loaded). */
 export function load(track: Track) {
   const s = usePlayer.getState();
-  const wantsStems = !track.demo && !!track.jobId && track.status === 'done';
+  const wantsStems = !track.demo && !track.plain && !!track.jobId && track.status === 'done';
   // Already loaded, unless it was loaded before its stems were ready, or after they failed.
   const ready = audioContext()
     ? !!deck && deckStems === (wantsStems && !s.problem)
@@ -635,6 +637,7 @@ function startTicker() {
       const rate = t ? playbackRate(toolsOf(t)) : 1;
       position = demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * rate;
     }
+    checkSleep();
     if (duration && position >= duration - 0.25) {
       finished();
       return;
@@ -661,7 +664,15 @@ const trackById = (id: string | null) => (id ? (useStore.getState().tracks.find(
 function finished() {
   const s = usePlayer.getState();
   if (!s.trackId) return;
-  const nextId = studioOpen ? null : queue.next(readyIds(), s.trackId, true);
+  // Таймер сна «До конца трека»: stop here, rewound, like Spotify.
+  if (useUpNext.getState().sleep?.kind === 'end') {
+    setSleepTimer(null);
+    seek(0);
+    pause();
+    return;
+  }
+  const lined = studioOpen || usePlayMode.getState().repeat === 'one' ? null : takeUpNext(isReady);
+  const nextId = studioOpen ? null : (lined ?? queue.next(readyIds(), s.trackId, true));
   seek(0);
   pause();
   if (nextId === s.trackId) {
@@ -682,10 +693,67 @@ function switchTo(next: Track) {
 /** Next track (swipe, Next on the lock screen or the headphones). */
 export function skipNext() {
   const cur = currentId();
-  const next = trackById(queue.next(readyIds(), cur, false));
+  const next = trackById(takeUpNext(isReady) ?? queue.next(readyIds(), cur, false));
   if (!next || next.id === cur) return seek(0);
   pause();
   switchTo(next);
+}
+
+const isReady = (id: string) => readyIds().includes(id);
+
+/** Play another track from the list now (a row in «Очередь»). */
+export function playTrack(id: string) {
+  const t = trackById(id);
+  if (!t || t.status !== 'done') return;
+  pause();
+  switchTo(t);
+}
+
+/**
+ * What plays next, for the «Очередь» sheet: the tracks lined up by hand, then the rest of
+ * Медиатека after the current one (with Вразброс the order is decided as it goes, so the list is
+ * just what is left).
+ */
+export function upcoming(): { lined: string[]; next: string[]; shuffled: boolean } {
+  const ids = readyIds();
+  const cur = currentId();
+  const lined = useUpNext.getState().items.filter((id) => ids.includes(id));
+  const shuffled = usePlayMode.getState().shuffle;
+  const i = cur ? ids.indexOf(cur) : -1;
+  const rest = shuffled ? ids.filter((id) => id !== cur) : [...ids.slice(i + 1), ...(usePlayMode.getState().repeat === 'all' ? ids.slice(0, Math.max(0, i)) : [])];
+  return { lined, next: rest, shuffled };
+}
+
+let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Timers can run late while the phone sleeps: the player's own tick (and coming back to the app)
+ * checks the deadline too, so the music stops on time even if the timeout fires late.
+ */
+function checkSleep() {
+  const sl = useUpNext.getState().sleep;
+  if (sl?.kind === 'minutes' && Date.now() >= sl.at) {
+    setSleepTimer(null);
+    pause();
+  }
+}
+AppState.addEventListener('change', (s) => {
+  if (s === 'active') checkSleep();
+});
+
+/** Таймер сна: pause after `minutes`, at the end of this track ('end'), or turn it off (null). */
+export function setSleepTimer(choice: number | 'end' | null) {
+  if (sleepTimer) clearTimeout(sleepTimer);
+  sleepTimer = null;
+  if (choice === null) return useUpNext.setState({ sleep: null });
+  if (choice === 'end') return useUpNext.setState({ sleep: { kind: 'end' } });
+  const at = Date.now() + choice * 60_000;
+  useUpNext.setState({ sleep: { kind: 'minutes', at, minutes: choice } });
+  sleepTimer = setTimeout(() => {
+    sleepTimer = null;
+    useUpNext.setState({ sleep: null });
+    pause();
+  }, choice * 60_000);
 }
 
 /** Previous track, or the start of this one after the first seconds (like every music app). */

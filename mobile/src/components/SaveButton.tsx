@@ -1,7 +1,7 @@
 // «Сохранить»: render the current mix to MP3 or WAV, keep it in Медиатека → Готовые, open the share sheet.
 // The same menu leads to «Видео для TikTok» (app/video/[id]): the track screen's top row has no room for one more button.
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
 import { renderMix, shareFile, exportUri } from '@/lib/files';
@@ -39,7 +39,10 @@ function askFormat(demo: boolean): Promise<Choice | null> {
   });
 }
 
-export function SaveButton({ track }: { track: Track }) {
+type ButtonProps = { label: string; a11y: string; disabled: boolean; onPress: () => void };
+
+/** A quiet pill by default; `render` draws it in the look of the bar it sits in. */
+export function SaveButton({ track, render }: { track: Track; render?: (p: ButtonProps) => ReactNode }) {
   const [busy, setBusy] = useState(false);
   const addExport = useStore((s) => s.addExport);
 
@@ -61,6 +64,14 @@ export function SaveButton({ track }: { track: Track }) {
     }
   };
 
+  if (render) {
+    return render({
+      label: busy ? 'Сохраняю…' : 'Сохранить',
+      a11y: 'Сохранить трек в файл',
+      disabled: busy || track.status !== 'done',
+      onPress: () => void save(),
+    });
+  }
   return (
     <PillButton
       label={busy ? 'Сохраняю…' : 'Сохранить'}

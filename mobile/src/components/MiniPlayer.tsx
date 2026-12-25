@@ -1,5 +1,5 @@
 // White card on the dock, right above the tab island (2026-12-24 reference): cover, title and author,
-// a heart and a black pause pill; a thin red progress line runs along the card's top edge. Swipe it left / right for the next / previous track. A track being split no longer takes the pill over: its progress is on the «+» of the
+// a heart and a black pause pill; a thin progress line on a pale rail runs along the card's bottom edge. Swipe it left / right for the next / previous track. A track being split no longer takes the pill over: its progress is on the «+» of the
 // tab bar, and the player stays as it is (user asked, 2026-12-21).
 import { router } from 'expo-router';
 import { Heart, Pause, Play, X } from 'lucide-react-native';
@@ -93,7 +93,7 @@ export function MiniPlayer() {
       accessibilityRole="button"
       accessibilityLabel={`Открыть ${t.title}`}
       accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
-      onPress={() => router.push({ pathname: '/track/[id]', params: { id: t.id } })}
+      onPress={() => router.push({ pathname: '/player/[id]', params: { id: t.id } })}
     >
       <View style={styles.pill}>
         <CoverDisc size={46} uri={coverUri(t)} seed={t.id} style={styles.cover} />
@@ -204,6 +204,6 @@ const styles = StyleSheet.create({
   // Black pill with a white glyph, as in the reference.
   playDisc: { width: 54, height: 38, borderRadius: 19, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
   close: { width: 30, height: 44, marginLeft: -spacing[1], alignItems: 'center', justifyContent: 'center' },
-  track: { position: 'absolute', left: 18, right: 18, top: 0, height: 2, borderRadius: 1, overflow: 'hidden' },
+  track: { position: 'absolute', left: 20, right: 20, bottom: 4, height: 2, borderRadius: 1, overflow: 'hidden', backgroundColor: dock.highlight },
   line: { height: 2, backgroundColor: dock.ink },
 });

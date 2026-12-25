@@ -1,12 +1,14 @@
 // «Текст песни»: write or paste the verse, a line per row. Saved as you type; lines that keep their
-// words keep the time recognition gave them (lib/lyrics linesFromText). A form with typed text, so it
-// closes with an X (the grabber would fight the text field's scrolling).
+// words keep the time recognition gave them (lib/lyrics linesFromText). Closes like every
+// panel: pull the top strip down; the text field below it keeps its own scrolling.
 import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams } from 'expo-router';
-import { ClipboardPaste, Eraser, X } from 'lucide-react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { ClipboardPaste, Eraser } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Grabber } from '@/components/Grabber';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton } from '@/components/ui';
 import { isSynced, linesFromText, lyricsText } from '@/lib/lyrics';
@@ -18,6 +20,7 @@ export default function LyricsEditor() {
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const updateTrack = useStore((s) => s.updateTrack);
   const top = useTopInset();
+  const pull = usePull();
   const [text, setText] = useState(() => lyricsText(track?.lyrics));
   const latest = useRef(text);
 
@@ -47,11 +50,13 @@ export default function LyricsEditor() {
     ]);
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: studio.backgroundSheet }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={[styles.head, { paddingTop: top + spacing[3] }]}>
+    <PullScreen pull={pull}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <PullStrip pull={pull}>
+      <View style={{ paddingTop: top }}>
+        <Grabber onClose={pull.close} label="Закрыть текст" />
+      </View>
+      <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Текст песни</Text>
           <Text numberOfLines={1} style={type.caption}>
@@ -64,10 +69,8 @@ export default function LyricsEditor() {
         <IconButton label="Стереть текст" onPress={clear} disabled={!text}>
           <Eraser size={18} color={studio.textPrimary} />
         </IconButton>
-        <IconButton label="Готово" onPress={() => router.back()}>
-          <X size={18} color={studio.textPrimary} />
-        </IconButton>
       </View>
+      </PullStrip>
       {isSynced(track?.lyrics) ? (
         <Text style={styles.note}>Строки из распознавания идут в такт с песней. Исправленная строка остаётся на своём месте.</Text>
       ) : null}
@@ -85,6 +88,7 @@ export default function LyricsEditor() {
         style={styles.input}
       />
     </KeyboardAvoidingView>
+    </PullScreen>
   );
 }
 

@@ -264,7 +264,7 @@ export default function CollectionScreen() {
           order ? (
             <View style={[styles.orderRow, { marginHorizontal: GUTTER }]}>
               <Text style={[type.num, { width: 22, color: studio.textSecondary }]}>{index + 1}</Text>
-              <PostCover post={item} size={44} radius={8} />
+              <PostCover post={item} size={44} radius={12} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 15 }]}>
                   {item.title}

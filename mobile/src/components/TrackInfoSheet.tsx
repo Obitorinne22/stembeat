@@ -4,19 +4,19 @@
 // «Сохранить изменения?» (user asked, 2026-11-09).
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { ImagePlus } from 'lucide-react-native';
+import { ImagePlus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Animated, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { coverUri, dropCover, keepCover } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { dock, GUTTER, spacing, studio, type } from '@/theme';
 import { Field } from './Form';
 import { glass } from './Glass';
-import { PillButton } from './ui';
-import { useDragToClose } from './useDragToClose';
+import { DockActions, DockPanel } from './DockPanel';
+import { Grabber } from './Grabber';
+import { PullSheet } from './pull';
 
 export function trackAuthor(): string | null {
   return useAuth.getState().profile?.username ?? null;
@@ -42,7 +42,6 @@ export function TrackInfoSheet({
   heading?: string;
 }) {
   const current: Info = value ?? { title: track.title, cover: track.cover };
-  const insets = useSafeAreaInsets();
   const updateTrack = useStore((s) => s.updateTrack);
   const author = useAuth((s) => s.profile?.username ?? null);
   const [title, setTitle] = useState(current.title);
@@ -74,13 +73,13 @@ export function TrackInfoSheet({
     }
   };
 
-  const save = () => {
+  const save = (done: () => void = onClose) => {
     const clean = title.trim();
     if (!clean) return Alert.alert('Название пустое', 'Придумай название треку.');
     if (current.cover && current.cover !== cover) dropCover(current.cover);
     if (onSave) onSave({ title: clean.slice(0, 80), cover });
     else updateTrack(track.id, { title: clean.slice(0, 80), cover });
-    onClose();
+    done();
   };
 
   const discard = () => {
@@ -93,24 +92,25 @@ export function TrackInfoSheet({
     Alert.alert('Сохранить изменения?', 'Ты поменял название или обложку трека.', [
       { text: 'Не сохранять', style: 'destructive', onPress: discard },
       { text: 'Отмена', style: 'cancel' },
-      { text: 'Сохранить', onPress: save },
+      { text: 'Сохранить', onPress: () => save() },
     ]);
   };
-  const drag = useDragToClose(dismiss);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={dismiss}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable accessibilityLabel="Закрыть" style={{ flex: 1 }} onPress={dismiss} />
-        <Animated.View
-          accessibilityViewIsModal
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing[6]) }, drag.style]}
-        >
-          <View {...drag.handlers} style={{ paddingBottom: spacing[3] }}>
-            <View style={styles.handle} />
-            <Text style={[type.title, { fontSize: 26, lineHeight: 30, marginTop: 14 }]}>{heading}</Text>
-          </View>
-
+    <PullSheet
+      visible={visible}
+      onClose={onClose}
+      ask={dirty ? dismiss : undefined}
+      strip={(close) => (
+        <View style={styles.strip}>
+          <Grabber onClose={dirty ? dismiss : close} />
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30, marginTop: 8 }]}>{heading}</Text>
+        </View>
+      )}
+    >
+      {(close) => (
+        <>
+          <View style={{ paddingHorizontal: GUTTER, paddingBottom: spacing[5] }}>
           <View style={{ flexDirection: 'row', gap: spacing[4], alignItems: 'center' }}>
             <Pressable
               accessibilityRole="button"
@@ -146,34 +146,31 @@ export function TrackInfoSheet({
             />
           </View>
 
-          <View style={{ flexDirection: 'row', gap: spacing[2], marginTop: 18 }}>
-            {cover ? (
-              <PillButton label="Убрать обложку" variant="outline" onPress={() => {
-                  dropPicked(cover);
-                  setCover(undefined);
-                }} style={{ flex: 1 }} />
-            ) : null}
-            <PillButton label="Готово" onPress={save} style={{ flex: 1 }} />
           </View>
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+          <DockPanel>
+            <DockActions
+              icon={<Trash2 size={20} color={dock.textPrimary} />}
+              resetLabel="Убрать обложку"
+              onReset={
+                cover
+                  ? () => {
+                      dropPicked(cover);
+                      setCover(undefined);
+                    }
+                  : undefined
+              }
+              onDone={() => save(close)}
+            />
+          </DockPanel>
+        </>
+      )}
+    </PullSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: '#0A0A0AB3' },
-  sheet: {
-    backgroundColor: studio.backgroundSheet,
-    borderTopWidth: 1,
-    borderTopColor: '#FFFFFF1F',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 10,
-    paddingHorizontal: GUTTER,
-  },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#FFFFFF40', marginTop: 2 },
-  cover: { width: 112, height: 112, borderRadius: 14 },
+  strip: { paddingTop: 6, paddingHorizontal: GUTTER, paddingBottom: spacing[3] },
+  cover: { width: 112, height: 112, borderRadius: 22 },
   coverEmpty: {
     alignItems: 'center',
     justifyContent: 'center',

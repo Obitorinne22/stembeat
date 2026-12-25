@@ -185,49 +185,24 @@ export function Avatar({ uri, name, diameter = 36 }: { uri: string | null; name:
   );
 }
 
-/**
- * Tape sticker from the zine: a slightly tilted strip of paper (or red) tape with an uppercase label,
- * used for BPM and short tags on covers.
- */
-export function Tape({
-  label,
-  red,
-  rotate = -2,
-  size = 12,
-  style,
-}: {
-  label: string;
-  red?: boolean;
-  rotate?: number;
-  size?: number;
-  style?: StyleProp<ViewStyle>;
-}) {
+/** Short tag on a cover or a card (BPM, Pro, Скоро): a small round pill, paper or, with `dark`, ink. */
+export function Tape({ label, dark, size = 12, style }: { label: string; dark?: boolean; size?: number; style?: StyleProp<ViewStyle> }) {
   return (
     <View
       style={[
         {
           alignSelf: 'flex-start',
-          backgroundColor: red ? studio.backgroundBody : studio.textPrimary,
-          borderWidth: red ? 1.5 : 0,
-          borderColor: studio.textPrimary,
-          paddingHorizontal: Math.round(size * 0.7),
-          paddingVertical: Math.round(size * 0.18),
-          transform: [{ rotate: `${rotate}deg` }],
+          borderRadius: 999,
+          backgroundColor: dark ? studio.backgroundBody : studio.textPrimary,
+          borderWidth: dark ? 1 : 0,
+          borderColor: studio.outline,
+          paddingHorizontal: Math.round(size * 0.75),
+          paddingVertical: Math.round(size * 0.25),
         },
         style,
       ]}
     >
-      <Text
-        numberOfLines={1}
-        style={{
-          ...font.headingSemi,
-          fontSize: size,
-          lineHeight: Math.round(size * 1.35),
-          letterSpacing: size * 0.06,
-          textTransform: 'uppercase',
-          color: red ? studio.textPrimary : studio.onPrimary,
-        }}
-      >
+      <Text numberOfLines={1} style={{ ...font.semibold, fontSize: size, lineHeight: Math.round(size * 1.3), color: dark ? studio.textPrimary : studio.onPrimary }}>
         {label}
       </Text>
     </View>

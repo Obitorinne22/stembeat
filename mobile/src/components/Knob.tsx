@@ -79,9 +79,9 @@ export function Knob({
         <Svg width={ring} height={ring}>
           <Defs>
             <RadialGradient id={gid} cx="35%" cy="28%" r="75%">
-              <Stop offset="0" stopColor="#44444D" />
+              <Stop offset="0" stopColor="#444340" />
               <Stop offset="0.58" stopColor="#161616" />
-              <Stop offset="1" stopColor="#111115" />
+              <Stop offset="1" stopColor="#111111" />
             </RadialGradient>
           </Defs>
           <Path d={arcPath(c, r, START, START + 270)} stroke="#FFFFFF1A" strokeWidth={3} fill="none" strokeLinecap="round" />
@@ -96,7 +96,7 @@ export function Knob({
         </Svg>
       </View>
       </GestureDetector>
-      <Text style={[type.label, { fontSize: size > 30 ? 10 : 8, letterSpacing: 1, ...font.bold }]}>{label}</Text>
+      <Text style={[type.label, { fontSize: size > 30 ? 12 : 10, letterSpacing: 0, ...font.semibold }]}>{label}</Text>
       {valueText !== undefined && <Text style={[type.mono, { fontSize: 11, color: studio.textPrimary }]}>{valueText}</Text>}
     </View>
   );

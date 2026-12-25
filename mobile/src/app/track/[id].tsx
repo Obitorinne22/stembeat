@@ -2,16 +2,15 @@
 // paper frame, mask with the EQ mouth) takes whatever height is left after title, presets, transport,
 // stem lanes and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
-import { Heart, Mic, Pause, Pencil, Play, Send, SlidersHorizontal, SlidersVertical } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Alert, Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Download, Heart, Mic, Pause, Pencil, Play, Send, SlidersHorizontal, SlidersVertical, type LucideIcon } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
-import { DockPanel, dockCard } from '@/components/DockPanel';
+import { DOCK_CARD_RADIUS, DockPanel, dockCard } from '@/components/DockPanel';
 import { Grabber } from '@/components/Grabber';
-import { useDragToClose } from '@/components/useDragToClose';
-import { Halftone } from '@/components/Halftone';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SaveButton } from '@/components/SaveButton';
 import { SwipeTrack } from '@/components/SwipeTrack';
@@ -21,12 +20,13 @@ import { useTopInset } from '@/components/useTopInset';
 import { TrackArt } from '@/components/TrackArt';
 import { IconButton, PillButton, SectionLabel } from '@/components/ui';
 import { Waveform } from '@/components/Waveform';
+import { jobState } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { camelotLabel, parseKey } from '@/lib/camelot';
 import { coverUri } from '@/lib/files';
 import { resplit } from '@/lib/jobs';
 import { closePlayer, formatTime, liveVolume, load, retryStems, seek, skipNext, skipPrev, toggle, usePlayer } from '@/lib/player';
-import { PRESETS, type Mix } from '@/lib/presets';
+import { PRESETS } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { eqActive, eqOf } from '@/lib/eq';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
@@ -68,7 +68,7 @@ export default function TrackScreen() {
   const trackId = usePlayer((p) => p.trackId);
   const [sheet, setSheet] = useState<ToolId | null>(null);
   const topInset = useTopInset();
-  const drag = useDragToClose(() => router.back(), 110);
+  const pull = usePull();
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [info, setInfo] = useState(false);
   const [splitting, setSplitting] = useState(false);
@@ -95,12 +95,48 @@ export default function TrackScreen() {
     if (track?.status === 'done') load(track);
   }, [track?.id, track?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A lost connection mends itself: a few quiet tries before the user has to press anything. Never
+  // while the original is playing, because swapping the sound would cut it.
+  const tries = useRef(0);
+  const broken = trackId === id && (problem === 'offline' || problem === 'stems');
+  useEffect(() => {
+    tries.current = 0;
+  }, [id]);
+  useEffect(() => {
+    // Healthy for a while = the next break gets its own three tries. Not at once: a retry clears
+    // the problem while it loads, and counting from zero each time would never stop.
+    if (!broken) {
+      const calm = setTimeout(() => (tries.current = 0), 60000);
+      return () => clearTimeout(calm);
+    }
+    if (playing) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const again = () => {
+      if (tries.current >= 3) return;
+      timer = setTimeout(async () => {
+        tries.current += 1;
+        const fresh = useStore.getState().tracks.find((x) => x.id === id);
+        const ok = !!fresh?.jobId && (await jobState(fresh.jobId).catch(() => 'offline')) === 'ok';
+        const p = usePlayer.getState();
+        if (stopped || p.trackId !== id || p.playing) return;
+        if (ok && fresh) retryStems(fresh);
+        else again();
+      }, [3000, 10000, 30000][tries.current]);
+    };
+    let stopped = false;
+    again();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [broken, playing, id]);
+
   if (!track) {
     return (
-      <SafeAreaView style={styles.center}>
+      <PullScreen pull={pull} style={styles.center}>
         <Text style={type.title}>Трек не найден</Text>
-        <PillButton label="В Студию" onPress={() => router.replace('/studio')} />
-      </SafeAreaView>
+        <PillButton label="На главную" onPress={pull.close} />
+      </PullScreen>
     );
   }
 
@@ -130,10 +166,30 @@ export default function TrackScreen() {
   const meta = [bpmNow ? `${bpmNow} BPM` : null, keyNow].filter(Boolean).join(' · ');
 
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
+    <PullScreen pull={pull}>
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
-      {/* The record's glow runs under the top buttons, which float over it with no bar behind. */}
-      <View style={[styles.content, { paddingTop: topInset + 72 }]}>
+      <View style={[styles.content, { paddingTop: topInset }]}>
+        {/* Everything above the lanes can be pulled down to fold the screen into the mini-player. */}
+        <PullStrip pull={pull} style={{ flex: 1 }}>
+        <Grabber label="Свернуть в мини-плеер" onClose={pull.close} />
+        {/* Three equal buttons, so the bar is even under the centred grabber. */}
+        <View style={styles.top}>
+          <TopButton
+            label="Записать"
+            a11y="Записать куплет на этот бит"
+            Icon={Mic}
+            disabled={track.status !== 'done'}
+            onPress={() => router.push({ pathname: '/studio/[id]', params: { id: track.id } })}
+          />
+          <TopButton
+            label="На Сцену"
+            a11y="Выложить на Сцену"
+            Icon={Send}
+            disabled={track.status !== 'done'}
+            onPress={() => router.push({ pathname: '/publish/[id]', params: { id: track.id } })}
+          />
+          <SaveButton track={track} render={(p) => <TopButton {...p} Icon={Download} />} />
+        </View>
         <View
           style={styles.recordArea}
           onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
@@ -200,70 +256,46 @@ export default function TrackScreen() {
             onPress={() => router.push({ pathname: '/diag', params: { id: track.id } })}
             hitSlop={6}
           >
-            {/* Zine boxes: BPM on red, key and Camelot outlined, then the time. */}
+            {/* Thin round outlines, one style for tempo, key and Camelot; the time is plain text. */}
             <View style={styles.meta}>
-              {bpmNow ? (
-                <View style={[styles.metaBox, styles.metaRed]}>
-                  <Text style={[styles.metaText, { color: studio.onPrimary }]}>{bpmNow} BPM</Text>
+              {[bpmNow ? `${bpmNow} BPM` : null, keyNow, cam].filter(Boolean).map((x) => (
+                <View key={x} style={styles.metaBox}>
+                  <Text style={styles.metaText}>{x}</Text>
                 </View>
-              ) : null}
-              {keyNow ? (
-                <View style={styles.metaBox}>
-                  <Text style={styles.metaText}>{keyNow}</Text>
-                </View>
-              ) : null}
-              {cam ? (
-                <View style={styles.metaBox}>
-                  <Text style={styles.metaText}>{cam}</Text>
-                </View>
-              ) : null}
-              <Text style={type.mono}>
+              ))}
+              <Text style={[styles.metaText, { color: studio.textSecondary, marginLeft: 4 }]}>
                 <PlayedTime live={isLoaded} />
                 {` / ${formatTime(track.duration ?? duration)}`}
-                {track.demo ? ' · демо' : ''}
               </Text>
             </View>
           </Pressable>
           {noStems ? (
-            <View accessibilityRole="alert" style={styles.warn}>
-              <Text style={[type.caption, { fontSize: 12, color: studio.textPrimary }]}>
-                {track.demo
-                  ? 'Трек не разделён: сервер был недоступен при загрузке. Играет оригинал, ползунки дорожек не работают.'
-                  : problem === 'gone'
-                    ? 'На сервере нет дорожек этого трека. Играет оригинал, ползунки дорожек не работают.'
+            <Notice
+              title={track.demo ? 'Трек ещё не разделён' : problem === 'offline' ? 'Нет связи с сервером' : 'Ошибка загрузки'}
+              text={
+                track.demo
+                  ? 'Сейчас играет оригинал.'
+                  : problem === 'offline'
+                    ? 'Проверь интернет и повтори попытку.'
                     : problem === 'stems'
-                      ? 'Дорожки не скачались на телефон. Играет оригинал, поэтому вокал не убирается. Проверь интернет и скачай снова.'
-                    : 'Сервер разделения не отвечает. Играет оригинал, ползунки дорожек не работают.'}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
-                {problem === 'stems' ? (
-                  <PillButton small label="Скачать снова" onPress={() => retryStems(track)} />
-                ) : (
-                  <PillButton small label={splitting ? 'Отправляю…' : 'Разделить заново'} disabled={splitting} onPress={splitAgain} />
-                )}
-                <PillButton
-                  small
-                  variant="outline"
-                  label="Проверка"
-                  onPress={() => router.push({ pathname: '/diag', params: { id: track.id } })}
-                />
-              </View>
-            </View>
+                      ? 'Повтори попытку, пока играет оригинал.'
+                      : 'Загрузи трек заново, пока играет оригинал.'
+              }
+              action={track.demo ? 'Разделить' : problem === 'gone' ? 'Загрузить' : 'Повторить'}
+              busy={splitting}
+              onPress={() => (track.demo || problem === 'gone' ? void splitAgain() : retryStems(track))}
+            />
           ) : isLoaded && stemsPending ? (
-            // The original plays while the four stems download: until then a mode cannot take the
-            // voice out, so say so instead of «Бит» that seems to do nothing (user report 2026-12-21).
-            <View accessibilityRole="alert" style={styles.warn}>
-              <Text style={[type.caption, { fontSize: 12, color: studio.textPrimary }]}>
-                Загружаю дорожки… Пока играет оригинал: режимы и ползунки заработают, как только дорожки скачаются.
-              </Text>
-            </View>
+            // The original plays while the four stems download, so a mode cannot take the voice out yet.
+            <Text accessibilityLiveRegion="polite" style={[type.caption, { fontSize: 13, marginTop: 8 }]}>
+              Загружаю дорожки…
+            </Text>
           ) : null}
         </View>
 
-        {/* Mode chips like SoundCloud's filter chips (filled pills in a scrolling row), in the xerox
-            look: Oswald caps, the picked one is toner-on-paper with a faint halftone, and four stem dots
-            show what plays in each mode (user, 2026-11-28). «Свой микс» is lit when the faders match no
-            preset and opens the console to build one. */}
+        </PullStrip>
+
+        {/* Mode chips: plain text pills in a scrolling row. «Свой микс» opens the console. */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -271,7 +303,7 @@ export default function TrackScreen() {
           contentContainerStyle={{ paddingHorizontal: GUTTER, gap: 8 }}
         >
           {PRESETS.map((p) => (
-            <Chip key={p.id} label={p.label} mix={p.mix} on={track.preset === p.id} onPress={() => setPreset(track.id, p.id)} />
+            <Chip key={p.id} label={p.label} on={track.preset === p.id} onPress={() => setPreset(track.id, p.id)} />
           ))}
           <Chip
             label="Свой микс"
@@ -328,31 +360,6 @@ export default function TrackScreen() {
               </View>
             );
           })}
-        </View>
-      </View>
-
-      {/* Grabber, not a chevron: pull this strip down (or tap the bar) to fold into the mini-player. */}
-      <View {...drag.handlers} style={[styles.top, { top: topInset }]}>
-        <Grabber label="Свернуть в мини-плеер" onClose={() => router.back()} style={styles.grab} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
-          {/* Step 2 of «Создать» is recording a verse: it gets the labelled button, publishing is
-              secondary (audit 2026-12-17: the first session must not push towards publishing). */}
-          <PillButton
-            label="Записать"
-            small
-            icon={<Mic size={14} color={studio.textPrimary} />}
-            accessibilityLabel="Записать куплет на этот бит"
-            disabled={track.status !== 'done'}
-            onPress={() => router.push({ pathname: '/studio/[id]', params: { id: track.id } })}
-          />
-          <IconButton
-            label="Выложить на Сцену"
-            disabled={track.status !== 'done'}
-            onPress={() => router.push({ pathname: '/publish/[id]', params: { id: track.id } })}
-          >
-            <Send size={16} color={studio.textPrimary} />
-          </IconButton>
-          <SaveButton track={track} />
         </View>
       </View>
 
@@ -422,12 +429,62 @@ export default function TrackScreen() {
       <ToolSheet track={track} tool={sheet} onClose={() => setSheet(null)} />
       {info && <TrackInfoSheet track={track} visible onClose={() => setInfo(false)} />}
     </SafeAreaView>
-    </Animated.View>
+    </PullScreen>
   );
 }
 
-function Chip({ label, on, mix, onPress }: { label: string; on: boolean; mix?: Mix; onPress: () => void }) {
-  const fg = on ? studio.onPrimary : studio.textPrimary;
+/** One of the equal buttons in the top bar. */
+function TopButton({ label, a11y, Icon, disabled, onPress }: {
+  label: string;
+  a11y: string;
+  Icon: LucideIcon;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.topBtn, disabled && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
+    >
+      <Icon size={15} color={studio.textStrong} strokeWidth={2.1} />
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.topText}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A quiet note with one way out, in the app's own colours: never a red card (user, 2026-12-25). */
+function Notice({ title, text, action, busy, onPress }: {
+  title: string;
+  text: string;
+  action: string;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <View accessibilityLiveRegion="polite" style={styles.notice}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={styles.noticeTitle}>{title}</Text>
+        <Text style={[type.caption, { fontSize: 13 }]}>{text}</Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={onPress}
+        style={({ pressed }) => [styles.noticeBtn, (busy || pressed) && { opacity: 0.6 }]}
+      >
+        <Text style={styles.noticeBtnText}>{busy ? 'Отправляю…' : action}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="tab"
@@ -436,20 +493,7 @@ function Chip({ label, on, mix, onPress }: { label: string; on: boolean; mix?: M
       onPress={onPress}
       style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.8 }]}
     >
-      {on ? <Halftone kind="paper" width="100%" height="100%" scale={0.7} style={[StyleSheet.absoluteFill, { opacity: 0.06 }]} /> : null}
-      {mix ? (
-        <View style={styles.stemDots}>
-          {STEM_ORDER.map((s) => (
-            <View
-              key={s}
-              style={[styles.stemDot, { backgroundColor: mix[s] > 0.5 ? stem[s] : on ? '#00000026' : '#FFFFFF24' }]}
-            />
-          ))}
-        </View>
-      ) : (
-        <SlidersVertical size={13} color={fg} />
-      )}
-      <Text numberOfLines={1} style={[styles.chipText, { color: fg }]}>
+      <Text numberOfLines={1} style={[styles.chipText, { color: on ? studio.onPrimary : studio.textPrimary }]}>
         {label}
       </Text>
     </Pressable>
@@ -474,56 +518,58 @@ function MS({ label, on, a11y, onPress }: { label: string; on: boolean; a11y: st
 }
 
 const styles = StyleSheet.create({
-  warn: {
+  notice: {
     alignSelf: 'stretch',
-    marginTop: 6,
-    padding: 10,
-    gap: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: studio.red,
-    backgroundColor: `${studio.red}1F`,
-  },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
-  top: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
+    marginTop: 10,
+    paddingVertical: 10,
+    paddingLeft: 16,
+    paddingRight: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingHorizontal: GUTTER,
-    paddingTop: 22,
-    paddingBottom: 4,
+    gap: 12,
+    borderRadius: DOCK_CARD_RADIUS,
+    backgroundColor: studio.panelRaised,
   },
-  grab: { position: 'absolute', top: 2, left: '50%', marginLeft: -32 },
+  noticeTitle: { ...font.semibold, fontSize: 15, color: studio.textStrong },
+  noticeBtn: { height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: studio.primary, justifyContent: 'center' },
+  noticeBtnText: { ...font.semibold, fontSize: 14, color: studio.onPrimary },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
+  top: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[1], marginBottom: spacing[3] },
+  topBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 21,
+    paddingHorizontal: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(237,235,230,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
+  },
+  topText: { ...font.semibold, fontSize: 13.5, letterSpacing: -0.3, color: studio.textStrong, flexShrink: 1 },
   content: { flex: 1, paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
   recordArea: { flex: 1, minHeight: 96, alignItems: 'center', justifyContent: 'center' },
   transport: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },
   stemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 42 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 },
-  metaBox: { borderWidth: 1.5, borderColor: studio.textPrimary, paddingHorizontal: 7, paddingVertical: 1 },
-  metaRed: { backgroundColor: studio.textPrimary, borderColor: studio.textPrimary },
-  metaText: { ...font.bold, fontSize: 13, letterSpacing: 0, color: studio.textPrimary },
+  metaBox: { height: 26, borderRadius: 13, borderWidth: 1, borderColor: studio.outline, paddingHorizontal: 11, justifyContent: 'center' },
+  metaText: { ...font.bold, fontSize: 13, letterSpacing: 0, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
   chip: {
     height: 34,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 13,
-    borderRadius: 999,
-    overflow: 'hidden',
-    backgroundColor: '#1E1E1E',
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+    borderRadius: 17,
+    backgroundColor: studio.panelRaised,
   },
   chipOn: { backgroundColor: studio.primary },
   chipText: { ...font.semibold, fontSize: 15, letterSpacing: -0.2 },
-  stemDots: { width: 12, height: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
-  stemDot: { width: 5, height: 5, borderRadius: 2.5 },
   ms: {
-    width: 32,
-    height: 32,
-    borderRadius: 4,
-    borderWidth: 1.5,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
     borderColor: studio.outline,
     alignItems: 'center',
     justifyContent: 'center',

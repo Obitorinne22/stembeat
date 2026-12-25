@@ -55,10 +55,15 @@ export function TrackRow({
   onDelete?: () => void;
 }) {
   const swipe = useRef<SwipeableMethods>(null);
-  if (!onDelete) return <Row track={track} right={right} onLongPress={onLongPress} />;
+  if (!onDelete)
+    return (
+      <View style={styles.bleed}>
+        <Row track={track} right={right} onLongPress={onLongPress} />
+      </View>
+    );
   return (
     // The row slides out to the left on delete and the rows below close the gap smoothly.
-    <Animated.View exiting={FadeOutLeft.duration(220)} layout={LinearTransition.duration(220)}>
+    <Animated.View style={styles.bleed} exiting={FadeOutLeft.duration(220)} layout={LinearTransition.duration(220)}>
     <Swipeable
       ref={swipe}
       friction={1.6}
@@ -100,11 +105,17 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
     ? 'Не получилось · нажми, чтобы узнать'
     : busy
       ? `Обработка · ${Math.round(track.progress * 100)}%`
-      : `${label} · ${timeAgo(track.updatedAt)}`;
+      : track.plain
+        ? `Трек · ${timeAgo(track.updatedAt)}`
+        : `${label} · ${timeAgo(track.updatedAt)}`;
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push({ pathname: busy || failed ? '/processing/[id]' : '/track/[id]', params: { id: track.id } })}
+      onPress={() =>
+        busy || failed
+          ? router.push({ pathname: '/processing/[id]', params: { id: track.id } })
+          : router.push({ pathname: '/player/[id]', params: { id: track.id, autoplay: '1' } })
+      }
       onLongPress={onLongPress}
       delayLongPress={400}
       style={({ pressed }) => [styles.row, current && styles.rowOn, { opacity: pressed ? 0.7 : 1 }]}
@@ -121,7 +132,7 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
         <Text numberOfLines={1} style={styles.title}>
           {track.title}
         </Text>
-        <Text numberOfLines={1} style={[styles.sub, failed && { color: '#FF8FB4' }]}>
+        <Text numberOfLines={1} style={[styles.sub]}>
           {sub}
         </Text>
       </View>
@@ -152,11 +163,14 @@ const styles = StyleSheet.create({
   action: {
     flex: 1,
     borderRadius: 14,
-    backgroundColor: '#E3262B',
+    backgroundColor: studio.red,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
   },
+  // The raised plate runs a little past the page margin. The margin sits on the wrapper: on the row
+  // itself the swipe container cut the plate's sides off (user, 2026-12-25).
+  bleed: { marginHorizontal: -spacing[2] },
   row: {
     minHeight: 72,
     flexDirection: 'row',
@@ -164,8 +178,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: spacing[2],
     paddingHorizontal: spacing[2],
-    marginHorizontal: -spacing[2],
-    borderRadius: 18,
+    borderRadius: 20,
     // Opaque so the red button only shows where the row has slid away.
     backgroundColor: studio.backgroundBody,
   },

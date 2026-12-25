@@ -287,7 +287,7 @@ export default function Publish() {
                 })
               }
             >
-              <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: '#E3262B' }]}>
+              <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: studio.red }]}>
                 Этот файл уже на Сцене. Открыть публикацию
               </Text>
             </Pressable>

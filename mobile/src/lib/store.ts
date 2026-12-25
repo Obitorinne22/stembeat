@@ -56,7 +56,18 @@ export type Track = {
   lyrics?: LyricLine[];
   /** An open beat taken from «Сцена»: whose it is. A track published over it credits that post. */
   basedOn?: BeatCredit;
+  /**
+   * Added to Медиатека to listen to, not split yet (2026-12-25, user: «изначально будет просто
+   * плеер»). It plays its own file; the player's «Разделить на дорожки» sends it to the server and
+   * clears this flag. Absent on tracks from older builds, which were all split on upload.
+   */
+  plain?: boolean;
+  /** Why the last «Разделить на дорожки» did not work, shown softly in the player. */
+  splitError?: string | null;
 };
+
+/** A track with stems on the server: the mixer, studio, DJ decks and publishing need one. */
+export const isSplit = (t: Pick<Track, 'status' | 'plain' | 'demo'>) => t.status === 'done' && !t.plain && !t.demo;
 
 export type BeatCredit = { postId: string; author: string; title: string };
 
@@ -95,7 +106,7 @@ type State = {
   proInterest?: string[];
   /** Track currently loaded in the player (mini-player shows it). */
   nowPlayingId: string | null;
-  addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo' | 'sourceFile'> & { preset?: PresetId | null }) => Track;
+  addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo' | 'sourceFile' | 'plain'> & { preset?: PresetId | null }) => Track;
   updateTrack: (id: string, patch: Partial<Track>) => void;
   removeTrack: (id: string) => void;
   setPreset: (id: string, preset: PresetId) => void;
@@ -144,8 +155,8 @@ export const useStore = create<State>()(
       uploads: [],
       nowPlayingId: null,
 
-      addTrack: ({ title, sourceName, demo, preset, sourceFile }) => {
-        const p = preset ?? 'beat';
+      addTrack: ({ title, sourceName, demo, preset, sourceFile, plain }) => {
+        const p = plain ? 'original' : (preset ?? 'beat');
         const now = Date.now();
         const track: Track = {
           id: newId(),
@@ -154,9 +165,10 @@ export const useStore = create<State>()(
           createdAt: now,
           updatedAt: now,
           jobId: null,
-          status: 'queued',
-          progress: 0,
-          stage: 'В очереди',
+          // A plain track is ready to play at once: there is nothing to wait for.
+          status: plain ? 'done' : 'queued',
+          progress: plain ? 1 : 0,
+          stage: plain ? '' : 'В очереди',
           stemsReady: [],
           bpm: null,
           key: null,
@@ -164,6 +176,7 @@ export const useStore = create<State>()(
           error: null,
           demo,
           sourceFile,
+          ...(plain ? { plain: true } : {}),
           preset: p,
           mix: { ...presetById(p).mix },
           muted: [],

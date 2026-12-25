@@ -234,8 +234,8 @@ function Shelf({ title, sub, posts }: { title: string; sub?: string; posts: Post
               <PostCover post={p} size={TILE} radius={0} />
               {/* Tape stickers like the concept: BPM on paper, set / open stems on red. */}
               <View style={styles.tapes}>
-                {p.kind === 'set' ? <Tape label="Сет" red size={10} /> : p.openStems ? <Tape label="Стемы" red size={10} /> : null}
-                {p.bpm ? <Tape label={`${Math.round(p.bpm)} BPM`} size={10} rotate={2} /> : null}
+                {p.kind === 'set' ? <Tape label="Сет" dark size={10} /> : p.openStems ? <Tape label="Стемы" dark size={10} /> : null}
+                {p.bpm ? <Tape label={`${Math.round(p.bpm)} BPM`} size={10} /> : null}
               </View>
             </View>
             <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 14 }]}>
@@ -311,8 +311,8 @@ function StudioBanner() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Открыть Студию"
-      onPress={() => router.navigate('/studio')}
+      accessibilityLabel="Открыть главную"
+      onPress={() => router.navigate('/')}
       style={({ pressed }) => [styles.banner, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
       <View style={styles.bannerIcon}>
@@ -320,7 +320,7 @@ function StudioBanner() {
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>Своя музыка</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>Бит, минус, акапелла: всё в Студии</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>Открой свои треки на главной</Text>
       </View>
       <ChevronRight size={20} color={studio.textSecondary} />
     </Pressable>
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   chips: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: spacing[3] },
-  tapes: { position: 'absolute', left: 6, bottom: 8, gap: 4 },
+  tapes: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', gap: 4 },
   content: { paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickTile: {
@@ -346,15 +346,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingRight: 10,
-    borderRadius: 6,
+    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: studio.panel,
+    backgroundColor: studio.panelRaised,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: studio.textStrong },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   cover: {
     width: TILE,
     height: TILE,
+    borderRadius: 18,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -366,16 +367,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     padding: 14,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: studio.outline,
-    backgroundColor: studio.panel,
+    borderRadius: 22,
+    backgroundColor: studio.panelRaised,
   },
-  publish: { marginTop: 0, borderWidth: 2, borderColor: studio.textPrimary, backgroundColor: studio.backgroundBody },
+  publish: { marginTop: 0 },
   bannerIcon: {
     width: 44,
     height: 44,
-    borderRadius: 4,
+    borderRadius: 22,
     backgroundColor: studio.primary,
     alignItems: 'center',
     justifyContent: 'center',

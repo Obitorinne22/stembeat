@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
+import { studio } from '@/theme';
 import { useSlider } from './useSlider';
 
 export const FADER_H = 220;
@@ -90,7 +91,7 @@ export function VerticalFader({
           width: 30,
           height: CAP,
           borderRadius: 5,
-          backgroundColor: '#C8C8CE',
+          backgroundColor: studio.textPrimary,
           borderTopWidth: 1,
           borderTopColor: '#FFFFFF',
           alignItems: 'center',

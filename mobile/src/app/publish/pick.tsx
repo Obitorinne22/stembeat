@@ -11,7 +11,7 @@ import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { coverUri } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
-import { useStore, type Track, type TrackExport } from '@/lib/store';
+import { useStore, type Track, type TrackExport, isSplit } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
 import { GUTTER, spacing, studio, type } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
@@ -23,7 +23,8 @@ export default function PickToPublish() {
   const files = tracks
     .flatMap((t) => (t.exports ?? []).filter((e) => !e.postId).map((e) => ({ t, e })))
     .sort((a, b) => b.e.at - a.e.at);
-  const mixes = tracks.filter((t) => t.status === 'done');
+  // Only split tracks: a song added just to listen to is not the user's own work (Сцена rules).
+  const mixes = tracks.filter(isSplit);
 
   const open = (t: Track, e?: TrackExport) =>
     router.replace({ pathname: '/publish/[id]', params: e ? { id: t.id, file: e.file } : { id: t.id } });
@@ -109,7 +110,7 @@ function Row({
         <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" />
       ) : (
         <View style={[styles.cover, styles.coverEmpty]}>
-          <CoverDisc size={40} seed={track.id} />
+          <CoverDisc size={48} seed={track.id} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -138,7 +139,7 @@ const styles = StyleSheet.create({
     borderColor: glass.border,
     backgroundColor: glass.fill,
   },
-  cover: { width: 48, height: 48, borderRadius: 10 },
-  coverEmpty: { backgroundColor: '#161616', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  cover: { width: 48, height: 48, borderRadius: 12 },
+  coverEmpty: { backgroundColor: studio.panel, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[3], paddingHorizontal: GUTTER * 2 },
 });

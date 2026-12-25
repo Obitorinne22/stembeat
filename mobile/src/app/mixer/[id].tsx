@@ -1,16 +1,16 @@
 // «Пульт»: the hardware-style console, full screen. Opens from the track toolbar (or a swipe up on the stems);
 // no swipe-to-close, so vertical fader drags never dismiss it.
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Pause, Play } from 'lucide-react-native';
 import { useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Knob } from '@/components/Knob';
 import { IconButton, PillButton } from '@/components/ui';
 import { SaveButton } from '@/components/SaveButton';
 import { Grabber } from '@/components/Grabber';
-import { useDragToClose } from '@/components/useDragToClose';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { CAP, MARKS, VerticalFader } from '@/components/VerticalFader';
 import { liveVolume, toggle, usePlayer } from '@/lib/player';
@@ -49,7 +49,7 @@ export default function Mixer() {
   // The faders take whatever height is left, so the whole console fits on screen without scrolling.
   const [fader, setFader] = useState({ y: 0, h: 0 });
   const topInset = useTopInset();
-  const drag = useDragToClose(() => router.back(), 120);
+  const pull = usePull();
 
   if (!track) return null;
   const loaded = trackId === track.id;
@@ -59,16 +59,16 @@ export default function Mixer() {
   const tempo = toolsOf(track).tempo;
 
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
+    <PullScreen pull={pull}>
       <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: spacing[4], paddingTop: topInset }}>
         {/* Pull down here (handle, title row) to close; the faders below never close the screen. */}
-        <View {...drag.handlers}>
-          <Grabber label="Свернуть пульт" onClose={() => router.back()} />
+        <PullStrip pull={pull}>
+          <Grabber label="Свернуть пульт" onClose={pull.close} />
           <View style={styles.top}>
             <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Пульт</Text>
             <SaveButton track={track} />
           </View>
-        </View>
+        </PullStrip>
 
         <View style={[styles.panel, styles.transport]}>
           <CoverDisc size={40} uri={coverUri(track)} seed={track.id} />
@@ -81,9 +81,9 @@ export default function Mixer() {
           </IconButton>
           <View style={{ flex: 1 }}>
             <Clock live={loaded} />
-            <Text style={[type.mono, { fontSize: 10 }]}>
-              ИЗ {clock(track.duration ?? duration).slice(0, 5)} ·{' '}
-              {(track.preset ? presetById(track.preset).label : 'свой микс').toUpperCase()}
+            <Text style={[type.mono, { fontSize: 12 }]}>
+              из {clock(track.duration ?? duration).slice(0, 5)} ·{' '}
+              {track.preset ? presetById(track.preset).label : 'Свой микс'}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -112,7 +112,7 @@ export default function Mixer() {
               <View key={s} style={[styles.strip, i > 0 && styles.stripBorder]}>
                 <Knob
                   size={24}
-                  label="ВЫС"
+                  label="Верх"
                   bipolar
                   color={stem[s]}
                   value={st.high}
@@ -120,13 +120,13 @@ export default function Mixer() {
                 />
                 <Knob
                   size={24}
-                  label="НИЗ"
+                  label="Низ"
                   bipolar
                   color={stem[s]}
                   value={st.low}
                   onChange={(v) => setStrip(track.id, s, { low: v })}
                 />
-                <Knob size={24} label="ПАН" bipolar value={st.pan} onChange={(v) => setStrip(track.id, s, { pan: v })} />
+                <Knob size={24} label="Пан" bipolar value={st.pan} onChange={(v) => setStrip(track.id, s, { pan: v })} />
                 <View style={{ flexDirection: 'row', gap: 4, marginTop: 2 }}>
                   <MS
                     text="M"
@@ -161,15 +161,10 @@ export default function Mixer() {
                     />
                   )}
                 </View>
-                <Text
-                  style={[
-                    styles.plate,
-                    { borderTopColor: active ? stem[s] : '#3A3A44', color: active ? studio.textPrimary : studio.textMuted },
-                  ]}
-                >
+                <Text style={[styles.plate, { color: active ? studio.textPrimary : studio.textMuted }]}>
                   {SHORT[s]}
                 </Text>
-                <Text style={[type.mono, { fontSize: 9 }]}>{muted ? 'MUTE' : `${volumeDb(track.mix[s])} dB`}</Text>
+                <Text style={[type.mono, { fontSize: 10 }]}>{muted ? 'выкл' : `${volumeDb(track.mix[s])} dB`}</Text>
               </View>
             );
           })}
@@ -177,10 +172,10 @@ export default function Mixer() {
 
         <View style={styles.actions}>
           <PillButton label="Сбросить" variant="outline" onPress={() => resetConsole(track.id)} style={{ flex: 1 }} />
-          <PillButton label="Готово" onPress={() => router.back()} style={{ flex: 1 }} />
+          <PillButton label="Готово" onPress={pull.close} style={{ flex: 1 }} />
         </View>
       </SafeAreaView>
-    </Animated.View>
+    </PullScreen>
   );
 }
 
@@ -206,13 +201,13 @@ function MS({
       hitSlop={8}
       style={{
         width: 28,
-        height: 24,
-        borderRadius: 5,
+        height: 28,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: on ? color : '#FFFFFF26',
-        backgroundColor: on ? color : '#141418',
+        borderColor: on ? color : studio.outline,
+        backgroundColor: on ? color : 'transparent',
       }}
     >
       <Text style={[type.mono, { fontSize: 10, color: on ? studio.onPrimary : studio.textSecondary }]}>{text}</Text>
@@ -228,10 +223,10 @@ const styles = StyleSheet.create({
     paddingTop: spacing[2],
     paddingHorizontal: spacing[2],
   },
-  panel: { backgroundColor: '#121212', borderWidth: 1, borderColor: '#FFFFFF14', borderRadius: 16 },
+  panel: { backgroundColor: studio.panel, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline, borderRadius: 22 },
   transport: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   clock: { ...font.bold, fontSize: 24, fontVariant: ['tabular-nums'], color: studio.textPrimary },
-  console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 18 },
+  console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 22 },
   scale: { width: 22, borderRightWidth: 1, borderRightColor: '#FFFFFF0F' },
   scaleText: { position: 'absolute', right: 3, ...font.semibold, fontSize: 8, color: studio.textMuted },
   strip: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 10 },
@@ -242,10 +237,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     width: 58,
     textAlign: 'center',
-    borderRadius: 4,
-    backgroundColor: '#16161B',
-    borderTopWidth: 2,
-    overflow: 'hidden',
   },
   actions: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: spacing[2], paddingBottom: spacing[4] },
 });

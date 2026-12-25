@@ -203,7 +203,7 @@ export default function Artist() {
               <View style={styles.avatarRing}>
                 <Avatar uri={page.author.avatarUrl} name={page.author.firstName} diameter={112} />
               </View>
-              {page.posts.length ? <Tape label="Артист" red rotate={-3} style={{ marginBottom: 10 }} /> : null}
+              {page.posts.length ? <Tape label="Артист" dark style={{ marginBottom: 10 }} /> : null}
             </View>
 
             <Text style={[type.display, styles.name]} numberOfLines={2} adjustsFontSizeToFit>
@@ -407,7 +407,7 @@ function TopRow({
     >
       <Text style={[type.num, styles.rank, current && { color: studio.textStrong }]}>{rank}</Text>
       <View>
-        <PostCover post={post} size={56} radius={2} />
+        <PostCover post={post} size={56} radius={14} />
         {current ? (
           <View style={styles.nowBadge}>
             {playing ? <Pause size={16} color={studio.textPrimary} fill={studio.textPrimary} /> : <Play size={16} color={studio.textPrimary} fill={studio.textPrimary} />}
@@ -446,7 +446,7 @@ function ReleaseTile({ post, width }: { post: Post; width: number }) {
       onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
       style={({ pressed }) => [{ width, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
     >
-      <PostCover post={post} size={width} radius={2} />
+      <PostCover post={post} size={width} radius={18} />
       <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 15 }]}>
         {post.title}
       </Text>
