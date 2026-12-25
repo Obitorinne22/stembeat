@@ -413,7 +413,7 @@ function TopRow({
         <PostCover post={post} size={56} radius={14} />
         {current ? (
           <View style={styles.nowBadge}>
-            {playing ? <Pause size={16} color={studio.textPrimary} fill={studio.textPrimary} /> : <Play size={16} color={studio.textPrimary} fill={studio.textPrimary} />}
+            {playing ? <Pause size={16} color={night.textPrimary} fill={night.textPrimary} /> : <Play size={16} color={night.textPrimary} fill={night.textPrimary} />}
           </View>
         ) : null}
       </View>
