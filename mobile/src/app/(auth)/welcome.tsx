@@ -1,5 +1,6 @@
 // First screen for signed-out users. A photo fills the screen; the logo and every way in sit in the lower half,
-// within thumb reach. Service sign-in comes first (fastest for most people), e-mail is one button, guest is a link.
+// within thumb reach. Service sign-in comes first (fastest for most people), e-mail is one button.
+// There is no way in without an account (user decision, 2026-12-25).
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,7 +8,7 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Mail } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -15,7 +16,7 @@ import { LogoPlaceholder } from '@/components/AppHeader';
 import { Wordmark } from '@/components/Wordmark';
 import { FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
-import { AUTH_DEMO, appleSignInPossible, continueAsGuest, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
+import { AUTH_DEMO, appleSignInPossible, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
 import { GUTTER, spacing, studio, type } from '@/theme';
 import { tr } from '@/lib/i18n';
 
@@ -112,16 +113,6 @@ export default function Welcome() {
             disabled={busy !== null}
             style={styles.button}
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={tr('Треки сохранятся на телефоне, делиться ими можно после входа')}
-            onPress={continueAsGuest}
-            disabled={busy !== null}
-            hitSlop={8}
-            style={{ alignSelf: 'center', paddingVertical: spacing[2], paddingHorizontal: spacing[4] }}
-          >
-            <Text style={[type.caption, { color: studio.textPrimary }]}>{tr('Без аккаунта')}</Text>
-          </Pressable>
           <Text style={styles.legal}>
             {tr('Продолжая, ты принимаешь')}{' '}
             <Text accessibilityRole="link" onPress={openDoc(TERMS_URL)} style={styles.legalLink}>

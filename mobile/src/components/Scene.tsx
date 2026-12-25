@@ -126,7 +126,7 @@ export function AuthorRow({ author, right }: { author: Author; right?: React.Rea
   );
 }
 
-/** Like with an instant local update; rolls back and explains if it fails (e.g. a guest). */
+/** Like with an instant local update; rolls back and explains if it fails. */
 export async function toggleLike(post: Post, onChange: (p: Post) => void) {
   const next = { ...post, liked: !post.liked, likeCount: Math.max(0, post.likeCount + (post.liked ? -1 : 1)) };
   onChange(next);

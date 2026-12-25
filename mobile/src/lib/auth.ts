@@ -2,6 +2,7 @@
 // first name (required), last name (optional), nickname (required, unique), bio, avatar.
 // Without Supabase keys everything works locally so the app can be tried in Expo Go.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
@@ -42,17 +43,15 @@ type AuthState = {
   profile: Profile | null;
   /** Name suggested by Apple/Google, used to prefill onboarding. */
   suggestedName: { first: string; last: string } | null;
-  /** «Без аккаунта»: the studio works locally; sharing and the public profile need sign-in. */
-  guest: boolean;
 };
 
 export const useAuth = create<AuthState>()(
-  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null, guest: false }) as AuthState, {
+  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null }) as AuthState, {
     name: 'stembeat-auth-v1',
     storage: createJSONStorage(() => AsyncStorage),
-    // Real sessions live in Supabase's own storage; only demo mode persists the user here.
-    partialize: (s) =>
-      AUTH_DEMO ? { user: s.user, profile: s.profile, guest: s.guest } : { profile: s.profile, guest: s.guest },
+    // Real sessions live in Supabase's own storage. Who is signed in is remembered here too: without
+    // a network an expired token cannot be refreshed, and the app must still open with its tracks.
+    partialize: (s) => ({ user: s.user, profile: s.profile }),
   }),
 );
 
@@ -91,15 +90,28 @@ export async function initAuth() {
     if (!useAuth.getState().ready) useAuth.setState({ ready: true });
   }, 6000);
   try {
-    const { data } = await supabase.auth.getSession();
-    await applySession(data.session);
+    // What the phone remembers first, so it cannot land on top of the server's answer.
+    if (!useAuth.persist.hasHydrated()) {
+      await new Promise<void>((resolve) => {
+        const off = useAuth.persist.onFinishHydration(() => {
+          off();
+          resolve();
+        });
+      });
+    }
+    const { data, error } = await supabase.auth.getSession();
+    // No network is not a sign-out: keep the remembered user. TOKEN_REFRESHED comes later.
+    if (error && isAuthRetryableFetchError(error)) useAuth.setState({ ready: true });
+    else await applySession(data.session);
   } catch (e) {
     logError(e, 'auth start');
     useAuth.setState({ ready: true });
   } finally {
     clearTimeout(fallback);
   }
-  supabase.auth.onAuthStateChange((_event, session) => {
+  supabase.auth.onAuthStateChange((event, session) => {
+    // INITIAL_SESSION repeats getSession above, and is also empty when only the network is missing.
+    if (event === 'INITIAL_SESSION') return;
     applySession(session).catch((e) => logError(e, 'auth change'));
   });
 }
@@ -113,10 +125,12 @@ async function applySession(session: SupabaseSession) {
     return;
   }
   const u = session.user;
-  // A guest's anonymous session only lets the server count its Free quota: the app stays in guest
-  // mode (no profile, no onboarding, nothing published), and signing in replaces it.
+  // Builds before 2026-12-25 had a guest mode with an anonymous session. Such a phone now counts as
+  // signed out and sees the welcome screen; its tracks stay (lib/store.ts does not depend on the
+  // account). The session itself is kept until a real sign-in replaces it: a split still running
+  // for the guest can finish and be picked up.
   if (u.is_anonymous) {
-    useAuth.setState({ ready: true, user: null, profile: null, guest: true });
+    useAuth.setState({ ready: true, user: null, profile: null });
     return;
   }
   const provider = (u.app_metadata?.provider as User['provider']) ?? 'email';
@@ -137,7 +151,6 @@ async function applySession(session: SupabaseSession) {
     user: { id: u.id, email: u.email ?? null, provider },
     profile,
     suggestedName,
-    guest: false,
   });
   // App Store subscription: tie it to the account and refresh Pro (no-op without RevenueCat's key).
   void syncPurchases(u.id);
@@ -442,60 +455,23 @@ export async function saveProfile(p: Profile) {
 export async function signOut() {
   if (supabase) await supabase.auth.signOut();
   currentToken = null;
-  useAuth.setState({ user: null, profile: null, suggestedName: null, guest: false });
+  useAuth.setState({ user: null, profile: null, suggestedName: null });
 }
 
-export function continueAsGuest() {
-  useAuth.setState({ guest: true });
-}
-
-/** From guest mode back to the welcome screen to sign in; local tracks stay. */
-export function leaveGuest() {
-  useAuth.setState({ guest: false });
-  // Drop the guest's anonymous session, or the next start would put the app back in guest mode.
-  if (supabase && currentToken) {
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user.is_anonymous) void supabase?.auth.signOut();
-    });
-  }
-}
-
-let anonymousPending: Promise<'ok' | 'signin'> | null = null;
-
-/**
- * A session the processing server accepts. Signed in: the current one. A guest: an anonymous
- * Supabase session made on first use (needs «Anonymous sign-ins» on in Supabase Auth). 'signin'
- * when there is no way without signing in, so the app says so BEFORE the user picks a file.
- */
-export async function ensureServerSession(): Promise<'ok' | 'signin'> {
-  if (!supabase) return 'signin';
+/** Is there a session the processing server accepts? Asked BEFORE the user picks a file. */
+export async function hasServerSession(): Promise<boolean> {
+  if (!supabase) return false;
   try {
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.access_token) {
-      currentToken = data.session.access_token;
-      return 'ok';
-    }
+    const { data, error } = await supabase.auth.getSession();
+    // Signed in but offline: the server check that follows explains it, not «Нужен аккаунт».
+    if (error && isAuthRetryableFetchError(error)) return !!useAuth.getState().user;
+    if (!data.session?.access_token) return false;
+    currentToken = data.session.access_token;
+    return true;
   } catch (e) {
     logError(e, 'session check');
+    return false;
   }
-  if (!useAuth.getState().guest) return 'signin';
-  anonymousPending ??= (async () => {
-    try {
-      const { data, error } = await supabase!.auth.signInAnonymously();
-      if (error || !data.session) {
-        if (error) logError(error, 'anonymous sign-in');
-        return 'signin' as const;
-      }
-      currentToken = data.session.access_token;
-      return 'ok' as const;
-    } catch (e) {
-      logError(e, 'anonymous sign-in');
-      return 'signin' as const;
-    } finally {
-      anonymousPending = null;
-    }
-  })();
-  return anonymousPending;
 }
 
 function translate(msg: string) {
@@ -508,13 +484,13 @@ function translate(msg: string) {
   // «For security purposes, you can only request this after 43 seconds.»
   const wait = m.match(/after (\d+) second/);
   if (wait) return tr('Новое письмо можно запросить через {0} с', { 0: wait[1] });
-  if (m.includes('not authorized')) return tr('Письма на эту почту пока не отправляются. Можно продолжить без аккаунта');
+  if (m.includes('not authorized')) return tr('Письма на эту почту пока не отправляются. Попробуй другой способ входа');
   if (m.includes('network') || m.includes('fetch')) return tr('Нет связи с сервером. Проверь интернет и попробуй ещё раз');
   if (m.includes('password')) return tr('Пароль слишком простой');
   // Supabase's built-in mailer sends only a few letters an hour (and only to the project team) until
   // the project gets its own SMTP: say the letter could not go, not «too many attempts».
   if (m.includes('email rate limit') || m.includes('sending') || m.includes('smtp')) {
-    return tr('Письмо сейчас не отправилось. Попробуй позже или продолжи без аккаунта');
+    return tr('Письмо сейчас не отправилось. Попробуй позже');
   }
   if (m.includes('rate limit')) return tr('Слишком много попыток, подожди минуту');
   return tr('Что-то пошло не так, попробуй ещё раз');

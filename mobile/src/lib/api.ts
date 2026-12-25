@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 
 import type { StemId } from '@/theme';
 
-import { ensureServerSession, getCurrentAccessToken } from './auth';
+import { getCurrentAccessToken } from './auth';
 import { supabase } from './supabase';
 
 import { DEFAULT_QUALITY, type SplitQuality } from './quality';
@@ -58,14 +58,12 @@ export const SIGN_IN_NEEDED = 'Чтобы разделять треки в об�
 
 /**
  * Fetch a fresh session before protected API operations; never put access tokens in URLs.
- * A guest gets an anonymous session on first use (Free plan, the server counts its quota).
  */
 export async function authHeaders(): Promise<Record<string, string>> {
   if (__DEV__ && serverKind() === 'pc') return authHeadersSync();
   if (!supabase) throw new ApiError(401, tr(SIGN_IN_NEEDED), SIGN_IN_NEEDED);
   const { data } = await supabase.auth.getSession();
-  let token = data.session?.access_token ?? getCurrentAccessToken();
-  if (!token && (await ensureServerSession()) === 'ok') token = getCurrentAccessToken();
+  const token = data.session?.access_token ?? getCurrentAccessToken();
   if (!token) throw new ApiError(401, tr(SIGN_IN_NEEDED), SIGN_IN_NEEDED);
   return { Authorization: 'Bearer ' + token };
 }
