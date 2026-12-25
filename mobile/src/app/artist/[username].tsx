@@ -20,7 +20,7 @@ import { compact, plural } from '@/lib/format';
 import { setBlocked } from '@/lib/moderation';
 import { clock, fetchArtist, setBanner, setFollowing, type ArtistPage, type Post } from '@/lib/scene';
 import { playPost, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, spacing, studio, type, font, themed, veil, isLight } from '@/theme';
+import { GUTTER, spacing, studio, type, font, themed, veil, isLight, night } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const TOP_SHORT = 5;
