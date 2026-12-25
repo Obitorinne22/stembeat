@@ -6,7 +6,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Heart, ListMusic, MonitorSpeaker, MoreHorizontal, Pause, Play, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,7 +20,7 @@ import { DevicesSheet, MoreSheet, QueueSheet } from '@/components/PlayerSheets';
 import { SeekBar } from '@/components/SeekBar';
 import { SwipeTrack } from '@/components/SwipeTrack';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
-import { PullScreen, PullStrip, usePull } from '@/components/pull';
+import { PullPreview, PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { PillButton } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -64,7 +64,13 @@ function Progress({ track, live }: { track: Track; live: boolean }) {
 }
 
 export default function PlayerScreen() {
-  const { id, autoplay } = useLocalSearchParams<{ id: string; autoplay?: string }>();
+  const { id, autoplay, up } = useLocalSearchParams<{ id: string; autoplay?: string; up?: string }>();
+  return <PlayerPanel id={id} autoplay={autoplay === '1'} up={up === '1'} />;
+}
+
+/** `up`: pulled up from the mini-player, so already in its place (components/PullUp.tsx). */
+export function PlayerPanel({ id, autoplay, up }: { id: string; autoplay?: boolean; up?: boolean }) {
+  const preview = use(PullPreview);
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const updateTrack = useStore((s) => s.updateTrack);
   const author = useAuth((s) => s.profile?.username ?? null);
@@ -74,7 +80,7 @@ export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
   const topInset = useTopInset();
   const { width, height } = useWindowDimensions();
-  const pull = usePull();
+  const pull = usePull(undefined, undefined, up);
   const [edit, setEdit] = useState(false);
   const [asking, setAsking] = useState(false);
   const [sheet, setSheet] = useState<'more' | 'queue' | 'devices' | null>(null);
@@ -89,19 +95,19 @@ export default function PlayerScreen() {
   useEffect(
     () =>
       usePlayer.subscribe((s, prev) => {
-        if (prev.trackId === id && s.trackId && s.trackId !== id) {
+        if (!preview && prev.trackId === id && s.trackId && s.trackId !== id) {
           usePlayer.setState({ advancedTo: null });
           router.setParams({ id: s.trackId, autoplay: undefined });
         }
       }),
-    [id],
+    [id, preview],
   );
 
   // Opening a track loads it; from the library or right after adding it, it also starts playing.
   useEffect(() => {
-    if (!track || track.status !== 'done') return;
+    if (preview || !track || track.status !== 'done') return;
     load(track);
-    if (autoplay === '1') void play();
+    if (autoplay) void play();
   }, [track?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!track) {

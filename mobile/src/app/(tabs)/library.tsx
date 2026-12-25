@@ -42,7 +42,7 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
   {
     id: 'sources',
     get label() { return tr('Исходники'); },
-    get note() { return tr('Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.'); },
+    get note() { return tr('Нажми на трек, чтобы слушать. Потяни плеер внизу вверх: там эквалайзер и дорожки.'); },
     filter: () => true,
   },
   {

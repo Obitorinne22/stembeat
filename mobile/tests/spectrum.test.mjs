@@ -51,13 +51,13 @@ test('pink-like noise is close to level across the graph', () => {
 });
 
 test('meter rises at once, falls evenly and comes to rest', () => {
-  const level = [0], cap = [0], hang = [0];
-  for (let i = 0; i < 4; i++) meterFrame([1], level, cap, hang, 16);
+  const level = [0];
+  for (let i = 0; i < 4; i++) meterFrame([1], level, 16);
   assert.ok(level[0] > 0.95);
   let frames = 0;
-  while (meterFrame([0], level, cap, hang, 16) && frames < 400) frames++;
+  while (meterFrame([0], level, 16) && frames < 400) frames++;
   assert.ok(frames > 20 && frames < 200, String(frames));
-  assert.equal(cap[0], 0);
+  assert.equal(level[0], 0);
 });
 
 test('a track keeps its art colour and ids spread over all of them', () => {

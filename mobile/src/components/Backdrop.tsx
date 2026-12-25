@@ -10,15 +10,17 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useIsFocused } from 'expo-router';
-import { useEffect, useId, useState } from 'react';
+import { use, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AppState, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { makeMutable, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, { Easing, makeMutable, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { artColor } from '@/lib/artColor';
 import { usePlayer } from '@/lib/player';
 import { useScenePlayer } from '@/lib/scenePlayer';
-import { themed, isLight, night, veil } from '@/theme';
+import { themed, isLight, night, studio, veil } from '@/theme';
+import { PullPreview } from './pull';
 
 /** Seconds of drift so far, and how lively it is now: 0 = at rest, 1 = music plays. */
 const clock = makeMutable(0);
@@ -71,17 +73,60 @@ function Drift() {
   return null;
 }
 
+type Look = { uri: string | null; seed: string | null };
+const same = (a: Look, b: Look) => a.uri === b.uri && a.seed === b.seed;
+const FADE = 520;
+
+/**
+ * Another track: its colours come in over the old ones instead of jumping (user, 2026-12-25: «очень
+ * резко меняется картинка»). Two layers at most: flipping fast through the carousel, the picture goes
+ * on to the newest track once the running change is over. `seed` null: the plain screen colour.
+ */
 export function Backdrop({ uri, seed, still }: {
   uri: string | null | undefined;
-  seed: string;
+  seed: string | null;
   /** Behind a sheet: moves along with the screen under it, does not drive the clock itself. */
   still?: boolean;
 }) {
-  const { width: w, height: h } = useWindowDimensions();
   const focused = useIsFocused();
   const calm = useReducedMotion();
+  // The player on its way up lies over a tab that already drives the clock.
+  const preview = use(PullPreview);
+  const want: Look = { uri: uri ?? null, seed };
+  const [layers, setLayers] = useState<Look[]>([want]);
+  if (layers.length === 1 && !same(layers[0], want)) setLayers([layers[0], want]);
+  const arrived = () => setLayers((l) => l.slice(-1));
+  return (
+    <View style={styles.box} pointerEvents="none">
+      {focused && !still && !preview && !calm ? <Drift /> : null}
+      {layers.map((l, i) => (
+        <Layer key={`${l.seed} ${l.uri}`} look={l} onArrived={i === 1 ? arrived : undefined} />
+      ))}
+    </View>
+  );
+}
+
+/** One track's picture. With `onArrived` it fades in, once its cover is there to be seen. */
+function Layer({ look: { uri, seed }, onArrived }: { look: Look; onArrived?: () => void }) {
+  const { width: w, height: h } = useWindowDimensions();
   const day = isLight();
-  const color = artColor(seed);
+  const [entering] = useState(!!onArrived);
+  const shown = useSharedValue(entering ? 0 : 1);
+  const started = useRef(!entering);
+  const start = useCallback(() => {
+    if (started.current || !onArrived) return;
+    started.current = true;
+    shown.set(withTiming(1, { duration: FADE, easing: Easing.inOut(Easing.quad) }, () => scheduleOnRN(onArrived)));
+  }, [onArrived, shown]);
+  useEffect(() => {
+    if (!uri) return start();
+    // A cover that is slow or broken does not hold the change up.
+    const t = setTimeout(start, 500);
+    return () => clearTimeout(t);
+  }, [uri, start]);
+  const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
+
+  const color = artColor(seed ?? '');
   // In the light theme the lights are paper over a cover, and the track's pastel without one.
   const light = uri ? night.textStrong : day ? color.dayLight : color.light;
   const power = uri ? 0.13 : 0.42;
@@ -132,17 +177,17 @@ export function Backdrop({ uri, seed, still }: {
     };
   });
 
+  if (!seed) return <Animated.View style={[styles.box, styles.base, fade]} />;
   return (
-    <View style={styles.box} pointerEvents="none">
-      {focused && !still && !calm ? <Drift /> : null}
+    <Animated.View style={[styles.box, styles.base, fade]}>
       {uri ? (
         <>
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: 0.8 }, cover]}>
-            <Image source={{ uri }} blurRadius={60} contentFit="cover" transition={450} style={StyleSheet.absoluteFill} />
+            <Image source={{ uri }} blurRadius={60} contentFit="cover" transition={entering ? 0 : 450} onDisplay={start} style={StyleSheet.absoluteFill} />
           </Animated.View>
           {/* The same cover upside down over it: its colours run through each other. */}
           <Animated.View style={[StyleSheet.absoluteFill, over]}>
-            <Image source={{ uri }} blurRadius={60} contentFit="cover" transition={450} style={StyleSheet.absoluteFill} />
+            <Image source={{ uri }} blurRadius={60} contentFit="cover" transition={entering ? 0 : 450} style={StyleSheet.absoluteFill} />
           </Animated.View>
         </>
       ) : (
@@ -161,7 +206,7 @@ export function Backdrop({ uri, seed, still }: {
       <Light color={light} w={w * 1.5} h={h * 0.6} x={w * 0.08} y={h * 0.62} style={left} />
       <Light color={light} w={w * 1.6} h={h * 0.56} x={w * 0.95} y={h * 0.92} style={right} />
       <Light color={light} w={w * 1.4} h={h * 0.5} x={w * 0.85} y={h * 0.14} style={top} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -194,4 +239,6 @@ function Light({ color, w, h, x, y, style }: {
 
 const styles = themed(() => StyleSheet.create({
   box: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
+  // Opaque, so that nothing of the old track shows through once the new one is in.
+  base: { backgroundColor: studio.backgroundBody },
 }));
