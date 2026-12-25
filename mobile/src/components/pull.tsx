@@ -5,6 +5,7 @@
 //
 // Screens: routes with `pullScreen` options (app/_layout.tsx) + <PullScreen pull={usePull(...)}>.
 // Sheets over a screen: <PullSheet visible onClose>.
+import { BlurView } from 'expo-blur';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import {
@@ -167,10 +168,13 @@ export function PullSheet({
   strip,
   children,
   style,
+  glass,
 }: {
   visible: boolean;
   onClose: () => void;
   ask?: () => void;
+  /** See-through frosted sheet over what is behind it (the player's queue and devices). */
+  glass?: boolean;
   /** The top of the sheet: grabber and title, what the finger pulls. */
   strip: (close: () => void) => ReactNode;
   children: (close: () => void) => ReactNode;
@@ -180,7 +184,7 @@ export function PullSheet({
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={ask ?? onClose}>
       {/* A Modal is its own native window: gestures need their own root in it. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <SheetBody onClose={onClose} ask={ask} strip={strip} style={style}>
+        <SheetBody onClose={onClose} ask={ask} strip={strip} style={style} glass={glass}>
           {children}
         </SheetBody>
       </GestureHandlerRootView>
@@ -194,12 +198,14 @@ function SheetBody({
   strip,
   children,
   style,
+  glass,
 }: {
   onClose: () => void;
   ask?: () => void;
   strip: (close: () => void) => ReactNode;
   children: (close: () => void) => ReactNode;
   style?: StyleProp<ViewStyle>;
+  glass?: boolean;
 }) {
   const pull = usePull(onClose, ask);
   const { y, height, close } = pull;
@@ -207,9 +213,10 @@ function SheetBody({
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, height * 0.6], [1, 0], 'clamp') }));
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dim]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, glass && styles.dimLight, dim]} />
       <Pressable accessibilityLabel="Закрыть" style={{ flex: 1 }} onPress={ask ?? close} />
-      <Animated.View accessibilityViewIsModal style={[styles.sheet, style, move]}>
+      <Animated.View accessibilityViewIsModal style={[styles.sheet, glass && styles.glass, style, move]}>
+        {glass ? <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} /> : null}
         <PullStrip pull={pull}>{strip(close)}</PullStrip>
         {children(close)}
       </Animated.View>
@@ -220,6 +227,8 @@ function SheetBody({
 const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
   dim: { backgroundColor: 'rgba(0,0,0,0.6)' },
+  dimLight: { backgroundColor: 'rgba(0,0,0,0.25)' },
+  glass: { backgroundColor: 'rgba(17,17,17,0.62)', borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline },
   screen: {
     flex: 1,
     overflow: 'hidden',

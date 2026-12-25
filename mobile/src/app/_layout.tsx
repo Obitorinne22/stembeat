@@ -150,6 +150,7 @@ export default function RootLayout() {
             <Stack.Screen name="video/[id]" options={{ presentation: 'modal' }} />
             <Stack.Screen name="publish/pick" options={{ presentation: 'modal' }} />
             <Stack.Screen name="ready/[id]" options={PULL} />
+            <Stack.Screen name="share/[id]" options={PULL} />
             <Stack.Screen name="collection/[id]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="collection/edit" options={{ presentation: 'modal' }} />
             <Stack.Screen name="collection/add" options={{ presentation: 'modal' }} />

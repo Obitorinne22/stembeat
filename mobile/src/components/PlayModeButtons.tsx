@@ -27,7 +27,7 @@ export function ShuffleButton({ size = 20 }: { size?: number }) {
   const toggle = usePlayMode((s) => s.toggleShuffle);
   return (
     <Toggle on={on} label={on ? 'Вразброс включён' : 'Вразброс выключен'} onPress={toggle}>
-      <Shuffle size={size} color={on ? studio.textPrimary : studio.textMuted} strokeWidth={2.2} />
+      <Shuffle size={size} color={on ? studio.textStrong : studio.textSecondary} strokeWidth={2.2} />
     </Toggle>
   );
 }
@@ -38,7 +38,7 @@ export function RepeatButton({ size = 20 }: { size?: number }) {
   const Icon = repeat === 'one' ? Repeat1 : Repeat;
   return (
     <Toggle on={repeat !== 'off'} label={REPEAT_LABEL[repeat]} onPress={cycle}>
-      <Icon size={size} color={repeat !== 'off' ? studio.textPrimary : studio.textMuted} strokeWidth={2.2} />
+      <Icon size={size} color={repeat !== 'off' ? studio.textStrong : studio.textSecondary} strokeWidth={2.2} />
     </Toggle>
   );
 }

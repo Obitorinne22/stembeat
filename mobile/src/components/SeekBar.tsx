@@ -37,9 +37,12 @@ export function SeekBar({
   onLive,
   onChange,
   accessibilityLabel,
+  line,
 }: {
   value: number;
   seed: string;
+  /** A plain solid line instead of the dots (the player, user 2026-12-25: «прямой, без пунктиров»). */
+  line?: boolean;
   onLive?: (v: number) => void;
   onChange: (v: number) => void;
   accessibilityLabel: string;
@@ -65,7 +68,12 @@ export function SeekBar({
     return { transform: [{ translateX: x }, { scale: (THUMB + 6 * grow.value) / BIG }] };
   });
 
-  const row = (color: string, style?: object) => (
+  const row = (color: string, style?: object) =>
+    line ? (
+      <Animated.View style={[styles.row, { width: width || 1 }, style]}>
+        <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: color }} />
+      </Animated.View>
+    ) : (
     <Animated.View style={[styles.row, { width: width || 1 }, style]}>
       {dots.map((d, i) => (
         <View key={i} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: color }} />
@@ -88,7 +96,7 @@ export function SeekBar({
         style={styles.hit}
       >
         <View pointerEvents="none" style={styles.lane}>
-          {row(DIM)}
+          {row(line ? '#EDEBE64D' : DIM)}
           <Animated.View style={[styles.fill, fillStyle]}>{row(studio.textPrimary, fillInner)}</Animated.View>
         </View>
         <Animated.View pointerEvents="none" style={[styles.thumb, thumbStyle]} />

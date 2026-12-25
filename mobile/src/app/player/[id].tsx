@@ -6,7 +6,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Heart, Pause, Pencil, Play, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react-native';
+import { Heart, ListMusic, MonitorSpeaker, MoreHorizontal, Pause, Play, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { DOCK_CARD_RADIUS } from '@/components/DockPanel';
 import { DotMask } from '@/components/DotMask';
 import { Grabber } from '@/components/Grabber';
 import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
+import { DevicesSheet, MoreSheet, QueueSheet } from '@/components/PlayerSheets';
 import { SeekBar } from '@/components/SeekBar';
 import { SwipeTrack } from '@/components/SwipeTrack';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
@@ -28,6 +29,7 @@ import { formatTime, load, play, seek, skipNext, skipPrev, toggle, usePlayer } f
 import { presetById } from '@/lib/presets';
 import { isSplit, toolsOf, useStore, type Track } from '@/lib/store';
 import { splitFromPlayer } from '@/lib/upload';
+import { addToQueue } from '@/lib/upNext';
 import { font, GUTTER, spacing, studio, type } from '@/theme';
 
 /** The seek line and the two times, on their own subscription to the player's position. */
@@ -40,6 +42,7 @@ function Progress({ track, live }: { track: Track; live: boolean }) {
   return (
     <View style={{ alignSelf: 'stretch' }}>
       <SeekBar
+        line
         accessibilityLabel="Перемотка"
         seed={track.id}
         value={duration > 0 ? Math.min(1, (live ? position : 0) / duration) : 0}
@@ -72,6 +75,13 @@ export default function PlayerScreen() {
   const pull = usePull();
   const [edit, setEdit] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [sheet, setSheet] = useState<'more' | 'queue' | 'devices' | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 1800);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   // Follow the player when it moves on (end of track, swipe on the cover, lock screen, headphones).
   useEffect(
@@ -156,7 +166,19 @@ export default function PlayerScreen() {
       {/* Pull this strip (or the cover) down, or tap the bar, to fold into the mini-player. */}
       <PullStrip pull={pull} style={{ paddingTop: topInset + 4 }}>
         <Grabber label="Свернуть в мини-плеер" onClose={pull.close} />
-        <Text style={styles.from}>Медиатека</Text>
+        <View style={styles.topRow}>
+          <View style={{ width: 44 }} />
+          <Text style={styles.from}>Медиатека</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ещё: поделиться, очередь, название"
+            onPress={() => setSheet('more')}
+            hitSlop={10}
+            style={styles.more}
+          >
+            <MoreHorizontal size={24} color={studio.textStrong} />
+          </Pressable>
+        </View>
       </PullStrip>
 
       <View style={[styles.body, { paddingBottom: Math.max(insets.bottom, spacing[4]) }]}>
@@ -229,36 +251,44 @@ export default function PlayerScreen() {
           <RepeatButton size={22} />
         </View>
 
-        {/* Our two extras, one row: equalizer, the split (or the stems once split), name and cover. */}
-        <View style={{ gap: spacing[2], alignSelf: 'stretch' }}>
-          <View style={styles.actions}>
-            <RoundButton
+        {/* Small buttons like Spotify's bottom row: devices and the equalizer on the left, share and
+            the queue on the right; then our big one, the split (or the stems once split). */}
+        <View style={{ gap: spacing[3], alignSelf: 'stretch' }}>
+          <View style={styles.smallRow}>
+            <SmallButton label="Устройства: этот телефон, Bluetooth и AirPlay" onPress={() => setSheet('devices')}>
+              <MonitorSpeaker size={21} color={studio.textStrong} />
+            </SmallButton>
+            <SmallButton
               label="Эквалайзер"
               on={eqOn}
               onPress={() => router.push({ pathname: '/eq/[id]', params: { id: track.id } })}
             >
-              <SlidersHorizontal size={20} color={eqOn ? studio.onPrimary : studio.textPrimary} />
-            </RoundButton>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={splitLabel}
-              accessibilityHint={
-                split
-                  ? 'Режимы, громкость дорожек, запись голоса и Сцена'
-                  : 'Разделит трек на голос, ударные, бас и остальное'
-              }
-              disabled={asking}
-              onPress={onSplit}
-              style={({ pressed }) => [styles.main, { opacity: asking ? 0.6 : pressed ? 0.85 : 1 }]}
-            >
-              <Text numberOfLines={1} style={styles.mainText}>
-                {splitLabel}
-              </Text>
-            </Pressable>
-            <RoundButton label="Изменить название и обложку" onPress={() => setEdit(true)}>
-              <Pencil size={19} color={studio.textPrimary} />
-            </RoundButton>
+              <SlidersHorizontal size={20} color={eqOn ? studio.onPrimary : studio.textStrong} />
+            </SmallButton>
+            <View style={{ flex: 1 }} />
+            <SmallButton label="Поделиться" onPress={() => router.push({ pathname: '/share/[id]', params: { id: track.id } })}>
+              <Share2 size={20} color={studio.textStrong} />
+            </SmallButton>
+            <SmallButton label="Очередь" onPress={() => setSheet('queue')}>
+              <ListMusic size={21} color={studio.textStrong} />
+            </SmallButton>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={splitLabel}
+            accessibilityHint={
+              split
+                ? 'Режимы, громкость дорожек, запись голоса и Сцена'
+                : 'Разделит трек на голос, ударные, бас и остальное'
+            }
+            disabled={asking}
+            onPress={onSplit}
+            style={({ pressed }) => [styles.main, { opacity: asking ? 0.6 : pressed ? 0.85 : 1 }]}
+          >
+            <Text numberOfLines={1} style={styles.mainText}>
+              {splitLabel}
+            </Text>
+          </Pressable>
           {track.splitError && !splitting ? (
             <Text accessibilityRole="alert" style={styles.note}>
               {track.splitError}
@@ -267,12 +297,31 @@ export default function PlayerScreen() {
         </View>
       </View>
 
+      {toast ? (
+        <View pointerEvents="none" style={[styles.toast, { top: topInset + 56 }]}>
+          <Text style={styles.toastText}>{toast}</Text>
+        </View>
+      ) : null}
+      <MoreSheet
+        visible={sheet === 'more'}
+        onClose={() => setSheet(null)}
+        onShare={() => router.push({ pathname: '/share/[id]', params: { id: track.id } })}
+        onAddToQueue={() => {
+          addToQueue(track.id);
+          setToast('Добавлено в очередь');
+        }}
+        onQueue={() => setSheet('queue')}
+        onEdit={() => setEdit(true)}
+      />
+      <QueueSheet visible={sheet === 'queue'} onClose={() => setSheet(null)} />
+      <DevicesSheet visible={sheet === 'devices'} onClose={() => setSheet(null)} />
       {edit && <TrackInfoSheet track={track} visible onClose={() => setEdit(false)} />}
     </PullScreen>
   );
 }
 
-function RoundButton({
+/** Round icon button, bright (user, 2026-12-25: «не тусклые»): a light fill and a full-white icon. */
+function SmallButton({
   label,
   on,
   onPress,
@@ -289,6 +338,7 @@ function RoundButton({
       accessibilityLabel={label}
       accessibilityState={on === undefined ? undefined : { selected: on }}
       onPress={onPress}
+      hitSlop={6}
       style={({ pressed }) => [styles.round, on && styles.roundOn, { opacity: pressed ? 0.75 : 1 }]}
     >
       {children}
@@ -298,7 +348,20 @@ function RoundButton({
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], backgroundColor: studio.backgroundBody },
-  from: { ...font.semibold, fontSize: 13, color: studio.textSecondary, textAlign: 'center', marginTop: 2 },
+  from: { ...font.semibold, fontSize: 14, color: studio.textStrong, textAlign: 'center' },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: GUTTER - 8 },
+  more: { width: 44, height: 36, alignItems: 'center', justifyContent: 'center' },
+  smallRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  toast: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    backgroundColor: studio.primary,
+  },
+  toastText: { ...font.semibold, fontSize: 14, color: studio.onPrimary },
   body: { flex: 1, paddingHorizontal: GUTTER, alignItems: 'center', justifyContent: 'space-evenly' },
   art: {
     borderRadius: DOCK_CARD_RADIUS,
@@ -320,9 +383,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   main: {
-    flex: 1,
+    alignSelf: 'stretch',
     height: 50,
     borderRadius: 25,
     backgroundColor: studio.primary,
@@ -332,14 +394,12 @@ const styles = StyleSheet.create({
   },
   mainText: { ...font.headingSemi, fontSize: 16, letterSpacing: -0.2, color: studio.onPrimary },
   round: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.12)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: studio.outline,
+    backgroundColor: 'rgba(237,235,230,0.22)',
   },
   roundOn: { backgroundColor: studio.primary, borderColor: studio.primary },
   note: { ...font.regular, fontSize: 13, lineHeight: 18, color: studio.textSecondary, textAlign: 'center' },
