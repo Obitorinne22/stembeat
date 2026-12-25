@@ -1,10 +1,9 @@
 // Shared building blocks on the Hella Sound tokens. Screens use these instead of styling buttons themselves.
-import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { brandFont, size as touch, spacing, stem, studio, type } from '@/theme';
+import { size as touch, spacing, stem, studio, type, font, themed, tint } from '@/theme';
 import { glass } from './Glass';
 import { MaskAvatar } from './Mask';
 
@@ -20,7 +19,7 @@ type PillProps = {
 };
 
 /**
- * Glass pills (user asked, 2026-11-09): translucent frosted fill, light hairline border, white text.
+ * Glass pills (user asked, 2026-11-09): clear translucent fill, light hairline border, white text.
  * primary = a bit brighter, outline = quieter, solid = the old white pill for rare main CTAs.
  */
 export function PillButton({ label, onPress, variant = 'primary', icon, disabled, style, accessibilityLabel, small }: PillProps) {
@@ -38,26 +37,16 @@ export function PillButton({ label, onPress, variant = 'primary', icon, disabled
         small && styles.pillSmall,
         solid
           ? styles.pillPrimary
-          : { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: strong ? glass.borderStrong : glass.border },
+          : { backgroundColor: strong ? tint(0.12) : glass.fill, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: strong ? glass.borderStrong : glass.border },
         { opacity: disabled ? 0.4 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
         style,
       ]}
     >
-      {!solid && (
-        <>
-          <BlurView intensity={24} tint="dark" style={StyleSheet.absoluteFill} />
-          <View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { backgroundColor: strong ? glass.fillStrong : glass.fill }]}
-          />
-        </>
-      )}
-      {/* In a View so the icon stacks above the blur layers on every platform (bare SVG did not on web). */}
       {icon ? <View>{icon}</View> : null}
       <Text
         style={[
           type.button,
-          small && { fontSize: 12, letterSpacing: 1.6 },
+          small && { fontSize: 14, letterSpacing: -0.1 },
           { color: solid ? studio.onPrimary : studio.textPrimary },
         ]}
       >
@@ -141,7 +130,7 @@ export function Segmented<T extends string>({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={[type.tab, { fontSize: 13, letterSpacing: 1.2, color: on ? studio.onPrimary : studio.textPrimary }]}
+              style={[type.tab, { fontSize: 13, letterSpacing: 0, color: on ? studio.onPrimary : studio.textPrimary }]}
             >
               {o.label}
             </Text>
@@ -185,47 +174,24 @@ export function Avatar({ uri, name, diameter = 36 }: { uri: string | null; name:
   );
 }
 
-/**
- * Tape sticker from the zine: a slightly tilted strip of paper (or red) tape with an uppercase label,
- * used for BPM and short tags on covers.
- */
-export function Tape({
-  label,
-  red,
-  rotate = -2,
-  size = 12,
-  style,
-}: {
-  label: string;
-  red?: boolean;
-  rotate?: number;
-  size?: number;
-  style?: StyleProp<ViewStyle>;
-}) {
+/** Short tag on a cover or a card (BPM, Pro, Скоро): a small round pill, paper or, with `dark`, ink. */
+export function Tape({ label, dark, size = 12, style }: { label: string; dark?: boolean; size?: number; style?: StyleProp<ViewStyle> }) {
   return (
     <View
       style={[
         {
           alignSelf: 'flex-start',
-          backgroundColor: red ? studio.red : studio.textPrimary,
-          paddingHorizontal: Math.round(size * 0.7),
-          paddingVertical: Math.round(size * 0.18),
-          transform: [{ rotate: `${rotate}deg` }],
+          borderRadius: 999,
+          backgroundColor: dark ? studio.backgroundBody : studio.textPrimary,
+          borderWidth: dark ? 1 : 0,
+          borderColor: studio.outline,
+          paddingHorizontal: Math.round(size * 0.75),
+          paddingVertical: Math.round(size * 0.25),
         },
         style,
       ]}
     >
-      <Text
-        numberOfLines={1}
-        style={{
-          fontFamily: brandFont.headingSemi,
-          fontSize: size,
-          lineHeight: Math.round(size * 1.35),
-          letterSpacing: size * 0.06,
-          textTransform: 'uppercase',
-          color: red ? studio.onRed : studio.onPrimary,
-        }}
-      >
+      <Text numberOfLines={1} style={{ ...font.semibold, fontSize: size, lineHeight: Math.round(size * 1.3), color: dark ? studio.textPrimary : studio.onPrimary }}>
         {label}
       </Text>
     </View>
@@ -258,7 +224,7 @@ export function StemDots({ mix }: { mix: Record<keyof typeof stem, number> }) {
 
 export const Hairline = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: studio.hairline }} />;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   pill: {
     minHeight: touch.touchMin,
     borderRadius: 999,
@@ -290,4 +256,4 @@ const styles = StyleSheet.create({
   },
   segmentOn: { backgroundColor: studio.primary },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-});
+}));

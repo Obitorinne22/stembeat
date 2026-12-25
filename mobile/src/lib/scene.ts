@@ -1,11 +1,12 @@
 // «Сцена»: published tracks and DJ sets in Supabase (tables posts, likes, follows; buckets tracks,
-// covers). Reading is open to everyone, guests included; publishing, likes and follows need sign-in.
+// covers). Reading is open to everyone; publishing, likes and follows need sign-in.
 // Only the author's own music goes public (rights_confirmed), remixes of others' songs stay private.
 import { useAuth } from './auth';
 import { coverUri, exportUri, renderMix } from './files';
 import { localBytes } from './bytes';
 import { supabase } from './supabase';
 import type { Track, TrackExport } from './store';
+import { tr } from '@/lib/i18n';
 
 export type TracklistItem = { at: number; title: string; artist: string };
 
@@ -55,7 +56,7 @@ export type Row = {
 };
 
 export function db() {
-  if (!supabase) throw new SceneError('Сцена работает, когда приложение подключено к серверу');
+  if (!supabase) throw new SceneError(tr('Сцена работает, когда приложение подключено к серверу'));
   return supabase;
 }
 
@@ -74,7 +75,7 @@ function publicUrl(bucket: 'tracks' | 'covers', path: string | null) {
 let blocked: Set<string> | null = null;
 let blockedFor: string | null = null;
 
-/** Ids of authors the signed-in user blocked (cached; empty for guests or before the migration). */
+/** Ids of authors the signed-in user blocked (cached; empty when signed out or before the migration). */
 export async function blockedIds(): Promise<Set<string>> {
   const uid = me();
   if (!uid) return new Set();
@@ -145,13 +146,13 @@ export async function fetchFeed(tab: FeedTab): Promise<Post[]> {
     q = q.in('user_id', ids);
   }
   const { data, error } = await q;
-  if (error) throw new SceneError('Не удалось загрузить ленту');
+  if (error) throw new SceneError(tr('Не удалось загрузить ленту'));
   return toPosts((data ?? []) as unknown as Row[]);
 }
 
 export async function fetchPost(id: string): Promise<Post | null> {
   const { data, error } = await db().from('posts').select(POST_COLS).eq('id', id).maybeSingle();
-  if (error) throw new SceneError('Не удалось загрузить трек');
+  if (error) throw new SceneError(tr('Не удалось загрузить трек'));
   if (!data) return null;
   return (await toPosts([data as unknown as Row]))[0] ?? null;
 }
@@ -169,7 +170,7 @@ export async function search(query: string): Promise<{ people: Author[]; posts: 
       .limit(10),
     db().from('posts').select(POST_COLS).ilike('title', like(q)).order('like_count', { ascending: false }).limit(20),
   ]);
-  if (people.error || posts.error) throw new SceneError('Поиск не сработал, попробуй ещё раз');
+  if (people.error || posts.error) throw new SceneError(tr('Поиск не сработал, попробуй ещё раз'));
   const hide = await blockedIds();
   return {
     people: (people.data ?? []).filter((p: { id: string }) => !hide.has(p.id)).map(
@@ -214,7 +215,7 @@ export async function fetchArtist(username: string): Promise<ArtistPage | null> 
       .eq('username', username)
       .maybeSingle(),
   );
-  if (error) throw new SceneError('Не удалось загрузить профиль');
+  if (error) throw new SceneError(tr('Не удалось загрузить профиль'));
   if (!p) return null;
   const prof = p as unknown as {
     id: string;
@@ -282,13 +283,13 @@ export async function setBanner(localUri: string | null): Promise<string | null>
     const body = await localBytes(localUri);
     const path = `${uid}/banner-${Date.now()}.jpg`;
     const up = await db().storage.from('avatars').upload(path, body, { contentType: 'image/jpeg', upsert: true });
-    if (up.error) throw new SceneError('Не удалось загрузить обложку');
+    if (up.error) throw new SceneError(tr('Не удалось загрузить обложку'));
     url = db().storage.from('avatars').getPublicUrl(path).data.publicUrl;
   }
   const { error } = await db().from('profiles').update({ banner_url: url }).eq('id', uid);
   if (error) {
     throw new SceneError(
-      error.message.includes('banner_url') ? 'Обложка профиля заработает после обновления базы' : 'Не удалось сохранить обложку',
+      error.message.includes('banner_url') ? tr('Обложка профиля заработает после обновления базы') : tr('Не удалось сохранить обложку'),
     );
   }
   return url;
@@ -296,7 +297,7 @@ export async function setBanner(localUri: string | null): Promise<string | null>
 
 export function requireUser(): string {
   const uid = me();
-  if (!supabase || !uid) throw new SceneError('Войди в аккаунт, чтобы лайкать, подписываться и публиковать');
+  if (!supabase || !uid) throw new SceneError(tr('Войди в аккаунт, чтобы лайкать, подписываться и публиковать'));
   return uid;
 }
 
@@ -305,7 +306,7 @@ export async function setLiked(postId: string, liked: boolean) {
   const res = liked
     ? await db().from('likes').upsert({ user_id: uid, post_id: postId }, { ignoreDuplicates: true })
     : await db().from('likes').delete().eq('user_id', uid).eq('post_id', postId);
-  if (res.error) throw new SceneError('Не получилось, попробуй ещё раз');
+  if (res.error) throw new SceneError(tr('Не получилось, попробуй ещё раз'));
 }
 
 export async function setFollowing(authorId: string, follow: boolean) {
@@ -313,7 +314,7 @@ export async function setFollowing(authorId: string, follow: boolean) {
   const res = follow
     ? await db().from('follows').upsert({ follower_id: uid, followee_id: authorId }, { ignoreDuplicates: true })
     : await db().from('follows').delete().eq('follower_id', uid).eq('followee_id', authorId);
-  if (res.error) throw new SceneError('Не получилось, попробуй ещё раз');
+  if (res.error) throw new SceneError(tr('Не получилось, попробуй ещё раз'));
 }
 
 export type PublishInput = {
@@ -339,11 +340,11 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
   let e = input.file && exportUri(input.file) ? input.file : null;
   const rendered = !e;
   if (!e) {
-    onStage?.('Собираю микс');
+    onStage?.(tr('Собираю микс'));
     e = await renderMix(track, 'mp3');
   }
   const local = exportUri(e);
-  if (!local) throw new SceneError('Файл микса не найден');
+  if (!local) throw new SceneError(tr('Файл микса не найден'));
   // A saved file keeps its own type: a demo or a video's sound can be M4A, not MP3.
   const named = (/\.([a-z0-9]+)$/i.exec(e.file)?.[1] ?? '').toLowerCase();
   const ext = ['mp3', 'wav', 'm4a', 'aac', 'mp4'].includes(named) ? named : e.format === 'wav' ? 'wav' : 'mp3';
@@ -351,24 +352,24 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
   const stamp = Date.now().toString(36);
   const audioPath = `${uid}/${stamp}.${ext}`;
 
-  onStage?.('Загружаю трек');
+  onStage?.(tr('Загружаю трек'));
   const audio = await localBytes(local);
   const up = await db()
     .storage.from('tracks')
     .upload(audioPath, audio, { contentType: mime[ext] });
-  if (up.error) throw new SceneError(up.error.message.includes('size') ? 'Файл слишком большой (до 50 МБ)' : 'Не удалось загрузить трек');
+  if (up.error) throw new SceneError(up.error.message.includes('size') ? tr('Файл слишком большой (до 50 МБ)') : tr('Не удалось загрузить трек'));
 
   let coverPath: string | null = null;
   const cover = (input.file ? coverUri({ cover: input.file.cover }) : null) ?? coverUri(track);
   if (cover) {
-    onStage?.('Загружаю обложку');
+    onStage?.(tr('Загружаю обложку'));
     coverPath = `${uid}/${stamp}.jpg`;
     const img = await localBytes(cover);
     const c = await db().storage.from('covers').upload(coverPath, img, { contentType: 'image/jpeg' });
     if (c.error) coverPath = null;
   }
 
-  onStage?.('Публикую');
+  onStage?.(tr('Публикую'));
   const row = {
     user_id: uid,
     kind: input.kind,
@@ -390,7 +391,7 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
   if (error || !data) {
     await db().storage.from('tracks').remove([audioPath]);
     if (coverPath) await db().storage.from('covers').remove([coverPath]);
-    throw new SceneError('Не удалось опубликовать, попробуй ещё раз');
+    throw new SceneError(tr('Не удалось опубликовать, попробуй ещё раз'));
   }
   return { postId: data.id as string, file: e, rendered };
 }
@@ -421,7 +422,7 @@ export async function deletePost(post: Post) {
   requireUser();
   const { data } = await db().from('posts').select('audio_path,cover_path').eq('id', post.id).maybeSingle();
   const { error } = await db().from('posts').delete().eq('id', post.id);
-  if (error) throw new SceneError('Не удалось удалить');
+  if (error) throw new SceneError(tr('Не удалось удалить'));
   if (data?.audio_path) await db().storage.from('tracks').remove([data.audio_path]);
   if (data?.cover_path) await db().storage.from('covers').remove([data.cover_path]);
 }

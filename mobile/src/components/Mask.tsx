@@ -6,13 +6,13 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
-import { stem, studio } from '@/theme';
+import { buildMaskDots, eqFill, eqJump, MASK_PLATE, maskPlate, type Dot } from '@/lib/maskDots';
+import { brandRed, isLight, night } from '@/theme';
+import { tr } from '@/lib/i18n';
 
-const P = studio.textPrimary;
-const RED = studio.red;
+const RED = brandRed;
 export const EQ_IDLE = [0, 0, 0, 0, 0];
 
 type Props = {
@@ -29,7 +29,8 @@ type Props = {
   levels?: number[];
   /** Kept for callers of the old drawing (no grain on the LED logo). */
   grain?: boolean;
-  /** Face color (paper by default; ink on a light disc). */
+  /** Face color, for a background that is dark (or light) in both themes. Without it the mask is paper
+   * dots, and in the light theme they lie on a black face, so the logo looks the same in both. */
   color?: string;
   /** Color of the forehead wave and lit EQ dots. */
   accent?: string;
@@ -44,22 +45,26 @@ function layout(width: number, cable: boolean) {
   const scale = width / 400;
   // About 30 dots across the face; never more than ~24 per width on tiny masks (avatars).
   const pitch = Math.max(scale * 10, width / 40);
-  const m = buildMaskDots({ width, height, scale, cx: width / 2, top: (60 - (cable ? -30 : 40)) * scale, pitch, cable });
-  return { height, dots: { paper: m.dots, red: m.wave, eq: m.eq }, jack: m.jack, tip: m.jackTip };
+  const top = (60 - (cable ? -30 : 40)) * scale;
+  const m = buildMaskDots({ width, height, scale, cx: width / 2, top, pitch, cable });
+  return { height, plate: maskPlate(scale, width / 2, top), dots: { paper: m.dots, red: m.wave, eq: m.eq }, jack: m.jack, tip: m.jackTip };
 }
 
-export const Mask = memo(function Mask({ width, cable = true, live, bpm, levels, color = P, accent = RED }: Props) {
+export const Mask = memo(function Mask({ width, cable = true, live, bpm, levels, color: asked, accent = RED }: Props) {
+  const plate = !asked && isLight();
+  const color = asked ?? night.textPrimary;
   const art = useMemo(() => layout(width, cable), [width, cable]);
   return (
     <View
       style={{ width, height: art.height, overflow: 'visible' }}
       pointerEvents="none"
       accessibilityRole="image"
-      accessibilityLabel="Маска Hella Sound"
+      accessibilityLabel={tr('Маска Hella Sound')}
     >
       <Svg width={width} height={art.height} style={{ position: 'absolute' }}>
+        {plate ? <Path d={MASK_PLATE} transform={art.plate} fill={night.backgroundBody} /> : null}
         {art.jack.map((d, k) => (
-          <Circle key={`j${k}`} cx={d.x} cy={d.y} r={d.r} fill={color} />
+          <Circle key={`j${k}`} cx={d.x} cy={d.y} r={d.r} fill={plate ? night.backgroundBody : color} />
         ))}
         {art.tip.map((d, k) => (
           <Circle key={`t${k}`} cx={d.x} cy={d.y} r={d.r} fill={accent} />
@@ -121,12 +126,13 @@ function MaskEq({
 // wave, picked from the user's id or name so profiles don't all look the same.
 // ---------------------------------------------------------------------------
 
+// Ink shades only, in the light theme too, like empty covers: the paper mask disappears on light discs.
 const AVATARS: [string, number[]][] = [
-  [stem.vocals, [12, 26, 34, 18, 8]],
-  [stem.drums, [30, 12, 30, 12, 30]],
-  [stem.bass, [8, 18, 34, 18, 8]],
-  [stem.other, [20, 34, 10, 26, 16]],
-  [RED, [34, 24, 14, 24, 34]],
+  [night.panel, [12, 26, 34, 18, 8]],
+  [night.panelRaised, [30, 12, 30, 12, 30]],
+  ['#2B2A28', [8, 18, 34, 18, 8]],
+  ['#363532', [20, 34, 10, 26, 16]],
+  ['#22211F', [34, 24, 14, 24, 34]],
 ];
 
 export function avatarIndex(seed: string) {
@@ -150,7 +156,7 @@ export const MaskAvatar = memo(function MaskAvatar({ diameter, seed }: { diamete
         overflow: 'hidden',
       }}
     >
-      <Mask width={w} cable={false} wave={wave} accent={bg === RED ? studio.backgroundBody : RED} />
+      <Mask width={w} cable={false} wave={wave} color={night.textPrimary} accent={bg === RED ? night.backgroundBody : RED} />
     </View>
   );
 });

@@ -1,22 +1,29 @@
 // Profile: photo, name, optional last name, @nickname and bio. It is the public page other people
 // will see when tracks are shared («Сцена», SoundCloud-like). Saved to Supabase `profiles`.
+import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { Camera, ChevronLeft } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Field, FormError } from '@/components/Form';
 import { ProfileFields, type NameValues } from '@/components/ProfileFields';
+import { LanguagePicker } from '@/components/LanguagePicker';
+import { ThemePicker } from '@/components/ThemePicker';
 import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel, Segmented } from '@/components/ui';
-import { leaveGuest, saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
+import { saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
 import { deleteAccount } from '@/lib/moderation';
 import { FREE_PER_DAY, uploadsLeft } from '@/lib/pro';
 import { QUALITY_OPTIONS } from '@/lib/quality';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
+import { tr } from '@/lib/i18n';
+
+/** Picking a theme draws the profile again: it opens where it was, with what was typed. */
+let kept: { y: number; names: NameValues; bio: string; at: number } | null = null;
 
 export default function ProfileScreen() {
   const profile = useAuth((s) => s.profile);
@@ -25,16 +32,23 @@ export default function ProfileScreen() {
   const allTracks = useStore((s) => s.tracks);
   const tracks = allTracks.filter((t) => t.status === 'done');
 
-  const [names, setNames] = useState<NameValues>({
-    firstName: profile?.firstName ?? '',
-    lastName: profile?.lastName ?? '',
-    username: profile?.username ?? '',
-  });
-  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [back] = useState(() => (kept && Date.now() - kept.at < 3000 ? kept : null));
+  const [names, setNames] = useState<NameValues>(
+    back?.names ?? {
+      firstName: profile?.firstName ?? '',
+      lastName: profile?.lastName ?? '',
+      username: profile?.username ?? '',
+    },
+  );
+  const [bio, setBio] = useState(back?.bio ?? profile?.bio ?? '');
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const y = useRef(0);
+  const returned = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!profile) return <GuestProfile />;
+  // Only for the moment between «Выйти» and the welcome screen.
+  if (!profile) return null;
 
   const dirty =
     names.firstName !== profile.firstName ||
@@ -45,7 +59,7 @@ export default function ProfileScreen() {
   const pickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Нет доступа к фото', 'Разреши доступ к фото в настройках, чтобы поставить аватар.');
+      Alert.alert(tr('Нет доступа к фото'), tr('Разреши доступ к фото в настройках, чтобы поставить аватар.'));
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -82,19 +96,19 @@ export default function ProfileScreen() {
   };
 
   const confirmSignOut = () =>
-    Alert.alert('Выйти из аккаунта?', 'Треки на этом устройстве останутся.', [
-      { text: 'Отмена', style: 'cancel' },
-      { text: 'Выйти', style: 'destructive', onPress: () => void signOut() },
+    Alert.alert(tr('Выйти из аккаунта?'), tr('Треки на этом устройстве останутся.'), [
+      { text: tr('Отмена'), style: 'cancel' },
+      { text: tr('Выйти'), style: 'destructive', onPress: () => void signOut() },
     ]);
 
   const confirmDelete = () =>
     Alert.alert(
-      'Удалить аккаунт?',
-      'Профиль, треки на Сцене, плейлисты, лайки и подписки удалятся навсегда. Треки на этом телефоне останутся. Подписку Pro, если она есть, отмени в настройках App Store или Google Play.',
+      tr('Удалить аккаунт?'),
+      tr('Профиль, треки на Сцене, плейлисты, лайки и подписки удалятся навсегда. Треки на этом телефоне останутся. Подписку Pro, если она есть, отмени в настройках App Store или Google Play.'),
       [
-        { text: 'Отмена', style: 'cancel' },
+        { text: tr('Отмена'), style: 'cancel' },
         {
-          text: 'Удалить навсегда',
+          text: tr('Удалить навсегда'),
           style: 'destructive',
           onPress: async () => {
             setBusy(true);
@@ -102,29 +116,42 @@ export default function ProfileScreen() {
               await deleteAccount();
             } catch (e) {
               setBusy(false);
-              Alert.alert('Не получилось', (e as Error).message);
+              Alert.alert(tr('Не получилось'), (e as Error).message);
             }
           },
         },
       ],
     );
 
-  const displayName = [names.firstName, names.lastName].filter(Boolean).join(' ') || 'Твоё имя';
+  const displayName = [names.firstName, names.lastName].filter(Boolean).join(' ') || tr('Твоё имя');
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.top}>
-          <IconButton label="Назад" onPress={() => router.back()}>
+          <IconButton label={tr('Назад')} onPress={() => router.back()}>
             <ChevronLeft size={18} color={studio.textPrimary} />
           </IconButton>
-          <Text style={type.label}>Профиль</Text>
+          <Text style={type.label}>{tr('Профиль')}</Text>
           <View style={{ width: 44 }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={list}
+          onScroll={(e) => {
+            y.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={64}
+          onContentSizeChange={() => {
+            if (!back || returned.current) return;
+            returned.current = true;
+            list.current?.scrollTo({ y: back.y, animated: false });
+          }}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={{ alignItems: 'center', gap: spacing[3] }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Сменить фото профиля" onPress={pickPhoto} disabled={busy}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Сменить фото профиля')} onPress={pickPhoto} disabled={busy}>
               <Avatar uri={profile.avatarUrl} name={names.firstName} diameter={112} />
               <View style={styles.cameraBadge}>
                 <Camera size={16} color={studio.onPrimary} />
@@ -137,23 +164,22 @@ export default function ProfileScreen() {
           <View style={{ marginTop: spacing[6], gap: spacing[4] }}>
             <ProfileFields value={names} onChange={setNames} showErrors withLastName />
             <Field
-              label="О себе"
+              label={tr('О себе')}
               optional
               value={bio}
               onChangeText={setBio}
-              placeholder="Что ты делаешь, в каком стиле"
+              placeholder={tr('Что ты делаешь, в каком стиле')}
               multiline
               maxLength={160}
             />
             <FormError message={error} />
-            <PillButton label={busy ? 'Подожди…' : 'Сохранить'} onPress={save} disabled={!dirty || busy} />
+            <PillButton label={busy ? tr('Подожди…') : tr('Сохранить')} onPress={save} disabled={!dirty || busy} />
           </View>
 
           <View style={{ marginTop: spacing[8] }}>
-            <SectionLabel right={<Text style={type.mono}>скоро</Text>}>Мои треки на сцене</SectionLabel>
+            <SectionLabel right={<Text style={type.mono}>{tr('скоро')}</Text>}>{tr('Мои треки на сцене')}</SectionLabel>
             <Text style={[type.caption, { marginTop: spacing[2] }]}>
-              Здесь будут треки, которыми ты поделился. Публиковать можно свою музыку и биты; ремиксы чужих песен остаются
-              приватными.
+              {tr('Здесь будут треки, которыми ты поделился. Публиковать можно свою музыку и биты; ремиксы чужих песен остаются приватными.')}
             </Text>
             {tracks.slice(0, 3).map((t) => (
               <TrackRow key={t.id} track={t} />
@@ -162,16 +188,16 @@ export default function ProfileScreen() {
 
           <View style={[styles.card, { marginTop: spacing[8] }]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={type.label}>Тариф</Text>
+              <Text style={type.label}>{tr('Тариф')}</Text>
               <Text style={[type.title, { fontSize: 22 }]}>{plan === 'pro' ? 'Pro' : 'Free'}</Text>
               <Text style={[type.caption, { fontSize: 12 }]}>
                 {plan === 'pro'
-                  ? 'Без лимита · WAV · вне очереди'
-                  : `Осталось ${uploadsLeft()} из ${FREE_PER_DAY} треков на сегодня · MP3`}
+                  ? tr('Без лимита · WAV · вне очереди')
+                  : tr('Осталось {0} из {FREE_PER_DAY} треков на сегодня · MP3', { 0: uploadsLeft(), FREE_PER_DAY })}
               </Text>
             </View>
             <PillButton
-              label={plan === 'pro' ? 'Подробнее' : 'Pro'}
+              label={plan === 'pro' ? tr('Подробнее') : 'Pro'}
               variant="outline"
               onPress={() => router.push({ pathname: '/pro', params: { reason: 'profile' } })}
             />
@@ -179,15 +205,27 @@ export default function ProfileScreen() {
 
           <SplitQualityPicker />
 
+          <ThemePicker
+            style={{ marginTop: spacing[8] }}
+            onPick={() => {
+              kept = { y: y.current, names, bio, at: Date.now() };
+            }}
+          />
+
+          <LanguagePicker style={{ marginTop: spacing[8] }} />
+
           <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>
             {user?.email ? <Text style={type.mono}>{user.email}</Text> : null}
-            <PillButton label="Проверка сервера и звука" variant="outline" onPress={() => router.push('/diag')} />
-            <PillButton label="Выйти" variant="outline" onPress={confirmSignOut} />
+            <PillButton label={tr('Выйти')} variant="outline" onPress={confirmSignOut} />
             {user && user.provider !== 'demo' ? (
               <Pressable accessibilityRole="button" onPress={confirmDelete} disabled={busy} style={{ padding: spacing[3] }}>
-                <Text style={[type.caption, { color: studio.red }]}>Удалить аккаунт</Text>
+                <Text style={[type.caption, { color: studio.red }]}>{tr('Удалить аккаунт')}</Text>
               </Pressable>
             ) : null}
+            {/* The service screen is for us, not for listeners (user, 2026-12-25): hold the version to open it. */}
+            <Pressable onLongPress={() => router.push('/diag')} delayLongPress={700} hitSlop={12} style={{ padding: spacing[2] }}>
+              <Text style={[type.caption, { fontSize: 12, color: studio.textMuted }]}>Hella Sound {Constants.expoConfig?.version ?? ''}</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -202,44 +240,21 @@ function SplitQualityPicker() {
   const current = QUALITY_OPTIONS.find((o) => o.id === value) ?? QUALITY_OPTIONS[1];
   return (
     <View style={{ marginTop: spacing[8], gap: spacing[3] }}>
-      <SectionLabel right={<Text style={type.mono}>{current.time}</Text>}>Качество разделения</SectionLabel>
+      <SectionLabel right={<Text style={type.mono}>{current.time}</Text>}>{tr('Качество разделения')}</SectionLabel>
       <Segmented
-        accessibilityLabel="Качество разделения"
+        accessibilityLabel={tr('Качество разделения')}
         options={QUALITY_OPTIONS.map((o) => ({ id: o.id, label: o.label }))}
         value={value}
         onChange={set}
       />
       <Text style={type.caption}>
-        {current.hint} Для новых треков; старый можно загрузить заново. Время примерное, для трека на 3–4 минуты.
+        {current.hint}{' '}{tr('Для новых треков; старый можно загрузить заново. Время примерное, для трека на 3–4 минуты.')}
       </Text>
     </View>
   );
 }
 
-/** «Без аккаунта»: explain why to sign in, keep the local tracks. */
-function GuestProfile() {
-  return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <View style={styles.top}>
-        <IconButton label="Назад" onPress={() => router.back()}>
-          <ChevronLeft size={18} color={studio.textPrimary} />
-        </IconButton>
-        <Text style={type.label}>Профиль</Text>
-        <View style={{ width: 44 }} />
-      </View>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], paddingHorizontal: GUTTER }}>
-        <Avatar uri={null} name="" diameter={112} />
-        <Text style={[type.title, { textAlign: 'center' }]}>Ты без аккаунта</Text>
-        <Text style={[type.caption, { textAlign: 'center' }]}>
-          Треки хранятся на этом телефоне. Войди, чтобы поставить фото, выбрать никнейм и делиться треками.
-        </Text>
-        <PillButton label="Войти или создать аккаунт" onPress={leaveGuest} style={{ alignSelf: 'stretch', minHeight: 50 }} />
-      </View>
-    </SafeAreaView>
-  );
-}
-
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -270,4 +285,4 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: spacing[4],
   },
-});
+}));

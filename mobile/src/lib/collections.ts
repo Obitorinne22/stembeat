@@ -3,6 +3,7 @@
 // owner picked, else the first item's cover. Private ones are seen only by their owner.
 import { localBytes } from './bytes';
 import { db, me, POST_COLS, requireUser, SceneError, toPosts, type Author, type Post, type Row } from './scene';
+import { tr } from '@/lib/i18n';
 
 export type CollectionKind = 'album' | 'playlist';
 
@@ -79,7 +80,7 @@ async function toCollections(rows: CRow[]): Promise<Collection[]> {
 
 export async function fetchCollection(id: string): Promise<{ collection: Collection; posts: Post[]; isMine: boolean } | null> {
   const { data, error } = await db().from('collections').select(COLS).eq('id', id).maybeSingle();
-  if (error) throw new SceneError('Не удалось загрузить');
+  if (error) throw new SceneError(tr('Не удалось загрузить'));
   if (!data) return null;
   const [collection] = await toCollections([data as unknown as CRow]);
   if (!collection) return null;
@@ -99,7 +100,7 @@ export async function fetchUserCollections(userId: string): Promise<Collection[]
     .eq('user_id', userId)
     .order('updated_at', { ascending: false })
     .limit(50);
-  if (error) throw new SceneError('Не удалось загрузить альбомы');
+  if (error) throw new SceneError(tr('Не удалось загрузить альбомы'));
   return toCollections((data ?? []) as unknown as CRow[]);
 }
 
@@ -131,7 +132,7 @@ export async function searchCollections(q: string): Promise<Collection[]> {
     .gt('item_count', 0)
     .order('updated_at', { ascending: false })
     .limit(20);
-  if (error) throw new SceneError('Поиск не сработал, попробуй ещё раз');
+  if (error) throw new SceneError(tr('Поиск не сработал, попробуй ещё раз'));
   return toCollections((data ?? []) as unknown as CRow[]);
 }
 
@@ -165,7 +166,7 @@ export async function createCollection(input: CollectionInput | CollectionKind, 
     .insert({ user_id: uid, kind: i.kind, ...clean(i) })
     .select('id')
     .single();
-  if (error || !data) throw new SceneError('Не удалось создать, попробуй ещё раз');
+  if (error || !data) throw new SceneError(tr('Не удалось создать, попробуй ещё раз'));
   const id = data.id as string;
   if (i.cover) {
     const path = await uploadCover(uid, id, i.cover);
@@ -184,14 +185,14 @@ export async function updateCollection(id: string, i: CollectionInput) {
     patch.cover_path = i.cover ? await uploadCover(uid, id, i.cover) : null;
   }
   const { error } = await db().from('collections').update(patch).eq('id', id);
-  if (error) throw new SceneError('Не удалось сохранить');
+  if (error) throw new SceneError(tr('Не удалось сохранить'));
   if (old && old !== patch.cover_path) await db().storage.from('covers').remove([old]);
 }
 
 export async function reorderCollection(id: string, postIds: string[]) {
   requireUser();
   const { error } = await db().rpc('reorder_collection', { p_collection: id, p_posts: postIds });
-  if (error) throw new SceneError('Не удалось сохранить порядок');
+  if (error) throw new SceneError(tr('Не удалось сохранить порядок'));
 }
 
 /** Tracks to add: my own releases, ones I liked, or a Сцена search. */
@@ -203,7 +204,7 @@ export async function fetchMyPosts(): Promise<Post[]> {
     .eq('user_id', uid)
     .order('created_at', { ascending: false })
     .limit(100);
-  if (error) throw new SceneError('Не удалось загрузить твои треки');
+  if (error) throw new SceneError(tr('Не удалось загрузить твои треки'));
   return toPosts((data ?? []) as unknown as Row[]);
 }
 
@@ -215,7 +216,7 @@ export async function fetchLikedPosts(): Promise<Post[]> {
     .eq('user_id', uid)
     .order('created_at', { ascending: false })
     .limit(100);
-  if (error) throw new SceneError('Не удалось загрузить понравившиеся');
+  if (error) throw new SceneError(tr('Не удалось загрузить понравившиеся'));
   const rows = ((data ?? []) as unknown as { post: Row | null }[]).map((r) => r.post).filter((p): p is Row => !!p);
   return toPosts(rows);
 }
@@ -230,7 +231,7 @@ export async function deleteCollection(id: string) {
   requireUser();
   const { data } = await db().from('collections').select('cover_path').eq('id', id).maybeSingle();
   const { error } = await db().from('collections').delete().eq('id', id);
-  if (error) throw new SceneError('Не удалось удалить');
+  if (error) throw new SceneError(tr('Не удалось удалить'));
   if (data?.cover_path) await db().storage.from('covers').remove([data.cover_path as string]);
 }
 
@@ -241,9 +242,9 @@ export async function setInCollection(collectionId: string, postId: string, on: 
     : await db().from('collection_items').delete().eq('collection_id', collectionId).eq('post_id', postId);
   if (res.error) {
     throw new SceneError(
-      res.error.code === '42501' ? 'В альбом можно добавить только свои треки' : 'Не получилось, попробуй ещё раз',
+      res.error.code === '42501' ? tr('В альбом можно добавить только свои треки') : tr('Не получилось, попробуй ещё раз'),
     );
   }
 }
 
-export const kindLabel = (k: CollectionKind) => (k === 'album' ? 'Альбом' : 'Плейлист');
+export const kindLabel = (k: CollectionKind) => (k === 'album' ? tr('Альбом') : tr('Плейлист'));

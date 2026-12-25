@@ -2,6 +2,7 @@
 // first name (required), last name (optional), nickname (required, unique), bio, avatar.
 // Without Supabase keys everything works locally so the app can be tried in Expo Go.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
@@ -16,6 +17,7 @@ import { logError } from './crashlog';
 import { setPlan } from './pro';
 import { syncPurchases } from './purchases';
 import { supabase } from './supabase';
+import { tr } from '@/lib/i18n';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -41,17 +43,15 @@ type AuthState = {
   profile: Profile | null;
   /** Name suggested by Apple/Google, used to prefill onboarding. */
   suggestedName: { first: string; last: string } | null;
-  /** «Без аккаунта»: the studio works locally; sharing and the public profile need sign-in. */
-  guest: boolean;
 };
 
 export const useAuth = create<AuthState>()(
-  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null, guest: false }) as AuthState, {
+  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null }) as AuthState, {
     name: 'stembeat-auth-v1',
     storage: createJSONStorage(() => AsyncStorage),
-    // Real sessions live in Supabase's own storage; only demo mode persists the user here.
-    partialize: (s) =>
-      AUTH_DEMO ? { user: s.user, profile: s.profile, guest: s.guest } : { profile: s.profile, guest: s.guest },
+    // Real sessions live in Supabase's own storage. Who is signed in is remembered here too: without
+    // a network an expired token cannot be refreshed, and the app must still open with its tracks.
+    partialize: (s) => ({ user: s.user, profile: s.profile }),
   }),
 );
 
@@ -66,14 +66,14 @@ export function normalizeUsername(v: string) {
 }
 
 export function validateProfile(p: Pick<Profile, 'firstName' | 'username'>): string | null {
-  if (!p.firstName.trim()) return 'Напиши имя';
-  if (!USERNAME_RE.test(p.username)) return 'Ник: от 3 до 24 символов, латиница, цифры, точка или _';
+  if (!p.firstName.trim()) return tr('Напиши имя');
+  if (!USERNAME_RE.test(p.username)) return tr('Ник: от 3 до 24 символов, латиница, цифры, точка или _');
   return null;
 }
 
 export function validateCredentials(email: string, password: string): string | null {
-  if (!/^\S+@\S+\.\S+$/.test(email.trim())) return 'Проверь почту';
-  if (password.length < 8) return 'Пароль: минимум 8 символов';
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) return tr('Проверь почту');
+  if (password.length < 8) return tr('Пароль: минимум 8 символов');
   return null;
 }
 
@@ -90,15 +90,28 @@ export async function initAuth() {
     if (!useAuth.getState().ready) useAuth.setState({ ready: true });
   }, 6000);
   try {
-    const { data } = await supabase.auth.getSession();
-    await applySession(data.session);
+    // What the phone remembers first, so it cannot land on top of the server's answer.
+    if (!useAuth.persist.hasHydrated()) {
+      await new Promise<void>((resolve) => {
+        const off = useAuth.persist.onFinishHydration(() => {
+          off();
+          resolve();
+        });
+      });
+    }
+    const { data, error } = await supabase.auth.getSession();
+    // No network is not a sign-out: keep the remembered user. TOKEN_REFRESHED comes later.
+    if (error && isAuthRetryableFetchError(error)) useAuth.setState({ ready: true });
+    else await applySession(data.session);
   } catch (e) {
     logError(e, 'auth start');
     useAuth.setState({ ready: true });
   } finally {
     clearTimeout(fallback);
   }
-  supabase.auth.onAuthStateChange((_event, session) => {
+  supabase.auth.onAuthStateChange((event, session) => {
+    // INITIAL_SESSION repeats getSession above, and is also empty when only the network is missing.
+    if (event === 'INITIAL_SESSION') return;
     applySession(session).catch((e) => logError(e, 'auth change'));
   });
 }
@@ -112,10 +125,12 @@ async function applySession(session: SupabaseSession) {
     return;
   }
   const u = session.user;
-  // A guest's anonymous session only lets the server count its Free quota: the app stays in guest
-  // mode (no profile, no onboarding, nothing published), and signing in replaces it.
+  // Builds before 2026-12-25 had a guest mode with an anonymous session. Such a phone now counts as
+  // signed out and sees the welcome screen; its tracks stay (lib/store.ts does not depend on the
+  // account). The session itself is kept until a real sign-in replaces it: a split still running
+  // for the guest can finish and be picked up.
   if (u.is_anonymous) {
-    useAuth.setState({ ready: true, user: null, profile: null, guest: true });
+    useAuth.setState({ ready: true, user: null, profile: null });
     return;
   }
   const provider = (u.app_metadata?.provider as User['provider']) ?? 'email';
@@ -136,7 +151,6 @@ async function applySession(session: SupabaseSession) {
     user: { id: u.id, email: u.email ?? null, provider },
     profile,
     suggestedName,
-    guest: false,
   });
   // App Store subscription: tie it to the account and refresh Pro (no-op without RevenueCat's key).
   void syncPurchases(u.id);
@@ -196,7 +210,7 @@ export async function signUpWithEmail(
     return { needsConfirmation: false };
   }
 
-  if (!(await isUsernameFree(profile.username))) throw new AuthError('Этот ник уже занят');
+  if (!(await isUsernameFree(profile.username))) throw new AuthError(tr('Этот ник уже занят'));
 
   // Profile fields go into user metadata; a database trigger creates the profiles row from them
   // (works even when email confirmation is on and there is no session yet).
@@ -212,7 +226,7 @@ export async function signUpWithEmail(
   // Supabase answers «ok» for an address that already has an account (so nobody can probe emails)
   // and sends no letter. It gives that away by returning a user with no identities.
   if (data.user && (data.user.identities?.length ?? 0) === 0) {
-    throw new AuthError('Эта почта уже зарегистрирована. Войди или нажми «Забыл пароль»');
+    throw new AuthError(tr('Эта почта уже зарегистрирована. Войди или нажми «Забыл пароль»'));
   }
   return { needsConfirmation: !data.session };
 }
@@ -228,8 +242,44 @@ export async function signInWithEmail(email: string, password: string) {
   if (error) throw new AuthError(translate(error.message));
 }
 
+/**
+ * One-time code by e-mail, no password: signs in, and creates the account when the address is new
+ * (onboarding then asks for the name and nickname). The letter shows digits only when the Supabase
+ * templates contain {{ .Token }}; with the stock template it holds a link, which works too.
+ */
+export async function sendEmailCode(email: string) {
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError(tr('Проверь почту: похоже, в адресе ошибка'));
+  if (!supabase) return;
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim(),
+    options: { shouldCreateUser: true, emailRedirectTo: redirectUri() },
+  });
+  if (error) throw new AuthError(translate(error.message));
+}
+
+/** The code from a sign-in letter or from a sign-up confirmation letter: opens the session. */
+export async function verifyEmailCode(email: string, code: string) {
+  if (!supabase) {
+    useAuth.setState({ user: { id: 'demo', email: email.trim(), provider: 'demo' } });
+    return;
+  }
+  const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: 'email' });
+  if (error) throw new AuthError(translate(error.message));
+}
+
+/** Another letter for an account that was just created with a password and is not confirmed yet. */
+export async function resendSignUpCode(email: string) {
+  if (!supabase) return;
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+    options: { emailRedirectTo: redirectUri() },
+  });
+  if (error) throw new AuthError(translate(error.message));
+}
+
 export async function resetPassword(email: string) {
-  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError('Напиши почту, на которую регистрировался');
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError(tr('Напиши почту, на которую регистрировался'));
   if (!supabase) return;
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirectUri() });
   if (error) throw new AuthError(translate(error.message));
@@ -247,10 +297,10 @@ export async function isAppleNativeAvailable() {
 export async function signInWithApple() {
   if (!supabase) return demoSocial('apple');
   if (isSideloadBuild()) {
-    throw new AuthError('Вход через Apple заработает в версии из App Store. Пока войди через Google или по почте');
+    throw new AuthError(tr('Вход через Apple заработает в версии из App Store. Пока войди через Google или по почте'));
   }
   if (!(await isAppleNativeAvailable())) {
-    if (!(await providerEnabled('apple'))) throw new AuthError('Вход через Apple ещё не включён. Пока войди по почте');
+    if (!(await providerEnabled('apple'))) throw new AuthError(tr('Вход через Apple ещё не включён. Пока войди по почте'));
     return signInWithOAuth('apple');
   }
 
@@ -265,7 +315,7 @@ export async function signInWithApple() {
       ],
       nonce: hashedNonce,
     });
-    if (!cred.identityToken) throw new AuthError('Apple не вернул токен');
+    if (!cred.identityToken) throw new AuthError(tr('Apple не вернул токен'));
     const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: cred.identityToken, nonce: rawNonce });
     if (error) throw new AuthError(translate(error.message));
     // Apple sends the name only on the very first sign-in: keep it for onboarding.
@@ -283,7 +333,7 @@ export async function signInWithApple() {
 export async function signInWithGoogle() {
   if (!supabase) return demoSocial('google');
   if (!(await providerEnabled('google'))) {
-    throw new AuthError('Вход через Google ещё не включён на сервере. Пока войди по почте');
+    throw new AuthError(tr('Вход через Google ещё не включён на сервере. Пока войди по почте'));
   }
   return signInWithOAuth('google');
 }
@@ -323,11 +373,11 @@ async function signInWithOAuth(provider: 'google' | 'apple') {
     provider,
     options: { redirectTo, skipBrowserRedirect: true },
   });
-  if (error || !data.url) throw new AuthError(translate(error?.message ?? 'Не удалось открыть вход'));
+  if (error || !data.url) throw new AuthError(translate(error?.message ?? tr('Не удалось открыть вход')));
   const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (res.type !== 'success') return; // closed by the user
   const code = new URL(res.url).searchParams.get('code');
-  if (!code) throw new AuthError('Вход не завершён, попробуй ещё раз');
+  if (!code) throw new AuthError(tr('Вход не завершён, попробуй ещё раз'));
   const { error: exErr } = await supabase.auth.exchangeCodeForSession(code);
   if (exErr) throw new AuthError(translate(exErr.message));
 }
@@ -340,14 +390,14 @@ export async function finishEmailLink(code: string): Promise<{ recovery: boolean
     // The same link opened twice, or on another phone: the session may already be there.
     const { data: s } = await supabase.auth.getSession();
     if (s.session) return { recovery: false };
-    throw new AuthError('Ссылка устарела или открыта не на этом телефоне. Запроси письмо ещё раз');
+    throw new AuthError(tr('Ссылка устарела или открыта не на этом телефоне. Запроси письмо ещё раз'));
   }
   // supabase-js returns redirectType at runtime ("recovery" for a password reset) but does not type it.
   return { recovery: (data as { redirectType?: string | null }).redirectType === 'recovery' };
 }
 
 export async function setNewPassword(password: string) {
-  if (password.length < 8) throw new AuthError('Пароль: минимум 8 символов');
+  if (password.length < 8) throw new AuthError(tr('Пароль: минимум 8 символов'));
   if (!supabase) return;
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw new AuthError(translate(error.message));
@@ -360,7 +410,7 @@ function redirectUri() {
 function demoSocial(provider: 'apple' | 'google') {
   useAuth.setState({
     user: { id: 'demo', email: null, provider: 'demo' },
-    suggestedName: { first: provider === 'apple' ? 'Илья' : '', last: '' },
+    suggestedName: { first: provider === 'apple' ? tr('Илья') : '', last: '' },
   });
 }
 
@@ -385,10 +435,10 @@ export async function saveProfile(p: Profile) {
     avatarUrl: p.avatarUrl,
   };
   const user = useAuth.getState().user;
-  if (!user) throw new AuthError('Сначала войди');
+  if (!user) throw new AuthError(tr('Сначала войди'));
 
   if (supabase) {
-    if (!(await isUsernameFree(clean.username))) throw new AuthError('Этот ник уже занят');
+    if (!(await isUsernameFree(clean.username))) throw new AuthError(tr('Этот ник уже занят'));
     const { error } = await supabase.from('profiles').upsert({
       id: user.id,
       first_name: clean.firstName,
@@ -397,7 +447,7 @@ export async function saveProfile(p: Profile) {
       bio: clean.bio || null,
       avatar_url: clean.avatarUrl,
     });
-    if (error) throw new AuthError(error.code === '23505' ? 'Этот ник уже занят' : 'Не удалось сохранить профиль');
+    if (error) throw new AuthError(error.code === '23505' ? tr('Этот ник уже занят') : tr('Не удалось сохранить профиль'));
   }
   useAuth.setState({ profile: clean });
 }
@@ -405,76 +455,45 @@ export async function saveProfile(p: Profile) {
 export async function signOut() {
   if (supabase) await supabase.auth.signOut();
   currentToken = null;
-  useAuth.setState({ user: null, profile: null, suggestedName: null, guest: false });
+  useAuth.setState({ user: null, profile: null, suggestedName: null });
 }
 
-export function continueAsGuest() {
-  useAuth.setState({ guest: true });
-}
-
-/** From guest mode back to the welcome screen to sign in; local tracks stay. */
-export function leaveGuest() {
-  useAuth.setState({ guest: false });
-  // Drop the guest's anonymous session, or the next start would put the app back in guest mode.
-  if (supabase && currentToken) {
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user.is_anonymous) void supabase?.auth.signOut();
-    });
-  }
-}
-
-let anonymousPending: Promise<'ok' | 'signin'> | null = null;
-
-/**
- * A session the processing server accepts. Signed in: the current one. A guest: an anonymous
- * Supabase session made on first use (needs «Anonymous sign-ins» on in Supabase Auth). 'signin'
- * when there is no way without signing in, so the app says so BEFORE the user picks a file.
- */
-export async function ensureServerSession(): Promise<'ok' | 'signin'> {
-  if (!supabase) return 'signin';
+/** Is there a session the processing server accepts? Asked BEFORE the user picks a file. */
+export async function hasServerSession(): Promise<boolean> {
+  if (!supabase) return false;
   try {
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.access_token) {
-      currentToken = data.session.access_token;
-      return 'ok';
-    }
+    const { data, error } = await supabase.auth.getSession();
+    // Signed in but offline: the server check that follows explains it, not «Нужен аккаунт».
+    if (error && isAuthRetryableFetchError(error)) return !!useAuth.getState().user;
+    if (!data.session?.access_token) return false;
+    currentToken = data.session.access_token;
+    return true;
   } catch (e) {
     logError(e, 'session check');
+    return false;
   }
-  if (!useAuth.getState().guest) return 'signin';
-  anonymousPending ??= (async () => {
-    try {
-      const { data, error } = await supabase!.auth.signInAnonymously();
-      if (error || !data.session) {
-        if (error) logError(error, 'anonymous sign-in');
-        return 'signin' as const;
-      }
-      currentToken = data.session.access_token;
-      return 'ok' as const;
-    } catch (e) {
-      logError(e, 'anonymous sign-in');
-      return 'signin' as const;
-    } finally {
-      anonymousPending = null;
-    }
-  })();
-  return anonymousPending;
 }
 
 function translate(msg: string) {
   const m = msg.toLowerCase();
-  if (m.includes('invalid login credentials')) return 'Неверная почта или пароль';
-  if (m.includes('already registered')) return 'Эта почта уже зарегистрирована. Войди или восстанови пароль';
-  if (m.includes('same password') || m.includes('should be different')) return 'Новый пароль совпадает со старым';
-  if (m.includes('email not confirmed')) return 'Подтверди почту: ссылка в письме';
-  if (m.includes('password')) return 'Пароль слишком простой';
+  if (m.includes('invalid login credentials')) return tr('Неверная почта или пароль');
+  if (m.includes('already registered')) return tr('Эта почта уже зарегистрирована. Войди или восстанови пароль');
+  if (m.includes('same password') || m.includes('should be different')) return tr('Новый пароль совпадает со старым');
+  if (m.includes('email not confirmed')) return tr('Почта не подтверждена. Нажми «Войти по коду из письма»');
+  if (m.includes('expired') || m.includes('token')) return tr('Код неверный или устарел. Проверь цифры или запроси новый');
+  // «For security purposes, you can only request this after 43 seconds.»
+  const wait = m.match(/after (\d+) second/);
+  if (wait) return tr('Новое письмо можно запросить через {0} с', { 0: wait[1] });
+  if (m.includes('not authorized')) return tr('Письма на эту почту пока не отправляются. Попробуй другой способ входа');
+  if (m.includes('network') || m.includes('fetch')) return tr('Нет связи с сервером. Проверь интернет и попробуй ещё раз');
+  if (m.includes('password')) return tr('Пароль слишком простой');
   // Supabase's built-in mailer sends only a few letters an hour (and only to the project team) until
   // the project gets its own SMTP: say the letter could not go, not «too many attempts».
   if (m.includes('email rate limit') || m.includes('sending') || m.includes('smtp')) {
-    return 'Письмо сейчас не отправилось. Попробуй через час или войди через Google';
+    return tr('Письмо сейчас не отправилось. Попробуй позже');
   }
-  if (m.includes('rate limit')) return 'Слишком много попыток, подожди минуту';
-  return 'Что-то пошло не так, попробуй ещё раз';
+  if (m.includes('rate limit')) return tr('Слишком много попыток, подожди минуту');
+  return tr('Что-то пошло не так, попробуй ещё раз');
 }
 
 /** Upload a picked photo to the public «avatars» bucket and return its URL (local URI in demo mode). */
@@ -484,6 +503,6 @@ export async function uploadAvatar(localUri: string): Promise<string> {
   const body = await localBytes(localUri);
   const path = `${user.id}/avatar-${Date.now()}.jpg`;
   const { error } = await supabase.storage.from('avatars').upload(path, body, { contentType: 'image/jpeg', upsert: true });
-  if (error) throw new AuthError('Не удалось загрузить фото');
+  if (error) throw new AuthError(tr('Не удалось загрузить фото'));
   return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
 }

@@ -8,7 +8,7 @@ automatically: the backend deploys only from `main`, migrations are files.
 | Client | Today (open server) | After deploy, `STEMBEAT_LEGACY_CLIENTS` empty/1 (default) | After `STEMBEAT_LEGACY_CLIENTS=0` |
 |---|---|---|---|
 | New build (sends the Supabase token) | works | works, per-account quota | works |
-| New build, guest | — | works if «Allow anonymous sign-ins» is on, else asks to sign in before picking a file | same |
+| Builds before 2026-12-25, guest (newer builds have no guest mode) | — | works if «Allow anonymous sign-ins» is on, else asks to sign in before picking a file | same |
 | Old build (no token) | works | works as one shared Free user, limited per IP; its tracks split before the deploy keep working | every request 401 |
 
 ## Order
@@ -50,6 +50,8 @@ automatically: the backend deploys only from `main`, migrations are files.
   server that it is the phone's address and not Modal's. If it is not, signed-in users are unaffected
   (their limits count per session/account), but guests and old builds would share one per-network
   cap: raise `STEMBEAT_FREE_SPLITS_PER_IP_DAY` or fix the header choice in `auth.client_ip`.
+- Since 2026-12-25 the app opens only after sign-in. Keep «Allow anonymous sign-ins» ON until nobody uses
+  an older build: its guests need it.
 - Tracks a guest split stay tied to the guest's anonymous account: after signing in with a real
   account the app offers «Разделить заново» for them.
 - Effects/tempo rendering and the studio mix still run inside the single API container (1 CPU).

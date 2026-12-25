@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import audio, clips, janitor, video, vocal
+from . import audio, clips, janitor, speech, video, vocal
 from .auth import LEGACY_USER_ID, Principal, ip_hash, principal_of, require_user
 from .guard import GuardMiddleware
 from .entitlements import is_pro_user, is_pro_user_sync, is_staff_user
@@ -324,6 +324,8 @@ class FxRequest(BaseModel):
     limit: float = 0.6
     normalize: bool = False
     tempo: float = 1.0
+    # «Эквалайзер»: {"gains": [10 x dB], "trim": dB}; None = off.
+    eq: dict | None = None
 
 
 class MixRequest(BaseModel):
@@ -446,6 +448,32 @@ def get_take(
     return FileResponse(path, media_type="audio/mpeg", filename="take.mp3")
 
 
+class TranscribeRequest(BaseModel):
+    trim_start: float = Field(0.0, ge=0)
+    trim_end: float | None = Field(None, gt=0)
+    # «ru», «en»…; empty = Whisper guesses.
+    language: str | None = Field(None, max_length=5)
+    # The lyrics typed so far: Whisper spells names and slang the way the artist writes them.
+    hint: str = Field("", max_length=2000)
+
+
+@app.post("/takes/{take_id}/transcribe")
+def transcribe_take(take_id: str, req: TranscribeRequest, user_id: str = Depends(require_user)) -> dict:
+    """«Распознать текст»: the take's words, a line per sung phrase, times from trim_start."""
+    d = _take_dir(take_id)
+    _require_take_owner(d, user_id)
+    if not (d / "take.wav").exists():
+        raise HTTPException(404, "Дубль не найден на сервере")
+    try:
+        speech.allow(user_id)
+    except speech.TooMany as e:
+        raise HTTPException(429, str(e)) from e
+    try:
+        return speech.transcribe(d / "take.wav", req.trim_start, req.trim_end, req.language, req.hint)
+    except audio.UserError as e:
+        raise HTTPException(500, str(e)) from e
+
+
 class StudioMixRequest(BaseModel):
     job_id: str | None = None
     volumes: dict[str, float] = Field(default_factory=dict)
@@ -476,6 +504,8 @@ def studio_mix(req: StudioMixRequest, request: Request, user_id: str = Depends(r
         if job.status != "done":
             raise HTTPException(404, "Трек ещё не готов")
         fx = audio.Fx(**{**req.beat_fx.model_dump(), "tempo": 1.0}, bpm=job.bpm) if req.beat_fx else None
+        if fx:
+            fx.eq_in_color = True
         for s in STEMS:
             path = settings.data_dir / req.job_id / "stems" / f"{s}.mp3"
             if fx and fx.color():

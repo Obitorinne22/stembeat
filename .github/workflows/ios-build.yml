@@ -14,17 +14,28 @@ on:
         type: choice
         options: [release, development]
         default: release
+      runner:
+        description: macOS image (macos-15 when GitHub has no macos-26 Mac free)
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
+  # release.yml calls this to attach the .ipa to a public GitHub Release.
+  workflow_call:
+    inputs:
+      variant:
+        type: string
+        default: release
   pull_request:
     paths:
       - .github/workflows/ios-build.yml
 
 concurrency:
-  group: ios-build-${{ github.ref }}
+  group: ios-build-${{ github.ref }}-${{ inputs.runner || 'macos-26' }}
   cancel-in-progress: true
 
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     defaults:
       run:

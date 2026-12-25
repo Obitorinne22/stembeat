@@ -27,6 +27,7 @@ import { FREE_SET_SECONDS, isPro } from './pro';
 import { offerSet, saveSet } from './setSave';
 import { useStore, type Track } from './store';
 import { SetRecorder } from '../../modules/set-recorder';
+import { tr } from '@/lib/i18n';
 
 export type DeckId = 'A' | 'B';
 export const DECKS: DeckId[] = ['A', 'B'];
@@ -163,13 +164,13 @@ function watchIncoming() {
       const t = useStore.getState().tracks.find((x) => x.id === tid);
       if (!t || t.status === 'failed') {
         useDj.setState((s) => ({ incoming: { ...s.incoming, [id]: null } }));
-        if (t) toast(`Не получилось разделить: ${t.error ?? 'попробуй другой файл'}`);
+        if (t) toast(tr('Не получилось разделить: {0}', { 0: t.error ?? tr('попробуй другой файл') }));
         return;
       }
       if (t.status === 'done') {
         useDj.setState((s) => ({ incoming: { ...s.incoming, [id]: null } }));
         if (!deck(id).playing) loadTrack(id, t);
-        else toast(`«${t.title}» готов: выбери его в списке треков`);
+        else toast(tr('«{title}» готов: выбери его в списке треков', { title: t.title }));
         return;
       }
       left = true;
@@ -348,7 +349,7 @@ export function loadTrack(id: DeckId, track: Track) {
   const was = deck(id);
   if (was.playing) pauseDeck(id);
   release(id);
-  const wantsStems = !track.demo && !!track.jobId && track.status === 'done';
+  const wantsStems = !track.demo && !track.plain && !!track.jobId && track.status === 'done';
   const c = audioContext();
   if (c) {
     // The track screen's player gives its memory to the decks.
@@ -395,7 +396,7 @@ export function loadTrack(id: DeckId, track: Track) {
   }
   logSet(id, track);
   ensureTicker();
-  if (!all(id).length && !live[id].nd) toast('Файл трека не найден на телефоне. Загрузи трек заново');
+  if (!all(id).length && !live[id].nd) toast(tr('Файл трека не найден на телефоне. Загрузи трек заново'));
 }
 
 /** Native: a StemDeck for the deck; decoding runs in the background (play waits for it). */
@@ -426,7 +427,7 @@ function startNative(
       applyLoop(id);
     },
     () => {
-      if (live[id].nd === nd) toast('Трек не загрузился. Проверь интернет и сервер');
+      if (live[id].nd === nd) toast(tr('Трек не загрузился. Проверь интернет и сервер'));
     },
   );
 }
@@ -448,7 +449,7 @@ async function checkServer(id: DeckId, track: Track) {
   patch(id, { hasStems: false, peaks: null });
   applyRate(id);
   applyVolumes(id);
-  toast(state === 'gone' ? 'Сервер не нашёл стемы трека, играет оригинал' : 'Сервер не отвечает, играет оригинал');
+  toast(state === 'gone' ? tr('Сервер не нашёл стемы трека, играет оригинал') : tr('Сервер не отвечает, играет оригинал'));
   if (wasPlaying && live[id].nd) void playDeck(id);
 }
 
@@ -561,11 +562,11 @@ export function setSemi(id: DeckId, semi: number) {
     if (semi === d.semi) return;
     patch(id, { semi });
     applyRate(id);
-    toast(semi ? `Тон ${semi > 0 ? '+' : ''}${semi} пт` : 'Тон как в оригинале');
+    toast(semi ? tr('Тон {0}{semi} пт', { 0: semi > 0 ? '+' : '', semi }) : tr('Тон как в оригинале'));
     return;
   }
   if (!d.hasStems || !t.jobId) {
-    toast('Тон меняется у разделённых треков: нужен сервер');
+    toast(tr('Тон меняется у разделённых треков: нужен сервер'));
     return;
   }
   semi = Math.max(-6, Math.min(6, Math.round(semi)));
@@ -591,7 +592,7 @@ export function setSemi(id: DeckId, semi: number) {
     if (!ready) {
       fresh.forEach((p) => p.remove());
       patch(id, { rendering: false, semi: d.semi });
-      toast('Сервер не успел пересчитать тон');
+      toast(tr('Сервер не успел пересчитать тон'));
       return;
     }
     const at = livePos(id);
@@ -607,7 +608,7 @@ export function setSemi(id: DeckId, semi: number) {
       p.remove();
     });
     patch(id, { rendering: false });
-    toast(semi ? `Тон ${semi > 0 ? '+' : ''}${semi} пт` : 'Тон как в оригинале');
+    toast(semi ? tr('Тон {0}{semi} пт', { 0: semi > 0 ? '+' : '', semi }) : tr('Тон как в оригинале'));
   }, 150);
 }
 
@@ -618,13 +619,13 @@ export function matchKey(id: DeckId) {
   const mine = parseKey(trackOf(id)?.key);
   const theirs = liveKey(o, trackOf(other(id)));
   if (!mine || !theirs) {
-    toast('У одного из треков нет тональности');
+    toast(tr('У одного из треков нет тональности'));
     return;
   }
   const extra = d.keylock ? 0 : Math.round(12 * Math.log2(d.rate));
   const s = matchShift(shiftKey(mine, extra), theirs, d.semi);
-  if (s === null) toast('Не нашлось сдвига в пределах ±6');
-  else if (s === d.semi) toast('Ключи уже совместимы');
+  if (s === null) toast(tr('Не нашлось сдвига в пределах ±6'));
+  else if (s === d.semi) toast(tr('Ключи уже совместимы'));
   else setSemi(id, s);
 }
 
@@ -658,14 +659,14 @@ export async function playDeck(id: DeckId) {
     if (!nd.loaded) {
       const tid = d.trackId;
       const seq = ++live[id].playSeq;
-      toast('Трек загружается…');
+      toast(tr('Трек загружается…'));
       const started = Date.now();
       while (!nd.loaded && !nd.failed && Date.now() - started < 120000) {
         await new Promise((r) => setTimeout(r, 100));
         if (seq !== live[id].playSeq || deck(id).trackId !== tid || live[id].nd !== nd) return;
       }
       if (!nd.loaded) {
-        toast('Трек не загрузился. Проверь интернет и сервер');
+        toast(tr('Трек не загрузился. Проверь интернет и сервер'));
         return;
       }
     }
@@ -682,21 +683,21 @@ export async function playDeck(id: DeckId) {
   }
   const list = all(id);
   if (!list.length) {
-    toast('У трека нет звука на телефоне');
+    toast(tr('У трека нет звука на телефоне'));
     return;
   }
   // Four stems stream separately: start them only once all are loaded, or they start apart.
   if (list.some((p) => !p.isLoaded)) {
     const tid = d.trackId;
     const seq = ++live[id].playSeq;
-    toast('Трек загружается…');
+    toast(tr('Трек загружается…'));
     const started = Date.now();
     while (all(id).some((p) => !p.isLoaded) && Date.now() - started < 15000) {
       await new Promise((r) => setTimeout(r, 100));
       if (seq !== live[id].playSeq || deck(id).trackId !== tid) return;
     }
     if (all(id).some((p) => !p.isLoaded)) {
-      toast('Трек не загрузился. Проверь, что сервер на ПК запущен');
+      toast(tr('Трек не загрузился. Проверь, что сервер на ПК запущен'));
       return;
     }
   }
@@ -718,7 +719,7 @@ function hintSync(id: DeckId) {
   const o = deck(other(id));
   const tt = trackOf(id);
   const to = trackOf(other(id));
-  if (o.playing && !d.synced && Math.abs(liveBpm(o, to) - liveBpm(d, tt)) > 0.05) toast(`Темпы разные. Нажми SYNC на деке ${id}`);
+  if (o.playing && !d.synced && Math.abs(liveBpm(o, to) - liveBpm(d, tt)) > 0.05) toast(tr('Темпы разные. Нажми SYNC на деке {id}', { id }));
 }
 
 export function pauseDeck(id: DeckId) {
@@ -771,7 +772,7 @@ export function cueDown(id: DeckId) {
   const here = livePos(id);
   if (Math.abs(here - d.cuePoint) > 0.02) {
     patch(id, { cuePoint: here });
-    toast(`Дека ${id}: точка CUE ${fmtCue(here)}`);
+    toast(tr('Дека {id}: точка CUE {1}', { id, 1: fmtCue(here) }));
   }
   L.cuePreview = true;
   void playDeck(id);
@@ -1009,13 +1010,13 @@ export function sync(id: DeckId) {
   const t = trackOf(id);
   const to = trackOf(other(id));
   if (!t?.bpm || !to?.bpm) {
-    toast('Нет BPM у одного из треков');
+    toast(tr('Нет BPM у одного из треков'));
     return;
   }
   const s = syncTarget(id);
   if (!s) return;
   if (s.rate < 0.5 || s.rate > 1.5) {
-    toast('Темпы слишком разные даже для двойного темпа');
+    toast(tr('Темпы слишком разные даже для двойного темпа'));
     return;
   }
   const L = live[id];
@@ -1025,8 +1026,8 @@ export function sync(id: DeckId) {
   applyRate(id);
   if (deck(other(id)).playing) seekDeck(id, livePos(id) + phaseGap(id, s.k));
   patch(id, { synced: true });
-  const how = s.k === 1 ? '' : s.k === 0.5 ? ' (половинный темп)' : ' (двойной темп)';
-  toast(`Дека ${id} → ${liveBpm(deck(id), t).toFixed(1)} BPM${how}, доли совпали`);
+  const how = s.k === 1 ? '' : s.k === 0.5 ? tr(' (половинный темп)') : tr(' (двойной темп)');
+  toast(tr('Дека {id} → {1} BPM{how}, доли совпали', { id, 1: liveBpm(deck(id), t).toFixed(1), how }));
 }
 
 /** A synced deck takes the other deck's new tempo (its fader, ±, BPM panel). */
@@ -1083,7 +1084,7 @@ export function tapBpm(id: DeckId, bpm: number) {
     const beat = 60 / raw;
     useStore.getState().updateTrack(t.id, { bpm: raw, beatOffset: ((livePos(id) % beat) + beat) % beat });
     patch(id, { mul: 1, synced: false });
-    toast(`BPM трека: ${raw.toFixed(1)}`);
+    toast(tr('BPM трека: {0}', { 0: raw.toFixed(1) }));
     return;
   }
   setMul(id, bpm / (t.bpm * deck(id).rate));
@@ -1094,7 +1095,7 @@ function setMul(id: DeckId, mul: number) {
   patch(id, { mul, synced: false });
   if (d.trackId) useDjMemory.setState((m) => ({ mul: { ...m.mul, [d.trackId!]: mul } }));
   const t = trackOf(id);
-  toast(`BPM трека: ${trueBpm(deck(id), t).toFixed(1)}`);
+  toast(tr('BPM трека: {0}', { 0: trueBpm(deck(id), t).toFixed(1) }));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1149,7 +1150,7 @@ export function hotCue(id: DeckId, i: number) {
     const cues = [...d.cues];
     cues[i] = at;
     saveCues(id, cues);
-    toast(`Метка ${i + 1} поставлена`);
+    toast(tr('Метка {0} поставлена', { 0: i + 1 }));
   }
 }
 
@@ -1157,7 +1158,7 @@ export function clearCue(id: DeckId, i: number) {
   const cues = [...deck(id).cues];
   cues[i] = null;
   saveCues(id, cues);
-  toast(`Метка ${i + 1} стёрта`);
+  toast(tr('Метка {0} стёрта', { 0: i + 1 }));
 }
 
 export function setLoop(id: DeckId, beats: number | null) {
@@ -1171,7 +1172,7 @@ export function setLoop(id: DeckId, beats: number | null) {
   const off = offsetOf(t);
   const start = useDj.getState().quantize ? Math.max(0, off + Math.floor((pos - off) / b) * b) : pos;
   patch(id, { loop: { start, beats }, loopBeats: beats });
-  toast(`Дека ${id}: луп ${beatsWord(beats)}`);
+  toast(tr('Дека {id}: луп {1}', { id, 1: beatsWord(beats) }));
 }
 
 export function resizeLoop(id: DeckId, dir: -1 | 1) {
@@ -1179,10 +1180,10 @@ export function resizeLoop(id: DeckId, dir: -1 | 1) {
   const i = Math.max(0, Math.min(LOOP_BEATS.length - 1, LOOP_BEATS.indexOf(d.loopBeats) + dir));
   const beats = LOOP_BEATS[i];
   patch(id, { loopBeats: beats, loop: d.loop ? { ...d.loop, beats } : null });
-  toast(`Луп: ${beatsWord(beats)}`);
+  toast(tr('Луп: {0}', { 0: beatsWord(beats) }));
 }
 
-export const beatsWord = (n: number) => `${n} ${n === 1 ? 'доля' : n < 5 ? 'доли' : 'долей'}`;
+export const beatsWord = (n: number) => `${n} ${n === 1 ? tr('доля') : n < 5 ? tr('доли') : tr('долей')}`;
 
 export function setPadMode(id: DeckId, padMode: PadMode) {
   patch(id, { padMode });
@@ -1190,7 +1191,7 @@ export function setPadMode(id: DeckId, padMode: PadMode) {
 
 export function toggleStem(id: DeckId, s: StemId) {
   const d = deck(id);
-  if (!d.hasStems) toast('Стемы появятся, когда трек разделится на сервере');
+  if (!d.hasStems) toast(tr('Стемы появятся, когда трек разделится на сервере'));
   patch(id, { stems: { ...d.stems, [s]: !d.stems[s] } });
   applyVolumes(id);
 }
@@ -1336,7 +1337,7 @@ function beginSet(withSound: boolean) {
         freeStop = null;
         if (useDj.getState().recStart !== now) return;
         toggleRecord();
-        toast('В Free сет пишется до 10 минут: запись сохранена. В Pro длина любая');
+        toast(tr('В Free сет пишется до 10 минут: запись сохранена. В Pro длина любая'));
       }, FREE_SET_SECONDS * 1000);
   setLog = [];
   DECKS.forEach((id) => {
@@ -1352,9 +1353,9 @@ async function startSetCapture(withVideo: boolean) {
     // iOS asks once «Разрешить запись экрана?»; the set starts when the user allows it.
     await SetRecorder.start(withVideo);
     beginSet(true);
-    toast(withVideo ? 'Запись пошла: звук и видео экрана' : 'Запись сета пошла');
+    toast(withVideo ? tr('Запись пошла: звук и видео экрана') : tr('Запись сета пошла'));
   } catch (e) {
-    toast((e as Error).message || 'Не получилось начать запись');
+    toast((e as Error).message || tr('Не получилось начать запись'));
   } finally {
     recBusy = false;
   }
@@ -1366,13 +1367,13 @@ export function toggleRecord() {
     if (recBusy) return;
     if (!recorderReady()) {
       beginSet(false);
-      toast('Запись сета пошла: сохраняем треклист с таймкодами');
+      toast(tr('Запись сета пошла: сохраняем треклист с таймкодами'));
       return;
     }
-    Alert.alert('Записать сет', 'Видео экрана с пультом подойдёт для TikTok и Reels. Файл видео заметно больше.', [
-      { text: 'Только звук', onPress: () => void startSetCapture(false) },
-      { text: 'Звук и видео', onPress: () => void startSetCapture(true) },
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(tr('Записать сет'), tr('Видео экрана с пультом подойдёт для TikTok и Reels. Файл видео заметно больше.'), [
+      { text: tr('Только звук'), onPress: () => void startSetCapture(false) },
+      { text: tr('Звук и видео'), onPress: () => void startSetCapture(true) },
+      { text: tr('Отмена'), style: 'cancel' },
     ]);
     return;
   }
@@ -1385,22 +1386,22 @@ export function toggleRecord() {
   freeStop = null;
   if (!withSound || !SetRecorder) {
     useDjMemory.setState((m) => ({ sets: [set, ...m.sets].slice(0, 50) }));
-    toast(`Сет сохранён: ${Math.round(length / 60)} мин, треков: ${tracks.length}`);
+    toast(tr('Сет сохранён: {0} мин, треков: {length}', { 0: Math.round(length / 60), length: tracks.length }));
     return;
   }
   recBusy = true;
-  toast('Сохраняю запись…');
+  toast(tr('Сохраняю запись…'));
   void SetRecorder.stop()
     .then((rec) => {
       const saved = saveSet(rec, start, tracks);
       useDjMemory.setState((m) => ({ sets: [{ ...set, trackId: saved?.trackId }, ...m.sets].slice(0, 50) }));
       if (!saved) {
-        toast('Звук не записался: сохранил только треклист');
+        toast(tr('Звук не записался: сохранил только треклист'));
         return;
       }
       offerSet(saved, rec.duration || length);
     })
-    .catch((e: Error) => toast(`Запись не сохранилась: ${e.message}`))
+    .catch((e: Error) => toast(tr('Запись не сохранилась: {message}', { message: e.message })))
     .finally(() => {
       recBusy = false;
     });
@@ -1505,7 +1506,7 @@ function tick() {
         if (next) {
           loadTrack(id, next);
           void playDeck(id);
-          toast(`Автоплей: ${next.title} на деке ${id}`);
+          toast(tr('Автоплей: {title} на деке {id}', { title: next.title, id }));
         }
       }
       return;

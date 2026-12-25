@@ -1,7 +1,7 @@
 // HELLA SOUND wordmark: Oswald Bold, uppercase, the S of SOUND in signal red.
 import { Text, type StyleProp, type TextStyle } from 'react-native';
 
-import { brandFont, studio } from '@/theme';
+import { brandRed, brandFont, studio } from '@/theme';
 
 export function Wordmark({ size = 22, style }: { size?: number; style?: StyleProp<TextStyle> }) {
   return (
@@ -21,7 +21,7 @@ export function Wordmark({ size = 22, style }: { size?: number; style?: StylePro
         style,
       ]}
     >
-      HELLA <Text style={{ color: studio.red }}>S</Text>OUND
+      HELLA <Text style={{ color: brandRed }}>S</Text>OUND
     </Text>
   );
 }

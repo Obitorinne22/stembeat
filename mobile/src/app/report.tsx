@@ -10,9 +10,9 @@ import { useTopInset } from '@/components/useTopInset';
 import { IconButton } from '@/components/ui';
 import { askBlock, REASONS, report, type ReportReason } from '@/lib/moderation';
 import { me } from '@/lib/scene';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
+import { tr } from '@/lib/i18n';
 
-const DANGER = '#E3262B';
 
 export default function ReportScreen() {
   const { postId, profileId, username } = useLocalSearchParams<{ postId?: string; profileId?: string; username?: string }>();
@@ -21,21 +21,21 @@ export default function ReportScreen() {
   const signedIn = !!me();
 
   const send = async (reason: ReportReason) => {
-    if (!signedIn) return Alert.alert('Нужен аккаунт', 'Войди, чтобы отправить жалобу.');
+    if (!signedIn) return Alert.alert(tr('Нужен аккаунт'), tr('Войди, чтобы отправить жалобу.'));
     setBusy(true);
     try {
       await report({ postId, profileId: postId ? undefined : profileId }, reason);
-      Alert.alert('Жалоба отправлена', 'Спасибо. Мы посмотрим её в течение суток.');
+      Alert.alert(tr('Жалоба отправлена'), tr('Спасибо. Мы посмотрим её в течение суток.'));
       router.back();
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setBusy(false);
     }
   };
 
   const block = () => {
-    if (!signedIn) return Alert.alert('Нужен аккаунт', 'Войди, чтобы блокировать авторов.');
+    if (!signedIn) return Alert.alert(tr('Нужен аккаунт'), tr('Войди, чтобы блокировать авторов.'));
     if (!profileId || !username) return;
     askBlock({ id: profileId, username }, () => router.dismissAll());
   };
@@ -44,13 +44,13 @@ export default function ReportScreen() {
     <View style={{ flex: 1, backgroundColor: studio.backgroundSheet }}>
       <ScrollView contentContainerStyle={{ paddingTop: top + spacing[3], paddingHorizontal: GUTTER, paddingBottom: 40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={type.label}>{postId ? 'Пожаловаться на трек' : 'Пожаловаться на профиль'}</Text>
-          <IconButton label="Закрыть" onPress={() => router.back()}>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30, flex: 1 }]}>{postId ? tr('Жалоба на трек') : tr('Жалоба на профиль')}</Text>
+          <IconButton label={tr('Закрыть')} onPress={() => router.back()}>
             <X size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
         <Text style={[type.caption, { marginTop: spacing[3], marginBottom: spacing[4] }]}>
-          Что не так? Автор не узнает, кто пожаловался.
+          {tr('Что не так? Автор не узнает, кто пожаловался.')}
         </Text>
 
         {REASONS.map((r) => (
@@ -72,8 +72,8 @@ export default function ReportScreen() {
             onPress={block}
             style={({ pressed }) => [styles.row, { marginTop: spacing[6], borderTopWidth: 0 }, pressed && { opacity: 0.6 }]}
           >
-            <Ban size={18} color={DANGER} />
-            <Text style={[type.bodyStrong, { flex: 1, color: DANGER }]}>Заблокировать @{username}</Text>
+            <Ban size={18} color={studio.red} />
+            <Text style={[type.bodyStrong, { flex: 1, color: studio.red }]}>{tr('Заблокировать @')}{username}</Text>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -81,7 +81,7 @@ export default function ReportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -90,4 +90,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: studio.hairline,
   },
-});
+}));

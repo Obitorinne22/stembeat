@@ -12,26 +12,26 @@ import { useTopInset } from '@/components/useTopInset';
 import { Mask } from '@/components/Mask';
 import { IconButton, PillButton, Tape } from '@/components/ui';
 import { Wordmark } from '@/components/Wordmark';
+import { DJ_ENABLED } from '@/lib/features';
 import { FREE_PER_DAY, nextFreeAt, setPlan, wantPro, type ProReason } from '@/lib/pro';
 import { buy, PLANS, purchasesReady, restore, TRIAL_DAYS, type PlanId } from '@/lib/purchases';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, font, themed } from '@/theme';
+import { locale, tr } from '@/lib/i18n';
 
 
 const PERKS = [
-  { title: 'Без лимита треков', sub: `В Free ${FREE_PER_DAY} новых трека в сутки` },
-  { title: 'Сеты любой длины', sub: 'В Free запись сета до 10 минут' },
-  { title: 'Видео без логотипа', sub: 'Для TikTok и Reels, в Free с надписью HELLA SOUND' },
-  { title: 'WAV без сжатия', sub: 'В Free дорожки и миксы сохраняются в MP3' },
+  { get title() { return tr('Без лимита треков'); }, get sub() { return tr('В Free {FREE_PER_DAY} новых трека в сутки', { FREE_PER_DAY }); } },
+  ...(DJ_ENABLED ? [{ get title() { return tr('Сеты любой длины'); }, get sub() { return tr('В Free запись сета до 10 минут'); } }] : []),
+  { get title() { return tr('Видео без логотипа'); }, get sub() { return tr('Для TikTok и Reels, в Free с надписью HELLA SOUND'); } },
+  { get title() { return tr('WAV без сжатия'); }, get sub() { return tr('В Free дорожки и миксы сохраняются в MP3'); } },
 ];
 
 const REASONS: Record<ProReason, (next: number | null) => string> = {
   limit: (next) =>
-    `Лимит на сегодня исчерпан: ${FREE_PER_DAY} трека в сутки бесплатно.${
-      next ? ` Следующий бесплатный: ${new Date(next).toLocaleString('ru-RU', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' })}.` : ''
-    }`,
-  wav: () => 'WAV без сжатия есть в Pro. MP3 можно сохранить и в Free.',
-  set: () => 'В Free сет записывается до 10 минут. Он уже сохранён, а в Pro длина любая.',
+    tr('Лимит на сегодня исчерпан: {FREE_PER_DAY} трека в сутки бесплатно.{1}', { FREE_PER_DAY, 1: next ? tr(' Следующий бесплатный: {0}.', { 0: new Date(next).toLocaleString(locale(), { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' }) }) : '' }),
+  wav: () => tr('WAV без сжатия есть в Pro. MP3 можно сохранить и в Free.'),
+  set: () => tr('В Free сет записывается до 10 минут. Он уже сохранён, а в Pro длина любая.'),
   profile: () => '',
   header: () => '',
 };
@@ -66,7 +66,7 @@ export default function ProScreen() {
   return (
     <View style={[styles.screen, { paddingTop: top + spacing[2], paddingBottom: Math.max(bottom, spacing[3]) }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <IconButton label="Закрыть" onPress={() => router.back()}>
+        <IconButton label={tr('Закрыть')} onPress={() => router.back()}>
           <X size={18} color={studio.textPrimary} />
         </IconButton>
       </View>
@@ -78,25 +78,25 @@ export default function ProScreen() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Wordmark size={compact ? 34 : 40} />
-          <Tape label="Pro" red rotate={-4} size={compact ? 16 : 18} />
+          <Tape label="Pro" dark size={compact ? 16 : 18} />
         </View>
         {why ? (
           <Text style={[type.caption, { textAlign: 'center', color: studio.red }]}>{why}</Text>
         ) : (
-          <Text style={[type.caption, { textAlign: 'center' }]}>Всё, чтобы делать биты и минусы без оглядки.</Text>
+          <Text style={[type.caption, { textAlign: 'center' }]}>{tr('Всё, чтобы делать биты и минусы без оглядки.')}</Text>
         )}
       </View>
 
       {plan === 'pro' ? (
         <View style={{ gap: spacing[3] }}>
           <Glass strong glow style={styles.active}>
-            <Text style={[type.title, { fontSize: 22 }]}>Pro уже включён</Text>
-            <Text style={[type.caption, { textAlign: 'center' }]}>Спасибо! Все возможности открыты.</Text>
+            <Text style={[type.title, { fontSize: 22 }]}>{tr('Pro уже включён')}</Text>
+            <Text style={[type.caption, { textAlign: 'center' }]}>{tr('Спасибо! Все возможности открыты.')}</Text>
             {__DEV__ ? (
-              <PillButton label="Вернуть Free (для теста)" variant="outline" small onPress={() => setPlan('free', false)} />
+              <PillButton label={tr('Вернуть Free (для теста)')} variant="outline" small onPress={() => setPlan('free', false)} />
             ) : null}
           </Glass>
-          <PillButton label="Готово" variant="solid" onPress={() => router.back()} style={{ minHeight: 52 }} />
+          <PillButton label={tr('Готово')} variant="solid" onPress={() => router.back()} style={{ minHeight: 52 }} />
         </View>
       ) : soon ? (
         <View style={{ gap: compact ? 10 : 14 }}>
@@ -114,21 +114,21 @@ export default function ProScreen() {
             ))}
           </View>
           <Glass strong style={styles.active}>
-            <Text style={[type.title, { fontSize: 22 }]}>Pro скоро</Text>
+            <Text style={[type.title, { fontSize: 22 }]}>{tr('Pro скоро')}</Text>
             <Text style={[type.caption, { textAlign: 'center' }]}>
               {wanted
-                ? 'Записали. Как только Pro появится, он будет здесь.'
-                : 'Подписку ещё готовим. Нажми «Хочу Pro», чтобы мы знали, что она нужна.'}
+                ? tr('Записали. Как только Pro появится, он будет здесь.')
+                : tr('Подписку ещё готовим. Нажми «Хочу Pro», чтобы мы знали, что она нужна.')}
             </Text>
           </Glass>
           <PillButton
-            label={wanted ? 'Записали, спасибо' : 'Хочу Pro'}
+            label={wanted ? tr('Записали, спасибо') : tr('Хочу Pro')}
             variant="solid"
             disabled={wanted}
             onPress={() => void wantPro(source)}
             style={{ minHeight: 52 }}
           />
-          <PillButton label="Понятно" variant="outline" small onPress={() => router.back()} />
+          <PillButton label={tr('Понятно')} variant="outline" small onPress={() => router.back()} />
         </View>
       ) : (
         <View style={{ gap: compact ? 10 : 14 }}>
@@ -178,7 +178,7 @@ export default function ProScreen() {
           </View>
 
           <PillButton
-            label={busy ? 'Подожди…' : pick === 'year' ? `Попробовать ${TRIAL_DAYS} дней бесплатно` : `Оформить за ${chosen.price}`}
+            label={busy ? tr('Подожди…') : pick === 'year' ? tr('Попробовать {TRIAL_DAYS} дней бесплатно', { TRIAL_DAYS }) : tr('Оформить за {price}', { price: chosen.price })}
             variant="solid"
             onPress={go}
             disabled={busy}
@@ -186,10 +186,10 @@ export default function ProScreen() {
           />
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <Text style={[type.caption, { fontSize: 11, textAlign: 'center' }]}>
-              {pick === 'year' ? `Потом ${chosen.price} в год. ` : ''}Отмена в любой момент.
+              {pick === 'year' ? tr('Потом {price} в год. ', { price: chosen.price }) : ''}{tr('Отмена в любой момент.')}
             </Text>
             <Pressable accessibilityRole="button" onPress={restore} hitSlop={8}>
-              <Text style={[type.caption, { fontSize: 11, textDecorationLine: 'underline' }]}>Восстановить покупки</Text>
+              <Text style={[type.caption, { fontSize: 11, textDecorationLine: 'underline' }]}>{tr('Восстановить покупки')}</Text>
             </Pressable>
           </View>
         </View>
@@ -198,7 +198,7 @@ export default function ProScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: studio.backgroundBody, paddingHorizontal: GUTTER, gap: spacing[2] },
   hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 0 },
   active: { borderRadius: 22, padding: 18, gap: 8, alignItems: 'center' },
@@ -230,8 +230,8 @@ const styles = StyleSheet.create({
     right: 16,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    backgroundColor: studio.red,
+    backgroundColor: studio.primary,
     transform: [{ rotate: '-3deg' }],
   },
-  badgeText: { fontFamily: 'Oswald_600SemiBold', fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: studio.onRed },
-});
+  badgeText: { ...font.bold, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: studio.onPrimary },
+}));

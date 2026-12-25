@@ -13,6 +13,8 @@ import { Platform } from 'react-native';
 import type * as AudioApi from 'react-native-audio-api';
 
 import { logError } from './crashlog';
+import { FFT_LONG, FFT_SHORT } from './spectrum';
+import { bandKind, EQ_FREQS, EQ_Q, EQ_RANGE } from './eq';
 
 type Api = typeof AudioApi;
 type Ctx = InstanceType<Api['AudioContext']>;
@@ -20,6 +22,7 @@ type Buffer = InstanceType<Api['AudioBuffer']>;
 type Source = InstanceType<Api['AudioBufferSourceNode']>;
 type Gain = InstanceType<Api['GainNode']>;
 type Biquad = InstanceType<Api['BiquadFilterNode']>;
+type Analyser = InstanceType<Api['AnalyserNode']>;
 type Panner = InstanceType<Api['StereoPannerNode']>;
 type Delay = InstanceType<Api['DelayNode']>;
 type Convolver = InstanceType<Api['ConvolverNode']>;
@@ -72,13 +75,27 @@ export type DeckFx = {
 export type StripFx = { high: number; low: number; pan: number }; // 0..1, 0.5 = flat / centre
 
 /** Студия: what the phone does to a take live (the rest of VocalFx is rendered by the server). */
-export type ClipFx = { gain: number; low: number; presence: number; air: number; reverb: number; echo: number; radio: boolean };
-export const NEUTRAL_CLIP_FX: ClipFx = { gain: 0, low: 0, presence: 0, air: 0, reverb: 0, echo: 0, radio: false };
+export type ClipFx = {
+  gain: number;
+  low: number;
+  presence: number;
+  air: number;
+  reverb: number;
+  echo: number;
+  radio: boolean;
+  /** «Тон голоса», semitones (time-stretched: the take keeps its timing). */
+  pitch?: number;
+  /** «Дабл» 0..1: a second, slightly detuned and late copy of the voice. */
+  double?: number;
+};
+export const NEUTRAL_CLIP_FX: ClipFx = { gain: 0, low: 0, presence: 0, air: 0, reverb: 0, echo: 0, radio: false, pitch: 0, double: 0 };
 
 /** A recorded take placed on the track: plays from `offset` in its file at `at` on the track. */
 export type Clip = { id: string; buffer: Buffer; at: number; offset: number; length: number; volume: number; fx: ClipFx };
 
 const PREVIEW = '__preview';
+/** «Дабл»: how far the second copy is detuned, cents (a second singer is never exactly in tune). */
+const DOUBLE_CENTS = 9;
 
 const NEUTRAL_FX: DeckFx = { filter: 0.5, echo: 0, reverb: 0, echoTime: 0.375, limit: 1, normalize: false };
 
@@ -86,6 +103,10 @@ type Strip = { buffer: Buffer | null; source: Source | null; low: Biquad; high: 
 type ClipChain = {
   clip: Clip;
   source: Source | null;
+  /** «Дабл»: the second copy of the voice, through its own level and a short delay into the EQ. */
+  doubleSource: Source | null;
+  doubleGain: Gain;
+  doubleDelay: Delay;
   input: Gain;
   low: Biquad;
   presence: Biquad;
@@ -122,6 +143,15 @@ export class StemDeck<K extends string = string> {
   private limiter: Shaper;
   /** After the limiter: brings its fixed 0 dB curve down to the «Лимит» ceiling. */
   private ceilingGain: Gain;
+  /** «Эквалайзер»: 10 bands on the whole mix (lib/eq.ts), then a trim so boosts do not just clip. */
+  private geq: Biquad[] = [];
+  private geqTrim: Gain;
+  /** The master level for studio takes, which bypass the EQ. */
+  private clipMaster: Gain;
+  /** Taps the output for the spectrum on the EQ screen (passes the sound through unchanged). */
+  private analyser: Analyser;
+  /** The same with a long window, for the bass bars (lib/spectrum.ts). */
+  private analyserLong: Analyser;
   /** Gain that brings the loaded stems to about -14 LUFS (1 until they are measured). */
   private normGain = 1;
   private fx: DeckFx = NEUTRAL_FX;
@@ -182,7 +212,6 @@ export class StemDeck<K extends string = string> {
     this.filter.connect(this.reverbSend);
     this.reverbSend.connect(this.convolver);
     this.convolver.connect(this.master);
-    this.clipBus.connect(this.master);
     // Master → normalize gain → soft limiter → out. The limiter also keeps four loud stems
     // from clipping the phone's output.
     // The shaper's curve can be set only once in this engine (setting it again threw «The curve can
@@ -193,10 +222,38 @@ export class StemDeck<K extends string = string> {
     this.limiter.oversample = '2x';
     this.limiter.curve = limiterCurve(1);
     this.ceilingGain = c.createGain();
-    this.master.connect(this.loud);
+    // Master → EQ bands → trim → normalize → limiter → analyser → out.
+    EQ_FREQS.forEach((f, i) => {
+      const b = c.createBiquadFilter();
+      const kind = bandKind(i);
+      b.type = kind === 1 ? 'lowshelf' : kind === 2 ? 'highshelf' : 'peaking';
+      b.frequency.value = f;
+      if (kind === 0) b.Q.value = EQ_Q;
+      b.gain.value = 0;
+      this.geq.push(b);
+    });
+    this.geqTrim = c.createGain();
+    this.master.connect(this.geq[0]);
+    for (let i = 1; i < this.geq.length; i++) this.geq[i - 1].connect(this.geq[i]);
+    this.geq[this.geq.length - 1].connect(this.geqTrim);
+    this.geqTrim.connect(this.loud);
+    // Studio takes join after the EQ: the EQ colors the beat only, exactly like the Studio export
+    // (backend applies it to the beat stems), so the mixed file sounds like what was heard.
+    this.clipMaster = c.createGain();
+    this.clipBus.connect(this.clipMaster);
+    this.clipMaster.connect(this.loud);
     this.loud.connect(this.limiter);
     this.limiter.connect(this.ceilingGain);
-    this.ceilingGain.connect(c.destination);
+    this.analyser = c.createAnalyser();
+    this.analyser.fftSize = FFT_SHORT;
+    this.analyserLong = c.createAnalyser();
+    this.analyserLong.fftSize = FFT_LONG;
+    // No smoothing here: the bars have their own rise and fall on the UI thread, every frame.
+    this.analyser.smoothingTimeConstant = 0;
+    this.analyserLong.smoothingTimeConstant = 0;
+    this.ceilingGain.connect(this.analyser);
+    this.analyser.connect(this.analyserLong);
+    this.analyserLong.connect(c.destination);
     this.setFx(NEUTRAL_FX);
   }
 
@@ -400,7 +457,9 @@ export class StemDeck<K extends string = string> {
     });
     this.clips.forEach((ch) => {
       kill(ch.source);
+      kill(ch.doubleSource);
       ch.source = null;
+      ch.doubleSource = null;
     });
   }
 
@@ -435,7 +494,10 @@ export class StemDeck<K extends string = string> {
     if (this.scratching) return;
     const now = this.c.currentTime;
     this.strips.forEach((s) => s.source?.playbackRate.setValueAtTime(rate, now));
-    this.clips.forEach((ch) => ch.source?.playbackRate.setValueAtTime(rate, now));
+    this.clips.forEach((ch) => {
+      ch.source?.playbackRate.setValueAtTime(rate, now);
+      ch.doubleSource?.playbackRate.setValueAtTime(rate, now);
+    });
   }
 
   /** Key: pitch shift in semitones with the tempo kept. */
@@ -512,6 +574,7 @@ export class StemDeck<K extends string = string> {
   setMaster(v: number) {
     v = Math.max(0, fin(v, 1));
     this.master.gain.setTargetAtTime(v, this.c.currentTime, 0.015);
+    this.clipMaster.gain.setTargetAtTime(v, this.c.currentTime, 0.015);
   }
 
   /** Пульт: per-stem high / low shelf (±12 dB) and pan. */
@@ -523,6 +586,23 @@ export class StemDeck<K extends string = string> {
     s.low.gain.setTargetAtTime((fx.low - 0.5) * 24, now, 0.02);
     s.high.gain.setTargetAtTime((fx.high - 0.5) * 24, now, 0.02);
     s.pan.pan.setTargetAtTime((fx.pan - 0.5) * 2, now, 0.02);
+  }
+
+  /** «Эквалайзер»: band gains in dB (lib/eq.ts EQ_FREQS order), off = all flat, trim in dB. */
+  setGraphicEq(gains: number[], on: boolean, trimDb: number) {
+    const now = this.c.currentTime;
+    this.geq.forEach((b, i) => {
+      const g = on ? Math.max(-EQ_RANGE, Math.min(EQ_RANGE, fin(gains[i], 0))) : 0;
+      b.gain.setTargetAtTime(g, now, 0.012);
+    });
+    const trim = on ? Math.max(-EQ_RANGE, Math.min(0, fin(trimDb, 0))) : 0;
+    this.geqTrim.gain.setTargetAtTime(10 ** (trim / 20), now, 0.03);
+  }
+
+  /** The output spectrum in dB per bin: the long window (bass) and the short one (the rest). */
+  readSpectrum(long: Float32Array, short: Float32Array) {
+    this.analyserLong.getFloatFrequencyData(long);
+    this.analyser.getFloatFrequencyData(short);
   }
 
   /** DJ: the deck's 3-band EQ in dB (a kill is about -50 dB). */
@@ -578,14 +658,7 @@ export class StemDeck<K extends string = string> {
     const keep = new Set(list.map((k) => k.id));
     this.clips.forEach((ch, id) => {
       if (keep.has(id)) return;
-      if (ch.source) {
-        ch.source.onended = null;
-        try {
-          ch.source.stop();
-        } catch {
-          // already stopped
-        }
-      }
+      this.stopClip(ch);
       ch.out.disconnect();
       ch.echo.disconnect();
       ch.reverb.disconnect();
@@ -601,24 +674,35 @@ export class StemDeck<K extends string = string> {
       }
       if (ch.clip.buffer !== clip.buffer || ch.clip.at !== clip.at || ch.clip.offset !== clip.offset || ch.clip.length !== clip.length)
         moved = true;
+      // «Дабл» turned on (or off) while playing: its second source has to start (or stop).
+      if (ch.source && !!ch.doubleSource !== (clip.fx.double ?? 0) > 0.01) moved = true;
       ch.clip = clip;
       this.applyClip(ch);
     });
     // A take moved or appeared while playing: re-schedule just the takes.
     if (moved && this.playing && this.loaded && !this.scratching) {
-      this.clips.forEach((ch) => {
-        if (!ch.source) return;
-        ch.source.onended = null;
-        try {
-          ch.source.stop();
-        } catch {
-          // already stopped
-        }
-        ch.source.disconnect();
-        ch.source = null;
-      });
+      this.clips.forEach((ch) => this.stopClip(ch));
       this.scheduleClips(this.position, this.c.currentTime + 0.03);
     }
+  }
+
+  private stopClip(ch: ClipChain) {
+    [ch.source, ch.doubleSource].forEach((src) => {
+      if (!src) return;
+      src.onended = null;
+      try {
+        src.stop();
+      } catch {
+        // already stopped
+      }
+      try {
+        src.disconnect();
+      } catch {
+        // already disconnected
+      }
+    });
+    ch.source = null;
+    ch.doubleSource = null;
   }
 
   setClipVolume(id: string, volume: number) {
@@ -646,6 +730,12 @@ export class StemDeck<K extends string = string> {
     const out = c.createGain();
     const echo = c.createGain();
     const reverb = c.createGain();
+    const doubleGain = c.createGain();
+    doubleGain.gain.value = 0;
+    const doubleDelay = c.createDelay(0.1);
+    doubleDelay.delayTime.value = 0.028;
+    doubleGain.connect(doubleDelay);
+    doubleDelay.connect(low);
     input.connect(low);
     low.connect(presence);
     presence.connect(air);
@@ -656,7 +746,7 @@ export class StemDeck<K extends string = string> {
     echo.connect(this.delay);
     radio.connect(reverb);
     reverb.connect(this.convolver);
-    const ch: ClipChain = { clip, source: null, input, low, presence, air, radio, out, echo, reverb };
+    const ch: ClipChain = { clip, source: null, doubleSource: null, doubleGain, doubleDelay, input, low, presence, air, radio, out, echo, reverb };
     this.applyClip(ch);
     return ch;
   }
@@ -664,7 +754,13 @@ export class StemDeck<K extends string = string> {
   private applyClip(ch: ClipChain) {
     const now = this.c.currentTime;
     const fx = ch.clip.fx;
-    ch.input.gain.setTargetAtTime(ch.clip.volume * 10 ** (fx.gain / 20), now, 0.015);
+    const level = ch.clip.volume * 10 ** (fx.gain / 20);
+    const dbl = Math.max(0, Math.min(1, fx.double ?? 0));
+    ch.input.gain.setTargetAtTime(level, now, 0.015);
+    ch.doubleGain.gain.setTargetAtTime(level * 0.55 * dbl, now, 0.03);
+    const cents = Math.max(-1200, Math.min(1200, (fx.pitch ?? 0) * 100));
+    ch.source?.detune.setValueAtTime(cents, now);
+    ch.doubleSource?.detune.setValueAtTime(cents + DOUBLE_CENTS, now);
     ch.low.gain.setTargetAtTime(fx.low, now, 0.02);
     ch.presence.gain.setTargetAtTime(fx.presence, now, 0.02);
     ch.air.gain.setTargetAtTime(fx.air, now, 0.02);
@@ -684,13 +780,20 @@ export class StemDeck<K extends string = string> {
       const into = at - k.at;
       if (!k.buffer || ![k.at, k.offset, k.length, into].every(Number.isFinite) || into >= k.length) return;
       try {
-        const src = this.c.createBufferSource({ pitchCorrection: true });
-        src.buffer = k.buffer;
-        src.playbackRate.value = this.rate;
-        src.connect(ch.input);
         const skip = Math.max(0, into);
-        src.start(when + Math.max(0, -into) / this.rate, Math.max(0, k.offset + skip), k.length - skip);
-        ch.source = src;
+        const cents = Math.max(-1200, Math.min(1200, (k.fx.pitch ?? 0) * 100));
+        const make = (to: Gain, detune: number) => {
+          const src = this.c.createBufferSource({ pitchCorrection: true });
+          src.buffer = k.buffer;
+          src.playbackRate.value = this.rate;
+          if (detune) src.detune.value = detune;
+          src.connect(to);
+          src.start(when + Math.max(0, -into) / this.rate, Math.max(0, k.offset + skip), k.length - skip);
+          return src;
+        };
+        ch.source = make(ch.input, cents);
+        // The double costs a second time-stretcher: only when it is turned up.
+        ch.doubleSource = (k.fx.double ?? 0) > 0.01 ? make(ch.doubleGain, cents + DOUBLE_CENTS) : null;
       } catch (e) {
         logError(e, 'studio take');
       }
@@ -723,7 +826,7 @@ export class StemDeck<K extends string = string> {
       s.buffer = null;
     });
     this.strips.clear();
-    this.clips.forEach((ch) => [ch.input, ch.low, ch.presence, ch.air, ch.radio, ch.out, ch.echo, ch.reverb].forEach(cut));
+    this.clips.forEach((ch) => [ch.doubleGain, ch.doubleDelay, ch.input, ch.low, ch.presence, ch.air, ch.radio, ch.out, ch.echo, ch.reverb].forEach(cut));
     this.clips.clear();
     [
       this.bus,
@@ -741,6 +844,11 @@ export class StemDeck<K extends string = string> {
       this.loud,
       this.limiter,
       this.ceilingGain,
+      ...this.geq,
+      this.geqTrim,
+      this.clipMaster,
+      this.analyser,
+      this.analyserLong,
     ].forEach(cut);
   }
 }

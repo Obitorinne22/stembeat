@@ -6,9 +6,10 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 
 import { formatTime } from '@/lib/player';
-import { studio, type } from '@/theme';
+import { studio, type, themed, tint } from '@/theme';
 import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
+import { tr } from '@/lib/i18n';
 
 const KNOB = 18;
 
@@ -76,15 +77,15 @@ export function Waveform({
         <View
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel="Перемотка"
-          accessibilityValue={{ text: `${formatTime(position)} из ${formatTime(duration)}` }}
+          accessibilityLabel={tr('Перемотка')}
+          accessibilityValue={{ text: tr('{0} из {1}', { 0: formatTime(position), 1: formatTime(duration) }) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => onSeek(Math.max(0, position + (e.nativeEvent.actionName === 'increment' ? 10 : -10)))}
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
           style={{ height: 40, justifyContent: 'center' }}
         >
           <View pointerEvents="none" style={styles.bars}>
-            {row('#EDEBE633')}
+            {row(tint(0.2))}
           </View>
           {/* Played part: the same bars in white, revealed up to the playhead on the UI thread. */}
           <Animated.View pointerEvents="none" style={[styles.played, playedStyle]}>
@@ -95,7 +96,7 @@ export function Waveform({
         </View>
       </GestureDetector>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={[type.mono, { fontSize: 10, color: dragTime !== null ? studio.textPrimary : undefined }]}>
+        <Text style={[type.mono, { fontSize: 10, color: dragTime !== null ? studio.textPrimary : studio.textSecondary }]}>
           {formatTime(dragTime ?? position)}
         </Text>
         <Text style={[type.mono, { fontSize: 10 }]}>{formatTime(duration)}</Text>
@@ -104,7 +105,7 @@ export function Waveform({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   bars: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 2 },
   played: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, overflow: 'hidden' },
   head: {
@@ -113,7 +114,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 2,
-    backgroundColor: studio.red,
+    backgroundColor: studio.textStrong,
   },
   knob: { position: 'absolute', left: 0, top: -KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: studio.textStrong },
-});
+}));

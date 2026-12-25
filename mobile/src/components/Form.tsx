@@ -2,7 +2,8 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { brandFont, studio, type } from '@/theme';
+import { studio, type, font, scheme } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type FieldProps = React.ComponentProps<typeof TextInput> & {
   label: string;
@@ -14,7 +15,6 @@ type FieldProps = React.ComponentProps<typeof TextInput> & {
   password?: boolean;
 };
 
-export const ERROR_COLOR = '#FF8FB4';
 
 /** Labelled text input on the v3 tokens: outline, uppercase label, pink error line. */
 export function Field({ label, prefix, hint, error, optional, password, style, ...input }: FieldProps) {
@@ -23,7 +23,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text style={type.label}>{label}</Text>
-        {optional && <Text style={[type.caption, { fontSize: 11 }]}>необязательно</Text>}
+        {optional && <Text style={[type.caption, { fontSize: 11 }]}>{tr('необязательно')}</Text>}
       </View>
       <View
         style={{
@@ -31,7 +31,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
           alignItems: 'center',
           gap: 2,
           borderWidth: 1,
-          borderColor: error ? ERROR_COLOR : studio.outline,
+          borderColor: error ? studio.red : studio.outline,
           borderRadius: 14,
           paddingHorizontal: 14,
         }}
@@ -40,11 +40,11 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={studio.textMuted}
-          keyboardAppearance="dark"
+          keyboardAppearance={scheme()}
           selectionColor={studio.textPrimary}
           {...input}
           style={[
-            { flex: 1, color: studio.textPrimary, fontFamily: brandFont.regular, fontSize: 15, paddingVertical: 13 },
+            { flex: 1, color: studio.textPrimary, ...font.regular, fontSize: 15, paddingVertical: 13 },
             // Hidden password: the brand font has no «●» glyph, so iOS fell back and drew the dots
             // black on the dark field, only the last typed letter showed white (user, 2026-11-28).
             // The system font draws them in the text colour.
@@ -57,7 +57,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
         {password && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={shown ? 'Скрыть пароль' : 'Показать пароль'}
+            accessibilityLabel={shown ? tr('Скрыть пароль') : tr('Показать пароль')}
             hitSlop={10}
             onPress={() => setShown((v) => !v)}
             style={{ paddingLeft: 8, paddingVertical: 8 }}
@@ -67,7 +67,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
         )}
       </View>
       {error ? (
-        <Text style={[type.caption, { fontSize: 12, color: ERROR_COLOR }]}>{error}</Text>
+        <Text style={[type.caption, { fontSize: 12, color: studio.red }]}>{error}</Text>
       ) : hint ? (
         <Text style={[type.caption, { fontSize: 12 }]}>{hint}</Text>
       ) : null}
@@ -78,7 +78,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <Text accessibilityLiveRegion="polite" style={[type.caption, { color: ERROR_COLOR, textAlign: 'center' }]}>
+    <Text accessibilityLiveRegion="polite" style={[type.caption, { color: studio.red, textAlign: 'center' }]}>
       {message}
     </Text>
   );

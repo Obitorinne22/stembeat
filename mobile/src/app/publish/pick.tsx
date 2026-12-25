@@ -11,10 +11,11 @@ import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { coverUri } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
-import { useStore, type Track, type TrackExport } from '@/lib/store';
+import { useStore, type Track, type TrackExport, isSplit } from '@/lib/store';
 import { pickAndProcess } from '@/lib/upload';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { tr } from '@/lib/i18n';
 
 export default function PickToPublish() {
   const top = useTopInset();
@@ -23,7 +24,8 @@ export default function PickToPublish() {
   const files = tracks
     .flatMap((t) => (t.exports ?? []).filter((e) => !e.postId).map((e) => ({ t, e })))
     .sort((a, b) => b.e.at - a.e.at);
-  const mixes = tracks.filter((t) => t.status === 'done');
+  // Only split tracks: a song added just to listen to is not the user's own work (Сцена rules).
+  const mixes = tracks.filter(isSplit);
 
   const open = (t: Track, e?: TrackExport) =>
     router.replace({ pathname: '/publish/[id]', params: e ? { id: t.id, file: e.file } : { id: t.id } });
@@ -32,22 +34,22 @@ export default function PickToPublish() {
     <View style={{ flex: 1, backgroundColor: studio.backgroundSheet, paddingTop: top + spacing[2] }}>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
-          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Что выложить?</Text>
-          <Text style={[type.caption, { fontSize: 12 }]}>На Сцену идёт только своя музыка</Text>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{tr('Что выложить?')}</Text>
+          <Text style={[type.caption, { fontSize: 12 }]}>{tr('На Сцену идёт только своя музыка')}</Text>
         </View>
-        <IconButton label="Закрыть" onPress={() => router.back()}>
+        <IconButton label={tr('Закрыть')} onPress={() => router.back()}>
           <X size={18} color={studio.textPrimary} />
         </IconButton>
       </View>
 
       {files.length === 0 && mixes.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>Пока нечего выложить</Text>
+          <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>{tr('Пока нечего выложить')}</Text>
           <Text style={[type.caption, { textAlign: 'center' }]}>
-            Загрузи свой бит или трек: он разделится на дорожки, и его можно будет выложить.
+            {tr('Загрузи свой бит или трек: он разделится на дорожки, и его можно будет выложить.')}
           </Text>
           <PillButton
-            label="Загрузить трек"
+            label={tr('Загрузить трек')}
             variant="solid"
             onPress={() => {
               router.back();
@@ -57,7 +59,7 @@ export default function PickToPublish() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: bottom + 24, gap: 6 }}>
-          {files.length > 0 && <Text style={[type.label, styles.section]}>Готовые файлы</Text>}
+          {files.length > 0 && <Text style={[type.label, styles.section]}>{tr('Готовые файлы')}</Text>}
           {files.map(({ t, e }) => (
             <Row
               key={e.file}
@@ -68,12 +70,12 @@ export default function PickToPublish() {
               onPress={() => open(t, e)}
             />
           ))}
-          {mixes.length > 0 && <Text style={[type.label, styles.section]}>Треки из Студии</Text>}
+          {mixes.length > 0 && <Text style={[type.label, styles.section]}>{tr('Треки из Студии')}</Text>}
           {mixes.map((t) => (
             <Row
               key={t.id}
               title={t.title}
-              sub="Текущий микс, соберётся в MP3"
+              sub={tr('Текущий микс, соберётся в MP3')}
               cover={coverUri(t)}
               track={t}
               onPress={() => open(t)}
@@ -101,7 +103,7 @@ function Row({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Выложить: ${title}`}
+      accessibilityLabel={tr('Выложить: {title}', { title })}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
     >
@@ -109,7 +111,7 @@ function Row({
         <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" />
       ) : (
         <View style={[styles.cover, styles.coverEmpty]}>
-          <CoverDisc size={40} seed={track.id} />
+          <CoverDisc size={48} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -125,7 +127,7 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER, paddingBottom: spacing[3] },
   section: { marginTop: spacing[3], marginBottom: 2 },
   row: {
@@ -138,7 +140,7 @@ const styles = StyleSheet.create({
     borderColor: glass.border,
     backgroundColor: glass.fill,
   },
-  cover: { width: 48, height: 48, borderRadius: 10 },
-  coverEmpty: { backgroundColor: '#161616', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  cover: { width: 48, height: 48, borderRadius: 12 },
+  coverEmpty: { backgroundColor: studio.panel, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[3], paddingHorizontal: GUTTER * 2 },
-});
+}));

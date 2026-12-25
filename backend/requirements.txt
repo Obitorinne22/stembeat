@@ -15,3 +15,5 @@ demucs==4.0.1
 torch==2.7.0
 torchaudio==2.7.0
 onnxruntime==1.22.0
+# «Распознать текст» in Студия: Whisper on a CPU (app/speech.py).
+faster-whisper==1.2.1

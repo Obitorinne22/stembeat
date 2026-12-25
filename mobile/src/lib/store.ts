@@ -4,10 +4,12 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { StemId } from '@/theme';
 import type { JobStatus } from './api';
-import type { StudioTake } from './studio';
+import type { StudioTake, VocalFx, VocalPresetId } from './studio';
+import type { LyricLine } from './lyrics';
 import { presetById, type Mix, type PresetId } from './presets';
 import { DEFAULT_QUALITY, type SplitQuality } from './quality';
 import { DEFAULT_STRIP, DEFAULT_TOOLS, type StripMap, type Tools } from './tools';
+import { tr } from '@/lib/i18n';
 
 export type Track = {
   id: string;
@@ -47,9 +49,26 @@ export type Track = {
   takes?: StudioTake[];
   /** Студия: level of the beat under the vocals (0..1), on top of the track's own mix. */
   studioBeat?: number;
+  /** Студия: the voice the next take starts with (the last settings used). */
+  voice?: { preset: VocalPresetId | null; fx: VocalFx };
+  /** Студия: the key «Автотюн» snaps to, chosen by hand; absent = the track's own. */
+  voiceKey?: string | null;
+  /** Студия: «Текст песни», a line each; recognised lines carry when they are sung (lib/lyrics). */
+  lyrics?: LyricLine[];
   /** An open beat taken from «Сцена»: whose it is. A track published over it credits that post. */
   basedOn?: BeatCredit;
+  /**
+   * Added to Медиатека to listen to, not split yet (2026-12-25, user: «изначально будет просто
+   * плеер»). It plays its own file; the player's «Разделить на дорожки» sends it to the server and
+   * clears this flag. Absent on tracks from older builds, which were all split on upload.
+   */
+  plain?: boolean;
+  /** Why the last «Разделить на дорожки» did not work, shown softly in the player. */
+  splitError?: string | null;
 };
+
+/** A track with stems on the server: the mixer, studio, DJ decks and publishing need one. */
+export const isSplit = (t: Pick<Track, 'status' | 'plain' | 'demo'>) => t.status === 'done' && !t.plain && !t.demo;
 
 export type BeatCredit = { postId: string; author: string; title: string };
 
@@ -75,13 +94,23 @@ type State = {
   /** How new tracks are split (lib/quality). */
   splitQuality: SplitQuality;
   setSplitQuality: (q: SplitQuality) => void;
+  /**
+   * Студия: Apple's voice processing (echo cancellation) while recording with the beat on the phone's
+   * speaker. Off by default: it takes the beat out of the microphone but makes the voice sound like a
+   * phone call (user report 2026-12-24: «на диктофон Apple шикарно, в приложении ужасно»).
+   */
+  echoCancel?: boolean;
+  setEchoCancel: (on: boolean) => void;
   /** When each upload started (ms), for the Free daily limit. Deleting a track does not refund it. */
   uploads: number[];
   /** Sources («limit», «wav», …) where «Хочу Pro» was already sent, so the button says «Записали». */
   proInterest?: string[];
   /** Track currently loaded in the player (mini-player shows it). */
   nowPlayingId: string | null;
-  addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo' | 'sourceFile'> & { preset?: PresetId | null }) => Track;
+  /** Ids of the tracks last listened to, newest first («Недавно слушали»). */
+  heard: string[];
+  markHeard: (id: string) => void;
+  addTrack: (t: Pick<Track, 'title' | 'sourceName' | 'demo' | 'sourceFile' | 'plain'> & { preset?: PresetId | null }) => Track;
   updateTrack: (id: string, patch: Partial<Track>) => void;
   removeTrack: (id: string) => void;
   setPreset: (id: string, preset: PresetId) => void;
@@ -125,11 +154,17 @@ export const useStore = create<State>()(
       plan: 'free',
       splitQuality: DEFAULT_QUALITY,
       setSplitQuality: (splitQuality) => set({ splitQuality }),
+      echoCancel: false,
+      setEchoCancel: (echoCancel) => set({ echoCancel }),
       uploads: [],
       nowPlayingId: null,
+      heard: [],
+      markHeard: (id) => {
+        if (get().heard[0] !== id) set({ heard: [id, ...get().heard.filter((x) => x !== id)].slice(0, 30) });
+      },
 
-      addTrack: ({ title, sourceName, demo, preset, sourceFile }) => {
-        const p = preset ?? 'beat';
+      addTrack: ({ title, sourceName, demo, preset, sourceFile, plain }) => {
+        const p = plain ? 'original' : (preset ?? 'beat');
         const now = Date.now();
         const track: Track = {
           id: newId(),
@@ -138,9 +173,10 @@ export const useStore = create<State>()(
           createdAt: now,
           updatedAt: now,
           jobId: null,
-          status: 'queued',
-          progress: 0,
-          stage: 'В очереди',
+          // A plain track is ready to play at once: there is nothing to wait for.
+          status: plain ? 'done' : 'queued',
+          progress: plain ? 1 : 0,
+          stage: plain ? '' : tr('В очереди'),
           stemsReady: [],
           bpm: null,
           key: null,
@@ -148,6 +184,7 @@ export const useStore = create<State>()(
           error: null,
           demo,
           sourceFile,
+          ...(plain ? { plain: true } : {}),
           preset: p,
           mix: { ...presetById(p).mix },
           muted: [],
@@ -242,11 +279,21 @@ export const useStore = create<State>()(
         uploads: s.uploads,
         proInterest: s.proInterest,
         nowPlayingId: s.nowPlayingId,
+        heard: s.heard,
         splitQuality: s.splitQuality,
+        echoCancel: s.echoCancel,
       }),
     },
   ),
 );
+
+/** The last tracks listened to; until there are enough, the newest ones fill the list. */
+export function recentTracks(tracks: Track[], heard: string[], n = 10): Track[] {
+  const byId = new Map(tracks.map((t) => [t.id, t]));
+  const first = heard.map((id) => byId.get(id)).filter((t): t is Track => !!t);
+  const seen = new Set(first.map((t) => t.id));
+  return [...first, ...tracks.filter((t) => !seen.has(t.id))].slice(0, n);
+}
 
 /** Effective level each stem plays at, after mute and solo. */
 export function effectiveMix(t: Pick<Track, 'mix' | 'muted' | 'solo'>): Mix {

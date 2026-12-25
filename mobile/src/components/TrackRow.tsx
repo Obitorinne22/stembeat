@@ -1,17 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Trash2 } from 'lucide-react-native';
+import { Heart, Pause, Trash2 } from 'lucide-react-native';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeOutLeft, interpolate, LinearTransition, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { coverUri } from '@/lib/files';
-import { shortKey, timeAgo } from '@/lib/format';
+import { timeAgo } from '@/lib/format';
+import { formatTime, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
-import { type Track } from '@/lib/store';
-import { spacing, studio, type } from '@/theme';
+import { useStore, type Track } from '@/lib/store';
+import { font, spacing, studio, type, themed, isLight } from '@/theme';
 import { CoverDisc } from './CoverDisc';
+import { tr } from '@/lib/i18n';
 
 const ACTION_W = 92;
 
@@ -26,12 +28,12 @@ function DeleteAction({ progress, onPress }: { progress: SharedValue<number>; on
       <Animated.View style={[{ flex: 1 }, style]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Удалить трек"
+          accessibilityLabel={tr('Удалить трек')}
           onPress={onPress}
           style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]}
         >
           <Trash2 size={20} color="#FFFFFF" />
-          <Text style={[type.button, { color: '#FFFFFF', fontSize: 12 }]}>Удалить</Text>
+          <Text style={[type.button, { color: '#FFFFFF', fontSize: 12 }]}>{tr('Удалить')}</Text>
         </Pressable>
       </Animated.View>
     </View>
@@ -54,10 +56,15 @@ export function TrackRow({
   onDelete?: () => void;
 }) {
   const swipe = useRef<SwipeableMethods>(null);
-  if (!onDelete) return <Row track={track} right={right} onLongPress={onLongPress} />;
+  if (!onDelete)
+    return (
+      <View style={styles.bleed}>
+        <Row track={track} right={right} onLongPress={onLongPress} />
+      </View>
+    );
   return (
     // The row slides out to the left on delete and the rows below close the gap smoothly.
-    <Animated.View exiting={FadeOutLeft.duration(220)} layout={LinearTransition.duration(220)}>
+    <Animated.View style={styles.bleed} exiting={FadeOutLeft.duration(220)} layout={LinearTransition.duration(220)}>
     <Swipeable
       ref={swipe}
       friction={1.6}
@@ -87,55 +94,110 @@ export function TrackRow({
   );
 }
 
+/** Row in the 2026-12-24 reference style: square cover, title, what it is, heart and length; the
+ * track in the player sits on a raised plate with a pause glyph over its cover. */
 function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactNode; onLongPress?: () => void }) {
   const busy = track.status === 'queued' || track.status === 'running';
   const failed = track.status === 'failed';
+  const current = usePlayer((s) => s.trackId === track.id);
+  const playing = usePlayer((s) => s.playing && s.trackId === track.id);
+  const label = (track.preset && presetById(track.preset)?.label) || tr('Свой микс');
   const sub = failed
-    ? 'Не получилось · нажми, чтобы узнать'
+    ? tr('Не получилось · нажми, чтобы узнать')
     : busy
-      ? `Обработка · ${Math.round(track.progress * 100)}%`
-      : `${track.preset ? presetById(track.preset).label : 'Свой микс'} · ${timeAgo(track.updatedAt)}`;
+      ? tr('Обработка · {0}%', { 0: Math.round(track.progress * 100) })
+      : track.plain
+        ? tr('Трек · {0}', { 0: timeAgo(track.updatedAt) })
+        : `${label} · ${timeAgo(track.updatedAt)}`;
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push({ pathname: busy || failed ? '/processing/[id]' : '/track/[id]', params: { id: track.id } })}
+      onPress={() =>
+        busy || failed
+          ? router.push({ pathname: '/processing/[id]', params: { id: track.id } })
+          : router.push({ pathname: '/player/[id]', params: { id: track.id, autoplay: '1' } })
+      }
       onLongPress={onLongPress}
       delayLongPress={400}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.row, current && styles.rowOn, { opacity: pressed ? 0.7 : 1 }]}
     >
-      {/* The cover, or a round halftone with a question mark (no record any more, user 2026-11-28). */}
-      <CoverDisc size={48} uri={coverUri(track)} seed={track.id} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={1} style={type.bodyStrong}>
+      <View>
+        <CoverDisc size={54} uri={coverUri(track)} style={styles.cover} />
+        {playing ? (
+          <View style={styles.veil}>
+            <Pause size={20} color="#FFFFFF" fill="#FFFFFF" />
+          </View>
+        ) : null}
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text numberOfLines={1} style={styles.title}>
           {track.title}
         </Text>
-        <Text numberOfLines={1} style={[type.caption, { fontSize: 12, color: failed ? '#FF8FB4' : studio.textSecondary }]}>
+        <Text numberOfLines={1} style={[styles.sub]}>
           {sub}
         </Text>
       </View>
-      {right ?? (track.bpm ? <Text style={type.mono}>{`${Math.round(track.bpm)} · ${shortKey(track.key)}`}</Text> : null)}
+      {right ?? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={track.liked ? tr('Убрать из любимых') : tr('В любимые')}
+            hitSlop={8}
+            onPress={() => useStore.getState().updateTrack(track.id, { liked: !track.liked })}
+          >
+            <Heart
+              size={22}
+              strokeWidth={1.9}
+              color={studio.textStrong}
+              fill={track.liked ? studio.textStrong : 'transparent'}
+            />
+          </Pressable>
+          <Text style={styles.time}>{track.duration ? formatTime(track.duration) : '—'}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   actionWrap: { width: ACTION_W, paddingVertical: 6, paddingLeft: 8 },
   action: {
     flex: 1,
     borderRadius: 14,
-    backgroundColor: '#E3262B',
+    backgroundColor: studio.red,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
   },
+  // The raised plate runs a little past the page margin. The margin sits on the wrapper: on the row
+  // itself the swipe container cut the plate's sides off (user, 2026-12-25).
+  bleed: { marginHorizontal: -spacing[2] },
   row: {
+    minHeight: 72,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingVertical: spacing[2] + 1,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: studio.hairline,
+    gap: 12,
+    paddingVertical: spacing[2],
+    paddingHorizontal: spacing[2],
+    borderRadius: 20,
     // Opaque so the red button only shows where the row has slid away.
     backgroundColor: studio.backgroundBody,
   },
-});
+  // The same shade as glass over black, but opaque (see above).
+  rowOn: { backgroundColor: isLight() ? '#E9E6DF' : '#171716' },
+  cover: { borderRadius: 12, borderWidth: 0 },
+  veil: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { ...font.bold, fontSize: 17, letterSpacing: -0.3, color: studio.textStrong },
+  sub: { ...font.regular, fontSize: 13, color: studio.textSecondary },
+  time: { ...font.semibold, fontSize: 15, minWidth: 40, textAlign: 'right', color: studio.textSecondary, fontVariant: ['tabular-nums'] },
+}));

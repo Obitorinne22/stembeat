@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
+import { studio, shine, isLight } from '@/theme';
 import { useSlider } from './useSlider';
 
 export const FADER_H = 220;
@@ -60,13 +61,13 @@ export function VerticalFader({
       {MARKS.map(([m, p]) => (
         <View
           key={m}
-          style={{ position: 'absolute', left: 10, width: 24, height: 1, top: CAP / 2 + p * travel, backgroundColor: '#FFFFFF1F' }}
+          style={{ position: 'absolute', left: 10, width: 24, height: 1, top: CAP / 2 + p * travel, backgroundColor: shine(0.12) }}
         />
       ))}
-      <View style={{ position: 'absolute', left: 19, top: 0, width: 6, height, borderRadius: 3, backgroundColor: '#000' }} />
+      <View style={{ position: 'absolute', left: 19, top: 0, width: 6, height, borderRadius: 3, backgroundColor: isLight() ? shine(0.22) : '#000' }} />
       {Array.from({ length: SEG }, (_, j) => {
         const on = SEG - j <= lit;
-        const c = on ? (j < 2 ? '#FFFFFF' : color) : '#161616';
+        const c = on ? (j < 2 ? (isLight() ? studio.textStrong : '#FFFFFF') : color) : isLight() ? shine(0.14) : '#161616';
         return (
           <View
             key={j}
@@ -90,21 +91,21 @@ export function VerticalFader({
           width: 30,
           height: CAP,
           borderRadius: 5,
-          backgroundColor: '#C8C8CE',
+          backgroundColor: studio.textPrimary,
           borderTopWidth: 1,
-          borderTopColor: '#FFFFFF',
+          borderTopColor: isLight() ? '#55524C' : '#FFFFFF',
           alignItems: 'center',
           justifyContent: 'center',
           gap: 4,
           shadowColor: '#000',
-          shadowOpacity: 0.8,
+          shadowOpacity: isLight() ? 0.3 : 0.8,
           shadowRadius: 8,
           shadowOffset: { width: 0, height: 6 },
           elevation: 6,
         }, capStyle]}
       >
-        <View style={{ width: 22, height: 2, backgroundColor: '#161616' }} />
-        <View style={{ width: 22, height: 2, backgroundColor: color }} />
+        <View style={{ width: 22, height: 2, backgroundColor: isLight() ? '#F7F5F0' : '#161616' }} />
+        <View style={{ width: 22, height: 2, backgroundColor: isLight() ? '#A8A59D' : color }} />
       </Animated.View>
     </View>
     </GestureDetector>

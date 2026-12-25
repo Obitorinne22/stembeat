@@ -1,6 +1,7 @@
 // Name (required) and nickname (required); the profile editor also shows an optional last name.
 import { normalizeUsername, USERNAME_RE } from '@/lib/auth';
 import { Field } from './Form';
+import { tr } from '@/lib/i18n';
 
 export type NameValues = {
   firstName: string;
@@ -24,29 +25,29 @@ export function ProfileFields({
   return (
     <>
       <Field
-        label="Имя"
+        label={tr('Имя')}
         value={value.firstName}
         onChangeText={(firstName) => onChange({ ...value, firstName })}
-        placeholder="Как тебя зовут"
+        placeholder={tr('Как тебя зовут')}
         autoComplete="given-name"
         textContentType="givenName"
         maxLength={40}
-        error={showErrors && !value.firstName.trim() ? 'Напиши имя' : null}
+        error={showErrors && !value.firstName.trim() ? tr('Напиши имя') : null}
       />
       {withLastName && (
         <Field
-          label="Фамилия"
+          label={tr('Фамилия')}
           optional
           value={value.lastName}
           onChangeText={(lastName) => onChange({ ...value, lastName })}
-          placeholder="Можно не указывать"
+          placeholder={tr('Можно не указывать')}
           autoComplete="family-name"
           textContentType="familyName"
           maxLength={40}
         />
       )}
       <Field
-        label="Никнейм"
+        label={tr('Никнейм')}
         prefix="@"
         value={value.username}
         onChangeText={(v) => onChange({ ...value, username: normalizeUsername(v) })}
@@ -56,9 +57,9 @@ export function ProfileFields({
         autoComplete="username"
         textContentType="username"
         maxLength={24}
-        hint="По нему тебя найдут на сцене. Латиница, цифры, точка и _"
+        hint={tr('По нему тебя найдут на сцене. Латиница, цифры, точка и _')}
         error={
-          usernameBad || (showErrors && !value.username) ? 'От 3 до 24 символов: латиница, цифры, точка или _' : null
+          usernameBad || (showErrors && !value.username) ? tr('От 3 до 24 символов: латиница, цифры, точка или _') : null
         }
       />
     </>

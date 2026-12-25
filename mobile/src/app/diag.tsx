@@ -13,7 +13,10 @@ import { clearCrashLog, useCrashLog } from '@/lib/crashlog';
 import { apiUrl, canChooseServer, chooseServer, jobState, serverKind, serverProbe, type ServerKind } from '@/lib/api';
 import { playerReport, usePlayer } from '@/lib/player';
 import { effectiveMix, useStore } from '@/lib/store';
-import { GUTTER, spacing, stem, STEM_LABEL, studio, type } from '@/theme';
+import { lastRecording } from '@/lib/voiceRecorder';
+import { VoiceSession } from '../../modules/voice-session';
+import { GUTTER, spacing, stem, STEM_LABEL, studio, type, themed } from '@/theme';
+import { locale, tr } from '@/lib/i18n';
 
 type Check = 'wait' | 'yes' | 'no';
 
@@ -63,24 +66,24 @@ export default function Diag() {
   const allLoaded = report.stems.length === 4 && report.stems.every((s) => s.loaded);
 
   // One plain sentence: the first thing that is wrong, in the order it has to be fixed.
-  let verdict = 'Всё в порядке: дорожки загружены, ползунки должны менять звук.';
+  let verdict = tr('Всё в порядке: дорожки загружены, ползунки должны менять звук.');
   if (server === 'no') verdict =
       where === 'cloud'
-        ? 'Телефон не видит облачный сервер. Проверь интернет и попробуй ещё раз через минуту.'
-        : 'Телефон не видит сервер на ПК. Запусти start-server.bat, проверь Wi-Fi и запусти Expo без --tunnel.';
-  else if (!track) verdict = 'Открой трек и зайди сюда с его экрана.';
-  else if (track.demo) verdict = 'Трек открыт без разделения (демо): играет оригинал. Нажми «Разделить заново» на экране трека.';
-  else if (track.status !== 'done') verdict = 'Трек ещё обрабатывается или обработка не удалась.';
-  else if (job === 'gone') verdict = 'Сервер не знает этот трек. Нажми «Разделить заново» на экране трека.';
-  else if (!loaded) verdict = 'Трек не загружен в плеер. Открой его экран и нажми «Играть».';
-  else if (report.original) verdict = 'Играет оригинал, а не дорожки. Закрой трек и открой его снова.';
-  else if (!allLoaded) verdict = 'Дорожки ещё не загрузились с сервера. Если так больше 10 секунд, пришли скрин этого экрана.';
+        ? tr('Телефон не видит облачный сервер. Проверь интернет и попробуй ещё раз через минуту.')
+        : tr('Телефон не видит сервер на ПК. Запусти start-server.bat, проверь Wi-Fi и запусти Expo без --tunnel.');
+  else if (!track) verdict = tr('Открой трек и зайди сюда с его экрана.');
+  else if (track.demo) verdict = tr('Трек открыт без разделения (демо): играет оригинал. Нажми «Разделить заново» на экране трека.');
+  else if (track.status !== 'done') verdict = tr('Трек ещё обрабатывается или обработка не удалась.');
+  else if (job === 'gone') verdict = tr('Сервер не знает этот трек. Нажми «Разделить заново» на экране трека.');
+  else if (!loaded) verdict = tr('Трек не загружен в плеер. Открой его экран и нажми «Играть».');
+  else if (report.original) verdict = tr('Играет оригинал, а не дорожки. Закрой трек и открой его снова.');
+  else if (!allLoaded) verdict = tr('Дорожки ещё не загрузились с сервера. Если так больше 10 секунд, пришли скрин этого экрана.');
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <View style={styles.head}>
-        <Text style={type.title}>Проверка</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={() => router.back()} hitSlop={12}>
+        <Text style={type.title}>{tr('Проверка')}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Закрыть')} onPress={() => router.back()} hitSlop={12}>
           <X size={24} color={studio.textPrimary} />
         </Pressable>
       </View>
@@ -89,7 +92,7 @@ export default function Diag() {
           <Text style={[type.bodyStrong, { fontSize: 15 }]}>{verdict}</Text>
         </Glass>
 
-        <SectionLabel>Сервер</SectionLabel>
+        <SectionLabel>{tr('Сервер')}</SectionLabel>
         <Glass style={styles.card}>
           {canChooseServer ? (
             <View style={styles.switch}>
@@ -102,65 +105,98 @@ export default function Diag() {
                   style={[styles.option, where === k && styles.optionOn]}
                 >
                   <Text style={[type.bodyStrong, { fontSize: 13, color: where === k ? studio.backgroundBody : studio.textPrimary }]}>
-                    {k === 'cloud' ? 'Облако' : 'Мой ПК'}
+                    {k === 'cloud' ? tr('Облако') : tr('Мой ПК')}
                   </Text>
                 </Pressable>
               ))}
             </View>
           ) : null}
-          <Row k="Где" v={where === 'cloud' ? 'облако' : 'компьютер (start-server.bat)'} />
-          <Row k="Адрес" v={apiUrl()} />
-          <Row k="Отвечает" v={yesNo(server)} bad={server === 'no'} />
-          {why ? <Row k="Причина" v={why} bad /> : null}
+          <Row k={tr('Где')} v={where === 'cloud' ? tr('облако') : tr('компьютер (start-server.bat)')} />
+          <Row k={tr('Адрес')} v={apiUrl()} />
+          <Row k={tr('Отвечает')} v={yesNo(server)} bad={server === 'no'} />
+          {why ? <Row k={tr('Причина')} v={why} bad /> : null}
         </Glass>
 
-        <SectionLabel>Трек</SectionLabel>
+        <SectionLabel>{tr('Трек')}</SectionLabel>
         <Glass style={styles.card}>
-          <Row k="Название" v={track?.title ?? 'нет'} />
-          <Row k="Режим" v={!track ? '—' : track.demo ? 'демо, без разделения' : 'разделён на сервере'} bad={!!track?.demo} />
-          <Row k="Состояние" v={track ? `${track.status}${track.error ? ` · ${track.error}` : ''}` : '—'} bad={track?.status === 'failed'} />
-          <Row k="Номер на сервере" v={jobId ? jobId.slice(0, 12) : 'нет'} />
+          <Row k={tr('Название')} v={track?.title ?? tr('нет')} />
+          <Row k={tr('Режим')} v={!track ? '—' : track.demo ? tr('демо, без разделения') : tr('разделён на сервере')} bad={!!track?.demo} />
+          <Row k={tr('Состояние')} v={track ? `${track.status}${track.error ? ` · ${track.error}` : ''}` : '—'} bad={track?.status === 'failed'} />
+          <Row k={tr('Номер на сервере')} v={jobId ? jobId.slice(0, 12) : tr('нет')} />
           <Row
-            k="Сервер знает трек"
-            v={job === 'wait' ? 'проверяю…' : job === 'ok' ? 'да' : job === 'gone' ? 'нет' : job === 'offline' ? 'сервер молчит' : '—'}
+            k={tr('Сервер знает трек')}
+            v={job === 'wait' ? tr('проверяю…') : job === 'ok' ? tr('да') : job === 'gone' ? tr('нет') : job === 'offline' ? tr('сервер молчит') : '—'}
             bad={job === 'gone' || job === 'offline'}
           />
         </Glass>
 
-        <SectionLabel>Плеер</SectionLabel>
+        <SectionLabel>{tr('Плеер')}</SectionLabel>
         <Glass style={styles.card}>
-          <Row k="Загружен этот трек" v={loaded ? 'да' : 'нет'} bad={!loaded} />
-          <Row k="Играет" v={player.playing ? 'да' : 'нет'} />
-          <Row k="Источник звука" v={report.original ? 'оригинал' : report.stems.length ? '4 дорожки' : 'нет'} bad={report.original} />
-          {report.color ? <Row k="Эффекты с сервера" v={report.color} /> : null}
+          <Row k={tr('Загружен этот трек')} v={loaded ? tr('да') : tr('нет')} bad={!loaded} />
+          <Row k={tr('Играет')} v={player.playing ? tr('да') : tr('нет')} />
+          <Row k={tr('Источник звука')} v={report.original ? tr('оригинал') : report.stems.length ? tr('4 дорожки') : tr('нет')} bad={report.original} />
+          {report.color ? <Row k={tr('Эффекты с сервера')} v={report.color} /> : null}
           {report.stems.map((s) => (
             <Row
               key={s.id}
               dot={stem[s.id]}
               k={STEM_LABEL[s.id]}
-              v={`${s.loaded ? 'загружена' : 'не загружена'} · ${Math.round(s.duration)} с · звук ${Math.round(s.volume * 100)}% (нужно ${Math.round((mix?.[s.id] ?? 0) * 100)}%)`}
+              v={tr('{0} · {1} с · звук {2}% (нужно {3}%)', { 0: s.loaded ? tr('загружена') : tr('не загружена'), 1: Math.round(s.duration), 2: Math.round(s.volume * 100), 3: Math.round((mix?.[s.id] ?? 0) * 100) })}
               bad={!s.loaded}
             />
           ))}
         </Glass>
 
-        <SectionLabel>Сбои</SectionLabel>
+        <SectionLabel>{tr('Запись голоса')}</SectionLabel>
+        <Glass style={styles.card}>
+          {(() => {
+            const now = (() => {
+              try {
+                return VoiceSession?.route() ?? null;
+              } catch {
+                return null;
+              }
+            })();
+            const last = lastRecording;
+            const r = last?.route;
+            const bt = (t?: string) => !!t && /bluetooth/i.test(t);
+            return (
+              <>
+                <Row k={tr('Модуль записи')} v={VoiceSession ? tr('есть') : tr('нет (Expo Go или Android)')} />
+                {now ? <Row k={tr('Сейчас звук идёт в')} v={now.output || '—'} /> : null}
+                {last ? (
+                  <>
+                    <Row k={tr('Последний дубль: микрофон')} v={r ? `${r.input || '—'}` : tr('неизвестно')} bad={bt(r?.inputType)} />
+                    {r ? <Row k={tr('Бит играл в')} v={r.output || '—'} /> : null}
+                    {r ? <Row k={tr('Частота')} v={tr('{0} Гц', { 0: Math.round(r.sampleRate) })} bad={r.sampleRate > 0 && r.sampleRate < 44000} /> : null}
+                    <Row k={tr('Эхоподавление')} v={last.echoCancel ? tr('вкл') : tr('выкл')} />
+                    {r ? <Row k={tr('Задержка вход / выход')} v={tr('{0} / {1} мс', { 0: Math.round(r.inputLatency * 1000), 1: Math.round(r.outputLatency * 1000) })} /> : null}
+                  </>
+                ) : (
+                  <Row k={tr('Последний дубль')} v={tr('ещё не записывали')} />
+                )}
+              </>
+            );
+          })()}
+        </Glass>
+
+        <SectionLabel>{tr('Сбои')}</SectionLabel>
         <Glass style={styles.card}>
           {crashes.length ? (
             crashes.slice(0, 12).map((c, i) => (
               <Row
                 key={`${c.at}-${i}`}
-                k={`${new Date(c.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${CRASH_KIND[c.kind]}`}
+                k={`${new Date(c.at).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${CRASH_KIND[c.kind]}`}
                 v={`${c.message}\n${c.where}`}
                 bad={c.kind !== 'memory'}
               />
             ))
           ) : (
-            <Row k="Записей нет" v="Если приложение закроется само или покажет ошибку, здесь появится, где и почему." />
+            <Row k={tr('Записей нет')} v={tr('Если приложение закроется само или покажет ошибку, здесь появится, где и почему.')} />
           )}
           {crashes.length ? (
             <Pressable accessibilityRole="button" onPress={clearCrashLog} hitSlop={8} style={{ alignSelf: 'flex-end', paddingTop: 6 }}>
-              <Text style={[type.caption, { fontSize: 12, textDecorationLine: 'underline' }]}>Очистить</Text>
+              <Text style={[type.caption, { fontSize: 12, textDecorationLine: 'underline' }]}>{tr('Очистить')}</Text>
             </Pressable>
           ) : null}
         </Glass>
@@ -169,9 +205,9 @@ export default function Diag() {
   );
 }
 
-const CRASH_KIND = { error: 'ошибка', fatal: 'ошибка (поймана)', screen: 'экран', closed: 'вылет', memory: 'память' } as const;
+const CRASH_KIND = { get error() { return tr('ошибка'); }, get fatal() { return tr('ошибка (поймана)'); }, get screen() { return tr('экран'); }, get closed() { return tr('вылет'); }, get memory() { return tr('память'); } } as const;
 
-const yesNo = (c: Check) => (c === 'wait' ? 'проверяю…' : c === 'yes' ? 'да' : 'нет');
+const yesNo = (c: Check) => (c === 'wait' ? tr('проверяю…') : c === 'yes' ? tr('да') : tr('нет'));
 
 function Row({ k, v, bad, dot }: { k: string; v: string; bad?: boolean; dot?: string }) {
   return (
@@ -187,7 +223,7 @@ function Row({ k, v, bad, dot }: { k: string; v: string; bad?: boolean; dot?: st
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: GUTTER, paddingVertical: spacing[3] },
   body: { paddingHorizontal: GUTTER, paddingBottom: spacing[6], gap: spacing[2] },
   card: { borderRadius: 18, padding: 14, gap: 8 },
@@ -195,4 +231,4 @@ const styles = StyleSheet.create({
   switch: { flexDirection: 'row', gap: 8, marginBottom: 4 },
   option: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.textPrimary },
   optionOn: { backgroundColor: studio.textPrimary },
-});
+}));

@@ -2,6 +2,8 @@
 // Generated from the package's token source. Do not import @astryxdesign/* in the app:
 // those components are web-only (DOM + CSS). Use these tokens with React Native styles.
 
+import { isLight, themed } from './scheme';
+
 export const lightColors = {
   backgroundSurface: '#ffffff',
   backgroundBody: '#f1f1f1',
@@ -243,21 +245,25 @@ export const themes = { light: lightColors as ThemeColors, dark: darkColors };
 // Concept: https://claude.ai/artifact/6NZJwbNPP2eepsXFHByVXN
 // ---------------------------------------------------------------------------
 
-export const studio = {
+/** The dark palette as it is, for what stays black in both themes: covers, records, pictures to share. */
+export const night = {
   backgroundBody: '#0A0A0A', // toner black
   backgroundSheet: '#111111',
   panel: '#141414',          // cards, tiles, wave lanes
   panelRaised: '#1C1C1C',
+  glass: 'rgba(237,235,230,0.06)',      // see-through panels, chips, rows: never an opaque grey
+  glassEdge: 'rgba(237,235,230,0.16)',  // their thin edge
   textPrimary: '#EDEBE6',    // paper
   textStrong: '#F7F5F0',
   textSecondary: '#9B9890',
-  textMuted: '#66645F',
+  textMuted: '#827F78',     // still 4.5:1 on ink
   hairline: '#EDEBE61A',     // separators between rows
   outline: '#EDEBE638',      // outlined buttons, icon buttons
   // Primary action = paper pill with black text.
   primary: '#EDEBE6',
   onPrimary: '#0A0A0A',
-  // The one accent: tape stickers, BPM, playhead, record dot, danger.
+  // Red only means «recording» or «danger» (delete, error) since 2026-12-25 (user: two colours).
+  // Everything else is ink and paper. The logo keeps its own red: brandRed.
   red: '#E3262B',
   onRed: '#EDEBE6',
   // Platter
@@ -266,13 +272,52 @@ export const studio = {
   vinylOff: '#262626',
 } as const;
 
-// Stem colors: the only color in the app (vinyl label, glow, stem dots, fader fills).
-export const stem = {
-  vocals: '#FF4D8D',
-  drums: '#FFB020',
-  bass: '#7C5CFF',
-  other: '#3DD6FF',
+type Palette = Record<keyof typeof night, string>;
+
+/** The light theme (user, 2026-12-25): the same two colours turned over, ink on warm paper. */
+const day: Palette = {
+  backgroundBody: '#F4F2ED',
+  backgroundSheet: '#F7F5F1',
+  panel: '#E9E6DF',
+  panelRaised: '#DFDCD4',
+  glass: 'rgba(255,255,255,0.5)',
+  glassEdge: 'rgba(10,10,10,0.1)',
+  textPrimary: '#141312',
+  textStrong: '#0A0A0A',
+  textSecondary: '#55524C',
+  textMuted: '#625F59',
+  hairline: '#0A0A0A1A',
+  outline: '#0A0A0A33',
+  primary: '#0A0A0A',
+  onPrimary: '#F7F5F0',
+  red: '#C81E23',
+  onRed: '#FFFFFF',
+  // Records stay black.
+  vinylBase: night.vinylBase,
+  vinylGroove: night.vinylGroove,
+  vinylOff: night.vinylOff,
+};
+
+export const backgrounds = { light: day.backgroundBody, dark: night.backgroundBody } as const;
+
+export const studio: Palette = themed(() => ({ ...(isLight() ? day : night) }));
+
+/** The logo's red (mask lattice dot, S of the wordmark, app icon). Nothing else uses it. */
+export const brandRed = '#E3262B';
+
+// Stems (2026-12-25, user: «2 цвета, без жёлтых, красных, синих»): shades of paper, lightest for
+// the voice. Lanes are told apart by their names, not by colour.
+export const nightStem = {
+  vocals: '#F7F5F0',
+  drums: '#CFCCC5',
+  bass: '#ABA8A1',
+  other: '#88857F',
 } as const;
+
+/** On paper the same steps in ink, darkest for the voice. */
+export const stem: Record<keyof typeof nightStem, string> = themed(() =>
+  isLight() ? { vocals: '#0A0A0A', drums: '#35332F', bass: '#55524C', other: '#706D66' } : { ...nightStem },
+);
 
 // Fonts: npx expo install @expo-google-fonts/oswald @expo-google-fonts/manrope @expo-google-fonts/jetbrains-mono
 export const brandFont = {
@@ -285,15 +330,66 @@ export const brandFont = {
   numeric: 'Manrope_700Bold', // big times and values
 } as const;
 
+/**
+ * Text faces (2026-12-24, user: «шрифт как у Apple»). No fontFamily: the system face is used, SF Pro
+ * on iPhone and Roboto on Android (Apple does not license SF for Android). Weight carries the
+ * hierarchy: heavy for headings like the reference, regular for body. Spread into a style:
+ * `{ ...font.heading, fontSize: 28 }`. brandFont (Oswald/Manrope) stays only for the HELLA SOUND
+ * wordmark, which is part of the logo and must not change, and for old code until it is migrated
+ * (scripts/system-font.py does that).
+ */
+export const font = {
+  display: { fontWeight: '600' },
+  heading: { fontWeight: '800' },
+  headingSemi: { fontWeight: '700' },
+  regular: { fontWeight: '400' },
+  medium: { fontWeight: '500' },
+  semibold: { fontWeight: '600' },
+  bold: { fontWeight: '700' },
+  heavy: { fontWeight: '800' },
+  mono: { fontWeight: '600' },
+  numeric: { fontWeight: '700' },
+} as const;
+
+/**
+ * The bottom panels (tab bar, mini-player, tools): dark glass since 2026-12-25 (user: glass like Apple
+ * Music, more of it on the recording screen); before that they were paper-white. The glass itself is
+ * components/LiquidGlass.tsx, these are the colours of what lies on it.
+ */
+const nightDock = {
+  card: 'rgba(237,235,230,0.09)',
+  highlight: 'rgba(237,235,230,0.16)',
+  hairline: 'rgba(237,235,230,0.16)',
+  /** The filled button and what is written on it. */
+  ink: '#F7F5F0',
+  onInk: '#0A0A0A',
+  textPrimary: '#F7F5F0',
+  textSecondary: '#C3C0B8',
+} as const;
+
+export const dock: Record<keyof typeof nightDock, string> = themed(() =>
+  isLight()
+    ? {
+        card: 'rgba(255,255,255,0.5)',
+        highlight: 'rgba(10,10,10,0.08)',
+        hairline: 'rgba(10,10,10,0.1)',
+        ink: '#0A0A0A',
+        onInk: '#F7F5F0',
+        textPrimary: '#0A0A0A',
+        textSecondary: '#55524C',
+      }
+    : { ...nightDock },
+);
+
 export const brandRadius = { icon: 9999, sheet: 28, full: 9999 } as const;
 
 export const brandType = {
   display: { fontSize: 38, lineHeight: 42 },  // Oswald, uppercase
   title: { fontSize: 30, lineHeight: 34 },    // Oswald, uppercase
-  tab: { fontSize: 14, letterSpacing: 1.5 },  // Oswald, uppercase
+  tab: { fontSize: 14, letterSpacing: 0 },
   body: { fontSize: 15, lineHeight: 21 },
   caption: { fontSize: 13, lineHeight: 18 },
-  label: { fontSize: 11, letterSpacing: 2 },  // Manrope 600, uppercase, textSecondary
+  label: { fontSize: 13, letterSpacing: 0 },  // semibold, sentence case, textSecondary
 } as const;
 
 // Motion. While playing, the whole record spins at 33 1/3 rpm (1.8 s per turn); the sheen stays still.

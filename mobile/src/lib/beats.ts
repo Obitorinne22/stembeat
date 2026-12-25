@@ -10,16 +10,17 @@ import { keepCover } from './files';
 import { startProcessing } from './jobs';
 import type { Post } from './scene';
 import { useStore } from './store';
+import { tr } from '@/lib/i18n';
 
 const safe = (s: string) =>
   s
     .replace(/[\\/:*?"<>|]+/g, ' ')
     .trim()
-    .slice(0, 60) || 'Бит';
+    .slice(0, 60) || tr('Бит');
 
 async function download(url: string, name: string): Promise<string> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error('Не удалось скачать бит со Сцены');
+  if (!res.ok) throw new Error(tr('Не удалось скачать бит со Сцены'));
   const file = new File(Paths.cache, name);
   file.write(new Uint8Array(await res.arrayBuffer()));
   return file.uri;
@@ -57,7 +58,7 @@ export async function takeBeat(post: Post): Promise<string | null> {
     });
     return id;
   } catch (e) {
-    Alert.alert('Не получилось взять бит', (e as Error).message);
+    Alert.alert(tr('Не получилось взять бит'), (e as Error).message);
     return null;
   }
 }

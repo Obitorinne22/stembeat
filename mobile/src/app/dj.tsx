@@ -3,7 +3,7 @@
 // transport + crossfader and pads at the bottom. Engine: lib/dj.ts. Mockup:
 // https://claude.ai/artifact/UUQPAhgsgrZfQ3VgjpSMYu
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ChevronDown, Repeat, Settings2, SlidersVertical, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
@@ -14,6 +14,7 @@ import { BpmPanel, Cover, KeyPanel, MixerPanel, MODES, ModesMenu, SettingsPanel,
 import { Mask } from '@/components/Mask';
 import { Wordmark } from '@/components/Wordmark';
 import { camelotLabel, compatible } from '@/lib/camelot';
+import { DJ_ENABLED } from '@/lib/features';
 import {
   AUTO_LOOPS,
   bend,
@@ -43,12 +44,19 @@ import {
   type DeckId,
 } from '@/lib/dj';
 import { useStore } from '@/lib/store';
-import { brandFont, stem, STEM_LABEL, STEM_ORDER, studio } from '@/theme';
+import { STEM_LABEL, STEM_ORDER, font, themed, night as studio, nightStem as stem } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Panel = { kind: 'modes' | 'mixer' | 'tracks' | 'bpm' | 'key'; id: DeckId } | { kind: 'settings' } | null;
 const PAD_COLORS = [stem.vocals, stem.drums, stem.bass, stem.other];
 
+/** Hidden for the beta (lib/features.ts): an old link or a stray push goes back to the Studio. */
 export default function DjScreen() {
+  if (!DJ_ENABLED) return <Redirect href="/" />;
+  return <DjConsole />;
+}
+
+function DjConsole() {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [panel, setPanel] = useState<Panel>(null);
@@ -69,10 +77,10 @@ export default function DjScreen() {
   if (W < H) {
     return (
       <View style={[styles.root, { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }]}>
-        <Text style={styles.wordmark}>DJ-ПУЛЬТ</Text>
-        <Text style={[styles.note, { textAlign: 'center' }]}>Поверни телефон: пульт работает в горизонтальном режиме.</Text>
+        <Text style={styles.wordmark}>{tr('DJ-ПУЛЬТ')}</Text>
+        <Text style={[styles.note, { textAlign: 'center' }]}>{tr('Поверни телефон: пульт работает в горизонтальном режиме.')}</Text>
         <Pressable onPress={() => router.back()} style={styles.pillBtn}>
-          <Text style={styles.pillText}>Закрыть</Text>
+          <Text style={styles.pillText}>{tr('Закрыть')}</Text>
         </Pressable>
       </View>
     );
@@ -111,7 +119,7 @@ export default function DjScreen() {
           <TrackInfo id="A" onPick={() => setPanel({ kind: 'tracks', id: 'A' })} onBpm={() => setPanel({ kind: 'bpm', id: 'A' })} onKey={() => setPanel({ kind: 'key', id: 'A' })} />
           <Center onClose={() => router.back()} />
           <TrackInfo id="B" onPick={() => setPanel({ kind: 'tracks', id: 'B' })} onBpm={() => setPanel({ kind: 'bpm', id: 'B' })} onKey={() => setPanel({ kind: 'key', id: 'B' })} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Настройки пульта" onPress={() => setPanel({ kind: 'settings' })} style={styles.gear}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Настройки пульта')} onPress={() => setPanel({ kind: 'settings' })} style={styles.gear}>
             <Settings2 size={20} color={studio.textSecondary} />
           </Pressable>
         </View>
@@ -161,7 +169,7 @@ export default function DjScreen() {
         {panel?.kind === 'mixer' && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Закрыть микшер"
+            accessibilityLabel={tr('Закрыть микшер')}
             onPress={close}
             style={[styles.mixBtn, styles.mixOn, { position: 'absolute', bottom: BOTTOM - 4 - 46 + 0, [panel.id === 'A' ? 'left' : 'right']: 0 }]}
           >
@@ -183,8 +191,8 @@ function MasterMask({ width }: { width: number }) {
   const a = useTrack(bpm?.trackId ?? null);
   return (
     <View style={{ alignItems: 'center', gap: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Mask width={width} cable={false} live={playing} bpm={bpm ? liveBpm(bpm, a) : null} levels={playing ? undefined : SILENT} />
-      <Text style={styles.masterLabel}>МАСТЕР</Text>
+      <Mask color={studio.textPrimary} width={width} cable={false} live={playing} bpm={bpm ? liveBpm(bpm, a) : null} levels={playing ? undefined : SILENT} />
+      <Text style={styles.masterLabel}>{tr('МАСТЕР')}</Text>
     </View>
   );
 }
@@ -216,10 +224,10 @@ function TrackInfo({ id, onPick, onBpm, onKey }: { id: DeckId; onPick: () => voi
   const nums = (
     <View style={styles.tnums}>
       <Text style={styles.mono}>{fmtTime(deck.duration || track?.duration || 0)}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Тональность деки ${id}`} onPress={onKey} hitSlop={6} style={[styles.keyChip, match && styles.keyOk]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Тональность деки {id}', { id })} onPress={onKey} hitSlop={6} style={[styles.keyChip, match && styles.keyOk]}>
         <Text style={[styles.mono, { color: studio.textPrimary }]}>{k ? camelotLabel(k) : '—'}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`BPM деки ${id}`} onPress={onBpm} hitSlop={6} style={styles.bpmChip}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('BPM деки {id}', { id })} onPress={onBpm} hitSlop={6} style={styles.bpmChip}>
         <Text style={styles.bpmText}>{bpm ? bpm.toFixed(Math.abs(deck.rate - 1) < 1e-4 && deck.mul === 1 ? 0 : 1) : '—'}</Text>
         <Text style={[styles.mono, { fontSize: 9 }]}>BPM</Text>
       </Pressable>
@@ -227,7 +235,7 @@ function TrackInfo({ id, onPick, onBpm, onKey }: { id: DeckId; onPick: () => voi
   );
   return (
     <View style={[styles.tinfo, flip && { flexDirection: 'row-reverse' }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Выбрать трек на деку ${id}`} onPress={onPick}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Выбрать трек на деку {id}', { id })} onPress={onPick}>
         <Cover track={track} size={36} />
         <View style={[styles.pickDot, flip ? { left: -3 } : { right: -3 }]}>
           <ChevronDown size={10} color={studio.onPrimary} strokeWidth={3} />
@@ -237,14 +245,14 @@ function TrackInfo({ id, onPick, onBpm, onKey }: { id: DeckId; onPick: () => voi
         <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, flip && { flexDirection: 'row-reverse' }]}>
           <Pressable onPress={onPick} style={{ flexShrink: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={[styles.ttitle, flip && { textAlign: 'right' }]}>
-              {track?.title ?? 'Выбрать трек'}
+              {track?.title ?? tr('Выбрать трек')}
             </Text>
           </Pressable>
           {nums}
         </View>
         {incoming ? (
           <Text numberOfLines={1} style={[styles.mono, flip && { textAlign: 'right' }]}>
-            {`Разделяю «${incoming.title}»: ${Math.round(incoming.progress * 100)}%, ляжет на деку ${id}`}
+            {tr('Разделяю «{title}»: {1}%, ляжет на деку {id}', { title: incoming.title, 1: Math.round(incoming.progress * 100), id })}
           </Text>
         ) : track ? (
           <OverviewFor id={id} />
@@ -277,15 +285,15 @@ function Center({ onClose }: { onClose: () => void }) {
   return (
     <View style={styles.center}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть пульт" onPress={onClose} hitSlop={8} style={styles.closeBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Закрыть пульт')} onPress={onClose} hitSlop={8} style={styles.closeBtn}>
           <X size={14} color={studio.textPrimary} />
         </Pressable>
-        <Wordmark size={16} />
+        <Wordmark size={16} style={{ color: studio.textPrimary }} />
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Запись сета" onPress={toggleRecord} style={[styles.rec, !!rec && styles.recOn]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Запись сета')} onPress={toggleRecord} style={[styles.rec, !!rec && styles.recOn]}>
         <View style={[styles.recDot, !!rec && { backgroundColor: '#E3262B' }]} />
         <Text style={[styles.mono, { fontSize: 10, color: rec ? studio.textStrong : studio.textSecondary }]}>
-          {rec ? `REC ${fmtTime(Math.max(0, now - rec) / 1000)}` : 'ЗАПИСЬ'}
+          {rec ? `REC ${fmtTime(Math.max(0, now - rec) / 1000)}` : tr('ЗАПИСЬ')}
         </Text>
       </Pressable>
     </View>
@@ -300,12 +308,12 @@ function Side({ id, height }: { id: DeckId; height: number }) {
     <View style={{ width: 52, height, alignItems: 'center', gap: 6 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={bpmMode ? 'Фейдер двигает темп, переключить на громкость' : 'Фейдер двигает громкость, переключить на темп'}
+        accessibilityLabel={bpmMode ? tr('Фейдер двигает темп, переключить на громкость') : tr('Фейдер двигает громкость, переключить на темп')}
         onPress={() => setDeckUi(id, { fMode: bpmMode ? 'vol' : 'bpm' })}
         style={styles.vb}
       >
-        <Text style={[styles.vbText, !bpmMode && { color: studio.textStrong }]}>ГРОМК</Text>
-        <Text style={[styles.vbText, bpmMode && { color: studio.textStrong }]}>ТЕМП</Text>
+        <Text style={[styles.vbText, !bpmMode && { color: studio.textStrong }]}>{tr('ГРОМК')}</Text>
+        <Text style={[styles.vbText, bpmMode && { color: studio.textStrong }]}>{tr('ТЕМП')}</Text>
       </Pressable>
       <DjFader
         key={deck.fMode}
@@ -322,7 +330,7 @@ function Side({ id, height }: { id: DeckId; height: number }) {
           <Pressable
             key={l}
             accessibilityRole="button"
-            accessibilityLabel={f === 0.94 ? 'Притормозить' : 'Подтолкнуть'}
+            accessibilityLabel={f === 0.94 ? tr('Притормозить') : tr('Подтолкнуть')}
             onPressIn={() => bend(id, f as number)}
             onPressOut={() => bend(id, 1)}
             style={({ pressed }) => [styles.nudge, pressed && { backgroundColor: 'rgba(255,255,255,0.16)' }]}
@@ -339,13 +347,13 @@ function Transport({ id, onMixer, mixerOpen }: { id: DeckId; onMixer: () => void
   const deck = useDj((s) => s.decks[id]);
   const flip = id === 'B';
   const items = [
-    <Pressable key="mix" accessibilityRole="button" accessibilityLabel={`Микшер деки ${id}`} onPress={onMixer} style={[styles.mixBtn, mixerOpen && { opacity: 0 }]}>
+    <Pressable key="mix" accessibilityRole="button" accessibilityLabel={tr('Микшер деки {id}', { id })} onPress={onMixer} style={[styles.mixBtn, mixerOpen && { opacity: 0 }]}>
       <SlidersVertical size={20} color={studio.textPrimary} />
     </Pressable>,
     <Pressable
       key="play"
       accessibilityRole="button"
-      accessibilityLabel={deck.playing ? `Пауза деки ${id}` : `Играть деку ${id}`}
+      accessibilityLabel={deck.playing ? tr('Пауза деки {id}', { id }) : tr('Играть деку {id}', { id })}
       onPressIn={() => togglePlay(id)}
       style={[styles.rb, styles.play, deck.playing && styles.playOn]}
     >
@@ -361,31 +369,31 @@ function Transport({ id, onMixer, mixerOpen }: { id: DeckId; onMixer: () => void
     <Pressable
       key="cue"
       accessibilityRole="button"
-      accessibilityLabel={`CUE деки ${id}`}
-      accessibilityHint="Держи, чтобы послушать с точки CUE"
+      accessibilityLabel={tr('CUE деки {id}', { id })}
+      accessibilityHint={tr('Держи, чтобы послушать с точки CUE')}
       onPressIn={() => cueDown(id)}
       onPressOut={() => cueUp(id)}
       style={({ pressed }) => [styles.rb, pressed && styles.lit]}
     >
       <Text style={styles.rbText}>CUE</Text>
     </Pressable>,
-    <Pressable key="sync" accessibilityRole="button" accessibilityLabel={`SYNC деки ${id}`} onPressIn={() => sync(id)} style={[styles.rb, deck.synced && styles.lit]}>
+    <Pressable key="sync" accessibilityRole="button" accessibilityLabel={tr('SYNC деки {id}', { id })} onPressIn={() => sync(id)} style={[styles.rb, deck.synced && styles.lit]}>
       <Text style={[styles.rbText, deck.synced && { color: studio.textStrong }]}>SYNC</Text>
     </Pressable>,
     <View key="loop" style={styles.loopctl}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Луп короче" onPress={() => resizeLoop(id, -1)} hitSlop={4} style={styles.arr}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Луп короче')} onPress={() => resizeLoop(id, -1)} hitSlop={4} style={styles.arr}>
         <Text style={styles.arrText}>‹</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={deck.loop ? 'Выключить луп' : `Луп ${deck.loopBeats} долей`}
+        accessibilityLabel={deck.loop ? tr('Выключить луп') : tr('Луп {loopBeats} долей', { loopBeats: deck.loopBeats })}
         onPress={() => setLoop(id, deck.loop ? null : deck.loopBeats)}
         style={[styles.lc, deck.loop && styles.lcOn]}
       >
         <Repeat size={13} color={deck.loop ? studio.onPrimary : studio.textPrimary} />
         <Text style={[styles.lcText, deck.loop && { color: studio.onPrimary }]}>{deck.loop ? deck.loop.beats : deck.loopBeats}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Луп длиннее" onPress={() => resizeLoop(id, 1)} hitSlop={4} style={styles.arr}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Луп длиннее')} onPress={() => resizeLoop(id, 1)} hitSlop={4} style={styles.arr}>
         <Text style={styles.arrText}>›</Text>
       </Pressable>
     </View>,
@@ -411,7 +419,7 @@ function Pads({ id, onMode }: { id: DeckId; onMode: () => void }) {
         const c = deck.cues[i];
         on = c != null;
         label = c != null ? fmtTime(c) : '';
-        sub = c != null ? '' : 'пусто';
+        sub = c != null ? '' : tr('пусто');
         break;
       }
       case 'stems':
@@ -419,21 +427,21 @@ function Pads({ id, onMode }: { id: DeckId; onMode: () => void }) {
         sub = STEM_LABEL[STEM_ORDER[i]];
         break;
       case 'sampler':
-        sub = SAMPLE_NAMES[i];
+        sub = tr(SAMPLE_NAMES[i]);
         break;
       case 'auto':
         on = deck.loop?.beats === AUTO_LOOPS[i];
         label = String(AUTO_LOOPS[i]);
-        sub = AUTO_LOOPS[i] < 5 ? 'доли' : 'долей';
+        sub = AUTO_LOOPS[i] < 5 ? tr('доли') : tr('долей');
         break;
       case 'roll':
         on = deck.roll === i;
         label = ROLLS[i].label;
-        sub = 'держи';
+        sub = tr('держи');
         break;
       case 'fx':
         on = deck.fxHeld === i || (i === 3 && deck.braking);
-        sub = PAD_FX[i];
+        sub = tr(PAD_FX[i]);
         break;
     }
     const color = PAD_COLORS[i];
@@ -443,7 +451,7 @@ function Pads({ id, onMode }: { id: DeckId; onMode: () => void }) {
       <View key={i}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Пэд ${i + 1}: ${[label, sub].filter(Boolean).join(' ')}`}
+          accessibilityLabel={tr('Пэд {0}: {1}', { 0: i + 1, 1: [label, sub].filter(Boolean).join(' ') })}
           onPressIn={() => padDown(id, i)}
           onPressOut={() => padUp(id, i)}
           onLongPress={() => deck.padMode === 'cues' && deck.cues[i] != null && clearCue(id, i)}
@@ -461,7 +469,7 @@ function Pads({ id, onMode }: { id: DeckId; onMode: () => void }) {
         {erasable && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Стереть метку ${i + 1}`}
+            accessibilityLabel={tr('Стереть метку {0}', { 0: i + 1 })}
             onPress={() => clearCue(id, i)}
             hitSlop={8}
             style={styles.padX}
@@ -473,8 +481,8 @@ function Pads({ id, onMode }: { id: DeckId; onMode: () => void }) {
     );
   });
   const modeBtn = (
-    <Pressable key="mode" accessibilityRole="button" accessibilityLabel={`Режим пэдов: ${mode.name}`} onPress={onMode} style={styles.mode}>
-      <Text style={styles.modeTop}>ПЭДЫ</Text>
+    <Pressable key="mode" accessibilityRole="button" accessibilityLabel={tr('Режим пэдов: {name}', { name: mode.name })} onPress={onMode} style={styles.mode}>
+      <Text style={styles.modeTop}>{tr('ПЭДЫ')}</Text>
       <Text style={styles.modeName}>{mode.short}</Text>
     </Pressable>
   );
@@ -500,23 +508,23 @@ function Toast() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: studio.backgroundBody },
-  note: { fontFamily: brandFont.regular, fontSize: 14, lineHeight: 20, color: studio.textSecondary },
+  note: { ...font.regular, fontSize: 14, lineHeight: 20, color: studio.textSecondary },
   pillBtn: { height: 44, paddingHorizontal: 22, borderRadius: 22, backgroundColor: studio.primary, justifyContent: 'center' },
-  pillText: { fontFamily: brandFont.display, fontSize: 13, letterSpacing: 2, color: studio.onPrimary },
+  pillText: { ...font.display, fontSize: 13, letterSpacing: 2, color: studio.onPrimary },
   topbar: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline, paddingBottom: 4 },
   tinfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
-  ttitle: { fontFamily: brandFont.display, fontSize: 14, letterSpacing: 1, textTransform: 'uppercase', color: studio.textStrong },
+  ttitle: { ...font.display, fontSize: 14, letterSpacing: 1, textTransform: 'uppercase', color: studio.textStrong },
   tnums: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
-  mono: { fontFamily: brandFont.mono, fontSize: 11, color: studio.textSecondary, fontVariant: ['tabular-nums'] },
+  mono: { ...font.mono, fontSize: 11, color: studio.textSecondary, fontVariant: ['tabular-nums'] },
   keyChip: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, borderWidth: 1, borderColor: studio.outline },
   keyOk: { borderColor: 'rgba(255,255,255,0.6)', backgroundColor: 'rgba(255,255,255,0.1)' },
   bpmChip: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
-  bpmText: { fontFamily: brandFont.numeric, fontSize: 15, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
+  bpmText: { ...font.numeric, fontSize: 15, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
   pickDot: { position: 'absolute', bottom: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
   center: { width: 130, alignItems: 'center', gap: 4 },
-  wordmark: { fontFamily: brandFont.display, fontSize: 15, letterSpacing: 3, color: studio.textStrong },
+  wordmark: { ...font.display, fontSize: 15, letterSpacing: 3, color: studio.textStrong },
   closeBtn: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   rec: { height: 20, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: studio.outline },
   recOn: { borderColor: studio.red },
@@ -524,18 +532,18 @@ const styles = StyleSheet.create({
   gear: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   waves: { borderRadius: 8, overflow: 'hidden', backgroundColor: '#0E0E0E', borderWidth: 1, borderColor: studio.hairline },
   hair: { height: 1, backgroundColor: studio.hairline },
-  playhead: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: studio.red },
-  masterLabel: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
+  playhead: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: studio.textStrong },
+  masterLabel: { ...font.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
   vb: { width: 50, height: 34, borderRadius: 12, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
-  vbText: { fontFamily: brandFont.display, fontSize: 10, letterSpacing: 1, lineHeight: 13, color: studio.textMuted },
+  vbText: { ...font.display, fontSize: 10, letterSpacing: 1, lineHeight: 13, color: studio.textMuted },
   nudge: { width: 25, height: 26, borderRadius: 8, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
-  nudgeText: { fontFamily: brandFont.semibold, fontSize: 16, color: studio.textPrimary },
+  nudgeText: { ...font.semibold, fontSize: 16, color: studio.textPrimary },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 8, justifyContent: 'flex-end' },
   trow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   prow: { flexDirection: 'row', justifyContent: 'space-between' },
   grp: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rb: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
-  rbText: { fontFamily: brandFont.display, fontSize: 11, letterSpacing: 1.2, color: studio.textPrimary },
+  rbText: { ...font.display, fontSize: 11, letterSpacing: 1.2, color: studio.textPrimary },
   lit: { borderColor: studio.textPrimary, backgroundColor: 'rgba(237,235,230,0.14)' },
   play: { backgroundColor: studio.primary, borderColor: 'transparent' },
   playOn: {},
@@ -545,14 +553,14 @@ const styles = StyleSheet.create({
   mixOn: { backgroundColor: studio.primary, borderColor: 'transparent' },
   loopctl: { height: 44, flexDirection: 'row', alignItems: 'center', borderRadius: 22, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.outline, paddingHorizontal: 2 },
   arr: { width: 20, height: 40, alignItems: 'center', justifyContent: 'center' },
-  arrText: { fontFamily: brandFont.semibold, fontSize: 18, color: studio.textSecondary },
+  arrText: { ...font.semibold, fontSize: 18, color: studio.textSecondary },
   lc: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', gap: 1 },
   lcOn: { backgroundColor: studio.primary },
   lcText: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 12, color: studio.textPrimary, lineHeight: 14 },
   pads: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: 8, borderWidth: 1, borderColor: studio.hairline, backgroundColor: '#0E0E0E' },
   mode: { width: 58, height: 46, borderRadius: 6, backgroundColor: '#161616', borderWidth: 1, borderColor: studio.hairline, alignItems: 'center', justifyContent: 'center' },
-  modeTop: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 1.2, color: studio.textSecondary },
-  modeName: { fontFamily: brandFont.display, fontSize: 9.5, letterSpacing: 0.8, color: studio.textStrong },
+  modeTop: { ...font.display, fontSize: 9, letterSpacing: 1.2, color: studio.textSecondary },
+  modeName: { ...font.display, fontSize: 9.5, letterSpacing: 0.8, color: studio.textStrong },
   pad: { width: 56, height: 46, borderRadius: 6, borderWidth: 1.5, borderColor: studio.hairline, backgroundColor: '#121212', alignItems: 'center', justifyContent: 'center', gap: 1 },
   padX: {
     position: 'absolute',
@@ -568,7 +576,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   padText: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 11.5, color: studio.textMuted, fontVariant: ['tabular-nums'] },
-  padSub: { fontFamily: brandFont.semibold, fontSize: 8.5, letterSpacing: 0.4, textTransform: 'uppercase', color: studio.textMuted },
+  padSub: { ...font.semibold, fontSize: 8.5, letterSpacing: 0.4, textTransform: 'uppercase', color: studio.textMuted },
   toast: { position: 'absolute', top: 52, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: studio.primary },
-  toastText: { fontFamily: brandFont.semibold, fontSize: 12, color: studio.onPrimary },
-});
+  toastText: { ...font.semibold, fontSize: 12, color: studio.onPrimary },
+}));

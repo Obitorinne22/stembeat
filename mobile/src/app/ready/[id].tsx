@@ -4,13 +4,14 @@
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Pause, Pencil, Play, Send, Share2, SkipBack, SkipForward } from 'lucide-react-native';
+import { Pause, Pencil, Play, Send, Share2, SkipBack, SkipForward } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SeekBar } from '@/components/SeekBar';
-import { useDragToClose } from '@/components/useDragToClose';
+import { Grabber } from '@/components/Grabber';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
 import { IconButton, PillButton } from '@/components/ui';
 import { coverUri, exportUri, shareFile } from '@/lib/files';
@@ -18,8 +19,9 @@ import { timeAgo } from '@/lib/format';
 import { formatTime, pause as pauseStudio } from '@/lib/player';
 import { pauseScene } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { tr } from '@/lib/i18n';
 
 export default function ReadyPlayer() {
   const { id, file } = useLocalSearchParams<{ id: string; file: string }>();
@@ -31,7 +33,7 @@ export default function ReadyPlayer() {
   const [dragAt, setDragAt] = useState<number | null>(null);
   // Swipe down on the header or the cover closes the player (user, 2026-11-28); the seek bar and
   // buttons below keep their own touches.
-  const drag = useDragToClose(() => router.back(), 110);
+  const pull = usePull();
 
   // Every saved file, newest first: the same order as the «Готовые» list, for previous / next.
   const all = tracks.flatMap((t) => (t.exports ?? []).map((e) => ({ t, e }))).sort((a, b) => b.e.at - a.e.at);
@@ -69,10 +71,10 @@ export default function ReadyPlayer() {
 
   if (!here) {
     return (
-      <SafeAreaView style={styles.center}>
-        <Text style={type.title}>Файл не найден</Text>
-        <PillButton label="Назад" onPress={() => router.back()} />
-      </SafeAreaView>
+      <PullScreen pull={pull} style={styles.center}>
+        <Text style={type.title}>{tr('Файл не найден')}</Text>
+        <PillButton label={tr('Назад')} onPress={pull.close} />
+      </PullScreen>
     );
   }
 
@@ -84,46 +86,41 @@ export default function ReadyPlayer() {
   const art = Math.min(width - GUTTER * 2, height * 0.42);
 
   const toggle = () => {
-    if (!uri) return Alert.alert('Файл не найден', 'Сохрани трек ещё раз.');
+    if (!uri) return Alert.alert(tr('Файл не найден'), tr('Сохрани трек ещё раз.'));
     if (status.playing) player.pause();
     else player.play();
   };
   const share = async () => {
-    if (!uri) return Alert.alert('Файл не найден', 'Сохрани трек ещё раз.');
+    if (!uri) return Alert.alert(tr('Файл не найден'), tr('Сохрани трек ещё раз.'));
     try {
       await shareFile(uri, e.format);
     } catch (err) {
-      Alert.alert('Не получилось', (err as Error).message);
+      Alert.alert(tr('Не получилось'), (err as Error).message);
     }
   };
 
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
+    <PullScreen pull={pull}>
     <SafeAreaView style={{ flex: 1 }}>
-      <View {...drag.handlers}>
+      <PullStrip pull={pull}>
+      <Grabber onClose={pull.close} />
       <View style={styles.top}>
-        <IconButton label="Закрыть" onPress={() => router.back()}>
-          <ChevronDown size={20} color={studio.textPrimary} />
-        </IconButton>
-        <Text style={type.label}>Готовый трек</Text>
-        <IconButton label="Отправить файл" onPress={share}>
+        <View style={{ width: 44 }} />
+        <Text style={type.label}>{tr('Готовый трек')}</Text>
+        <IconButton label={tr('Отправить файл')} onPress={share}>
           <Share2 size={18} color={studio.textPrimary} />
         </IconButton>
       </View>
-
-      <View style={styles.grab}>
-        <View style={styles.handle} />
-      </View>
-      </View>
+      </PullStrip>
 
       <View style={styles.body}>
-        <View {...drag.handlers} style={[styles.art, { width: art, height: art }]}>
+        <PullStrip pull={pull} style={[styles.art, { width: art, height: art }]}>
           {cover ? (
             <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
-            <CoverDisc size={art * 0.78} seed={t.id} />
+            <CoverDisc size={art} />
           )}
-        </View>
+        </PullStrip>
 
         <View style={styles.titleRow}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -134,14 +131,14 @@ export default function ReadyPlayer() {
               {e.label} · {e.format.toUpperCase()} · {timeAgo(e.at)}
             </Text>
           </View>
-          <IconButton label="Изменить название и обложку" onPress={() => setEdit(true)}>
+          <IconButton label={tr('Изменить название и обложку')} onPress={() => setEdit(true)}>
             <Pencil size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
 
         <View style={{ alignSelf: 'stretch' }}>
           <SeekBar
-            accessibilityLabel="Перемотка"
+            accessibilityLabel={tr('Перемотка')}
             seed={`${t.id}${e.file}`}
             value={duration > 0 ? Math.min(1, (status.currentTime ?? 0) / duration) : 0}
             onLive={(v) => setDragAt(v * duration)}
@@ -159,7 +156,7 @@ export default function ReadyPlayer() {
         <View style={styles.controls}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Предыдущий"
+            accessibilityLabel={tr('Предыдущий')}
             disabled={index <= 0}
             onPress={() => go(-1)}
             hitSlop={12}
@@ -169,7 +166,7 @@ export default function ReadyPlayer() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={status.playing ? 'Пауза' : 'Играть'}
+            accessibilityLabel={status.playing ? tr('Пауза') : tr('Играть')}
             onPress={toggle}
             style={({ pressed }) => [styles.play, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
           >
@@ -181,7 +178,7 @@ export default function ReadyPlayer() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Следующий"
+            accessibilityLabel={tr('Следующий')}
             disabled={index >= all.length - 1}
             onPress={() => go(1)}
             hitSlop={12}
@@ -193,8 +190,8 @@ export default function ReadyPlayer() {
 
         {/* Saved files are what people publish: the way to Сцена is right under the player. */}
         <PillButton
-          label={e.postId ? 'Открыть на Сцене' : 'Выложить на Сцену'}
-          icon={<Send size={16} color={e.postId ? '#E3262B' : studio.textPrimary} />}
+          label={e.postId ? tr('Открыть на Сцене') : tr('Выложить на Сцену')}
+          icon={<Send size={16} color={e.postId ? studio.textStrong : studio.textSecondary} />}
           style={{ alignSelf: 'stretch' }}
           onPress={() => {
             player.pause();
@@ -208,18 +205,18 @@ export default function ReadyPlayer() {
         <TrackInfoSheet
           track={t}
           visible
-          heading="Готовый трек"
+          heading={tr('Готовый трек')}
           value={{ title, cover: e.cover }}
           onSave={(v) => updateExport(t.id, e.file, { title: v.title, cover: v.cover })}
           onClose={() => setEdit(false)}
         />
       )}
     </SafeAreaView>
-    </Animated.View>
+    </PullScreen>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
   top: {
     flexDirection: 'row',
@@ -234,10 +231,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#161616',
+    backgroundColor: studio.panel,
   },
-  grab: { alignItems: 'center', paddingBottom: spacing[1] },
-  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#EDEBE633' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], alignSelf: 'stretch' },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[8] },
@@ -249,4 +244,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

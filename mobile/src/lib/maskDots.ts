@@ -20,6 +20,18 @@ const POLY: [number, number][] = OUTLINE_CUBICS.flatMap(([a, b, c, d]) =>
     ] as [number, number];
   }),
 );
+/**
+ * The black face under the dots for light backgrounds (light theme, light splash), in mask units. Dots
+ * in ink on paper would turn the logo into a negative: white eyes and holes. A touch wider than the
+ * face, with the strap tabs. Place it with maskPlate().
+ */
+const wide = ([x, y]: [number, number]) => `${(200 + (x - 200) * 1.05).toFixed(1)},${(270 + (y - 270) * 1.04).toFixed(1)}`;
+export const MASK_PLATE =
+  `M${wide(OUTLINE_CUBICS[0][0])} ` +
+  OUTLINE_CUBICS.map(([, b, c, d]) => `C${wide(b)} ${wide(c)} ${wide(d)}`).join(' ') +
+  ' Z M60,258 L44,258 Q32,258 32,246 L32,212 Q32,200 44,200 L60,200 Z M340,200 L356,200 Q368,200 368,212 L368,246 Q368,258 356,258 L340,258 Z';
+/** SVG transform that lays MASK_PLATE under dots built with the same scale, cx and top. */
+export const maskPlate = (s: number, cx: number, top: number) => `translate(${cx - 200 * s} ${top - 60 * s}) scale(${s})`;
 const sym = (a: [number, number][]) => a.flatMap(([x, y]) => [[x, y], [400 - x, y]] as [number, number][]);
 const HOLES: [number, number][] = [
   ...sym([[172, 112], [158, 142], [150, 174], [124, 128], [104, 166], [96, 206]]),

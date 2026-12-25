@@ -13,8 +13,9 @@
 
 ## Каждый раз, когда выходит новая сборка
 
-1. Скачай файл `HellaSound.ipa` (ссылку пришлёт Claude, или GitHub → Actions →
-   «iOS build» → последний запуск → Artifacts). Это zip, внутри `HellaSound.ipa`.
+1. Скачай на ПК файл `HellaSound.ipa` со страницы
+   https://github.com/obitorinne22/stembeat/releases/latest
+   (прямая ссылка: https://github.com/obitorinne22/stembeat/releases/latest/download/HellaSound.ipa).
 2. Подключи iPhone к ПК кабелем, на телефоне нажми «Доверять».
 3. Открой Sideloadly, перетащи `HellaSound.ipa` в окно, впиши свой Apple ID,
    нажми **Start**, введи пароль Apple ID (и код, если придёт).

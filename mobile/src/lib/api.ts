@@ -7,10 +7,11 @@ import { Platform } from 'react-native';
 
 import type { StemId } from '@/theme';
 
-import { ensureServerSession, getCurrentAccessToken } from './auth';
+import { getCurrentAccessToken } from './auth';
 import { supabase } from './supabase';
 
 import { DEFAULT_QUALITY, type SplitQuality } from './quality';
+import { tr, trServer } from '@/lib/i18n';
 
 // Where the separation server is.
 // - Cloud (Modal, GPU): EXPO_PUBLIC_API_URL. Works anywhere, the PC does not need to be on.
@@ -45,6 +46,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The server's own (Russian) text, for checks; `message` is in the interface language. */
+    readonly raw: string = message,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -55,15 +58,13 @@ export const SIGN_IN_NEEDED = 'Чтобы разделять треки в об�
 
 /**
  * Fetch a fresh session before protected API operations; never put access tokens in URLs.
- * A guest gets an anonymous session on first use (Free plan, the server counts its quota).
  */
 export async function authHeaders(): Promise<Record<string, string>> {
   if (__DEV__ && serverKind() === 'pc') return authHeadersSync();
-  if (!supabase) throw new ApiError(401, SIGN_IN_NEEDED);
+  if (!supabase) throw new ApiError(401, tr(SIGN_IN_NEEDED), SIGN_IN_NEEDED);
   const { data } = await supabase.auth.getSession();
-  let token = data.session?.access_token ?? getCurrentAccessToken();
-  if (!token && (await ensureServerSession()) === 'ok') token = getCurrentAccessToken();
-  if (!token) throw new ApiError(401, SIGN_IN_NEEDED);
+  const token = data.session?.access_token ?? getCurrentAccessToken();
+  if (!token) throw new ApiError(401, tr(SIGN_IN_NEEDED), SIGN_IN_NEEDED);
   return { Authorization: 'Bearer ' + token };
 }
 
@@ -91,8 +92,8 @@ export async function loadServerChoice(): Promise<void> {
 /** What to tell the user when the server does not answer, depending on which one it is. */
 export function serverHint(): string {
   return serverKind() === 'cloud'
-    ? 'Проверь интернет на телефоне. Если интернет есть, облачный сервер мог просыпаться: попробуй ещё раз через минуту.'
-    : 'Проверь, что на компьютере открыто окно start-server.bat, а телефон и компьютер в одной Wi-Fi сети.'
+    ? tr('Проверь интернет на телефоне. Если интернет есть, облачный сервер мог просыпаться: попробуй ещё раз через минуту.')
+    : tr('Проверь, что на компьютере открыто окно start-server.bat, а телефон и компьютер в одной Wi-Fi сети.')
 }
 
 /** A sleeping cloud server takes a few seconds to wake up; the PC answers at once or not at all. */
@@ -111,10 +112,10 @@ export async function serverProbe(timeoutMs = wakeTimeout()): Promise<Probe> {
   try {
     const res = await fetch(`${apiUrl()}/health`, { signal: ctrl.signal });
     if (res.ok) return { ok: true };
-    return { ok: false, reason: `по адресу отвечает другая программа (код ${res.status})` };
+    return { ok: false, reason: tr('по адресу отвечает другая программа (код {status})', { status: res.status }) };
   } catch (e) {
-    if (timedOut) return { ok: false, reason: `нет ответа за ${Math.round(timeoutMs / 1000)} секунд` };
-    return { ok: false, reason: `соединение не установлено (${(e as Error)?.message ?? 'неизвестная ошибка'})` };
+    if (timedOut) return { ok: false, reason: tr('нет ответа за {0} секунд', { 0: Math.round(timeoutMs / 1000) }) };
+    return { ok: false, reason: tr('соединение не установлено ({0})', { 0: (e as Error)?.message ?? tr('неизвестная ошибка') }) };
   } finally {
     clearTimeout(timer);
   }
@@ -148,7 +149,7 @@ export type UploadFile = { uri: string; name: string; mimeType?: string | null }
 export async function createJob(file: UploadFile, quality: SplitQuality = DEFAULT_QUALITY): Promise<JobInfo> {
   // A PC server that was not restarted since the update ignores the field and splits as before.
   const res = await postFile('/jobs', file, { quality });
-  if (!res.ok) throw new ApiError(res.status, await errorText(res));
+  if (!res.ok) throw await apiError(res);
   return res.json();
 }
 
@@ -184,7 +185,7 @@ export async function postFile(path: string, file: UploadFile, fields: Record<st
         return 0;
       }
     })();
-    if (size > 25 * 1024 * 1024) throw new Error(`Не удалось отправить файл: ${(e as Error)?.message ?? 'ошибка загрузки'}`);
+    if (size > 25 * 1024 * 1024) throw new Error(tr('Не удалось отправить файл: {0}', { 0: (e as Error)?.message ?? tr('ошибка загрузки') }));
   }
   // Expo's fetch refuses React Native's { uri } form parts ("Unsupported FormDataPart
   // implementation"), so the multipart body is built here from the file's bytes.
@@ -212,7 +213,7 @@ export async function postFile(path: string, file: UploadFile, fields: Record<st
 
 export async function getJob(id: string): Promise<JobInfo> {
   const res = await apiFetch(`/jobs/${id}`);
-  if (!res.ok) throw new ApiError(res.status, await errorText(res));
+  if (!res.ok) throw await apiError(res);
   return res.json();
 }
 
@@ -232,7 +233,7 @@ export async function jobState(id: string, timeoutMs = serverKind() === 'cloud' 
 
 export async function cancelJob(id: string): Promise<void> {
   const res = await apiFetch(`/jobs/${id}`, { method: 'DELETE' });
-  if (!res.ok) throw new ApiError(res.status, await errorText(res));
+  if (!res.ok) throw await apiError(res);
 }
 
 /** A stem as the server has it, or rendered with Тон/Эффекты when `color` is set (see colorQuery). */
@@ -240,11 +241,17 @@ export function stemUrl(jobId: string, stemId: StemId, color = '') {
   return `${apiUrl()}/jobs/${jobId}/stems/${stemId}.mp3${color ? `?${color}` : ''}`;
 }
 
-export async function errorText(res: Response) {
+async function apiError(res: Response) {
+  const raw = await errorText(res.clone(), true);
+  return new ApiError(res.status, trServer(raw), raw);
+}
+
+/** The server's message in the interface language; `raw` keeps the server's own (Russian) text for checks. */
+export async function errorText(res: Response, raw = false) {
   try {
     const data = await res.json();
-    return typeof data?.detail === 'string' ? data.detail : `Ошибка сервера (${res.status})`;
+    return typeof data?.detail === 'string' ? (raw ? data.detail : trServer(data.detail)) : tr('Ошибка сервера ({status})', { status: res.status });
   } catch {
-    return `Ошибка сервера (${res.status})`;
+    return tr('Ошибка сервера ({status})', { status: res.status });
   }
 }

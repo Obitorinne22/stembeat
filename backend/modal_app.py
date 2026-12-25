@@ -6,6 +6,7 @@ Two kinds of containers, both scale to zero:
   split  GPU (T4) or, without a card on the account, 8 CPU cores. Wakes only to split a track with Demucs
          (+ the lead vocal step for quality «clean» / «best»), streams progress back to `api`, returns the
          four MP3 stems and falls asleep a minute later.
+  listen 4 CPU cores. Wakes only for «Распознать текст»: Whisper turns a vocal take into lines of text.
   render 4 CPU cores. Wakes only to draw a TikTok / Reels video (app.video) from a cut audio clip,
          streams progress back and returns the MP4.
 
@@ -57,6 +58,8 @@ image = (
     .run_commands(
         "python -c \"from demucs.pretrained import get_model; get_model('htdemucs'); get_model('htdemucs_ft')\"",
         f"mkdir -p /models && curl -fsSL -o /models/UVR_MDXNET_KARA_2.onnx {KARAOKE}",
+        # Whisper «small» for «Распознать текст» (app.speech), int8 on a CPU.
+        "python -c \"from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root='/models/whisper')\"",
     )
     .env({"STEMBEAT_CLOUD": "1", "STEMBEAT_FONTS": "/fonts", "STEMBEAT_MODELS_DIR": "/models"})
     .add_local_python_source("app")
@@ -153,6 +156,22 @@ def render(clip: bytes, cover: bytes | None, meta: dict):
                 return
 
 
+@app.function(cpu=4.0, memory=3072, timeout=5 * 60, scaledown_window=120, max_containers=2)
+def listen(wav: bytes, language: str | None, hint: str = "") -> dict:
+    """The words of a vocal take (16 kHz WAV): {"language", "lines": [{start, end, text}]} or {"error"}."""
+    import tempfile
+
+    from app import audio, speech
+
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "voice.wav"
+        src.write_bytes(wav)
+        try:
+            return speech.run_model(src, language, hint)
+        except audio.UserError as e:
+            return {"error": str(e)}
+
+
 @app.function(
     volumes={"/data": data},
     cpu=1.0,
@@ -172,10 +191,11 @@ def render(clip: bytes, cover: bytes | None, meta: dict):
 @modal.concurrent(max_inputs=20)
 @modal.asgi_app(label="stembeat-api")
 def api():
-    from app import clips, janitor, main, worker
+    from app import clips, janitor, main, speech, worker
 
     worker.remote_split = split.remote_gen
     clips.remote_render = render.remote_gen
+    speech.remote_transcribe = listen.remote
     worker.on_saved = data.commit
     clips.on_saved = data.commit
     janitor.on_saved = data.commit

@@ -4,13 +4,14 @@
 // second plus once on release (user asked, 2026-11-09: «всё двигается с задержками, как 10 fps»).
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
-import { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
+import { cancelAnimation, Easing, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 type Opts = {
   value: number;
   onChange: (v: number) => void;
-  axis: 'x' | 'y';
+  /** 'xy' (knobs): up or right raises the value, down or left lowers it, so a sideways drag works too. */
+  axis: 'x' | 'y' | 'xy';
   /** Pixels for the full 0..1 range (track length, or a fixed throw for knobs). */
   length?: number;
   /** A tap jumps to the touched point (uses the measured length). */
@@ -31,15 +32,19 @@ type Opts = {
 // store write re-renders every screen that lists tracks.
 const LIVE_MS = 50;
 const COMMIT_MS = 220;
+// A NaN here would stick the control for good: NaN + anything is NaN, so every later drag would
+// stay NaN (2026-12-25 slider check). Anything not a finite number counts as 0.
 const clamp01 = (x: number) => {
   'worklet';
-  return Math.max(0, Math.min(1, x));
+  return Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0;
 };
+const safe = (x: number | undefined | null) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
 
 export function useSlider(opts: Opts) {
-  const v = useSharedValue(opts.value);
+  const value = safe(opts.value);
+  const v = useSharedValue(value);
   const active = useSharedValue(0);
-  const size = useSharedValue(opts.length ?? 1);
+  const size = useSharedValue(opts.length && opts.length > 1 ? opts.length : 1);
   const start = useSharedValue(0);
   const lastCommit = useSharedValue(0);
   const lastLive = useSharedValue(0);
@@ -51,18 +56,18 @@ export function useSlider(opts: Opts) {
   });
 
   useEffect(() => {
-    if (opts.length) size.value = opts.length;
+    if (opts.length && Number.isFinite(opts.length) && opts.length > 1) size.value = opts.length;
   }, [opts.length, size]);
 
   // Follow the value from outside (store, playback) unless the finger is on the control.
   useEffect(() => {
     if (active.value) return;
-    const d = Math.abs(v.value - opts.value);
+    const d = Math.abs(v.value - value);
     v.value =
       opts.follow && d < 0.08
-        ? withTiming(opts.value, { duration: opts.follow, easing: Easing.linear })
-        : withTiming(opts.value, { duration: 90, easing: Easing.out(Easing.quad) });
-  }, [opts.value, opts.follow, v, active]);
+        ? withTiming(value, { duration: opts.follow, easing: Easing.linear })
+        : withTiming(value, { duration: 90, easing: Easing.out(Easing.quad) });
+  }, [value, opts.follow, v, active]);
 
   const { axis } = opts;
   const invert = !!opts.invert;
@@ -81,16 +86,24 @@ export function useSlider(opts: Opts) {
 
     const pan = Gesture.Pan()
       .shouldCancelWhenOutside(false)
+      // A new touch always starts clean: if an earlier drag was cut off without its end (a call,
+      // a system swipe, the screen closing under the finger), the control must not stay «held»
+      // and ignore the value from outside.
+      .onBegin(() => {
+        active.value = 0;
+      })
       .onStart(() => {
-        start.value = v.value;
+        // Stop the easing towards the last value, so the drag starts exactly where the thumb is.
+        cancelAnimation(v);
+        start.value = clamp01(v.value);
         active.value = 1;
         lastCommit.value = 0;
         lastLive.value = 0;
         scheduleOnRN(setActive, true);
       })
       .onUpdate((e) => {
-        const d = axis === 'x' ? e.translationX : e.translationY;
-        const next = clamp01(start.value + (invert ? -d : d) / size.value);
+        const d = axis === 'x' ? e.translationX : axis === 'y' ? e.translationY : e.translationY - e.translationX;
+        const next = clamp01(start.value + (invert ? -d : d) / Math.max(1, size.value));
         v.value = next;
         const now = Date.now();
         if (now - lastLive.value > LIVE_MS) {
@@ -105,11 +118,15 @@ export function useSlider(opts: Opts) {
       .onFinalize((_, success) => {
         if (!success && !active.value) return;
         active.value = 0;
-        scheduleOnRN(commit, v.value, true);
+        scheduleOnRN(commit, clamp01(v.value), true);
         scheduleOnRN(setActive, false);
       });
     const directional =
-      axis === 'x' ? pan.activeOffsetX([-3, 3]).failOffsetY([-14, 14]) : pan.activeOffsetY([-3, 3]).failOffsetX([-24, 24]);
+      axis === 'x'
+        ? pan.activeOffsetX([-3, 3]).failOffsetY([-14, 14])
+        : axis === 'y'
+          ? pan.activeOffsetY([-3, 3]).failOffsetX([-24, 24])
+          : pan.activeOffsetX([-3, 3]).activeOffsetY([-3, 3]);
 
     if (!tapToJump) return directional;
     const tap = Gesture.Tap()
@@ -117,7 +134,7 @@ export function useSlider(opts: Opts) {
       .onEnd((e, success) => {
         if (!success) return;
         const p = axis === 'x' ? e.x : e.y;
-        const target = clamp01(invert ? 1 - p / size.value : p / size.value);
+        const target = clamp01(invert ? 1 - p / Math.max(1, size.value) : p / Math.max(1, size.value));
         v.value = withTiming(target, { duration: 120, easing: Easing.out(Easing.quad) });
         scheduleOnRN(commit, target, true);
       });

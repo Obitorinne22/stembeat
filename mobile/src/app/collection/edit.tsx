@@ -1,3 +1,4 @@
+
 // New or edited album/playlist (user asked, 2026-11-23): kind, name, description, own cover and
 // whether everyone sees it. A new one opens right away so tracks can be added.
 import * as ImagePicker from 'expo-image-picker';
@@ -5,9 +6,10 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ImagePlus, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Field } from '@/components/Form';
+import { Toggle } from '@/components/Toggle';
 import { Glass, glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
@@ -18,13 +20,14 @@ import {
   updateCollection,
   type CollectionKind,
 } from '@/lib/collections';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { tr } from '@/lib/i18n';
 
 
 const KINDS: { id: CollectionKind; sub: string }[] = [
-  { id: 'playlist', sub: 'Любые треки со Сцены' },
-  { id: 'album', sub: 'Только твои релизы' },
+  { id: 'playlist', get sub() { return tr('Любые треки со Сцены'); } },
+  { id: 'album', get sub() { return tr('Только твои релизы'); } },
 ];
 
 export default function EditCollection() {
@@ -60,7 +63,7 @@ export default function EditCollection() {
   const pick = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Нет доступа к фото', 'Разреши доступ к фото в настройках, чтобы добавить обложку.');
+      Alert.alert(tr('Нет доступа к фото'), tr('Разреши доступ к фото в настройках, чтобы добавить обложку.'));
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -80,7 +83,7 @@ export default function EditCollection() {
   };
 
   const save = async () => {
-    if (!title.trim()) return Alert.alert('Название пустое', `Придумай название ${kind === 'album' ? 'альбому' : 'плейлисту'}.`);
+    if (!title.trim()) return Alert.alert(tr('Название пустое'), tr('Придумай название {0}.', { 0: kind === 'album' ? tr('альбому') : tr('плейлисту') }));
     setBusy(true);
     try {
       const input = { kind, title, description, isPublic, cover };
@@ -92,13 +95,13 @@ export default function EditCollection() {
         router.replace({ pathname: '/collection/[id]', params: { id: newId, fresh: '1' } });
       }
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setBusy(false);
     }
   };
 
-  const noun = kind === 'album' ? 'альбом' : 'плейлист';
+  const noun = kind === 'album' ? tr('альбом') : tr('плейлист');
 
   return (
     <KeyboardAvoidingView
@@ -110,8 +113,8 @@ export default function EditCollection() {
         contentContainerStyle={{ paddingTop: top + spacing[3], paddingHorizontal: GUTTER, paddingBottom: 48, gap: 16 }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{id ? `Изменить ${noun}` : 'Новый'}</Text>
-          <IconButton label="Закрыть" onPress={() => router.back()}>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{id ? tr('Изменить {noun}', { noun }) : tr('Новый')}</Text>
+          <IconButton label={tr('Закрыть')} onPress={() => router.back()}>
             <X size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
@@ -128,7 +131,7 @@ export default function EditCollection() {
                   onPress={() => setKind(k.id)}
                   style={[styles.kind, on && styles.kindOn]}
                 >
-                  <Text style={[type.tab, { fontSize: 16, letterSpacing: 1, color: on ? studio.onPrimary : studio.textPrimary }]}>
+                  <Text style={[type.tab, { fontSize: 16, letterSpacing: 0, color: on ? studio.onPrimary : studio.textPrimary }]}>
                     {kindLabel(k.id)}
                   </Text>
                   <Text style={[type.caption, { fontSize: 12, color: on ? studio.onPrimary : studio.textSecondary }]}>
@@ -143,7 +146,7 @@ export default function EditCollection() {
         <View style={styles.coverRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={shown ? 'Сменить обложку' : 'Добавить обложку'}
+            accessibilityLabel={shown ? tr('Сменить обложку') : tr('Добавить обложку')}
             onPress={pick}
             style={({ pressed }) => [styles.cover, { opacity: pressed ? 0.8 : 1 }]}
           >
@@ -151,7 +154,7 @@ export default function EditCollection() {
               <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" />
             ) : (
               <>
-                <CoverDisc size={96} seed="new-collection" />
+                <CoverDisc size={120} />
                 <View style={styles.coverBadge}>
                   <ImagePlus size={16} color={studio.textPrimary} />
                 </View>
@@ -159,47 +162,47 @@ export default function EditCollection() {
             )}
           </Pressable>
           <View style={{ flex: 1, gap: 8 }}>
-            <Text style={type.label}>Обложка</Text>
+            <Text style={type.label}>{tr('Обложка')}</Text>
             <Text style={[type.caption, { fontSize: 12 }]}>
-              {shown ? 'Нажми, чтобы сменить.' : 'Без своей обложки покажем обложку первого трека.'}
+              {shown ? tr('Нажми, чтобы сменить.') : tr('Без своей обложки покажем обложку первого трека.')}
             </Text>
-            {shown ? <PillButton small variant="outline" label="Убрать" onPress={removeCover} /> : null}
+            {shown ? <PillButton small variant="outline" label={tr('Убрать')} onPress={removeCover} /> : null}
           </View>
         </View>
 
         <Field
-          label="Название"
+          label={tr('Название')}
           value={title}
           onChangeText={setTitle}
           maxLength={80}
           autoFocus={!id}
           editable={!loading}
-          placeholder={kind === 'album' ? 'Название альбома' : 'Например, «Для зала»'}
+          placeholder={kind === 'album' ? tr('Название альбома') : tr('Например, «Для зала»')}
         />
         <Field
-          label="Описание"
+          label={tr('Описание')}
           optional
           multiline
           value={description}
           onChangeText={setDescription}
           maxLength={300}
           editable={!loading}
-          placeholder="Пара слов о подборке"
+          placeholder={tr('Пара слов о подборке')}
         />
 
         <Glass style={styles.toggle}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[type.bodyStrong, { fontSize: 15 }]}>Видно всем</Text>
+            <Text style={[type.bodyStrong, { fontSize: 15 }]}>{tr('Видно всем')}</Text>
             <Text style={[type.caption, { fontSize: 12 }]}>
-              {isPublic ? 'Появится в твоём профиле и в поиске.' : 'Только для тебя: в Медиатеке.'}
+              {isPublic ? tr('Появится в твоём профиле и в поиске.') : tr('Только для тебя: в Медиатеке.')}
             </Text>
           </View>
-          <Switch value={isPublic} onValueChange={setIsPublic} trackColor={{ true: '#E3262B' }} />
+          <Toggle value={isPublic} onValueChange={setIsPublic} accessibilityLabel={tr('Видно всем')} />
         </Glass>
 
         <PillButton
           variant="solid"
-          label={busy ? 'Сохраняю…' : id ? 'Сохранить' : `Создать ${noun}`}
+          label={busy ? tr('Сохраняю…') : id ? tr('Сохранить') : tr('Создать {noun}', { noun })}
           disabled={busy || loading || !title.trim()}
           onPress={save}
         />
@@ -208,7 +211,7 @@ export default function EditCollection() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   kind: {
     flex: 1,
     gap: 4,
@@ -223,13 +226,11 @@ const styles = StyleSheet.create({
   cover: {
     width: 120,
     height: 120,
-    borderRadius: 16,
+    borderRadius: 22,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: glass.fill,
-    borderWidth: 1,
-    borderColor: glass.border,
+    backgroundColor: studio.panel,
   },
   coverBadge: {
     position: 'absolute',
@@ -243,4 +244,4 @@ const styles = StyleSheet.create({
     backgroundColor: glass.fillStrong,
   },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18 },
-});
+}));

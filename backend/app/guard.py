@@ -20,7 +20,7 @@ from .config import settings
 # Room for multipart headers around the file itself.
 _SLACK = 1024 * 1024
 _JSON_LIMIT = 1024 * 1024
-_WORK_POST = re.compile(r"^/(jobs|takes|jobs/[^/]+/(mix|video)|studio/mix)$")
+_WORK_POST = re.compile(r"^/(jobs|takes|jobs/[^/]+/(mix|video)|takes/[^/]+/transcribe|studio/mix)$")
 
 
 def body_limit(method: str, path: str) -> int:

@@ -9,6 +9,7 @@ import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { PillButton } from '@/components/ui';
 import { saveProfile, signOut, useAuth, validateProfile } from '@/lib/auth';
 import { GUTTER, spacing, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function Onboarding() {
   const suggested = useAuth((s) => s.suggestedName);
@@ -41,21 +42,21 @@ export default function Onboarding() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FitScroll style={{ paddingHorizontal: GUTTER, paddingBottom: spacing[4], gap: spacing[4] }}>
           <View style={{ gap: spacing[2], marginTop: spacing[10] }}>
-            <Text style={type.display}>Как тебя{'\n'}называть?</Text>
-            <Text style={type.caption}>Имя и никнейм увидят другие, когда ты поделишься треком.</Text>
+            <Text style={type.display}>{tr('Как тебя')}{'\n'}{tr('называть?')}</Text>
+            <Text style={type.caption}>{tr('Имя и никнейм увидят другие, когда ты поделишься треком.')}</Text>
           </View>
           <ProfileFields value={names} onChange={setNames} showErrors={tried} />
           <View style={{ flex: 1 }} />
           <FormError message={error} />
           <PillButton
-            label={busy ? 'Подожди…' : 'Готово'}
+            label={busy ? tr('Подожди…') : tr('Готово')}
             variant="solid"
             onPress={submit}
             disabled={busy}
             style={{ minHeight: 50 }}
           />
           <Pressable accessibilityRole="button" onPress={signOut} style={{ alignSelf: 'center', padding: spacing[2] }}>
-            <Text style={type.caption}>Выйти</Text>
+            <Text style={type.caption}>{tr('Выйти')}</Text>
           </Pressable>
         </FitScroll>
       </KeyboardAvoidingView>

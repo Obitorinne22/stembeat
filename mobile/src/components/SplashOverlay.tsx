@@ -13,11 +13,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { studio } from '@/theme';
+import { brandRed, studio, themed } from '@/theme';
 import { Mask } from './Mask';
 import { Wordmark } from './Wordmark';
+import { tr } from '@/lib/i18n';
 
 const SHOW_MS = 1300;
+/** Once per start: a new language or theme draws the root again, which is not a launch. */
+let launched = false;
 
 function Ball({ run }: { run: boolean }) {
   const y = useSharedValue(0);
@@ -46,14 +49,15 @@ function Ball({ run }: { run: boolean }) {
 
 export function SplashOverlay() {
   const reduce = useReducedMotion();
-  const [show, setShow] = useState(true);
+  const [show, setShow] = useState(!launched);
   useEffect(() => {
+    launched = true;
     const t = setTimeout(() => setShow(false), reduce ? 400 : SHOW_MS);
     return () => clearTimeout(t);
   }, [reduce]);
   if (!show) return null;
   return (
-    <Animated.View exiting={FadeOut.duration(300)} style={styles.root} accessibilityLabel="Hella Sound загружается">
+    <Animated.View exiting={FadeOut.duration(300)} style={styles.root} accessibilityLabel={tr('Hella Sound загружается')}>
       <Mask width={190} live={!reduce} />
       <Wordmark size={44} />
       <View style={styles.dots}>
@@ -65,7 +69,7 @@ export function SplashOverlay() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: {
     position: 'absolute',
     left: 0,
@@ -79,5 +83,5 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   dots: { flexDirection: 'row', gap: 7, alignItems: 'flex-end', height: 34 },
-  ball: { width: 9, height: 9, borderRadius: 5, backgroundColor: studio.red },
-});
+  ball: { width: 9, height: 9, borderRadius: 5, backgroundColor: brandRed },
+}));

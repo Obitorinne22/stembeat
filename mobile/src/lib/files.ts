@@ -9,6 +9,7 @@ import { useAuth } from './auth';
 import { presetById } from './presets';
 import { effectiveMix, toolsOf, type Track, type TrackExport } from './store';
 import { exportFx } from './tools';
+import { tr, trServer } from '@/lib/i18n';
 
 export const dir = (name: 'sources' | 'exports' | 'covers' | 'takes') => {
   const d = new Directory(Paths.document, name);
@@ -103,17 +104,17 @@ export const safeName = (s: string) =>
  * Demo (no server): the original file is saved as is.
  */
 export async function renderMix(t: Track, format: 'mp3' | 'wav'): Promise<TrackExport> {
-  const label = t.preset ? presetById(t.preset).label : 'Свой микс';
+  const label = t.preset ? presetById(t.preset).label : tr('Свой микс');
   const author = useAuth.getState().profile?.username;
   const base = `${author ? `${safeName(author)} - ` : ''}${safeName(t.title)} (${label})`;
 
   if (t.demo || !t.jobId) {
     const src = sourceUri(t);
-    if (!src) throw new Error('Исходный файл не найден на телефоне');
+    if (!src) throw new Error(tr('Исходный файл не найден на телефоне'));
     const ext = extOf(t.sourceName).slice(1);
     const file = new File(dir('exports'), `${base} ${Date.now().toString(36)}.${ext}`);
     new File(src).copySync(file);
-    return { file: file.name, format: ext === 'wav' ? 'wav' : 'mp3', at: Date.now(), label: 'Оригинал' };
+    return { file: file.name, format: ext === 'wav' ? 'wav' : 'mp3', at: Date.now(), label: tr('Оригинал') };
   }
 
   const mix = effectiveMix(t);
@@ -124,10 +125,10 @@ export async function renderMix(t: Track, format: 'mp3' | 'wav'): Promise<TrackE
     body: JSON.stringify({ volumes, format, fx: exportFx(toolsOf(t)) }),
   });
   if (!res.ok) {
-    let msg = `Ошибка сервера (${res.status})`;
+    let msg = tr('Ошибка сервера ({status})', { status: res.status });
     try {
       const data = await res.json();
-      if (typeof data?.detail === 'string') msg = data.detail;
+      if (typeof data?.detail === 'string') msg = trServer(data.detail);
     } catch {
       // keep the generic message
     }
@@ -140,15 +141,15 @@ export async function renderMix(t: Track, format: 'mp3' | 'wav'): Promise<TrackE
 }
 
 const SHARE: Record<TrackExport['format'], { mimeType: string; UTI: string; title: string }> = {
-  mp3: { mimeType: 'audio/mpeg', UTI: 'public.mp3', title: 'Сохранить трек' },
-  wav: { mimeType: 'audio/wav', UTI: 'com.microsoft.waveform-audio', title: 'Сохранить трек' },
-  m4a: { mimeType: 'audio/mp4', UTI: 'public.mpeg-4-audio', title: 'Сохранить сет' },
-  mp4: { mimeType: 'video/mp4', UTI: 'public.mpeg-4', title: 'Поделиться видео' },
+  mp3: { mimeType: 'audio/mpeg', UTI: 'public.mp3', get title() { return tr('Сохранить трек'); } },
+  wav: { mimeType: 'audio/wav', UTI: 'com.microsoft.waveform-audio', get title() { return tr('Сохранить трек'); } },
+  m4a: { mimeType: 'audio/mp4', UTI: 'public.mpeg-4-audio', get title() { return tr('Сохранить сет'); } },
+  mp4: { mimeType: 'video/mp4', UTI: 'public.mpeg-4', get title() { return tr('Поделиться видео'); } },
 };
 
 /** Open the system share sheet: «Сохранить в Файлы», AirDrop, Telegram, TikTok… */
 export async function shareFile(uri: string, format: TrackExport['format']) {
-  if (!(await Sharing.isAvailableAsync())) throw new Error('На этом устройстве нельзя поделиться файлом');
+  if (!(await Sharing.isAvailableAsync())) throw new Error(tr('На этом устройстве нельзя поделиться файлом'));
   const k = SHARE[format] ?? SHARE.mp3;
   await Sharing.shareAsync(uri, { mimeType: k.mimeType, UTI: k.UTI, dialogTitle: k.title });
 }

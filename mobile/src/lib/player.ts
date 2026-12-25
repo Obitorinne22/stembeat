@@ -5,6 +5,7 @@
 // Without the server (demo) there are no stems: the user's original file plays instead, and its
 // volume follows the loudest stem so «all off» is silence.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
@@ -12,12 +13,17 @@ import { authHeadersSync, jobState, stemUrl } from './api';
 import { anchorBeat } from './beat';
 import { audioContext, StemDeck, type Clip } from './engine';
 import { markAudio, onLowMemory } from './crashlog';
+import { createQueue, RESTART_AFTER, usePlayMode } from './playMode';
+import { takeUpNext, useUpNext } from './upNext';
 import { claimAudio, registerStop } from './focus';
 import { sourceUri } from './files';
 import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
 import type { Mix } from './presets';
 import { effectiveMix, stripsOf, toolsOf, useStore, type Track } from './store';
+import { FFT_LONG, FFT_SHORT, spectrumBars } from './spectrum';
+import { eqOf, eqTrim, type EqSettings } from './eq';
 import { colorQuery, correctsPitch, playbackRate, type Tools } from './tools';
+import { tr } from '@/lib/i18n';
 
 type PlayerState = {
   trackId: string | null;
@@ -130,7 +136,7 @@ function release() {
 /** Load a track's stems (no-op if it is already loaded). */
 export function load(track: Track) {
   const s = usePlayer.getState();
-  const wantsStems = !track.demo && !!track.jobId && track.status === 'done';
+  const wantsStems = !track.demo && !track.plain && !!track.jobId && track.status === 'done';
   // Already loaded, unless it was loaded before its stems were ready, or after they failed.
   const ready = audioContext()
     ? !!deck && deckStems === (wantsStems && !s.problem)
@@ -145,7 +151,7 @@ export function load(track: Track) {
     deck = new StemDeck(c);
     deck.setClips(clips);
     deckStems = wantsStems;
-    markAudio(wantsStems ? 'плеер: дорожки' : 'плеер: оригинал');
+    markAudio(wantsStems ? tr('плеер: дорожки') : tr('плеер: оригинал'));
     if (wantsStems) {
       const urls: Record<string, string> = {};
       STEM_ORDER.forEach((id) => (urls[id] = stemUrl(track.jobId!, id)));
@@ -176,6 +182,7 @@ export function load(track: Track) {
     problem: null,
   });
   useStore.getState().setNowPlaying(track.id);
+  queue.visit(track.id);
   applyMix(effectiveMix(track));
   applyTempo(toolsOf(track));
   applySound(track);
@@ -206,7 +213,7 @@ function startDeck(d: StemDeck, urls: Record<string, string>, track: Track, prev
       // The original (preview) keeps playing; say so instead of faders that silently do nothing.
       if (stems) {
         deckStems = false;
-        markAudio('плеер: оригинал (дорожки не скачались)');
+        markAudio(tr('плеер: оригинал (дорожки не скачались)'));
       }
       usePlayer.setState({ loading: false, stemsPending: false, ...(stems && !usePlayer.getState().problem ? { problem: 'stems' as const } : {}) });
     },
@@ -350,7 +357,8 @@ function applySound(track: Track) {
   if (!deck) return;
   const tools = toolsOf(track);
   const strips = stripsOf(track);
-  const key = JSON.stringify([tools.fx, tools.normalize, strips, track.bpm]);
+  const eq = eqOf(tools.eq);
+  const key = JSON.stringify([tools.fx, tools.normalize, strips, track.bpm, eq, eqBypass]);
   if (key === lastSound) return;
   lastSound = key;
   // Echo on a dotted eighth of the beat, so it lands in time.
@@ -364,6 +372,36 @@ function applySound(track: Track) {
     normalize: tools.normalize,
   });
   STEM_ORDER.forEach((id) => deck!.setStrip(id, strips[id]));
+  deck.setGraphicEq(eq.gains, eq.on && !eqBypass, eqTrim(eq));
+}
+
+/** «Сравнить» on the EQ screen: hold to hear the track without the EQ. */
+let eqBypass = false;
+
+/**
+ * EQ bands while a finger drags them: straight to the engine, the store gets the value on release.
+ * Returns false when there is no live engine (Expo Go): the EQ is then heard in the export only.
+ */
+export function liveEq(trackId: string, eq: EqSettings, bypass = false): boolean {
+  eqBypass = bypass;
+  if (!deck || usePlayer.getState().trackId !== trackId) return !!deck;
+  deck.setGraphicEq(eq.gains, eq.on && !bypass, eqTrim(eq));
+  lastSound = '';
+  return true;
+}
+
+const specLong = new Float32Array(FFT_LONG / 2);
+const specShort = new Float32Array(FFT_SHORT / 2);
+
+/** Heights of the live spectrum's bars, 0..1, or null when there is no live engine or nothing plays. */
+export function readSpectrum(): number[] | null {
+  if (!deck || !deck.loaded || !usePlayer.getState().playing) return null;
+  try {
+    deck.readSpectrum(specLong, specShort);
+  } catch {
+    return null;
+  }
+  return spectrumBars(specLong, specShort, audioContext()?.sampleRate ?? 48000);
 }
 
 export type StemReport = { id: StemId; loaded: boolean; duration: number; volume: number; playing: boolean };
@@ -444,9 +482,15 @@ initPractice({
 
 export async function play() {
   claimAudio('studio');
+  // Only chosen so far (the home carousel, or the app was just opened): load it now.
+  if (!usePlayer.getState().trackId) {
+    const chosen = trackById(useStore.getState().nowPlayingId);
+    if (chosen?.status === 'done') load(chosen);
+  }
   await ensureMode();
   const s = usePlayer.getState();
   if (!s.trackId) return;
+  useStore.getState().markHeard(s.trackId);
   prepareDeck();
   const list = all();
   if (deck) {
@@ -558,6 +602,18 @@ export function closePlayer() {
   useStore.getState().setNowPlaying(null);
 }
 
+/**
+ * Put a track into the mini-player without sound (the home carousel stopped on it): what played
+ * before stops, and Play starts this one. It is loaded only then, so flipping through covers does
+ * not download and decode every track on the way.
+ */
+export function choose(track: Track) {
+  claimAudio('studio');
+  if (usePlayer.getState().trackId === track.id) return;
+  closePlayer();
+  useStore.getState().setNowPlaying(track.id);
+}
+
 export function toggle() {
   if (usePlayer.getState().playing) pause();
   else void play();
@@ -600,6 +656,7 @@ function startTicker() {
       const rate = t ? playbackRate(toolsOf(t)) : 1;
       position = demoClock.offset + ((Date.now() - demoClock.startedAt) / 1000) * rate;
     }
+    checkSleep();
     if (duration && position >= duration - 0.25) {
       finished();
       return;
@@ -612,25 +669,120 @@ function startTicker() {
   }, 250);
 }
 
-/** Finished: go on to the next ready track in the list, like a queue (user asked, 2026-11-09). */
+/** The order the studio player walks: the ready tracks as the library lists them. */
+const queue = createQueue();
+const readyIds = () => useStore.getState().tracks.filter((t) => t.status === 'done').map((t) => t.id);
+/** The loaded track, or the one the mini-player shows after a restart (not loaded yet). */
+const currentId = () => usePlayer.getState().trackId ?? useStore.getState().nowPlayingId;
+const trackById = (id: string | null) => (id ? (useStore.getState().tracks.find((t) => t.id === id) ?? null) : null);
+
+/**
+ * Finished: go on to the next ready track in the list, like a queue (user asked, 2026-11-09),
+ * following Повтор / Вразброс (2026-12-24).
+ */
 function finished() {
   const s = usePlayer.getState();
   if (!s.trackId) return;
-  const next = studioOpen ? null : nextTrack(s.trackId);
+  // Таймер сна «До конца трека»: stop here, rewound, like Spotify.
+  if (useUpNext.getState().sleep?.kind === 'end') {
+    setSleepTimer(null);
+    seek(0);
+    pause();
+    return;
+  }
+  const lined = studioOpen || usePlayMode.getState().repeat === 'one' ? null : takeUpNext(isReady);
+  const nextId = studioOpen ? null : (lined ?? queue.next(readyIds(), s.trackId, true));
   seek(0);
   pause();
-  if (next) {
-    load(next);
-    usePlayer.setState({ advancedTo: next.id });
+  if (nextId === s.trackId) {
+    // Повтор трека: the same track again from the top.
     void play();
+    return;
   }
+  const next = trackById(nextId);
+  if (next) switchTo(next);
 }
 
-/** The next ready track after this one in the library order (wraps to none at the end). */
-function nextTrack(id: string | null): Track | null {
-  const list = useStore.getState().tracks.filter((t) => t.status === 'done');
-  const i = list.findIndex((t) => t.id === id);
-  return i >= 0 && i + 1 < list.length ? list[i + 1] : null;
+function switchTo(next: Track) {
+  load(next);
+  usePlayer.setState({ advancedTo: next.id });
+  void play();
+}
+
+/** Next track (swipe, Next on the lock screen or the headphones). */
+export function skipNext() {
+  const cur = currentId();
+  const next = trackById(takeUpNext(isReady) ?? queue.next(readyIds(), cur, false));
+  if (!next || next.id === cur) return seek(0);
+  pause();
+  switchTo(next);
+}
+
+const isReady = (id: string) => readyIds().includes(id);
+
+/** Play another track from the list now (a row in «Очередь»). */
+export function playTrack(id: string) {
+  const t = trackById(id);
+  if (!t || t.status !== 'done') return;
+  pause();
+  switchTo(t);
+}
+
+/**
+ * What plays next, for the «Очередь» sheet: the tracks lined up by hand, then the rest of
+ * Медиатека after the current one (with Вразброс the order is decided as it goes, so the list is
+ * just what is left).
+ */
+export function upcoming(): { lined: string[]; next: string[]; shuffled: boolean } {
+  const ids = readyIds();
+  const cur = currentId();
+  const lined = useUpNext.getState().items.filter((id) => ids.includes(id));
+  const shuffled = usePlayMode.getState().shuffle;
+  const i = cur ? ids.indexOf(cur) : -1;
+  const rest = shuffled ? ids.filter((id) => id !== cur) : [...ids.slice(i + 1), ...(usePlayMode.getState().repeat === 'all' ? ids.slice(0, Math.max(0, i)) : [])];
+  return { lined, next: rest, shuffled };
+}
+
+let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Timers can run late while the phone sleeps: the player's own tick (and coming back to the app)
+ * checks the deadline too, so the music stops on time even if the timeout fires late.
+ */
+function checkSleep() {
+  const sl = useUpNext.getState().sleep;
+  if (sl?.kind === 'minutes' && Date.now() >= sl.at) {
+    setSleepTimer(null);
+    pause();
+  }
+}
+AppState.addEventListener('change', (s) => {
+  if (s === 'active') checkSleep();
+});
+
+/** Таймер сна: pause after `minutes`, at the end of this track ('end'), or turn it off (null). */
+export function setSleepTimer(choice: number | 'end' | null) {
+  if (sleepTimer) clearTimeout(sleepTimer);
+  sleepTimer = null;
+  if (choice === null) return useUpNext.setState({ sleep: null });
+  if (choice === 'end') return useUpNext.setState({ sleep: { kind: 'end' } });
+  const at = Date.now() + choice * 60_000;
+  useUpNext.setState({ sleep: { kind: 'minutes', at, minutes: choice } });
+  sleepTimer = setTimeout(() => {
+    sleepTimer = null;
+    useUpNext.setState({ sleep: null });
+    pause();
+  }, choice * 60_000);
+}
+
+/** Previous track, or the start of this one after the first seconds (like every music app). */
+export function skipPrev() {
+  const cur = currentId();
+  if (usePlayer.getState().trackId && livePosition() > RESTART_AFTER) return seek(0);
+  const prev = trackById(queue.prev(readyIds(), cur));
+  if (!prev || prev.id === cur) return seek(0);
+  pause();
+  switchTo(prev);
 }
 
 function stopTicker() {

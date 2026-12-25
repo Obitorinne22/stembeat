@@ -3,13 +3,13 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedRef, useAnimatedScrollHandler, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppHeader } from '@/components/AppHeader';
 import { glass } from '@/components/Glass';
-import { CollectionCard, EmptyState } from '@/components/Scene';
+import { CollectionCard, EmptyState, UnderlineTabs } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
 import { PillButton } from '@/components/ui';
@@ -20,40 +20,41 @@ import { timeAgo } from '@/lib/format';
 import { useStore, type Track, type TrackExport } from '@/lib/store';
 import { deleteTrack } from '@/lib/trash';
 import { sceneAvailable } from '@/lib/scene';
-import { pickAndProcess } from '@/lib/upload';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { pickAndImport } from '@/lib/upload';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type TabId = 'ready' | 'drafts' | 'sources' | 'lists' | 'liked';
 
 const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => boolean }[] = [
   {
     id: 'ready',
-    label: 'Готовые',
-    note: 'Сохранённые MP3 и WAV. Нажми на трек, чтобы послушать. Справа: выложить на Сцену и отправить файл.',
+    get label() { return tr('Готовые'); },
+    get note() { return tr('Сохранённые MP3 и WAV. Нажми на трек, чтобы послушать. Справа: выложить на Сцену и отправить файл.'); },
     filter: (t) => (t.exports?.length ?? 0) > 0,
   },
   {
     id: 'drafts',
-    label: 'Черновики',
-    note: 'Миксы, которые ты настроил, но ещё не сохранил в файл.',
-    filter: (t) => t.status === 'done',
+    get label() { return tr('Черновики'); },
+    get note() { return tr('Разделённые треки: миксы, которые ты настроил, но ещё не сохранил в файл.'); },
+    filter: (t) => t.status === 'done' && !t.plain,
   },
   {
     id: 'sources',
-    label: 'Исходники',
-    note: 'Загруженные треки, разложенные на 4 дорожки. В Free хранятся 7 дней.',
+    get label() { return tr('Исходники'); },
+    get note() { return tr('Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.'); },
     filter: () => true,
   },
   {
     id: 'lists',
-    label: 'Плейлисты',
-    note: 'Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.',
+    get label() { return tr('Плейлисты'); },
+    get note() { return tr('Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.'); },
     filter: () => false,
   },
   {
     id: 'liked',
-    label: '♥',
-    note: 'Треки, которые тебе понравились. Сердечко на экране трека.',
+    get label() { return tr('Понравившиеся'); },
+    get note() { return tr('Треки, которые тебе понравились. Сердечко на экране трека.'); },
     filter: (t) => !!t.liked,
   },
 ];
@@ -63,9 +64,8 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
 export default function Library() {
   const tracks = useStore((s) => s.tracks);
   const { width: W } = useWindowDimensions();
-  const START = 1; // «Черновики»
+  const START = 2; // «Исходники»: every track, the player's library (2026-12-25)
   const [tab, setTab] = useState<TabId>(TABS[START].id);
-  const [lay, setLay] = useState(() => TABS.map(() => ({ x: 0, w: 0 })));
   const pager = useAnimatedRef<Animated.ScrollView>();
   const scrollX = useSharedValue(START * W);
   const lastIndex = useRef(START);
@@ -108,56 +108,30 @@ export default function Library() {
     pager.current?.scrollTo({ x: i * W, animated: true });
   };
 
-  const pages = TABS.map((_, i) => i);
-  const line = useAnimatedStyle(() => {
-    const p = W > 0 ? scrollX.value / W : 0;
-    return {
-      width: interpolate(p, pages, lay.map((l) => l.w), 'clamp'),
-      transform: [{ translateX: interpolate(p, pages, lay.map((l) => l.x), 'clamp') }],
-    };
-  });
+  const page = useDerivedValue(() => (W > 0 ? scrollX.value / W : 0));
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: GUTTER, paddingTop: spacing[2] }}>
-        <AppHeader title="Медиатека" />
-        <View accessibilityRole="tablist" style={styles.tabs}>
-          {TABS.map((x, i) => {
-            const on = x.id === tab;
-            return (
-              <Pressable
-                key={x.id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={x.id === 'liked' ? 'Понравившиеся' : x.label}
-                onPress={() => go(i)}
-                onLayout={(e) => {
-                  const { x: lx, width } = e.nativeEvent.layout;
-                  setLay((prev) => prev.map((l, j) => (j === i ? { x: lx, w: width } : l)));
-                }}
-                style={[styles.tab, (x.id === 'liked' || x.id === 'lists') && { flex: 0, minWidth: 44, paddingHorizontal: 4 }]}
-              >
-                {x.id === 'lists' ? (
-                  <ListMusic size={17} color={on ? studio.textStrong : studio.textSecondary} />
-                ) : x.id === 'liked' ? (
-                  <Heart
-                    size={16}
-                    color={on ? studio.textStrong : studio.textSecondary}
-                    fill={on ? studio.textStrong : 'transparent'}
-                  />
-                ) : (
-                  <Text
-                    numberOfLines={1}
-                    style={[type.tab, { fontSize: 13, letterSpacing: 0.5, color: on ? studio.textStrong : studio.textSecondary }]}
-                  >
-                    {x.label}
-                  </Text>
-                )}
-                <Text style={[type.mono, { fontSize: 10 }]}>{count(x)}</Text>
-              </Pressable>
-            );
-          })}
-          <Animated.View pointerEvents="none" style={[styles.line, line]} />
+        <AppHeader title={tr('Медиатека')} />
+        <View accessibilityRole="tablist" style={{ marginTop: spacing[3] }}>
+          <UnderlineTabs
+            options={TABS.map((x) => ({
+              id: x.id,
+              label: x.label,
+              count: count(x),
+              icon:
+                x.id === 'lists'
+                  ? (c: string) => <ListMusic size={19} color={c} />
+                  : x.id === 'liked'
+                    ? (c: string) => <Heart size={17} color={c} fill={x.id === tab ? c : 'transparent'} />
+                    : undefined,
+            }))}
+            value={tab}
+            onChange={(id) => go(TABS.findIndex((x) => x.id === id))}
+            at={page}
+            compact
+          />
         </View>
       </View>
 
@@ -205,13 +179,13 @@ export default function Library() {
                 : items.map((t) => <TrackRow key={t.id} track={t} onDelete={() => deleteTrack(t)} />)}
               {empty && (
                 <EmptyState
-                  title={ready ? 'Пока нет сохранённых файлов' : 'Здесь пусто'}
+                  title={ready ? tr('Пока нет сохранённых файлов') : tr('Здесь пусто')}
                   sub={
                     ready
-                      ? 'Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV. Отсюда его можно выложить на Сцену.'
-                      : 'Загрузи трек, и он появится здесь.'
+                      ? tr('Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV. Отсюда его можно выложить на Сцену.')
+                      : tr('Загрузи трек, и он появится здесь.')
                   }
-                  action={!ready ? <PillButton label="Загрузить трек" onPress={() => pickAndProcess()} /> : undefined}
+                  action={!ready ? <PillButton label={tr('Загрузить трек')} onPress={() => pickAndImport()} /> : undefined}
                 />
               )}
             </ScrollView>
@@ -228,13 +202,13 @@ function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collect
   if (!sceneAvailable() || !signedIn) {
     return (
       <View style={styles.empty}>
-        <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>Собирай свои подборки</Text>
+        <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>{tr('Собирай свои подборки')}</Text>
         <Text style={[type.caption, { textAlign: 'center' }]}>
           {sceneAvailable()
-            ? 'Войди в аккаунт, чтобы создавать альбомы и плейлисты.'
-            : 'Плейлисты работают, когда приложение подключено к серверу.'}
+            ? tr('Войди в аккаунт, чтобы создавать альбомы и плейлисты.')
+            : tr('Плейлисты работают, когда приложение подключено к серверу.')}
         </Text>
-        {sceneAvailable() && <PillButton label="Войти" onPress={() => router.push('/profile')} />}
+        {sceneAvailable() && <PillButton label={tr('Войти')} onPress={() => router.push('/profile')} />}
       </View>
     );
   }
@@ -242,7 +216,7 @@ function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collect
     <View style={styles.grid}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Новый плейлист или альбом"
+        accessibilityLabel={tr('Новый плейлист или альбом')}
         onPress={() => router.push('/collection/edit')}
         style={({ pressed }) => [{ width: tile, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
       >
@@ -251,8 +225,8 @@ function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collect
             <Plus size={26} color={studio.onPrimary} strokeWidth={2.5} />
           </View>
         </View>
-        <Text style={[type.bodyStrong, { fontSize: 15 }]}>Создать</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>Плейлист или альбом</Text>
+        <Text style={[type.bodyStrong, { fontSize: 15 }]}>{tr('Создать')}</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>{tr('Плейлист или альбом')}</Text>
       </Pressable>
       {(cols ?? []).map((c) => (
         <CollectionCard key={c.id} item={c} width={tile} />
@@ -264,11 +238,11 @@ function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collect
 function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
   const share = async () => {
     const uri = exportUri(item);
-    if (!uri) return Alert.alert('Файл не найден', 'Сохрани трек ещё раз.');
+    if (!uri) return Alert.alert(tr('Файл не найден'), tr('Сохрани трек ещё раз.'));
     try {
       await shareFile(uri, item.format);
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     }
   };
   const title = item.title ?? track.title;
@@ -278,7 +252,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
       {/* The row opens the player; sending the file is its own button on the right. */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${item.label}, ${item.format.toUpperCase()}. Слушать`}
+        accessibilityLabel={tr('{title}, {label}, {2}. Слушать', { title, label: item.label, 2: item.format.toUpperCase() })}
         onPress={() => router.push({ pathname: '/ready/[id]', params: { id: track.id, file: item.file } })}
         style={({ pressed }) => [styles.exportMain, { opacity: pressed ? 0.7 : 1 }]}
       >
@@ -294,14 +268,14 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
             {title}
           </Text>
           <Text numberOfLines={1} style={[type.mono, { fontSize: 11 }]}>
-            {item.postId ? <Text style={{ color: ON_SCENE }}>НА СЦЕНЕ · </Text> : null}
+            {item.postId ? <Text style={{ color: studio.textStrong }}>{tr('На Сцене ·')}{' '}</Text> : null}
             {item.label} · {item.format.toUpperCase()} · {timeAgo(item.at)}
           </Text>
         </View>
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={item.postId ? `Открыть на Сцене: ${title}` : `Выложить на Сцену: ${title}`}
+        accessibilityLabel={item.postId ? tr('Открыть на Сцене: {title}', { title }) : tr('Выложить на Сцену: {title}', { title })}
         onPress={() =>
           item.postId
             ? router.push({ pathname: '/post/[id]', params: { id: item.postId } })
@@ -310,19 +284,18 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
         hitSlop={8}
         style={[styles.exportShare, item.postId && styles.onScene]}
       >
-        <Send size={17} color={item.postId ? ON_SCENE : studio.textPrimary} />
+        <Send size={17} color={item.postId ? studio.textStrong : studio.textPrimary} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Отправить файл: ${title}`} onPress={share} hitSlop={12} style={styles.exportShare}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Отправить файл: {title}', { title })} onPress={share} hitSlop={12} style={styles.exportShare}>
         <Share2 size={18} color={studio.textPrimary} />
       </Pressable>
     </View>
   );
 }
 
-const ON_SCENE = '#E3262B';
 
-const styles = StyleSheet.create({
-  onScene: { borderRadius: 22, backgroundColor: 'rgba(227,38,43,0.14)' },
+const styles = themed(() => StyleSheet.create({
+  onScene: { borderRadius: 22, backgroundColor: studio.glass },
   exportRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,27 +303,12 @@ const styles = StyleSheet.create({
     borderBottomColor: studio.hairline,
   },
   exportMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: 10 },
-  exportCover: { width: 46, height: 46, borderRadius: 10 },
-  exportCoverEmpty: { backgroundColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
+  exportCover: { width: 54, height: 54, borderRadius: 14 },
+  exportCoverEmpty: { backgroundColor: studio.panelRaised, alignItems: 'center', justifyContent: 'center' },
   exportShare: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  tabs: {
-    flexDirection: 'row',
-    marginTop: spacing[4],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: studio.hairline,
-  },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 12,
-  },
-  line: { position: 'absolute', left: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: studio.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 18, marginTop: spacing[4] },
   newTile: {
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: glass.borderStrong,
@@ -367,4 +325,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   empty: { alignItems: 'center', gap: spacing[3], paddingTop: spacing[12] },
-});
+}));

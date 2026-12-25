@@ -630,3 +630,52 @@ def test_cloud_sends_the_videos_sound_losslessly(client, monkeypatch, tmp_path):
     info = wait_done(client, res.json()["id"])
     assert info["status"] == "done", info
     assert sent == {"data": b"fLaC sound", "ext": ".flac", "quality": "best"}
+
+
+def test_eq_chain_matches_the_app():
+    """«Эквалайзер»: 10 bands as ffmpeg filters on the mix, nothing when flat, junk is clamped."""
+    from app.audio import Fx
+
+    assert Fx().eq() == [] and Fx(eq={"gains": [0] * 10, "trim": 0}).master()[0].startswith("alimiter")
+    fx = Fx(eq={"gains": [6, 0, 0, 0, 0, 3, 0, 0, 0, -20, 99], "trim": -3})
+    chain = fx.eq()
+    assert chain[0].startswith("bass=g=6.00:f=32")
+    assert chain[1] == "equalizer=f=1000:t=q:w=1.41:g=3.00"
+    assert chain[2].startswith("treble=g=-12.00:f=16000")
+    assert chain[-1] == "volume=-3.00dB"
+    assert fx.master()[: len(chain)] == chain and fx.color() == []
+    assert Fx(eq={"gains": "nope"}).eq() == []
+    # Studio export: the EQ rides on the beat stems, with its own cache key.
+    fx.eq_in_color = True
+    assert fx.color() == chain and fx.master()[0].startswith("alimiter")
+    assert fx.color_key() != Fx().color_key()
+
+
+def test_real_ffmpeg_eq_boosts_the_band(tmp_path):
+    """A +9 dB band at 64 Hz makes a 60 Hz tone louder in the exported file, a 1 kHz tone not."""
+    import re
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    from app import audio
+
+    def level(p):
+        r = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-i", str(p), "-af", "volumedetect", "-f", "null", "-"],
+            capture_output=True, text=True,
+        )
+        return float(re.search(r"mean_volume: (-?[\d.]+) dB", r.stderr).group(1))
+
+    gains = [0, 9, 0, 0, 0, 0, 0, 0, 0, 0]
+    for hz, boosted in ((60, True), (1000, False)):
+        src = tmp_path / f"s{hz}.wav"
+        subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency={hz}:duration=2", "-af", "volume=0.1", str(src)],
+            check=True,
+        )
+        flat = audio.mix({"other": (src, 1.0)}, tmp_path / f"f{hz}.wav", "192k", audio.Fx(limit=1))
+        eqd = audio.mix({"other": (src, 1.0)}, tmp_path / f"e{hz}.wav", "192k", audio.Fx(limit=1, eq={"gains": gains, "trim": 0}))
+        diff = level(eqd) - level(flat)
+        assert (diff > 5) if boosted else (abs(diff) < 1), (hz, diff)

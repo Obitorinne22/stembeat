@@ -7,14 +7,13 @@ import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 
-import { studio } from '@/theme';
+import { studio, themed, tint, isLight } from '@/theme';
 import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
 
 const THUMB = 14;
 const BIG = THUMB + 6;
 const PITCH = 7;
-const DIM = '#3A3935';
 
 /** A fixed «sound line» from a seed: each dot's size follows a loudness-like curve. */
 function dotSizes(seed: string, n: number) {
@@ -37,9 +36,12 @@ export function SeekBar({
   onLive,
   onChange,
   accessibilityLabel,
+  line,
 }: {
   value: number;
   seed: string;
+  /** A plain solid line instead of the dots (the player, user 2026-12-25: «прямой, без пунктиров»). */
+  line?: boolean;
   onLive?: (v: number) => void;
   onChange: (v: number) => void;
   accessibilityLabel: string;
@@ -65,7 +67,12 @@ export function SeekBar({
     return { transform: [{ translateX: x }, { scale: (THUMB + 6 * grow.value) / BIG }] };
   });
 
-  const row = (color: string, style?: object) => (
+  const row = (color: string, style?: object) =>
+    line ? (
+      <Animated.View style={[styles.row, { width: width || 1 }, style]}>
+        <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: color }} />
+      </Animated.View>
+    ) : (
     <Animated.View style={[styles.row, { width: width || 1 }, style]}>
       {dots.map((d, i) => (
         <View key={i} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: color }} />
@@ -88,7 +95,7 @@ export function SeekBar({
         style={styles.hit}
       >
         <View pointerEvents="none" style={styles.lane}>
-          {row(DIM)}
+          {row(line ? tint(0.3) : isLight() ? '#C6C2B9' : '#3A3935')}
           <Animated.View style={[styles.fill, fillStyle]}>{row(studio.textPrimary, fillInner)}</Animated.View>
         </View>
         <Animated.View pointerEvents="none" style={[styles.thumb, thumbStyle]} />
@@ -97,10 +104,10 @@ export function SeekBar({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   hit: { height: 36, justifyContent: 'center' },
   lane: { height: 10, justifyContent: 'center' },
   row: { position: 'absolute', left: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, overflow: 'hidden' },
   thumb: { position: 'absolute', left: 0, top: '50%', width: BIG, height: BIG, borderRadius: BIG / 2, marginTop: -BIG / 2, backgroundColor: studio.textPrimary },
-});
+}));

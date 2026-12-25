@@ -1,0 +1,4 @@
+{
+  "NSMicrophoneUsageDescription": "Il microfono serve per registrare la tua voce sulla base nello Studio.",
+  "NSPhotoLibraryUsageDescription": "L'accesso a foto e video serve per avatar e copertine e per estrarre l'audio da un video."
+}

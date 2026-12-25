@@ -20,7 +20,8 @@ import {
 import { useAuth } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { fetchPost } from '@/lib/scene';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function Collect() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
@@ -62,7 +63,7 @@ export default function Collect() {
         ),
       );
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -76,7 +77,7 @@ export default function Collect() {
       await setInCollection(id, postId, true);
       router.back();
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -92,14 +93,14 @@ export default function Collect() {
         contentContainerStyle={{ paddingTop: top + spacing[3], paddingHorizontal: GUTTER, paddingBottom: 48, gap: 12 }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Добавить в…</Text>
-          <IconButton label="Закрыть" onPress={() => router.back()}>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{tr('Добавить в…')}</Text>
+          <IconButton label={tr('Закрыть')} onPress={() => router.back()}>
             <X size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
 
         {error ? <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>{error}</Text> : null}
-        {!list && !error ? <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>Загружаю…</Text> : null}
+        {!list && !error ? <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>{tr('Загружаю…')}</Text> : null}
 
         {shown.map(({ collection: c, has }) => (
           <Pressable
@@ -139,7 +140,7 @@ export default function Collect() {
                       accessibilityState={{ checked: on, disabled: off }}
                       onPress={() =>
                         off
-                          ? Alert.alert('Альбом только из своих треков', 'Чужие треки можно собрать в плейлист.')
+                          ? Alert.alert(tr('Альбом только из своих треков'), tr('Чужие треки можно собрать в плейлист.'))
                           : setKind(k)
                       }
                       style={[styles.seg, on && styles.segOn, off && { opacity: 0.4 }]}
@@ -152,15 +153,15 @@ export default function Collect() {
                 })}
               </View>
               <Field
-                label="Название"
+                label={tr('Название')}
                 value={title}
                 onChangeText={setTitle}
                 maxLength={80}
                 autoFocus
-                placeholder={kind === 'album' ? 'Название альбома' : 'Например, «Для зала»'}
+                placeholder={kind === 'album' ? tr('Название альбома') : tr('Например, «Для зала»')}
               />
               <PillButton
-                label={busy === 'new' ? 'Создаю…' : 'Создать и добавить'}
+                label={busy === 'new' ? tr('Создаю…') : tr('Создать и добавить')}
                 variant="solid"
                 disabled={!title.trim() || !!busy}
                 onPress={create}
@@ -174,7 +175,7 @@ export default function Collect() {
             >
               <Plus size={18} color={studio.textPrimary} />
               <Text style={[type.bodyStrong, { fontSize: 15, flex: 1 }]}>
-                {mine ? 'Новый плейлист или альбом' : 'Новый плейлист'}
+                {mine ? tr('Новый плейлист или альбом') : tr('Новый плейлист')}
               </Text>
             </Pressable>
           )
@@ -184,7 +185,7 @@ export default function Collect() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -216,4 +217,4 @@ const styles = StyleSheet.create({
     borderColor: glass.border,
   },
   segOn: { backgroundColor: studio.primary, borderColor: studio.primary },
-});
+}));

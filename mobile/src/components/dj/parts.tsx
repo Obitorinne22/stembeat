@@ -32,9 +32,10 @@ import {
 } from '@/lib/dj';
 import { coverUri } from '@/lib/files';
 import { useStore, type Track } from '@/lib/store';
-import { brandFont, stem, STEM_ORDER, studio, type StemId } from '@/theme';
+import { STEM_ORDER, type StemId, font, themed, night as studio, nightStem as stem } from '@/theme';
 import { HalftoneDefs } from '../Halftone';
 import { useSlider } from '../useSlider';
+import { tr } from '@/lib/i18n';
 
 // Waveform pixels per second at each zoom; the top levels show single kicks and snares
 // (user asked for a more detailed wave, 2026-11-25).
@@ -192,7 +193,7 @@ export function Jog({
   return (
     <View style={{ width: size, height: size }}>
       <GestureDetector gesture={pan}>
-        <View style={{ width: size, height: size }} accessible accessibilityLabel={`Винил деки ${id}`} accessibilityHint="Крути, чтобы перемотать или подтолкнуть темп">
+        <View style={{ width: size, height: size }} accessible accessibilityLabel={tr('Винил деки {id}', { id })} accessibilityHint={tr('Крути, чтобы перемотать или подтолкнуть темп')}>
           <Animated.View style={[{ width: size, height: size }, spin]}>
             <Svg width={size} height={size}>
               <Defs>
@@ -211,7 +212,7 @@ export function Jog({
                   strokeWidth={1}
                 />
               )}
-              <Rect x={c - 2.5} y={3} width={5} height={size * 0.17} rx={2.5} fill={studio.red} />
+              <Rect x={c - 2.5} y={3} width={5} height={size * 0.17} rx={2.5} fill={studio.textStrong} />
             </Svg>
             {cover && (
               <>
@@ -219,7 +220,7 @@ export function Jog({
                   source={{ uri: cover }}
                   style={[styles.abs, { left: c - ring / 2, top: c - ring / 2, width: ring, height: ring, borderRadius: ring / 2 }]}
                 />
-                <View style={[styles.abs, { left: c - 2.5, top: 3, width: 5, height: size * 0.17, borderRadius: 2.5, backgroundColor: studio.red }]} />
+                <View style={[styles.abs, { left: c - 2.5, top: 3, width: 5, height: size * 0.17, borderRadius: 2.5, backgroundColor: studio.textStrong }]} />
               </>
             )}
           </Animated.View>
@@ -232,7 +233,7 @@ export function Jog({
             ]}
           >
             <Text style={styles.rdLabel}>BPM</Text>
-            <Pressable onPress={onBpm} hitSlop={6} accessibilityRole="button" accessibilityLabel={`BPM деки ${id}: ${bpm ? bpm.toFixed(1) : 'нет'}`}>
+            <Pressable onPress={onBpm} hitSlop={6} accessibilityRole="button" accessibilityLabel={tr('BPM деки {id}: {1}', { id, 1: bpm ? bpm.toFixed(1) : tr('нет') })}>
               <Text style={[styles.rdBig, { fontSize: size * 0.15 }]}>
                 {bpm ? Math.floor(bpm) : '—'}
                 {bpm ? <Text style={{ fontSize: size * 0.075 }}>.{(bpm % 1).toFixed(1).slice(2)}</Text> : null}
@@ -243,7 +244,7 @@ export function Jog({
             </Text>
             <JogTime id={id} duration={deck.duration || track?.duration || 0} />
             {(deck.loop || deck.roll !== null) && (
-              <Text style={styles.loopFlag}>{deck.roll !== null ? 'РОЛЛ' : `ЛУП ${deck.loop!.beats}`}</Text>
+              <Text style={styles.loopFlag}>{deck.roll !== null ? tr('РОЛЛ') : tr('ЛУП {beats}', { beats: deck.loop!.beats })}</Text>
             )}
           </View>
         </View>
@@ -412,7 +413,7 @@ export function DeckWave({ id, width, height, deck, track }: { id: DeckId; width
   const beatS = bpm > 30 ? 60 / bpm : 0.5;
   return (
     <GestureDetector gesture={pan}>
-      <View style={{ width, height, overflow: 'hidden' }} accessible accessibilityLabel={`Волна деки ${id}, двигай пальцем`}>
+      <View style={{ width, height, overflow: 'hidden' }} accessible accessibilityLabel={tr('Волна деки {id}, двигай пальцем', { id })}>
         {track ? (
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, height, width: 1 }, strip]}>
             {chunks.map((i) => (
@@ -455,7 +456,7 @@ export function DeckWave({ id, width, height, deck, track }: { id: DeckId; width
             )}
           </Animated.View>
         ) : (
-          <Text style={styles.empty}>Выбери трек на деку {id}</Text>
+          <Text style={styles.empty}>{tr('Выбери трек на деку')}{' '}{id}</Text>
         )}
         {/* Played part dimmed. */}
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: width / 2, height, backgroundColor: 'rgba(7,7,10,0.45)' }} />
@@ -559,7 +560,7 @@ export function Overview({ id, width, height, deck }: { id: DeckId; width: numbe
   const d = bars.map((a, i) => `M${i * 2.5},${((1 - a) * height) / 2}v${Math.max(1, a * height)}`).join('');
   return (
     <GestureDetector gesture={g}>
-      <View style={{ width, height }} accessible accessibilityLabel="Весь трек, тапни или веди, чтобы перемотать">
+      <View style={{ width, height }} accessible accessibilityLabel={tr('Весь трек, тапни или веди, чтобы перемотать')}>
         <Svg width={width} height={height}>
           <Path d={d} stroke="#C9C9D2" strokeOpacity={0.75} strokeWidth={1.4} />
         </Svg>
@@ -595,7 +596,7 @@ export function Crossfader({ value, onChange, width }: { value: number; onChange
   const cap = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * (width - W) }] }));
   return (
     <GestureDetector gesture={gesture}>
-      <View style={{ width, height: 40, justifyContent: 'center' }} accessible accessibilityRole="adjustable" accessibilityLabel="Кроссфейдер">
+      <View style={{ width, height: 40, justifyContent: 'center' }} accessible accessibilityRole="adjustable" accessibilityLabel={tr('Кроссфейдер')}>
         <View style={styles.xfTrack}>
           <View style={styles.xfMid} />
         </View>
@@ -609,17 +610,17 @@ export function Crossfader({ value, onChange, width }: { value: number; onChange
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   abs: { position: 'absolute', left: 0, top: 0 },
   readout: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#EDEBE633' },
-  rdLabel: { fontFamily: brandFont.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
-  rdBig: { fontFamily: brandFont.numeric, color: studio.textStrong, fontVariant: ['tabular-nums'], letterSpacing: -1 },
-  rdSmall: { fontFamily: brandFont.mono, fontSize: 9.5, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
+  rdLabel: { ...font.display, fontSize: 9, letterSpacing: 2, color: studio.textSecondary },
+  rdBig: { ...font.numeric, color: studio.textStrong, fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  rdSmall: { ...font.mono, fontSize: 9.5, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
   rdRemain: { fontFamily: 'JetBrainsMono_600SemiBold', fontSize: 12, color: studio.textStrong, fontVariant: ['tabular-nums'] },
   loopFlag: {
     position: 'absolute',
     bottom: '10%',
-    fontFamily: brandFont.display,
+    ...font.display,
     fontSize: 9,
     letterSpacing: 1.5,
     color: studio.onPrimary,
@@ -628,15 +629,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     overflow: 'hidden',
   },
-  tag: { position: 'absolute', left: 6, top: 4, fontFamily: brandFont.display, fontSize: 10, letterSpacing: 1.5, color: studio.textSecondary },
-  empty: { position: 'absolute', alignSelf: 'center', top: '40%', fontFamily: brandFont.regular, fontSize: 12, color: studio.textMuted, left: 0, right: 0, textAlign: 'center' },
+  tag: { position: 'absolute', left: 6, top: 4, ...font.display, fontSize: 10, letterSpacing: 1.5, color: studio.textSecondary },
+  empty: { position: 'absolute', alignSelf: 'center', top: '40%', ...font.regular, fontSize: 12, color: studio.textMuted, left: 0, right: 0, textAlign: 'center' },
   cueTip: { position: 'absolute', top: 0, left: -4, width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
   slot: { position: 'absolute', top: 4, width: 14, borderRadius: 7, backgroundColor: '#111111', borderWidth: 1, borderColor: '#FFFFFF14' },
   cap: { position: 'absolute', top: 0, width: 40, height: 22, borderRadius: 4, backgroundColor: studio.textPrimary, alignItems: 'center', justifyContent: 'center' },
   capLine: { width: 22, height: 2, backgroundColor: '#0A0A0A88' },
   xfTrack: { height: 22, borderRadius: 11, backgroundColor: '#111111', borderWidth: 1, borderColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
   xfMid: { width: 1, height: 14, backgroundColor: studio.textSecondary },
-  xfEnd: { position: 'absolute', top: -2, fontFamily: brandFont.display, fontSize: 9, letterSpacing: 1.5, color: studio.textMuted },
-  xfCap: { position: 'absolute', left: 0, top: 3, width: 26, height: 34, borderRadius: 4, backgroundColor: studio.red, alignItems: 'center', justifyContent: 'center' },
+  xfEnd: { position: 'absolute', top: -2, ...font.display, fontSize: 9, letterSpacing: 1.5, color: studio.textMuted },
+  xfCap: { position: 'absolute', left: 0, top: 3, width: 26, height: 34, borderRadius: 4, backgroundColor: studio.primary, alignItems: 'center', justifyContent: 'center' },
   xfLine: { width: 2, height: 18, backgroundColor: '#0A0A0A88' },
-});
+}));

@@ -1,11 +1,14 @@
 import { Tabs } from 'expo-router';
 
+import { GlassBackground } from '@/components/LiquidGlass';
 import { TabBar } from '@/components/TabBar';
 import { studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function TabsLayout() {
   return (
     <Tabs
+      screenLayout={({ route, children }) => <GlassBackground name={route.name}>{children}</GlassBackground>}
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
         headerShown: false,
@@ -14,11 +17,11 @@ export default function TabsLayout() {
         freezeOnBlur: true,
       }}
     >
-      <Tabs.Screen name="create" options={{ title: 'Создать' }} />
-      <Tabs.Screen name="index" options={{ title: 'Сцена' }} />
-      <Tabs.Screen name="search" options={{ title: 'Поиск' }} />
-      <Tabs.Screen name="library" options={{ title: 'Медиатека' }} />
-      <Tabs.Screen name="studio" options={{ href: null }} />
+      {/* index = the home carousel (2026-12-24), so «/» and every sign-in land on it. */}
+      <Tabs.Screen name="index" options={{ title: tr('Создать') }} />
+      <Tabs.Screen name="scene" options={{ title: tr('Сцена') }} />
+      <Tabs.Screen name="search" options={{ title: tr('Поиск') }} />
+      <Tabs.Screen name="library" options={{ title: tr('Медиатека') }} />
     </Tabs>
   );
 }

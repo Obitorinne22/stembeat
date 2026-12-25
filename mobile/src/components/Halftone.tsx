@@ -4,12 +4,13 @@ import { memo, useId } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 
-import { studio } from '@/theme';
+import { night as studio } from '@/theme';
 
 /** ht1 red + paper dots, ht2 diagonal paper stripes, ht3 grey with fine dots, ht4 paper with ink dots. */
 export type HalftoneKind = 'red' | 'stripes' | 'grey' | 'paper' | 'ink';
 
-export const HALFTONES: HalftoneKind[] = ['red', 'stripes', 'grey', 'paper'];
+// No red covers any more (2026-12-25, two colours): ink and paper halftones only.
+export const HALFTONES: HalftoneKind[] = ['stripes', 'grey', 'paper', 'ink'];
 
 /** A stable halftone for an id (covers of tracks and posts without a picture). */
 export function halftoneFor(seed: string): HalftoneKind {

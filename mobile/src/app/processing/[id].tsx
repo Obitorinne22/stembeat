@@ -1,18 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SplitWave } from '@/components/SplitWave';
+import { Grabber } from '@/components/Grabber';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
-import { IconButton, PillButton } from '@/components/ui';
+import { PillButton } from '@/components/ui';
 import { cancelJob } from '@/lib/api';
 import { deleteTrackFiles, sourceUri } from '@/lib/files';
 import { resplit, stopTracking } from '@/lib/jobs';
 import { useStore } from '@/lib/store';
 import { formatTime } from '@/lib/player';
-import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
+import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, themed } from '@/theme';
+import { tr, trServer } from '@/lib/i18n';
 
 /** The concept's steps, for when the server sends no stage text. */
 const STEPS: [number, string][] = [
@@ -31,28 +34,36 @@ export default function Processing() {
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const removeTrack = useStore((s) => s.removeTrack);
   const topInset = useTopInset();
+  const insets = useSafeAreaInsets();
   const [retrying, setRetrying] = useState(false);
+
+  // A sheet that stops below the status bar (user, 2026-12-24): pull the grabber strip down, tap the
+  // strip above it or press «Свернуть». Closing only hides it, the split keeps going.
+  const pull = usePull();
+  const collapse = pull.close;
 
   // Done: go straight to the track screen.
   useEffect(() => {
     if (track?.status !== 'done') return;
-    if (then === 'studio') router.replace({ pathname: '/studio/[id]', params: { id: track.id } });
+    // Split from the player but it did not work out: back to the player, which says why calmly.
+    if (track.plain) router.back();
+    else if (then === 'studio') router.replace({ pathname: '/studio/[id]', params: { id: track.id } });
     else router.replace({ pathname: '/track/[id]', params: { id: track.id } });
-  }, [track?.status, track?.id, then]);
+  }, [track?.status, track?.id, track?.plain, then]);
 
   // Never a blank black screen (user report, 2026-11-28): say what happened and offer a way out.
   if (!track) {
     return (
-      <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: GUTTER }}>
-        <Text style={type.title}>Трек не найден</Text>
-        <Text style={[type.caption, { textAlign: 'center' }]}>Он мог быть удалён. Новые треки лежат в Медиатеке.</Text>
-        <PillButton label="В Медиатеку" onPress={() => router.replace('/library')} />
-      </SafeAreaView>
+      <PullScreen pull={pull} style={{ alignItems: 'center', justifyContent: 'center', gap: 16, padding: GUTTER }}>
+        <Text style={type.title}>{tr('Трек не найден')}</Text>
+        <Text style={[type.caption, { textAlign: 'center' }]}>{tr('Он мог быть удалён. Новые треки лежат в Медиатеке.')}</Text>
+        <PillButton label={tr('В Медиатеку')} onPress={() => router.replace('/library')} />
+      </PullScreen>
     );
   }
 
   const failed = track.status === 'failed';
-  const pct = Math.round(track.progress * 100);
+  const pct = Number.isFinite(track.progress) ? Math.round(track.progress * 100) : 0;
   const ready = new Set(track.stemsReady);
 
   // A failed upload (server away, lost job, expired sign-in) can go again from the copy on the phone.
@@ -62,7 +73,7 @@ export default function Processing() {
     try {
       await resplit(track.id);
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setRetrying(false);
     }
@@ -73,22 +84,21 @@ export default function Processing() {
     if (track.jobId) void cancelJob(track.jobId);
     deleteTrackFiles(track);
     removeTrack(track.id);
-    router.back();
+    collapse();
   };
 
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: GUTTER, paddingTop: topInset }}>
-      <View style={styles.top}>
-        <IconButton label="Свернуть, обработка продолжится" onPress={() => router.back()}>
-          <ChevronDown size={18} color={studio.textPrimary} />
-        </IconButton>
-        <Text style={[type.tab, { letterSpacing: 3, color: studio.textPrimary }]}>Разделяем</Text>
-        <View style={{ width: 44 }} />
-      </View>
+    <PullScreen pull={pull} top={topInset + spacing[3]}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, paddingHorizontal: GUTTER, paddingBottom: insets.bottom }}>
+      {/* Grabber + title: pull down from here to close (the wave and buttons below keep their taps). */}
+      <PullStrip pull={pull} style={styles.top}>
+        <Grabber label={tr('Свернуть, обработка продолжится')} onClose={collapse} />
+        <Text style={[type.tab, { letterSpacing: 0, color: studio.textPrimary, marginTop: 8 }]}>{tr('Разделяем')}</Text>
+      </PullStrip>
 
       {/* Concept: the title, one white wave that splits into the 4 stem waves behind the progress
           line, then the big percent and the current step. */}
-      <View style={{ marginTop: 28, gap: 4 }}>
+      <View style={{ marginTop: 20, gap: 4 }}>
         <Text numberOfLines={2} style={[type.display, { fontSize: 30, lineHeight: 34 }]}>
           {track.title}
         </Text>
@@ -105,7 +115,7 @@ export default function Processing() {
       <View style={styles.status}>
         <Text style={[type.display, { fontSize: 44, lineHeight: 50 }]}>{failed ? '×' : `${pct}%`}</Text>
         <Text numberOfLines={2} style={[type.caption, { flex: 1, textAlign: 'right', fontSize: 13 }]}>
-          {failed ? (track.error ?? 'Не получилось. Попробуй другой файл') : track.stage || stepFor(pct)}
+          {failed ? (track.error ? trServer(track.error) : tr('Не получилось. Попробуй другой файл')) : trServer(track.stage) || tr(stepFor(pct))}
         </Text>
       </View>
 
@@ -116,7 +126,7 @@ export default function Processing() {
           return (
             <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               {ok ? <Check size={12} color={stem[s]} strokeWidth={3} /> : null}
-              <Text style={[type.tab, { fontSize: 12, letterSpacing: 1, color: ok ? stem[s] : studio.textMuted }]}>
+              <Text style={[type.tab, { fontSize: 12, letterSpacing: 0, color: ok ? stem[s] : studio.textMuted }]}>
                 {STEM_LABEL[s]}
               </Text>
             </View>
@@ -126,23 +136,25 @@ export default function Processing() {
 
       <View style={{ flex: 1 }} />
       <Text style={[type.caption, { textAlign: 'center', marginBottom: spacing[3] }]}>
-        Можно свернуть: обработка продолжится, прогресс виден внизу экрана.
+        {tr('Можно свернуть: обработка продолжится, прогресс виден внизу экрана.')}
       </Text>
       <View style={styles.actions}>
-        <PillButton label={failed ? 'Удалить' : 'Отменить'} variant="outline" onPress={cancel} style={{ flex: 1 }} />
+        <PillButton label={failed ? tr('Удалить') : tr('Отменить')} variant="outline" onPress={cancel} style={{ flex: 1 }} />
         {canRetry ? (
-          <PillButton label={retrying ? 'Отправляю…' : 'Попробовать снова'} disabled={retrying} onPress={() => void retry()} style={{ flex: 2 }} />
+          <PillButton label={retrying ? tr('Отправляю…') : tr('Попробовать снова')} disabled={retrying} onPress={() => void retry()} style={{ flex: 2 }} />
         ) : (
-          <PillButton label="Свернуть" onPress={() => router.back()} style={{ flex: 2 }} />
+          <PillButton label={tr('Свернуть')} onPress={collapse} style={{ flex: 2 }} />
         )}
       </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </PullScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing[2] },
+const styles = themed(() => StyleSheet.create({
+  // Tall touch strip so the pull is easy to start from the top of the sheet.
+  top: { alignItems: 'center', paddingTop: 10, paddingBottom: spacing[3] },
   status: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing[3] },
   stems: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing[3], marginBottom: spacing[4] },
   actions: { flexDirection: 'row', gap: spacing[2], paddingBottom: spacing[4] },
-});
+}));

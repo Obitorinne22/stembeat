@@ -1,15 +1,19 @@
 // Bottom sheet for one tool on the track screen (Темп, Тон, Луп, Метроном, Эффекты), as in the mockup:
-// title + note, big value, option chips (or knobs for FX), one switch, «Сбросить» and «Готово».
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// title + note, big value, option chips (or knobs for FX); its white bottom holds one switch, reset and «Готово».
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Toggle } from '@/components/Toggle';
 import { usePlayer } from '@/lib/player';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } from '@/lib/tools';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { dock, GUTTER, spacing, studio, type, font, themed } from '@/theme';
 import { Knob } from './Knob';
-import { PillButton } from './ui';
-import { useDragToClose } from './useDragToClose';
+import { DockActions, DockPanel, dockCard } from './DockPanel';
+import { Backdrop } from './Backdrop';
+import { coverUri } from '@/lib/files';
+import { Grabber } from './Grabber';
+import { PullSheet } from './pull';
+import { tr } from '@/lib/i18n';
 
 export type ToolId = 'tempo' | 'key' | 'loop' | 'metro' | 'fx';
 
@@ -24,8 +28,6 @@ type Sheet = {
 };
 
 export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId | null; onClose: () => void }) {
-  const insets = useSafeAreaInsets();
-  const drag = useDragToClose(onClose);
   const setTools = useStore((s) => s.setTools);
   const t = toolsOf(track);
   const set = (patch: Partial<Tools>) => setTools(track.id, patch);
@@ -38,53 +40,53 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
 
   const sheets: Record<ToolId, Sheet> = {
     tempo: {
-      title: 'Темп',
-      note: baseBpm ? `оригинал ${Math.round(baseBpm)} BPM` : '',
+      title: tr('Темп'),
+      note: baseBpm ? tr('оригинал {0} BPM', { 0: Math.round(baseBpm) }) : '',
       big: `${t.tempo}×`,
-      sub: `${bpm ? `${bpm} BPM · ` : ''}${t.keepKey ? 'тональность не меняется' : 'тональность меняется вместе с темпом'}`,
+      sub: `${bpm ? `${bpm} BPM · ` : ''}${t.keepKey ? tr('тональность не меняется') : tr('тональность меняется вместе с темпом')}`,
       options: TEMPOS.map((x) => ({ label: `${x}×`, on: t.tempo === x, pick: () => set({ tempo: x }) })),
-      toggle: { label: 'Сохранять тональность', value: t.keepKey, set: (v) => set({ keepKey: v }) },
+      toggle: { label: tr('Сохранять тональность'), value: t.keepKey, set: (v) => set({ keepKey: v }) },
       reset: () => set({ tempo: 1, keepKey: true }),
     },
     key: {
-      title: 'Тональность',
-      note: track.key ? `оригинал ${track.key}` : '',
+      title: tr('Тональность'),
+      note: track.key ? tr('оригинал {key}', { key: track.key }) : '',
       big: signed(t.key),
-      sub: `полутонов${track.key ? ` · ${transposeKey(track.key, t.key)}` : ''}`,
+      sub: tr('полутонов{0}', { 0: track.key ? ` · ${transposeKey(track.key, t.key)}` : '' }),
       options: KEYS.map((x) => ({ label: signed(x), on: t.key === x, pick: () => set({ key: x }) })),
-      toggle: { label: 'Сохранять темп', value: t.keepTempo, set: (v) => set({ keepTempo: v }) },
+      toggle: { label: tr('Сохранять темп'), value: t.keepTempo, set: (v) => set({ keepTempo: v }) },
       reset: () => set({ key: 0, keepTempo: true }),
     },
     loop: {
-      title: 'Луп',
+      title: tr('Луп'),
       note: '',
-      big: LOOPS[t.loop],
+      big: tr(LOOPS[t.loop]),
       sub: bpm
-        ? 'Повторяет такты с того места, где сейчас играет. Перемотай, чтобы выбрать другой кусок'
-        : 'Повторяет кусок трека по кругу. Темп трека не определён, такт считаю как при 120 BPM',
-      options: LOOPS.map((l, i) => ({ label: l, on: t.loop === i, pick: () => set({ loop: i as Tools['loop'] }) })),
-      toggle: { label: 'Плавный переход на стыке', value: t.smoothLoop, set: (v) => set({ smoothLoop: v }) },
+        ? tr('Повторяет такты с того места, где сейчас играет. Перемотай, чтобы выбрать другой кусок')
+        : tr('Повторяет кусок трека по кругу. Темп трека не определён, такт считаю как при 120 BPM'),
+      options: LOOPS.map((l, i) => ({ label: tr(l), on: t.loop === i, pick: () => set({ loop: i as Tools['loop'] }) })),
+      toggle: { label: tr('Плавный переход на стыке'), value: t.smoothLoop, set: (v) => set({ smoothLoop: v }) },
       reset: () => set({ loop: 0, smoothLoop: true }),
     },
     metro: {
-      title: 'Метроном',
+      title: tr('Метроном'),
       note: bpm ? `${bpm} BPM` : '',
-      big: t.metro ? 'Вкл' : 'Выкл',
-      sub: bpm ? 'Щелчок в такт, слышно только тебе' : 'Нужен темп трека: он появится после обработки на сервере',
+      big: t.metro ? tr('Вкл') : tr('Выкл'),
+      sub: bpm ? tr('Щелчок в такт, слышно только тебе') : tr('Нужен темп трека: он появится после обработки на сервере'),
       options: [
-        { label: 'Выкл', on: !t.metro, pick: () => set({ metro: false }) },
-        { label: 'Вкл', on: t.metro, pick: () => set({ metro: true }) },
+        { label: tr('Выкл'), on: !t.metro, pick: () => set({ metro: false }) },
+        { label: tr('Вкл'), on: t.metro, pick: () => set({ metro: true }) },
       ],
-      toggle: { label: 'Акцент на первую долю', value: t.accent, set: (v) => set({ accent: v }) },
+      toggle: { label: tr('Акцент на первую долю'), value: t.accent, set: (v) => set({ accent: v }) },
       reset: () => set({ metro: false, accent: true }),
     },
     fx: {
-      title: 'Эффекты',
-      note: 'на весь микс',
+      title: tr('Эффекты'),
+      note: tr('на весь микс'),
       big: '',
       sub: '',
       options: [],
-      toggle: { label: 'Нормализовать громкость', value: t.normalize, set: (v) => set({ normalize: v }) },
+      toggle: { label: tr('Нормализовать громкость'), value: t.normalize, set: (v) => set({ normalize: v }) },
       reset: () => set({ fx: DEFAULT_TOOLS.fx, normalize: true }),
     },
   };
@@ -92,26 +94,29 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   const sh = tool ? sheets[tool] : null;
   const fx = t.fx;
   const setFx = (patch: Partial<Tools['fx']>) => set({ fx: { ...fx, ...patch } });
-  const filterText = Math.abs(fx.filter - 0.5) < 0.02 ? 'выкл' : fx.filter < 0.5 ? 'низы' : 'верха';
+  const filterText = Math.abs(fx.filter - 0.5) < 0.02 ? tr('выкл') : fx.filter < 0.5 ? tr('низы') : tr('верха');
 
   return (
-    <Modal visible={!!sh} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable accessibilityLabel="Закрыть" style={{ flex: 1 }} onPress={onClose} />
-        {sh && (
-          <Animated.View
-            accessibilityViewIsModal
-            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing[6]) }, drag.style]}
-          >
-            {/* Pull the top strip down to close. */}
-            <View {...drag.handlers} style={{ paddingBottom: 4 }}>
-              <View style={styles.handle} />
-              <View style={styles.head}>
-                <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{sh.title}</Text>
-                <Text style={[type.mono, { fontSize: 13 }]}>{sh.note}</Text>
-              </View>
+    <PullSheet
+      visible={!!sh}
+      behind={<Backdrop still uri={coverUri(track)} seed={track.id} />}
+      onClose={onClose}
+      strip={(close) =>
+        sh ? (
+          <View style={styles.strip}>
+            <Grabber onClose={close} />
+            <View style={styles.head}>
+              <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{sh.title}</Text>
+              <Text style={[type.mono, { fontSize: 13 }]}>{sh.note}</Text>
             </View>
-
+          </View>
+        ) : null
+      }
+    >
+      {(close) =>
+        sh ? (
+          <>
+            <View style={{ paddingHorizontal: GUTTER, paddingBottom: spacing[4] }}>
             {sh.big !== '' && (
               <>
                 <Text style={[styles.big, { fontVariant: ['tabular-nums'] }]}>{sh.big}</Text>
@@ -120,7 +125,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             )}
 
             {sh.options.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={styles.chips}>
                 {sh.options.map((o) => (
                   <Pressable
                     key={o.label}
@@ -129,7 +134,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
                     onPress={o.pick}
                     style={[styles.chip, o.on && styles.chipOn]}
                   >
-                    <Text style={[type.tab, { fontSize: 13, color: o.on ? studio.onPrimary : '#B4B4BC' }]}>{o.label}</Text>
+                    <Text style={[type.tab, { fontSize: 14, letterSpacing: 0, color: o.on ? studio.onPrimary : studio.textPrimary }]}>{o.label}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -138,20 +143,20 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             {tool === 'fx' && (
               <View style={styles.knobs}>
                 <Knob
-                  label="РЕВЕРБ"
+                  label={tr('Реверб')}
                   value={fx.reverb}
                   onChange={(v) => setFx({ reverb: v })}
                   valueText={`${Math.round(fx.reverb * 100)}%`}
                 />
                 <Knob
-                  label="ЭХО"
+                  label={tr('Эхо')}
                   value={fx.echo}
                   onChange={(v) => setFx({ echo: v })}
                   valueText={`${Math.round(fx.echo * 100)}%`}
                 />
-                <Knob label="ФИЛЬТР" bipolar value={fx.filter} onChange={(v) => setFx({ filter: v })} valueText={filterText} />
+                <Knob label={tr('Фильтр')} bipolar value={fx.filter} onChange={(v) => setFx({ filter: v })} valueText={filterText} />
                 <Knob
-                  label="ЛИМИТ"
+                  label={tr('Лимит')}
                   value={fx.limit}
                   onChange={(v) => setFx({ limit: v })}
                   valueText={`-${(3 * (1 - fx.limit)).toFixed(1)} dB`}
@@ -159,85 +164,63 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
               </View>
             )}
 
-            <View style={styles.toggle}>
-              <Text style={[type.bodyStrong, { flex: 1, fontSize: 14 }]}>{sh.toggle.label}</Text>
-              <Switch
-                accessibilityLabel={sh.toggle.label}
-                value={sh.toggle.value}
-                onValueChange={sh.toggle.set}
-                trackColor={{ true: studio.primary, false: '#FFFFFF26' }}
-                thumbColor={sh.toggle.value ? studio.onPrimary : studio.textSecondary}
-                ios_backgroundColor="#FFFFFF26"
-              />
-            </View>
             {(tool === 'key' || tool === 'fx') && (
-              <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>
+              // Fixed room for three lines: the note changes length while a knob turns, and a sheet that
+              // grows or shrinks moves the knobs from under the finger (2026-12-25 slider check).
+              <Text style={[type.caption, { fontSize: 11, lineHeight: 15, minHeight: 45, marginTop: spacing[2] }]}>
                 {live
                   ? tool === 'fx'
-                    ? 'Все эффекты слышно сразу, так же будет звучать сохранённый файл.'
+                    ? tr('Все эффекты слышно сразу, так же будет звучать сохранённый файл.')
                     : t.keepTempo
-                      ? 'Тон меняется сразу, темп остаётся прежним.'
-                      : 'Тон и темп меняются вместе, как на виниле.'
+                      ? tr('Тон меняется сразу, темп остаётся прежним.')
+                      : tr('Тон и темп меняются вместе, как на виниле.')
                   : rendering
-                  ? 'Готовлю звук на сервере, несколько секунд…'
+                  ? tr('Готовлю звук на сервере, несколько секунд…')
                   : fxFailed
-                    ? 'Сервер не успел приготовить звук. Сдвинь ползунок ещё раз или проверь, что ПК с сервером включён.'
+                    ? tr('Сервер не успел приготовить звук. Сдвинь ползунок ещё раз или проверь, что ПК с сервером включён.')
                   : !server && tool === 'fx'
-                    ? 'Эффекты работают, когда трек разложен на сервере.'
+                    ? tr('Эффекты работают, когда трек разложен на сервере.')
                     : !server && t.keepTempo
-                      ? 'Без сервера Тон слышно, если выключить «Сохранять темп»: тогда он меняется вместе с темпом, как на виниле.'
+                      ? tr('Без сервера Тон слышно, если выключить «Сохранять темп»: тогда он меняется вместе с темпом, как на виниле.')
                     : tool === 'fx'
-                      ? 'Реверб, эхо и фильтр слышно через несколько секунд после того, как отпустишь ползунок. Лимит и нормализация применяются при сохранении.'
+                      ? tr('Реверб, эхо и фильтр слышно через несколько секунд после того, как отпустишь ползунок. Лимит и нормализация применяются при сохранении.')
                       : t.keepTempo
-                        ? 'Тон меняет сервер, темп остаётся прежним.'
-                        : 'Тон и темп меняются вместе, как на виниле.'}
+                        ? tr('Тон меняет сервер, темп остаётся прежним.')
+                        : tr('Тон и темп меняются вместе, как на виниле.')}
               </Text>
             )}
 
-            <View style={styles.actions}>
-              <PillButton label="Сбросить" variant="outline" onPress={sh.reset} style={{ flex: 1 }} />
-              <PillButton label="Готово" onPress={onClose} style={{ flex: 2 }} />
             </View>
-          </Animated.View>
-        )}
-      </View>
-    </Modal>
+            {/* The white bottom of every tool, like the dock on the home screen. */}
+            <DockPanel>
+              <View style={[dockCard, styles.toggle]}>
+                <Text style={styles.toggleText}>{sh.toggle.label}</Text>
+                <Toggle onLight accessibilityLabel={sh.toggle.label} value={sh.toggle.value} onValueChange={sh.toggle.set} />
+              </View>
+              <DockActions onReset={sh.reset} onDone={close} />
+            </DockPanel>
+          </>
+        ) : null
+      }
+    </PullSheet>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: '#0A0A0AB3' },
-  sheet: {
-    backgroundColor: studio.backgroundSheet,
-    borderTopWidth: 1,
-    borderTopColor: '#FFFFFF1F',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 10,
-    paddingHorizontal: GUTTER,
-  },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#FFFFFF40', marginTop: 2 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+const styles = themed(() => StyleSheet.create({
+  strip: { paddingTop: 6, paddingHorizontal: GUTTER, paddingBottom: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   big: {
-    fontFamily: 'Manrope_700Bold',
+    ...font.bold,
     fontSize: 56,
     lineHeight: 64,
     color: studio.textPrimary,
     textAlign: 'center',
     marginTop: 10,
   },
-  chips: { gap: spacing[2], paddingVertical: spacing[4], flexGrow: 1, justifyContent: 'center' },
-  chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 16, borderWidth: 1, borderColor: '#FFFFFF26' },
-  chipOn: { backgroundColor: studio.primary, borderColor: studio.primary },
+  chips: { gap: spacing[2], paddingHorizontal: GUTTER, paddingVertical: spacing[4], flexGrow: 1, justifyContent: 'center' },
+  chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 16, backgroundColor: studio.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.glassEdge },
+  chipOn: { backgroundColor: studio.primary },
   knobs: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: spacing[5], paddingBottom: spacing[2] },
-  toggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    marginTop: spacing[4],
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: studio.hairline,
-  },
-  actions: { flexDirection: 'row', gap: spacing[2], marginTop: 18 },
-});
+  toggle: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: 16 },
+  toggleText: { ...font.semibold, flex: 1, fontSize: 16, color: dock.textPrimary },
+}));

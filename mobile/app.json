@@ -1,16 +1,20 @@
 {
   "expo": {
     "name": "Hella Sound",
-    "description": "Hella Sound: стемы и биты. Разбери любой трек на вокал, ударные, бас и остальное, сделай бит, минус или акапеллу.",
+    "description": "Hella Sound: stems and beats. Split any track into vocals, drums, bass and the rest; make a beat, an instrumental or an a cappella.",
     "slug": "stembeat",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.stembeat",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -31,7 +35,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Микрофон нужен, чтобы записывать голос в Студии поверх бита.",
+          "microphonePermission": "The microphone is used to record your voice over the beat in the Studio.",
           "enableBackgroundPlayback": true
         }
       ],
@@ -39,11 +43,32 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Нужен доступ к фото и видео: для аватара и обложек, и чтобы достать звук из видео.",
+          "photosPermission": "Photo and video access is used for your avatar and covers, and to take the sound from a video.",
           "cameraPermission": false
         }
       ],
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon-light.png",
+          "imageWidth": 340,
+          "android": {
+            "image": "./assets/splash-icon-light.png",
+            "imageWidth": 288,
+            "backgroundColor": "#F4F2ED",
+            "dark": {
+              "image": "./assets/splash-icon.png",
+              "backgroundColor": "#0A0A0A"
+            }
+          },
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F2ED",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0A0A0A"
+          }
+        }
+      ],
       "expo-web-browser",
       "expo-apple-authentication",
       "expo-sharing",
@@ -51,24 +76,36 @@
         "react-native-audio-api",
         {
           "iosBackgroundMode": true,
-          "iosMicrophonePermission": "Микрофон нужен, чтобы записывать голос в Студии поверх бита.",
+          "iosMicrophonePermission": "The microphone is used to record your voice over the beat in the Studio.",
           "androidPermissions": [
             "android.permission.RECORD_AUDIO",
             "android.permission.FOREGROUND_SERVICE",
-            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+            "android.permission.POST_NOTIFICATIONS"
           ]
         }
       ]
     ],
     "scheme": "stembeat",
     "backgroundColor": "#0A0A0A",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0A0A0A"
-    },
     "experiments": {
       "typedRoutes": true
+    },
+    "locales": {
+      "en": "./locales/en.json",
+      "ru": "./locales/ru.json",
+      "vi": "./locales/vi.json",
+      "es": "./locales/es.json",
+      "pt-BR": "./locales/pt-BR.json",
+      "fr": "./locales/fr.json",
+      "de": "./locales/de.json",
+      "it": "./locales/it.json",
+      "tr": "./locales/tr.json",
+      "id": "./locales/id.json",
+      "zh-Hans": "./locales/zh-Hans.json",
+      "ja": "./locales/ja.json",
+      "ko": "./locales/ko.json",
+      "hi": "./locales/hi.json"
     }
   }
 }

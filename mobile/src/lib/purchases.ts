@@ -8,6 +8,7 @@ import { Alert } from 'react-native';
 
 import { setPlan } from './pro';
 import { useStore } from './store';
+import { tr } from '@/lib/i18n';
 
 export type PlanId = 'month' | 'year';
 
@@ -20,8 +21,8 @@ export const TRIAL_DAYS = 7;
  * year at half price with a week's trial. The App Store shows local prices once RevenueCat is on.
  */
 export const PLANS: Plan[] = [
-  { id: 'year', title: 'Год', price: '$29.99', per: 'в год', note: `$2.50 в месяц · ${TRIAL_DAYS} дней бесплатно`, badge: '−50%' },
-  { id: 'month', title: 'Месяц', price: '$4.99', per: 'в месяц' },
+  { id: 'year', get title() { return tr('Год'); }, price: '$29.99', get per() { return tr('в год'); }, get note() { return tr('$2.50 в месяц · {TRIAL_DAYS} дней бесплатно', { TRIAL_DAYS }); }, badge: '−50%' },
+  { id: 'month', get title() { return tr('Месяц'); }, price: '$4.99', get per() { return tr('в месяц'); } },
 ];
 
 const KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY;
@@ -32,12 +33,12 @@ export async function buy(plan: PlanId): Promise<boolean> {
   if (!KEY) {
     return new Promise((resolve) => {
       const buttons: { text: string; style?: 'cancel'; onPress: () => void }[] = [
-        { text: 'Понятно', style: 'cancel', onPress: () => resolve(false) },
+        { text: tr('Понятно'), style: 'cancel', onPress: () => resolve(false) },
       ];
       // Test builds (development, or installed with Sideloadly) can switch Pro on to try everything.
       if (__DEV__ || Constants.expoConfig?.extra?.sideload) {
         buttons.push({
-          text: 'Включить Pro для теста',
+          text: tr('Включить Pro для теста'),
           onPress: () => {
             setPlan('pro', true);
             resolve(true);
@@ -45,43 +46,43 @@ export async function buy(plan: PlanId): Promise<boolean> {
         });
       }
       Alert.alert(
-        'Оплата появится в App Store',
-        `Подписка «${PLANS.find((p) => p.id === plan)?.title}» заработает в сборке для App Store. Пока можно включить Pro для проверки.`,
+        tr('Оплата появится в App Store'),
+        tr('Подписка «{title}» заработает в сборке для App Store. Пока можно включить Pro для проверки.', { title: PLANS.find((p) => p.id === plan)?.title }),
         buttons,
       );
     });
   }
   try {
     const rc = await ready();
-    if (!rc) throw new Error('Покупки недоступны в этой сборке');
+    if (!rc) throw new Error(tr('Покупки недоступны в этой сборке'));
     const offerings = await rc.Purchases.getOfferings();
     const pkgs = offerings.current?.availablePackages ?? [];
     const want = plan === 'year' ? rc.PACKAGE_TYPE.ANNUAL : rc.PACKAGE_TYPE.MONTHLY;
     const pkg = pkgs.find((p) => p.packageType === want);
-    if (!pkg) throw new Error('Подписка пока не настроена в App Store');
+    if (!pkg) throw new Error(tr('Подписка пока не настроена в App Store'));
     const { customerInfo } = await rc.Purchases.purchasePackage(pkg);
     apply(customerInfo);
     return isProInfo(customerInfo);
   } catch (e) {
     const err = e as { userCancelled?: boolean; message?: string };
-    if (!err.userCancelled) Alert.alert('Покупка не прошла', err.message ?? String(e));
+    if (!err.userCancelled) Alert.alert(tr('Покупка не прошла'), err.message ?? String(e));
     return false;
   }
 }
 
 export async function restore(): Promise<void> {
   if (!KEY) {
-    Alert.alert('Восстановить покупки', 'Восстановление заработает в сборке для App Store.');
+    Alert.alert(tr('Восстановить покупки'), tr('Восстановление заработает в сборке для App Store.'));
     return;
   }
   try {
     const rc = await ready();
-    if (!rc) throw new Error('Покупки недоступны в этой сборке');
+    if (!rc) throw new Error(tr('Покупки недоступны в этой сборке'));
     const info = await rc.Purchases.restorePurchases();
     apply(info);
-    Alert.alert('Восстановить покупки', isProInfo(info) ? 'Pro снова включён.' : 'Активной подписки на этом Apple ID нет.');
+    Alert.alert(tr('Восстановить покупки'), isProInfo(info) ? tr('Pro снова включён.') : tr('Активной подписки на этом Apple ID нет.'));
   } catch (e) {
-    Alert.alert('Не удалось восстановить', (e as Error).message);
+    Alert.alert(tr('Не удалось восстановить'), (e as Error).message);
   }
 }
 
