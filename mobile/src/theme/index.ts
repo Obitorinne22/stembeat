@@ -2,16 +2,17 @@
 // Base scales come from the Astryx Neutral port in ./tokens.ts. Screens never use raw hex values.
 import type { TextStyle } from 'react-native';
 import { brandMotion, brandType, font, spacing, stem, studio } from './tokens';
+import { tr } from '@/lib/i18n';
 
 export { brandFont, brandMotion, brandRed, dock, font, brandRadius, brandType, motion, radius, size, spacing, stem, studio } from './tokens';
 
 export type StemId = keyof typeof stem;
 export const STEM_ORDER: StemId[] = ['vocals', 'drums', 'bass', 'other'];
 export const STEM_LABEL: Record<StemId, string> = {
-  vocals: 'Вокал',
-  drums: 'Ударные',
-  bass: 'Бас',
-  other: 'Остальное',
+  get vocals() { return tr('Вокал'); },
+  get drums() { return tr('Ударные'); },
+  get bass() { return tr('Бас'); },
+  get other() { return tr('Остальное'); },
 };
 
 /** Screen side padding from the mockups (24pt). */

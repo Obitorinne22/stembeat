@@ -8,6 +8,7 @@ import { renderMix, shareFile, exportUri } from '@/lib/files';
 import { requirePro } from '@/lib/pro';
 import { useStore, type Track } from '@/lib/store';
 import { PillButton } from './ui';
+import { tr } from '@/lib/i18n';
 
 type Choice = 'mp3' | 'wav' | 'video';
 
@@ -17,8 +18,8 @@ function askFormat(demo: boolean): Promise<Choice | null> {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          title: 'Сохранить микс',
-          options: ['MP3 (меньше весит)', 'WAV (без сжатия) · Pro', 'Видео для TikTok и Reels', 'Отмена'],
+          title: tr('Сохранить микс'),
+          options: [tr('MP3 (меньше весит)'), tr('WAV (без сжатия) · Pro'), tr('Видео для TikTok и Reels'), tr('Отмена')],
           cancelButtonIndex: 3,
         },
         (i) => resolve(i === 0 ? 'mp3' : i === 1 ? 'wav' : i === 2 ? 'video' : null),
@@ -26,10 +27,10 @@ function askFormat(demo: boolean): Promise<Choice | null> {
     } else {
       // Android shows at most three buttons: a tap outside the dialog cancels.
       Alert.alert(
-        'Сохранить микс',
-        'В каком формате?',
+        tr('Сохранить микс'),
+        tr('В каком формате?'),
         [
-          { text: 'Видео для TikTok', onPress: () => resolve('video') },
+          { text: tr('Видео для TikTok'), onPress: () => resolve('video') },
           { text: 'WAV · Pro', onPress: () => resolve('wav') },
           { text: 'MP3', onPress: () => resolve('mp3') },
         ],
@@ -58,7 +59,7 @@ export function SaveButton({ track, render }: { track: Track; render?: (p: Butto
       const uri = exportUri(e);
       if (uri) await shareFile(uri, e.format);
     } catch (err) {
-      Alert.alert('Не удалось сохранить', (err as Error).message);
+      Alert.alert(tr('Не удалось сохранить'), (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -66,18 +67,18 @@ export function SaveButton({ track, render }: { track: Track; render?: (p: Butto
 
   if (render) {
     return render({
-      label: busy ? 'Сохраняю…' : 'Сохранить',
-      a11y: 'Сохранить трек в файл',
+      label: busy ? tr('Сохраняю…') : tr('Сохранить'),
+      a11y: tr('Сохранить трек в файл'),
       disabled: busy || track.status !== 'done',
       onPress: () => void save(),
     });
   }
   return (
     <PillButton
-      label={busy ? 'Сохраняю…' : 'Сохранить'}
+      label={busy ? tr('Сохраняю…') : tr('Сохранить')}
       variant="outline"
       small
-      accessibilityLabel="Сохранить трек в файл"
+      accessibilityLabel={tr('Сохранить трек в файл')}
       onPress={save}
       disabled={busy || track.status !== 'done'}
     />

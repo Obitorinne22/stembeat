@@ -13,6 +13,7 @@ import { presetById } from '@/lib/presets';
 import { useStore, type Track } from '@/lib/store';
 import { font, spacing, studio, type } from '@/theme';
 import { CoverDisc } from './CoverDisc';
+import { tr } from '@/lib/i18n';
 
 const ACTION_W = 92;
 
@@ -27,12 +28,12 @@ function DeleteAction({ progress, onPress }: { progress: SharedValue<number>; on
       <Animated.View style={[{ flex: 1 }, style]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Удалить трек"
+          accessibilityLabel={tr('Удалить трек')}
           onPress={onPress}
           style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]}
         >
           <Trash2 size={20} color="#FFFFFF" />
-          <Text style={[type.button, { color: '#FFFFFF', fontSize: 12 }]}>Удалить</Text>
+          <Text style={[type.button, { color: '#FFFFFF', fontSize: 12 }]}>{tr('Удалить')}</Text>
         </Pressable>
       </Animated.View>
     </View>
@@ -100,13 +101,13 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
   const failed = track.status === 'failed';
   const current = usePlayer((s) => s.trackId === track.id);
   const playing = usePlayer((s) => s.playing && s.trackId === track.id);
-  const label = (track.preset && presetById(track.preset)?.label) || 'Свой микс';
+  const label = (track.preset && presetById(track.preset)?.label) || tr('Свой микс');
   const sub = failed
-    ? 'Не получилось · нажми, чтобы узнать'
+    ? tr('Не получилось · нажми, чтобы узнать')
     : busy
-      ? `Обработка · ${Math.round(track.progress * 100)}%`
+      ? tr('Обработка · {0}%', { 0: Math.round(track.progress * 100) })
       : track.plain
-        ? `Трек · ${timeAgo(track.updatedAt)}`
+        ? tr('Трек · {0}', { 0: timeAgo(track.updatedAt) })
         : `${label} · ${timeAgo(track.updatedAt)}`;
   return (
     <Pressable
@@ -140,7 +141,7 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
         <>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={track.liked ? 'Убрать из любимых' : 'В любимые'}
+            accessibilityLabel={track.liked ? tr('Убрать из любимых') : tr('В любимые')}
             hitSlop={8}
             onPress={() => useStore.getState().updateTrack(track.id, { liked: !track.liked })}
           >

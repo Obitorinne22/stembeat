@@ -12,6 +12,7 @@ import { dir, safeName } from './files';
 import type { HeardLine } from './lyrics';
 import { effectiveMix, toolsOf, useStore, type Track, type TrackExport } from './store';
 import { colorQuery, exportFx, transposeKey } from './tools';
+import { tr } from '@/lib/i18n';
 
 export type VocalFx = {
   gain: number; // dB -12..12
@@ -48,13 +49,13 @@ export const NEUTRAL_FX: VocalFx = {
 export type VocalPresetId = 'raw' | 'clean' | 'studio' | 'rap' | 'hall' | 'tune' | 'radio';
 
 export const VOCAL_PRESETS: { id: VocalPresetId; label: string; fx: Partial<VocalFx> }[] = [
-  { id: 'raw', label: 'Без обработки', fx: {} },
-  { id: 'clean', label: 'Чистый', fx: { clean: 0.4, comp: 0.35, deess: 0.3 } },
-  { id: 'studio', label: 'Студия', fx: { clean: 0.4, comp: 0.55, presence: 3, air: 2, deess: 0.4, reverb: 0.25 } },
-  { id: 'rap', label: 'Рэп', fx: { clean: 0.4, comp: 0.75, low: -2, presence: 4, air: 1.5, deess: 0.5, double: 0.25, reverb: 0.1 } },
-  { id: 'hall', label: 'Зал', fx: { clean: 0.3, comp: 0.5, presence: 2, reverb: 0.65, echo: 0.4 } },
-  { id: 'tune', label: 'Автотюн', fx: { clean: 0.4, comp: 0.6, presence: 3, deess: 0.4, tune: 1, reverb: 0.2 } },
-  { id: 'radio', label: 'Рация', fx: { comp: 0.6, radio: true, gain: 2 } },
+  { id: 'raw', get label() { return tr('Без обработки'); }, fx: {} },
+  { id: 'clean', get label() { return tr('Чистый'); }, fx: { clean: 0.4, comp: 0.35, deess: 0.3 } },
+  { id: 'studio', get label() { return tr('Студия'); }, fx: { clean: 0.4, comp: 0.55, presence: 3, air: 2, deess: 0.4, reverb: 0.25 } },
+  { id: 'rap', get label() { return tr('Рэп'); }, fx: { clean: 0.4, comp: 0.75, low: -2, presence: 4, air: 1.5, deess: 0.5, double: 0.25, reverb: 0.1 } },
+  { id: 'hall', get label() { return tr('Зал'); }, fx: { clean: 0.3, comp: 0.5, presence: 2, reverb: 0.65, echo: 0.4 } },
+  { id: 'tune', get label() { return tr('Автотюн'); }, fx: { clean: 0.4, comp: 0.6, presence: 3, deess: 0.4, tune: 1, reverb: 0.2 } },
+  { id: 'radio', get label() { return tr('Рация'); }, fx: { comp: 0.6, radio: true, gain: 2 } },
 ];
 
 export const presetFx = (id: VocalPresetId): VocalFx => ({
@@ -147,7 +148,7 @@ export const tuneKey = (t: Track) => t.voiceKey ?? beatKey(t);
 async function serverTake(track: Track, k: StudioTake, again = false): Promise<string> {
   if (k.serverId && !again) return k.serverId;
   const uri = takeUri(k);
-  if (!uri) throw new Error('Запись дубля не найдена на телефоне');
+  if (!uri) throw new Error(tr('Запись дубля не найдена на телефоне'));
   const res = await postFile('/takes', { uri, name: k.file, mimeType: 'audio/mp4' });
   if (!res.ok) throw new Error(await errorText(res));
   const { id } = (await res.json()) as { id: string };
@@ -171,7 +172,7 @@ export async function transcribeTake(track: Track, k: StudioTake, hint: string):
   if (res.status === 404) {
     // FastAPI's own «Not Found» = this server has no such route yet; a lost take has our text.
     const why = await errorText(res);
-    if (/^not found$/i.test(why.trim())) throw new Error('Распознавание текста появится после обновления сервера. Пока текст можно вписать вручную.');
+    if (/^not found$/i.test(why.trim())) throw new Error(tr('Распознавание текста появится после обновления сервера. Пока текст можно вписать вручную.'));
     res = await post(await serverTake(track, k, true));
   }
   if (!res.ok) throw new Error(await errorText(res));
@@ -224,7 +225,7 @@ function hash(s: string) {
  */
 export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Promise<TrackExport> {
   const takes = (track.takes ?? []).filter((k) => k.on && k.trimEnd > k.trimStart);
-  if (!takes.length) throw new Error('Нет включённых дублей: запиши голос или включи дубль');
+  if (!takes.length) throw new Error(tr('Нет включённых дублей: запиши голос или включи дубль'));
   const beatLevel = track.studioBeat ?? 1;
   const mix = effectiveMix(track);
   const tools = toolsOf(track);
@@ -250,17 +251,17 @@ export async function renderStudioMix(track: Track, format: 'mp3' | 'wav'): Prom
 
   let ids = await Promise.all(takes.map((k) => serverTake(track, k)));
   let res = await send(ids);
-  if (res.status === 404 && (await errorText(res.clone())).includes('Дубль')) {
+  if (res.status === 404 && (await errorText(res.clone(), true)).includes('Дубль')) {
     // The server was restarted on another folder or cleaned: send the takes again.
     ids = await Promise.all(takes.map((k) => serverTake(track, k, true)));
     res = await send(ids);
   }
   if (!res.ok) throw new Error(await errorText(res));
   const author = useAuth.getState().profile?.username;
-  const base = `${author ? `${safeName(author)} - ` : ''}${safeName(track.title)} (Студия)`;
+  const base = tr('{0}{1} (Студия)', { 0: author ? `${safeName(author)} - ` : '', 1: safeName(track.title) });
   const file = new File(dir('exports'), `${base} ${Date.now().toString(36)}.${format}`);
   file.write(new Uint8Array(await res.arrayBuffer()));
-  return { file: file.name, format, at: Date.now(), label: 'Студия' };
+  return { file: file.name, format, at: Date.now(), label: tr('Студия') };
 }
 
 /** Parts of VocalFx only the server can do (noise reduction, compressor, de-esser, tune). */

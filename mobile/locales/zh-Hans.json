@@ -1,0 +1,4 @@
+{
+  "NSMicrophoneUsageDescription": "麦克风用于在工作室中把你的声音录在 Beat 上。",
+  "NSPhotoLibraryUsageDescription": "访问照片和视频用于头像和封面，以及从视频中提取声音。"
+}

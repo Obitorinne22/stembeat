@@ -20,8 +20,9 @@ import { volumeDb } from '@/lib/tools';
 import { spacing, stem, STEM_ORDER, studio, type, type StemId, font } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 import { coverUri } from '@/lib/files';
+import { tr } from '@/lib/i18n';
 
-const SHORT: Record<StemId, string> = { vocals: 'Вокал', drums: 'Ударн.', bass: 'Бас', other: 'Другое' };
+const SHORT: Record<StemId, string> = { get vocals() { return tr('Вокал'); }, get drums() { return tr('Ударн.'); }, get bass() { return tr('Бас'); }, get other() { return tr('Другое'); } };
 
 function clock(sec: number) {
   const s = Math.max(0, sec);
@@ -63,16 +64,16 @@ export default function Mixer() {
       <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: spacing[4], paddingTop: topInset }}>
         {/* Pull down here (handle, title row) to close; the faders below never close the screen. */}
         <PullStrip pull={pull}>
-          <Grabber label="Свернуть пульт" onClose={pull.close} />
+          <Grabber label={tr('Свернуть пульт')} onClose={pull.close} />
           <View style={styles.top}>
-            <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Пульт</Text>
+            <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{tr('Пульт')}</Text>
             <SaveButton track={track} />
           </View>
         </PullStrip>
 
         <View style={[styles.panel, styles.transport]}>
           <CoverDisc size={40} uri={coverUri(track)} seed={track.id} />
-          <IconButton label={isPlaying ? 'Пауза' : 'Играть'} filled diameter={40} onPress={toggle}>
+          <IconButton label={isPlaying ? tr('Пауза') : tr('Играть')} filled diameter={40} onPress={toggle}>
             {isPlaying ? (
               <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />
             ) : (
@@ -82,8 +83,8 @@ export default function Mixer() {
           <View style={{ flex: 1 }}>
             <Clock live={loaded} />
             <Text style={[type.mono, { fontSize: 12 }]}>
-              из {clock(track.duration ?? duration).slice(0, 5)} ·{' '}
-              {track.preset ? presetById(track.preset).label : 'Свой микс'}
+              {tr('из')}{' '}{clock(track.duration ?? duration).slice(0, 5)} ·{' '}
+              {track.preset ? presetById(track.preset).label : tr('Свой микс')}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -112,7 +113,7 @@ export default function Mixer() {
               <View key={s} style={[styles.strip, i > 0 && styles.stripBorder]}>
                 <Knob
                   size={24}
-                  label="Верх"
+                  label={tr('Верх')}
                   bipolar
                   color={stem[s]}
                   value={st.high}
@@ -120,22 +121,22 @@ export default function Mixer() {
                 />
                 <Knob
                   size={24}
-                  label="Низ"
+                  label={tr('Низ')}
                   bipolar
                   color={stem[s]}
                   value={st.low}
                   onChange={(v) => setStrip(track.id, s, { low: v })}
                 />
-                <Knob size={24} label="Пан" bipolar value={st.pan} onChange={(v) => setStrip(track.id, s, { pan: v })} />
+                <Knob size={24} label={tr('Пан')} bipolar value={st.pan} onChange={(v) => setStrip(track.id, s, { pan: v })} />
                 <View style={{ flexDirection: 'row', gap: 4, marginTop: 2 }}>
                   <MS
                     text="M"
                     on={muted}
                     color={studio.primary}
-                    label={`Выключить: ${SHORT[s]}`}
+                    label={tr('Выключить: {0}', { 0: SHORT[s] })}
                     onPress={() => toggleMute(track.id, s)}
                   />
-                  <MS text="S" on={soloed} color={stem[s]} label={`Соло: ${SHORT[s]}`} onPress={() => toggleSolo(track.id, s)} />
+                  <MS text="S" on={soloed} color={stem[s]} label={tr('Соло: {0}', { 0: SHORT[s] })} onPress={() => toggleSolo(track.id, s)} />
                 </View>
                 <View
                   style={{ flex: 1, alignSelf: 'stretch', alignItems: 'center' }}
@@ -150,7 +151,7 @@ export default function Mixer() {
                 >
                   {fader.h > 0 && (
                     <VerticalFader
-                      label={`Громкость: ${SHORT[s]}`}
+                      label={tr('Громкость: {0}', { 0: SHORT[s] })}
                       value={track.mix[s]}
                       color={stem[s]}
                       height={fader.h}
@@ -164,15 +165,15 @@ export default function Mixer() {
                 <Text style={[styles.plate, { color: active ? studio.textPrimary : studio.textMuted }]}>
                   {SHORT[s]}
                 </Text>
-                <Text style={[type.mono, { fontSize: 10 }]}>{muted ? 'выкл' : `${volumeDb(track.mix[s])} dB`}</Text>
+                <Text style={[type.mono, { fontSize: 10 }]}>{muted ? tr('выкл') : `${volumeDb(track.mix[s])} dB`}</Text>
               </View>
             );
           })}
         </View>
 
         <View style={styles.actions}>
-          <PillButton label="Сбросить" variant="outline" onPress={() => resetConsole(track.id)} style={{ flex: 1 }} />
-          <PillButton label="Готово" onPress={pull.close} style={{ flex: 1 }} />
+          <PillButton label={tr('Сбросить')} variant="outline" onPress={() => resetConsole(track.id)} style={{ flex: 1 }} />
+          <PillButton label={tr('Готово')} onPress={pull.close} style={{ flex: 1 }} />
         </View>
       </SafeAreaView>
     </PullScreen>

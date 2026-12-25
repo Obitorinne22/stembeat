@@ -10,6 +10,7 @@ import { Field, FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
 import { finishEmailLink, setNewPassword } from '@/lib/auth';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Step = 'working' | 'password' | 'failed';
 
@@ -24,7 +25,7 @@ export default function AuthCallback() {
     let alive = true;
     (async () => {
       if (!params.code) {
-        setError(params.error_description ? 'Ссылка устарела. Запроси письмо ещё раз' : 'В ссылке нет кода входа');
+        setError(params.error_description ? tr('Ссылка устарела. Запроси письмо ещё раз') : tr('В ссылке нет кода входа'));
         setStep('failed');
         return;
       }
@@ -64,24 +65,24 @@ export default function AuthCallback() {
           {step === 'working' && (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[3] }}>
               <ActivityIndicator color={studio.textPrimary} />
-              <Text style={type.caption}>Проверяю ссылку…</Text>
+              <Text style={type.caption}>{tr('Проверяю ссылку…')}</Text>
             </View>
           )}
 
           {step === 'password' && (
             <>
               <View style={{ gap: spacing[2], marginTop: spacing[10] }}>
-                <Text style={type.display}>Новый пароль</Text>
-                <Text style={type.caption}>Придумай пароль, с ним будешь входить дальше.</Text>
+                <Text style={type.display}>{tr('Новый пароль')}</Text>
+                <Text style={type.caption}>{tr('Придумай пароль, с ним будешь входить дальше.')}</Text>
               </View>
               <Field
-                label="Пароль"
+                label={tr('Пароль')}
                 value={password}
                 onChangeText={(v) => {
                   setPassword(v);
                   setError(null);
                 }}
-                placeholder="Минимум 8 символов"
+                placeholder={tr('Минимум 8 символов')}
                 password
                 autoFocus
                 autoComplete="new-password"
@@ -90,7 +91,7 @@ export default function AuthCallback() {
               <View style={{ flex: 1 }} />
               <FormError message={error} />
               <PillButton
-                label={busy ? 'Подожди…' : 'Сохранить и войти'}
+                label={busy ? tr('Подожди…') : tr('Сохранить и войти')}
                 variant="solid"
                 onPress={save}
                 disabled={busy}
@@ -102,11 +103,11 @@ export default function AuthCallback() {
           {step === 'failed' && (
             <>
               <View style={{ gap: spacing[2], marginTop: spacing[10] }}>
-                <Text style={type.display}>Не вышло</Text>
+                <Text style={type.display}>{tr('Не вышло')}</Text>
                 <FormError message={error} />
               </View>
               <View style={{ flex: 1 }} />
-              <PillButton label="Назад ко входу" variant="solid" onPress={() => router.replace('/')} style={{ minHeight: 50 }} />
+              <PillButton label={tr('Назад ко входу')} variant="solid" onPress={() => router.replace('/')} style={{ minHeight: 50 }} />
             </>
           )}
         </FitScroll>

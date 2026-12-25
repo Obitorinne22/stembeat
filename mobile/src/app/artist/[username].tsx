@@ -21,6 +21,7 @@ import { setBlocked } from '@/lib/moderation';
 import { clock, fetchArtist, setBanner, setFollowing, type ArtistPage, type Post } from '@/lib/scene';
 import { playPost, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 const TOP_SHORT = 5;
 /** «13,4 млн прослушиваний», not «прослушивания»: a shortened number takes the «many» form. */
@@ -71,7 +72,7 @@ export default function Artist() {
       await setFollowing(page.author.id, next);
     } catch (e) {
       setPage(page);
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     }
   };
 
@@ -82,7 +83,7 @@ export default function Artist() {
       const fresh = await fetchArtist(username);
       if (fresh) setPage(visible(fresh));
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     }
   };
 
@@ -93,7 +94,7 @@ export default function Artist() {
       const url = await setBanner(uri);
       setPage((pg) => (pg ? { ...pg, author: { ...pg.author, bannerUrl: url } } : pg));
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setBannerBusy(false);
     }
@@ -102,7 +103,7 @@ export default function Artist() {
   const pickBanner = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Нет доступа к фото', 'Разреши доступ к фото в настройках, чтобы поставить обложку профиля.');
+      Alert.alert(tr('Нет доступа к фото'), tr('Разреши доступ к фото в настройках, чтобы поставить обложку профиля.'));
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -118,14 +119,14 @@ export default function Artist() {
     if (!page?.author.bannerUrl) return void pickBanner();
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: ['Выбрать фото', 'Убрать обложку', 'Отмена'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
+        { options: [tr('Выбрать фото'), tr('Убрать обложку'), tr('Отмена')], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
         (i) => (i === 0 ? void pickBanner() : i === 1 ? void saveBanner(null) : undefined),
       );
     } else {
-      Alert.alert('Обложка профиля', undefined, [
-        { text: 'Выбрать фото', onPress: () => void pickBanner() },
-        { text: 'Убрать', style: 'destructive', onPress: () => void saveBanner(null) },
-        { text: 'Отмена', style: 'cancel' },
+      Alert.alert(tr('Обложка профиля'), undefined, [
+        { text: tr('Выбрать фото'), onPress: () => void pickBanner() },
+        { text: tr('Убрать'), style: 'destructive', onPress: () => void saveBanner(null) },
+        { text: tr('Отмена'), style: 'cancel' },
       ]);
     }
   };
@@ -188,7 +189,7 @@ export default function Artist() {
               <PillButton
                 small
                 variant="primary"
-                label={bannerBusy ? 'Загружаю…' : page.author.bannerUrl ? 'Сменить обложку' : 'Добавить обложку'}
+                label={bannerBusy ? tr('Загружаю…') : page.author.bannerUrl ? tr('Сменить обложку') : tr('Добавить обложку')}
                 icon={<Camera size={14} color={studio.textPrimary} />}
                 disabled={bannerBusy}
                 onPress={bannerMenu}
@@ -203,7 +204,7 @@ export default function Artist() {
               <View style={styles.avatarRing}>
                 <Avatar uri={page.author.avatarUrl} name={page.author.firstName} diameter={112} />
               </View>
-              {page.posts.length ? <Tape label="Артист" dark style={{ marginBottom: 10 }} /> : null}
+              {page.posts.length ? <Tape label={tr('Артист')} dark style={{ marginBottom: 10 }} /> : null}
             </View>
 
             <Text style={[type.display, styles.name]} numberOfLines={2} adjustsFontSizeToFit>
@@ -235,19 +236,19 @@ export default function Artist() {
 
             <View style={styles.actions}>
               {page.isMe ? (
-                <PillButton label="Редактировать" variant="outline" onPress={() => router.push('/profile')} />
+                <PillButton label={tr('Редактировать')} variant="outline" onPress={() => router.push('/profile')} />
               ) : page.blocked ? (
-                <PillButton label="Разблокировать" variant="outline" onPress={unblock} />
+                <PillButton label={tr('Разблокировать')} variant="outline" onPress={unblock} />
               ) : (
                 <PillButton
-                  label={page.following ? 'Ты подписан' : 'Подписаться'}
+                  label={page.following ? tr('Ты подписан') : tr('Подписаться')}
                   variant={page.following ? 'outline' : 'primary'}
                   onPress={follow}
                 />
               )}
               {!page.isMe ? (
                 <IconButton
-                  label="Пожаловаться или заблокировать"
+                  label={tr('Пожаловаться или заблокировать')}
                   bordered={false}
                   onPress={() =>
                     router.push({ pathname: '/report', params: { profileId: page.author.id, username: page.author.username } })
@@ -258,14 +259,14 @@ export default function Artist() {
               ) : null}
               <View style={{ flex: 1 }} />
               {page.posts.length > 1 ? (
-                <IconButton label="Перемешать" bordered={false} onPress={() => playAll(true)}>
+                <IconButton label={tr('Перемешать')} bordered={false} onPress={() => playAll(true)}>
                   <Shuffle size={22} color={studio.textPrimary} />
                 </IconButton>
               ) : null}
               {page.posts.length ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={ownPlaying ? 'Пауза' : 'Слушать'}
+                  accessibilityLabel={ownPlaying ? tr('Пауза') : tr('Слушать')}
                   onPress={() => playAll()}
                   style={({ pressed }) => [styles.bigPlay, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
                 >
@@ -281,8 +282,8 @@ export default function Artist() {
             {page.top.length ? (
               <View style={styles.section}>
                 <SectionHead
-                  title="Топ треки"
-                  action={page.top.length > TOP_SHORT ? (allTop ? 'Свернуть' : 'Все') : undefined}
+                  title={tr('Топ треки')}
+                  action={page.top.length > TOP_SHORT ? (allTop ? tr('Свернуть') : tr('Все')) : undefined}
                   onAction={() => setAllTop((v) => !v)}
                 />
                 {topList.map((p, i) => (
@@ -300,7 +301,7 @@ export default function Artist() {
 
             {tracks.length > 1 ? (
               <View style={styles.section}>
-                <SectionHead title="Релизы" />
+                <SectionHead title={tr('Релизы')} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shelf} contentContainerStyle={styles.shelfIn}>
                   {tracks.map((p) => (
                     <ReleaseTile key={p.id} post={p} width={shelfW} />
@@ -311,7 +312,7 @@ export default function Artist() {
 
             {albums.length ? (
               <View style={styles.section}>
-                <SectionHead title="Альбомы" />
+                <SectionHead title={tr('Альбомы')} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shelf} contentContainerStyle={styles.shelfIn}>
                   {albums.map((c) => (
                     <CollectionCard key={c.id} item={c} width={shelfW} />
@@ -322,7 +323,7 @@ export default function Artist() {
 
             {playlists.length ? (
               <View style={styles.section}>
-                <SectionHead title="Плейлисты" />
+                <SectionHead title={tr('Плейлисты')} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shelf} contentContainerStyle={styles.shelfIn}>
                   {playlists.map((c) => (
                     <CollectionCard key={c.id} item={c} width={shelfW} />
@@ -333,7 +334,7 @@ export default function Artist() {
 
             {sets.length ? (
               <View style={[styles.section, { gap: 12 }]}>
-                <SectionHead title="Сеты" />
+                <SectionHead title={tr('Сеты')} />
                 {sets.map((p) => (
                   <PostCard key={p.id} post={p} queue={sets} onChange={replace} />
                 ))}
@@ -342,13 +343,13 @@ export default function Artist() {
 
             {!page.posts.length && !cols.length ? (
               <EmptyState
-                title="Пока без релизов"
-                sub={page.isMe ? 'Выложи трек на Сцену, и он появится здесь.' : 'Когда автор что-то выложит, оно будет здесь.'}
+                title={tr('Пока без релизов')}
+                sub={page.isMe ? tr('Выложи трек на Сцену, и он появится здесь.') : tr('Когда автор что-то выложит, оно будет здесь.')}
               />
             ) : null}
           </View>
         ) : (
-          <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>{missing ? 'Такого автора нет.' : 'Загружаю…'}</Text>
+          <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>{missing ? tr('Такого автора нет.') : tr('Загружаю…')}</Text>
         )}
       </ScrollView>
 
@@ -358,7 +359,7 @@ export default function Artist() {
         style={[styles.bar, { height: top + spacing[2] + 44 + spacing[2], opacity: scrolled ? 1 : 0 }]}
       />
       <View style={[styles.top, { top: top + spacing[2] }]} pointerEvents="box-none">
-        <IconButton label="Назад" onPress={() => router.back()}>
+        <IconButton label={tr('Назад')} onPress={() => router.back()}>
           <ChevronLeft size={20} color={studio.textPrimary} />
         </IconButton>
         {scrolled && page ? (
@@ -401,7 +402,7 @@ function TopRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${rank}. ${post.title}, ${post.playCount} прослушиваний`}
+      accessibilityLabel={tr('{rank}. {title}, {playCount} прослушиваний', { rank, title: post.title, playCount: post.playCount })}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
     >
@@ -426,7 +427,7 @@ function TopRow({
         </View>
       </View>
       <IconButton
-        label={`Открыть ${post.title}`}
+        label={tr('Открыть {title}', { title: post.title })}
         bordered={false}
         diameter={36}
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
@@ -451,7 +452,7 @@ function ReleaseTile({ post, width }: { post: Post; width: number }) {
         {post.title}
       </Text>
       <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-        {new Date(post.createdAt).getFullYear()} · Трек
+        {new Date(post.createdAt).getFullYear()}{' '}{tr('· Трек')}
       </Text>
     </Pressable>
   );

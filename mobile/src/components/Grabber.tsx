@@ -4,8 +4,9 @@
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { dock } from '@/theme';
+import { tr } from '@/lib/i18n';
 
-export function Grabber({ onClose, onLight, label = 'Закрыть', style }: {
+export function Grabber({ onClose, onLight, label = tr('Закрыть'), style }: {
   onClose?: () => void;
   onLight?: boolean;
   label?: string;
@@ -17,7 +18,7 @@ export function Grabber({ onClose, onLight, label = 'Закрыть', style }: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint="Или потяни вниз"
+      accessibilityHint={tr('Или потяни вниз')}
       onPress={onClose}
       hitSlop={{ top: 10, bottom: 10, left: 30, right: 30 }}
       style={[styles.wrap, style]}

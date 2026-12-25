@@ -24,6 +24,7 @@ import { clock, type Post } from '@/lib/scene';
 import { playPost } from '@/lib/scenePlayer';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { tr } from '@/lib/i18n';
 
 
 export default function CollectionScreen() {
@@ -63,7 +64,7 @@ export default function CollectionScreen() {
 
   const back = (
     <View style={[styles.top, { top: top + spacing[2] }]} pointerEvents="box-none">
-      <IconButton label="Назад" onPress={() => router.back()}>
+      <IconButton label={tr('Назад')} onPress={() => router.back()}>
         <ChevronLeft size={20} color={studio.textPrimary} />
       </IconButton>
     </View>
@@ -72,7 +73,7 @@ export default function CollectionScreen() {
   if (!data) {
     return (
       <View style={[styles.center, { paddingTop: top }]}>
-        <Text style={type.caption}>{missing ? 'Альбом или плейлист удалён.' : 'Загружаю…'}</Text>
+        <Text style={type.caption}>{missing ? tr('Альбом или плейлист удалён.') : tr('Загружаю…')}</Text>
         {back}
       </View>
     );
@@ -83,10 +84,10 @@ export default function CollectionScreen() {
   const replace = (p: Post) => setData((d) => (d ? { ...d, posts: d.posts.map((x) => (x.id === p.id ? p : x)) } : d));
 
   const removeItem = (p: Post) =>
-    Alert.alert(`Убрать из «${c.title}»?`, `«${p.title}» останется на Сцене.`, [
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(tr('Убрать из «{title}»?', { title: c.title }), tr('«{title}» останется на Сцене.', { title: p.title }), [
+      { text: tr('Отмена'), style: 'cancel' },
       {
-        text: 'Убрать',
+        text: tr('Убрать'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -101,24 +102,24 @@ export default function CollectionScreen() {
                 : d,
             );
           } catch (e) {
-            Alert.alert('Не получилось', (e as Error).message);
+            Alert.alert(tr('Не получилось'), (e as Error).message);
           }
         },
       },
     ]);
 
   const removeAll = () =>
-    Alert.alert(`Удалить ${c.kind === 'album' ? 'альбом' : 'плейлист'}?`, 'Сами треки останутся на Сцене.', [
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(tr('Удалить {0}?', { 0: c.kind === 'album' ? tr('альбом') : tr('плейлист') }), tr('Сами треки останутся на Сцене.'), [
+      { text: tr('Отмена'), style: 'cancel' },
       {
-        text: 'Удалить',
+        text: tr('Удалить'),
         style: 'destructive',
         onPress: async () => {
           try {
             await deleteCollection(c.id);
             router.back();
           } catch (e) {
-            Alert.alert('Не удалось удалить', (e as Error).message);
+            Alert.alert(tr('Не удалось удалить'), (e as Error).message);
           }
         },
       },
@@ -140,7 +141,7 @@ export default function CollectionScreen() {
       setData((d) => (d ? { ...d, posts: order } : d));
       setOrder(null);
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -177,7 +178,7 @@ export default function CollectionScreen() {
                 {!c.isPublic ? (
                   <View style={styles.private}>
                     <Lock size={11} color={studio.textSecondary} />
-                    <Text style={[type.caption, { fontSize: 11 }]}>только ты</Text>
+                    <Text style={[type.caption, { fontSize: 11 }]}>{tr('только ты')}</Text>
                   </View>
                 ) : null}
               </View>
@@ -190,26 +191,26 @@ export default function CollectionScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Играть всё"
+                  accessibilityLabel={tr('Играть всё')}
                   disabled={!posts.length}
                   onPress={() => posts[0] && playPost(posts[0], posts)}
                   style={[styles.playAll, !posts.length && { opacity: 0.4 }]}
                 >
                   <Play size={18} color={studio.onPrimary} fill={studio.onPrimary} />
-                  <Text style={[type.tab, { color: studio.onPrimary, fontSize: 14, letterSpacing: 0 }]}>ИГРАТЬ</Text>
+                  <Text style={[type.tab, { color: studio.onPrimary, fontSize: 14, letterSpacing: 0 }]}>{tr('ИГРАТЬ')}</Text>
                 </Pressable>
-                <IconButton label="Вперемешку" onPress={shuffle}>
+                <IconButton label={tr('Вперемешку')} onPress={shuffle}>
                   <Shuffle size={18} color={studio.textPrimary} />
                 </IconButton>
                 {isMine ? (
                   <View style={{ marginLeft: 'auto', flexDirection: 'row', gap: 8 }}>
                     <IconButton
-                      label="Изменить"
+                      label={tr('Изменить')}
                       onPress={() => router.push({ pathname: '/collection/edit', params: { id: c.id } })}
                     >
                       <Pencil size={17} color={studio.textPrimary} />
                     </IconButton>
-                    <IconButton label="Удалить" onPress={removeAll}>
+                    <IconButton label={tr('Удалить')} onPress={removeAll}>
                       <Trash2 size={17} color={studio.textPrimary} />
                     </IconButton>
                   </View>
@@ -220,11 +221,11 @@ export default function CollectionScreen() {
               <View style={styles.ownerRow}>
                 {order ? (
                   <>
-                    <PillButton small variant="outline" label="Отмена" onPress={() => setOrder(null)} style={{ flex: 1 }} />
+                    <PillButton small variant="outline" label={tr('Отмена')} onPress={() => setOrder(null)} style={{ flex: 1 }} />
                     <PillButton
                       small
                       variant="solid"
-                      label={saving ? 'Сохраняю…' : 'Готово'}
+                      label={saving ? tr('Сохраняю…') : tr('Готово')}
                       disabled={saving}
                       onPress={saveOrder}
                       style={{ flex: 1 }}
@@ -234,13 +235,13 @@ export default function CollectionScreen() {
                   <>
                     <PillButton
                       small
-                      label="+ Добавить"
-                      accessibilityLabel="Добавить треки"
+                      label={tr('+ Добавить')}
+                      accessibilityLabel={tr('Добавить треки')}
                       onPress={() => router.push({ pathname: '/collection/add', params: { id: c.id } })}
                       style={{ flex: 1 }}
                     />
                     {posts.length > 1 ? (
-                      <PillButton small variant="outline" label="Порядок" onPress={() => setOrder(posts)} style={{ flex: 1 }} />
+                      <PillButton small variant="outline" label={tr('Порядок')} onPress={() => setOrder(posts)} style={{ flex: 1 }} />
                     ) : null}
                   </>
                 )}
@@ -249,15 +250,15 @@ export default function CollectionScreen() {
             <View style={{ paddingHorizontal: GUTTER }}>
               <AuthorRow author={c.author} />
               {isMine && posts.length > 0 && !order ? (
-                <Text style={[type.caption, { fontSize: 12 }]}>Удержи трек, чтобы убрать его отсюда.</Text>
+                <Text style={[type.caption, { fontSize: 12 }]}>{tr('Удержи трек, чтобы убрать его отсюда.')}</Text>
               ) : null}
             </View>
           </View>
         }
         ListEmptyComponent={
           <EmptyState
-            title="Пока пусто"
-            sub={isMine ? 'Нажми «Добавить треки» выше или «В плейлист» на любом треке Сцены.' : 'Автор ещё ничего сюда не добавил.'}
+            title={tr('Пока пусто')}
+            sub={isMine ? tr('Нажми «Добавить треки» выше или «В плейлист» на любом треке Сцены.') : tr('Автор ещё ничего сюда не добавил.')}
           />
         }
         renderItem={({ item, index }) =>
@@ -273,10 +274,10 @@ export default function CollectionScreen() {
                   {item.author.username}
                 </Text>
               </View>
-              <IconButton label="Выше" onPress={() => move(index, -1)}>
+              <IconButton label={tr('Выше')} onPress={() => move(index, -1)}>
                 <ArrowUp size={17} color={index === 0 ? studio.textMuted : studio.textPrimary} />
               </IconButton>
-              <IconButton label="Ниже" onPress={() => move(index, 1)}>
+              <IconButton label={tr('Ниже')} onPress={() => move(index, 1)}>
                 <ArrowDown size={17} color={index === list.length - 1 ? studio.textMuted : studio.textPrimary} />
               </IconButton>
             </View>

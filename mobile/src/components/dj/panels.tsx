@@ -37,11 +37,12 @@ import { Glass } from '../Glass';
 import { Knob } from '../Knob';
 import { XeroxCover } from '../Scene';
 import { PPS, useTrack, ZOOM_LABEL } from './parts';
+import { tr } from '@/lib/i18n';
 
 export function Overlay({ onClose, style, children }: { onClose: () => void; style: ViewStyle; children: ReactNode }) {
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Pressable accessibilityLabel="Закрыть" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={onClose} />
+      <Pressable accessibilityLabel={tr('Закрыть')} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={onClose} />
       <Glass island style={[styles.panel, style]}>
         {children}
       </Glass>
@@ -50,12 +51,12 @@ export function Overlay({ onClose, style, children }: { onClose: () => void; sty
 }
 
 export const MODES: { id: PadMode; name: string; short: string; hold?: boolean }[] = [
-  { id: 'cues', name: 'Хот-кью', short: 'ХОТ-КЬЮ' },
-  { id: 'stems', name: 'Стемы', short: 'СТЕМЫ' },
-  { id: 'sampler', name: 'Сэмплер', short: 'СЭМПЛЕР' },
-  { id: 'auto', name: 'Авто-луп', short: 'АВТО-ЛУП' },
-  { id: 'roll', name: 'Луп-ролл', short: 'ЛУП-РОЛЛ', hold: true },
-  { id: 'fx', name: 'Пэд-FX', short: 'ПЭД-FX', hold: true },
+  { id: 'cues', get name() { return tr('Хот-кью'); }, get short() { return tr('ХОТ-КЬЮ'); } },
+  { id: 'stems', get name() { return tr('Стемы'); }, get short() { return tr('СТЕМЫ'); } },
+  { id: 'sampler', get name() { return tr('Сэмплер'); }, get short() { return tr('СЭМПЛЕР'); } },
+  { id: 'auto', get name() { return tr('Авто-луп'); }, get short() { return tr('АВТО-ЛУП'); } },
+  { id: 'roll', get name() { return tr('Луп-ролл'); }, get short() { return tr('ЛУП-РОЛЛ'); }, hold: true },
+  { id: 'fx', get name() { return tr('Пэд-FX'); }, get short() { return tr('ПЭД-FX'); }, hold: true },
 ];
 
 export function ModesMenu({ id, onClose, side }: { id: DeckId; onClose: () => void; side: ViewStyle }) {
@@ -74,7 +75,7 @@ export function ModesMenu({ id, onClose, side }: { id: DeckId; onClose: () => vo
           style={[styles.row, m.id === mode && styles.rowSel]}
         >
           <Text style={[styles.rowText, m.id === mode && styles.rowTextSel]}>{m.name}</Text>
-          {m.hold && <Text style={[styles.hint, m.id === mode && { color: '#0A0A0A99' }]}>ДЕРЖИ</Text>}
+          {m.hold && <Text style={[styles.hint, m.id === mode && { color: '#0A0A0A99' }]}>{tr('ДЕРЖИ')}</Text>}
         </Pressable>
       ))}
     </Overlay>
@@ -84,36 +85,36 @@ export function ModesMenu({ id, onClose, side }: { id: DeckId; onClose: () => vo
 export function MixerPanel({ id, onClose, side }: { id: DeckId; onClose: () => void; side: ViewStyle }) {
   const d = useDj((s) => s.decks[id]);
   const [tab, setTab] = useState<'eq' | 'fx'>('eq');
-  const db = (v: number) => (v >= 0.5 ? '0 дБ' : v < 0.03 ? 'выкл' : `${Math.round(20 * Math.log10(Math.pow(v / 0.5, 1.6)))} дБ`);
-  const filt = (v: number) => (Math.abs(v - 0.5) < 0.03 ? '—' : v < 0.5 ? 'НЧ' : 'ВЧ');
+  const db = (v: number) => (v >= 0.5 ? tr('0 дБ') : v < 0.03 ? tr('выкл') : tr('{0} дБ', { 0: Math.round(20 * Math.log10(Math.pow(v / 0.5, 1.6))) }));
+  const filt = (v: number) => (Math.abs(v - 0.5) < 0.03 ? '—' : v < 0.5 ? tr('НЧ') : tr('ВЧ'));
   return (
     <Overlay onClose={onClose} style={{ width: 330, bottom: 8, ...side }}>
       <View style={styles.knobs}>
         {tab === 'eq' ? (
           <>
-            <Knob label="ФИЛЬТР" bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
-            <Knob label="НИЗ · БАС" bipolar value={d.eq.low} onChange={(v) => setEq(id, 'low', v)} valueText={db(d.eq.low)} size={46} color={stem.bass} />
-            <Knob label="СЕРЕД" bipolar value={d.eq.mid} onChange={(v) => setEq(id, 'mid', v)} valueText={db(d.eq.mid)} size={46} color={stem.vocals} />
-            <Knob label="ВЕРХ" bipolar value={d.eq.high} onChange={(v) => setEq(id, 'high', v)} valueText={db(d.eq.high)} size={46} color={stem.drums} />
+            <Knob label={tr('ФИЛЬТР')} bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
+            <Knob label={tr('НИЗ · БАС')} bipolar value={d.eq.low} onChange={(v) => setEq(id, 'low', v)} valueText={db(d.eq.low)} size={46} color={stem.bass} />
+            <Knob label={tr('СЕРЕД')} bipolar value={d.eq.mid} onChange={(v) => setEq(id, 'mid', v)} valueText={db(d.eq.mid)} size={46} color={stem.vocals} />
+            <Knob label={tr('ВЕРХ')} bipolar value={d.eq.high} onChange={(v) => setEq(id, 'high', v)} valueText={db(d.eq.high)} size={46} color={stem.drums} />
           </>
         ) : (
           <>
-            <Knob label="ГЕЙТ" value={d.fx.gate} onChange={(v) => setFx(id, 'gate', v)} valueText={`${Math.round(d.fx.gate * 100)}%`} size={46} />
+            <Knob label={tr('ГЕЙТ')} value={d.fx.gate} onChange={(v) => setFx(id, 'gate', v)} valueText={`${Math.round(d.fx.gate * 100)}%`} size={46} />
             <Knob
-              label="РИТМ"
+              label={tr('РИТМ')}
               value={d.fx.rhythm}
               onChange={(v) => setFx(id, 'rhythm', v)}
-              valueText={['1 доля', '1/2', '1/4'][Math.min(GATE_DIVS.length - 1, Math.floor(d.fx.rhythm * 3))]}
+              valueText={[tr('1 доля'), '1/2', '1/4'][Math.min(GATE_DIVS.length - 1, Math.floor(d.fx.rhythm * 3))]}
               size={46}
             />
             <Knob
-              label="БРЕЙК"
+              label={tr('БРЕЙК')}
               value={d.fx.brake}
               onChange={(v) => setFx(id, 'brake', v)}
-              valueText={d.fx.brake < 0.34 ? 'медленно' : d.fx.brake < 0.67 ? 'средне' : 'быстро'}
+              valueText={d.fx.brake < 0.34 ? tr('медленно') : d.fx.brake < 0.67 ? tr('средне') : tr('быстро')}
               size={46}
             />
-            <Knob label="ФИЛЬТР" bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
+            <Knob label={tr('ФИЛЬТР')} bipolar value={d.eq.filter} onChange={(v) => setEq(id, 'filter', v)} valueText={filt(d.eq.filter)} size={46} />
           </>
         )}
       </View>
@@ -126,8 +127,8 @@ export function MixerPanel({ id, onClose, side }: { id: DeckId; onClose: () => v
       </View>
       <Text style={styles.note}>
         {tab === 'eq'
-          ? 'Низ убирает бас, середина вокал и остальное, верх ударные. Влево до упора: полностью.'
-          : 'Гейт рубит звук в ритм. Брейк: скорость остановки на пэде «Брейк».'}
+          ? tr('Низ убирает бас, середина вокал и остальное, верх ударные. Влево до упора: полностью.')
+          : tr('Гейт рубит звук в ритм. Брейк: скорость остановки на пэде «Брейк».')}
       </Text>
     </Overlay>
   );
@@ -156,27 +157,27 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   return (
     <Overlay onClose={onClose} style={{ width: 330, top: 8, right: 8 }}>
       <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
-        {toggle('Запись', !!s.recStart, toggleRecord, true)}
-        {toggle('Автоплей', s.autoplay, () => setOption({ autoplay: !s.autoplay }))}
-        {toggle('Квантайз', s.quantize, () => setOption({ quantize: !s.quantize }))}
+        {toggle(tr('Запись'), !!s.recStart, toggleRecord, true)}
+        {toggle(tr('Автоплей'), s.autoplay, () => setOption({ autoplay: !s.autoplay }))}
+        {toggle(tr('Квантайз'), s.quantize, () => setOption({ quantize: !s.quantize }))}
       </View>
-      {chips('Бит-сетка', [[true, 'Показать'], [false, 'Скрыть']], s.grid, (v) => setOption({ grid: v }))}
-      {chips('Вид волны', [['stems', 'Стемы'], ['mono', 'Одноцвет']], s.display, (v) => setOption({ display: v as 'stems' | 'mono' }))}
+      {chips(tr('Бит-сетка'), [[true, tr('Показать')], [false, tr('Скрыть')]], s.grid, (v) => setOption({ grid: v }))}
+      {chips(tr('Вид волны'), [['stems', tr('Стемы')], ['mono', tr('Одноцвет')]], s.display, (v) => setOption({ display: v as 'stems' | 'mono' }))}
       <View style={styles.srow}>
-        <Text style={styles.rowText}>Масштаб волны</Text>
+        <Text style={styles.rowText}>{tr('Масштаб волны')}</Text>
         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-          <Pressable accessibilityLabel="Мельче" onPress={() => setOption({ zoom: Math.max(0, s.zoom - 1) })} style={[styles.chip, s.zoom === 0 && { opacity: 0.4 }]}>
+          <Pressable accessibilityLabel={tr('Мельче')} onPress={() => setOption({ zoom: Math.max(0, s.zoom - 1) })} style={[styles.chip, s.zoom === 0 && { opacity: 0.4 }]}>
             <Text style={styles.chipText}>−</Text>
           </Pressable>
           <View style={[styles.chip, styles.chipOn]}>
             <Text style={[styles.chipText, { color: studio.onPrimary }]}>{ZOOM_LABEL[s.zoom] ?? '1×'}</Text>
           </View>
-          <Pressable accessibilityLabel="Крупнее" onPress={() => setOption({ zoom: Math.min(PPS.length - 1, s.zoom + 1) })} style={[styles.chip, s.zoom === PPS.length - 1 && { opacity: 0.4 }]}>
+          <Pressable accessibilityLabel={tr('Крупнее')} onPress={() => setOption({ zoom: Math.min(PPS.length - 1, s.zoom + 1) })} style={[styles.chip, s.zoom === PPS.length - 1 && { opacity: 0.4 }]}>
             <Text style={styles.chipText}>+</Text>
           </Pressable>
         </View>
       </View>
-      <Text style={styles.note}>Или сведи и разведи два пальца на волне.</Text>
+      <Text style={styles.note}>{tr('Или сведи и разведи два пальца на волне.')}</Text>
     </Overlay>
   );
 }
@@ -188,8 +189,8 @@ export function TrackPicker({ id, onClose, side }: { id: DeckId; onClose: () => 
   const list = tracks.filter((t) => t.status === 'done');
   return (
     <Overlay onClose={onClose} style={{ width: 340, top: 8, bottom: 8, ...side }}>
-      <Text style={[styles.title, { marginBottom: 6 }]}>ТРЕК НА ДЕКУ {id}</Text>
-      {list.length === 0 && <Text style={styles.note}>В Медиатеке пока нет готовых треков. Загрузи трек, и он появится здесь.</Text>}
+      <Text style={[styles.title, { marginBottom: 6 }]}>{tr('ТРЕК НА ДЕКУ')}{' '}{id}</Text>
+      {list.length === 0 && <Text style={styles.note}>{tr('В Медиатеке пока нет готовых треков. Загрузи трек, и он появится здесь.')}</Text>}
       <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 2 }}>
         {list.map((t) => (
           <Pressable
@@ -207,13 +208,13 @@ export function TrackPicker({ id, onClose, side }: { id: DeckId; onClose: () => 
                 {t.title}
               </Text>
               <Text numberOfLines={1} style={[styles.sub, t.id === here && { color: '#0A0A0A99' }]}>
-                {[t.bpm ? `${Math.round(t.bpm)} BPM` : null, parseKey(t.key) ? camelotLabel(parseKey(t.key)!) : null, t.jobId && !t.demo ? 'стемы' : 'оригинал']
+                {[t.bpm ? `${Math.round(t.bpm)} BPM` : null, parseKey(t.key) ? camelotLabel(parseKey(t.key)!) : null, t.jobId && !t.demo ? tr('стемы') : tr('оригинал')]
                   .filter(Boolean)
                   .join(' · ')}
               </Text>
             </View>
             {(t.id === here || t.id === there) && (
-              <Text style={[styles.hint, t.id === here && { color: '#0A0A0A99' }]}>НА {t.id === here ? id : id === 'A' ? 'B' : 'A'}</Text>
+              <Text style={[styles.hint, t.id === here && { color: '#0A0A0A99' }]}>{tr('НА')}{' '}{t.id === here ? id : id === 'A' ? 'B' : 'A'}</Text>
             )}
           </Pressable>
         ))}
@@ -229,7 +230,7 @@ export function TrackPicker({ id, onClose, side }: { id: DeckId; onClose: () => 
         }}
         style={[styles.wide, { marginTop: 8 }]}
       >
-        <Text style={styles.rowText}>+ Загрузить новый трек</Text>
+        <Text style={styles.rowText}>{tr('+ Загрузить новый трек')}</Text>
       </Pressable>
     </Overlay>
   );
@@ -264,7 +265,7 @@ function HoldStep({ label, onStep }: { label: string; onStep: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Темп ${label}`}
+      accessibilityLabel={tr('Темп {label}', { label })}
       onPressIn={() => {
         onStep();
         go(380);
@@ -292,14 +293,14 @@ function BpmStrip({ onDrag }: { onDrag: (bpmDelta: number) => void }) {
   const ticks = Array.from({ length: 41 }, (_, i) => i);
   return (
     <GestureDetector gesture={pan}>
-      <View style={styles.strip} accessibilityLabel="Тяни влево или вправо, чтобы менять темп">
+      <View style={styles.strip} accessibilityLabel={tr('Тяни влево или вправо, чтобы менять темп')}>
         <View style={[styles.stripTicks, { transform: [{ translateX: (((dx % 16) + 16) % 16) - 8 }] }]}>
           {ticks.map((i) => (
             <View key={i} style={{ width: 1, height: i % 5 === 0 ? 18 : 9, backgroundColor: 'rgba(255,255,255,0.35)' }} />
           ))}
         </View>
         <View style={styles.stripNeedle} />
-        <Text style={styles.stripHint}>‹ медленнее · тяни · быстрее ›</Text>
+        <Text style={styles.stripHint}>{tr('‹ медленнее · тяни · быстрее ›')}</Text>
       </View>
     </GestureDetector>
   );
@@ -332,7 +333,7 @@ export function BpmPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
   const tapButton = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Отстучать темп"
+      accessibilityLabel={tr('Отстучать темп')}
       onPressIn={tap}
       style={[styles.tap, { flex: 1, height: undefined, minHeight: 44 }, hit && { backgroundColor: studio.primary }]}
     >
@@ -343,7 +344,7 @@ export function BpmPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
     <Overlay onClose={onClose} style={{ top: 8, bottom: 8, left: '9%', right: '9%', padding: 14 }}>
       <View style={{ flex: 1, flexDirection: 'row', gap: 14 }}>
         <View style={{ flex: 1, gap: 8 }}>
-          <Text style={styles.title}>ТЕМП ДЕКИ {id}</Text>
+          <Text style={styles.title}>{tr('ТЕМП ДЕКИ')}{' '}{id}</Text>
           {known ? (
             <>
               <Text style={styles.big}>
@@ -366,22 +367,22 @@ export function BpmPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
               </View>
               <View style={{ flex: 1 }} />
               <Pressable onPress={() => setRate(id, 1)} style={styles.wide}>
-                <Text style={styles.rowText}>Сбросить темп (0%)</Text>
+                <Text style={styles.rowText}>{tr('Сбросить темп (0%)')}</Text>
               </Pressable>
             </>
           ) : (
-            <Text style={styles.note}>BPM у трека не определился. Отстучи доли пальцем по кнопке TAP (4 раза и больше), и сетка с SYNC заработают.</Text>
+            <Text style={styles.note}>{tr('BPM у трека не определился. Отстучи доли пальцем по кнопке TAP (4 раза и больше), и сетка с SYNC заработают.')}</Text>
           )}
         </View>
         <View style={{ flex: 1, gap: 8 }}>
           {known && (
             <>
-              <Text style={styles.note}>BPM определился неверно? Исправь сетку: вдвое быстрее, медленнее или отстучи доли (4+ раза).</Text>
+              <Text style={styles.note}>{tr('BPM определился неверно? Исправь сетку: вдвое быстрее, медленнее или отстучи доли (4+ раза).')}</Text>
               <View style={styles.steps}>
                 {[
                   ['÷2', 0.5],
                   ['×2', 2],
-                  ['Как было', 0],
+                  [tr('Как было'), 0],
                 ].map(([n, f]) => (
                   <Pressable key={n} onPress={() => fixBpm(id, f as number)} style={[styles.step, !f && { flex: 2 }]}>
                     <Text style={styles.stepText}>{n}</Text>
@@ -408,19 +409,19 @@ export function KeyPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
   if (!k)
     return (
       <Overlay onClose={onClose} style={{ width: 300, top: 8, ...side }}>
-        <Text style={styles.note}>У этого трека нет тональности. Она появится, когда трек разделится на сервере.</Text>
+        <Text style={styles.note}>{tr('У этого трека нет тональности. Она появится, когда трек разделится на сервере.')}</Text>
       </Overlay>
     );
   return (
     <Overlay onClose={onClose} style={{ width: 320, top: 8, ...side }}>
-      <Text style={styles.title}>ТОНАЛЬНОСТЬ ДЕКИ {id}</Text>
+      <Text style={styles.title}>{tr('ТОНАЛЬНОСТЬ ДЕКИ')}{' '}{id}</Text>
       <Text style={styles.big}>
         {camelotLabel(k)}
         <Text style={styles.bigSub}>
           {'  '}
           {keyLabel(k)}
-          {d.semi ? ` · ${d.semi > 0 ? '+' : ''}${d.semi} пт` : ''}
-          {d.rendering ? ' · считаем…' : ''}
+          {d.semi ? tr(' · {0}{semi} пт', { 0: d.semi > 0 ? '+' : '', semi: d.semi }) : ''}
+          {d.rendering ? tr(' · считаем…') : ''}
         </Text>
       </Text>
       <View style={styles.wheel}>
@@ -437,14 +438,14 @@ export function KeyPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
       </View>
       <Text style={styles.note}>
         {ok
-          ? `Дека ${oid}: ${camelotLabel(ok)} (обведена). Светлые ключи сводятся с ней без фальши. Сейчас ${compatible(k, ok) ? 'совместимы' : 'не совместимы'}.`
-          : `На деке ${oid} нет трека с тональностью.`}
+          ? tr('Дека {oid}: {1} (обведена). Светлые ключи сводятся с ней без фальши. Сейчас {2}.', { oid, 1: camelotLabel(ok), 2: compatible(k, ok) ? tr('совместимы') : tr('не совместимы') })
+          : tr('На деке {oid} нет трека с тональностью.', { oid })}
       </Text>
       <View style={styles.steps}>
         {[
-          ['−1 пт', -1],
-          ['+1 пт', 1],
-          ['Как было', 0],
+          [tr('−1 пт'), -1],
+          [tr('+1 пт'), 1],
+          [tr('Как было'), 0],
         ].map(([n, x]) => (
           <Pressable key={n} onPress={() => setSemi(id, x ? d.semi + (x as number) : 0)} style={[styles.step, !x && { flex: 2 }]}>
             <Text style={styles.stepText}>{n}</Text>
@@ -452,10 +453,10 @@ export function KeyPanel({ id, onClose, side }: { id: DeckId; onClose: () => voi
         ))}
       </View>
       <Pressable onPress={() => matchKey(id)} style={styles.wide}>
-        <Text style={styles.rowText}>Подогнать к деке {oid}</Text>
+        <Text style={styles.rowText}>{tr('Подогнать к деке')}{' '}{oid}</Text>
       </Pressable>
       <View style={styles.srow}>
-        <Text style={[styles.rowText, { flex: 1 }]}>Keylock: тон не меняется от темпа</Text>
+        <Text style={[styles.rowText, { flex: 1 }]}>{tr('Keylock: тон не меняется от темпа')}</Text>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: d.keylock }} onPress={() => setKeylock(id, !d.keylock)} style={[styles.sw, d.keylock && styles.swOn]}>
           <View style={[styles.swKnob, d.keylock && styles.swKnobOn]} />
         </Pressable>

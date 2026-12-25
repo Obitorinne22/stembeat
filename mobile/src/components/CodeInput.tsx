@@ -7,6 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 import { ERROR_COLOR } from '@/components/Form';
 import { CODE_LENGTH, extractCode } from '@/lib/code';
 import { studio, font } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Props = {
   value: string;
@@ -40,7 +41,7 @@ export function CodeInput({ value, onChange, error, disabled }: Props) {
         );
       })}
       <TextInput
-        accessibilityLabel="Код из письма, 6 цифр"
+        accessibilityLabel={tr('Код из письма, 6 цифр')}
         value={value}
         // A tap always continues after the last digit, never in the middle.
         selection={{ start: value.length, end: value.length }}

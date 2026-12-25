@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dock, font, spacing } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export const DOCK_RADIUS = 30;
 export const DOCK_CARD_RADIUS = 22;
@@ -37,7 +38,7 @@ export const dockCard: ViewStyle = {
 };
 
 /** The bottom row of a tool on a white panel: round reset on the left, ink «Готово» over the rest. */
-export function DockActions({ onReset, onDone, resetLabel = 'Сбросить', doneLabel = 'Готово', icon }: {
+export function DockActions({ onReset, onDone, resetLabel = tr('Сбросить'), doneLabel = tr('Готово'), icon }: {
   onReset?: () => void;
   onDone: () => void;
   resetLabel?: string;

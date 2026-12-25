@@ -9,6 +9,7 @@ import { Fader } from '@/components/Fader';
 import { UnderlineTabs } from '@/components/Scene';
 import { VOCAL_PRESETS, type VocalFx, type VocalPresetId } from '@/lib/studio';
 import { font, spacing, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Param = { key: Exclude<keyof VocalFx, 'radio'>; label: string; min: number; max: number; step: number; unit: string };
 type Group = 'tone' | 'timbre' | 'space' | 'clean';
@@ -18,38 +19,38 @@ const db = { min: -12, max: 12, step: 0.5, unit: 'dB' };
 const GROUPS: { id: Group; label: string; params: Param[] }[] = [
   {
     id: 'tone',
-    label: 'Тон',
+    get label() { return tr('Тон'); },
     params: [
-      { key: 'pitch', label: 'Выше / ниже', min: -12, max: 12, step: 1, unit: 'пт' },
-      { key: 'tune', label: 'Автотюн', ...pct },
+      { key: 'pitch', get label() { return tr('Выше / ниже'); }, min: -12, max: 12, step: 1, get unit() { return tr('пт'); } },
+      { key: 'tune', get label() { return tr('Автотюн'); }, ...pct },
     ],
   },
   {
     id: 'timbre',
-    label: 'Тембр',
+    get label() { return tr('Тембр'); },
     params: [
-      { key: 'low', label: 'Низ', ...db },
-      { key: 'presence', label: 'Разборчивость', ...db },
-      { key: 'air', label: 'Воздух', ...db },
-      { key: 'gain', label: 'Усиление', ...db },
+      { key: 'low', get label() { return tr('Низ'); }, ...db },
+      { key: 'presence', get label() { return tr('Разборчивость'); }, ...db },
+      { key: 'air', get label() { return tr('Воздух'); }, ...db },
+      { key: 'gain', get label() { return tr('Усиление'); }, ...db },
     ],
   },
   {
     id: 'space',
-    label: 'Эффекты',
+    get label() { return tr('Эффекты'); },
     params: [
-      { key: 'reverb', label: 'Реверб', ...pct },
-      { key: 'echo', label: 'Эхо', ...pct },
-      { key: 'double', label: 'Дабл', ...pct },
+      { key: 'reverb', get label() { return tr('Реверб'); }, ...pct },
+      { key: 'echo', get label() { return tr('Эхо'); }, ...pct },
+      { key: 'double', get label() { return tr('Дабл'); }, ...pct },
     ],
   },
   {
     id: 'clean',
-    label: 'Чистота',
+    get label() { return tr('Чистота'); },
     params: [
-      { key: 'clean', label: 'Убрать шум', ...pct },
-      { key: 'comp', label: 'Ровная громкость', ...pct },
-      { key: 'deess', label: 'Меньше «с» и «ш»', ...pct },
+      { key: 'clean', get label() { return tr('Убрать шум'); }, ...pct },
+      { key: 'comp', get label() { return tr('Ровная громкость'); }, ...pct },
+      { key: 'deess', get label() { return tr('Меньше «с» и «ш»'); }, ...pct },
     ],
   },
 ];
@@ -94,26 +95,26 @@ export function VoicePanel({ preset, fx, onPreset, onFx, voiceKey, autoKey, onKe
         <>
           <Text style={[type.caption, { marginTop: 2 }]}>
             {fx.tune > 0
-              ? `Автотюн подтягивает голос к тональности ${key ?? '(пока ко всем нотам)'}`
-              : 'Тональность для автотюна. Обычно она берётся из бита сама.'}
+              ? tr('Автотюн подтягивает голос к тональности {0}', { 0: key ?? tr('(пока ко всем нотам)') })
+              : tr('Тональность для автотюна. Обычно она берётся из бита сама.')}
           </Text>
           <Chips>
-            <Chip label={autoKey ? `Как у бита: ${autoKey}` : 'Как у бита'} on={!voiceKey} onPress={() => onKey(null)} />
+            <Chip label={autoKey ? tr('Как у бита: {autoKey}', { autoKey }) : tr('Как у бита')} on={!voiceKey} onPress={() => onKey(null)} />
             {NOTES.map((n) => (
               <Chip key={n} label={n} on={!!voiceKey && note === n} onPress={() => onKey(`${n} ${mode || 'minor'}`)} />
             ))}
           </Chips>
           {voiceKey ? (
             <Chips>
-              <Chip label="Минор" on={mode === 'minor'} onPress={() => onKey(`${note} minor`)} />
-              <Chip label="Мажор" on={mode === 'major'} onPress={() => onKey(`${note} major`)} />
+              <Chip label={tr('Минор')} on={mode === 'minor'} onPress={() => onKey(`${note} minor`)} />
+              <Chip label={tr('Мажор')} on={mode === 'major'} onPress={() => onKey(`${note} major`)} />
             </Chips>
           ) : null}
         </>
       ) : null}
       {group === 'space' ? (
         <Chips>
-          <Chip label="Голос как по рации" on={fx.radio} onPress={() => onFx({ radio: !fx.radio })} />
+          <Chip label={tr('Голос как по рации')} on={fx.radio} onPress={() => onFx({ radio: !fx.radio })} />
         </Chips>
       ) : null}
     </View>

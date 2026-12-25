@@ -22,6 +22,7 @@ import type { Mix } from './presets';
 import { effectiveMix, stripsOf, toolsOf, useStore, type Track } from './store';
 import { eqOf, eqTrim, type EqSettings } from './eq';
 import { colorQuery, correctsPitch, playbackRate, type Tools } from './tools';
+import { tr } from '@/lib/i18n';
 
 type PlayerState = {
   trackId: string | null;
@@ -149,7 +150,7 @@ export function load(track: Track) {
     deck = new StemDeck(c);
     deck.setClips(clips);
     deckStems = wantsStems;
-    markAudio(wantsStems ? 'плеер: дорожки' : 'плеер: оригинал');
+    markAudio(wantsStems ? tr('плеер: дорожки') : tr('плеер: оригинал'));
     if (wantsStems) {
       const urls: Record<string, string> = {};
       STEM_ORDER.forEach((id) => (urls[id] = stemUrl(track.jobId!, id)));
@@ -211,7 +212,7 @@ function startDeck(d: StemDeck, urls: Record<string, string>, track: Track, prev
       // The original (preview) keeps playing; say so instead of faders that silently do nothing.
       if (stems) {
         deckStems = false;
-        markAudio('плеер: оригинал (дорожки не скачались)');
+        markAudio(tr('плеер: оригинал (дорожки не скачались)'));
       }
       usePlayer.setState({ loading: false, stemsPending: false, ...(stems && !usePlayer.getState().problem ? { problem: 'stems' as const } : {}) });
     },

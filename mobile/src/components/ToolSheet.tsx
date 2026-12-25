@@ -11,6 +11,7 @@ import { Knob } from './Knob';
 import { DockActions, DockPanel, dockCard } from './DockPanel';
 import { Grabber } from './Grabber';
 import { PullSheet } from './pull';
+import { tr } from '@/lib/i18n';
 
 export type ToolId = 'tempo' | 'key' | 'loop' | 'metro' | 'fx';
 
@@ -37,53 +38,53 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
 
   const sheets: Record<ToolId, Sheet> = {
     tempo: {
-      title: 'Темп',
-      note: baseBpm ? `оригинал ${Math.round(baseBpm)} BPM` : '',
+      title: tr('Темп'),
+      note: baseBpm ? tr('оригинал {0} BPM', { 0: Math.round(baseBpm) }) : '',
       big: `${t.tempo}×`,
-      sub: `${bpm ? `${bpm} BPM · ` : ''}${t.keepKey ? 'тональность не меняется' : 'тональность меняется вместе с темпом'}`,
+      sub: `${bpm ? `${bpm} BPM · ` : ''}${t.keepKey ? tr('тональность не меняется') : tr('тональность меняется вместе с темпом')}`,
       options: TEMPOS.map((x) => ({ label: `${x}×`, on: t.tempo === x, pick: () => set({ tempo: x }) })),
-      toggle: { label: 'Сохранять тональность', value: t.keepKey, set: (v) => set({ keepKey: v }) },
+      toggle: { label: tr('Сохранять тональность'), value: t.keepKey, set: (v) => set({ keepKey: v }) },
       reset: () => set({ tempo: 1, keepKey: true }),
     },
     key: {
-      title: 'Тональность',
-      note: track.key ? `оригинал ${track.key}` : '',
+      title: tr('Тональность'),
+      note: track.key ? tr('оригинал {key}', { key: track.key }) : '',
       big: signed(t.key),
-      sub: `полутонов${track.key ? ` · ${transposeKey(track.key, t.key)}` : ''}`,
+      sub: tr('полутонов{0}', { 0: track.key ? ` · ${transposeKey(track.key, t.key)}` : '' }),
       options: KEYS.map((x) => ({ label: signed(x), on: t.key === x, pick: () => set({ key: x }) })),
-      toggle: { label: 'Сохранять темп', value: t.keepTempo, set: (v) => set({ keepTempo: v }) },
+      toggle: { label: tr('Сохранять темп'), value: t.keepTempo, set: (v) => set({ keepTempo: v }) },
       reset: () => set({ key: 0, keepTempo: true }),
     },
     loop: {
-      title: 'Луп',
+      title: tr('Луп'),
       note: '',
-      big: LOOPS[t.loop],
+      big: tr(LOOPS[t.loop]),
       sub: bpm
-        ? 'Повторяет такты с того места, где сейчас играет. Перемотай, чтобы выбрать другой кусок'
-        : 'Повторяет кусок трека по кругу. Темп трека не определён, такт считаю как при 120 BPM',
-      options: LOOPS.map((l, i) => ({ label: l, on: t.loop === i, pick: () => set({ loop: i as Tools['loop'] }) })),
-      toggle: { label: 'Плавный переход на стыке', value: t.smoothLoop, set: (v) => set({ smoothLoop: v }) },
+        ? tr('Повторяет такты с того места, где сейчас играет. Перемотай, чтобы выбрать другой кусок')
+        : tr('Повторяет кусок трека по кругу. Темп трека не определён, такт считаю как при 120 BPM'),
+      options: LOOPS.map((l, i) => ({ label: tr(l), on: t.loop === i, pick: () => set({ loop: i as Tools['loop'] }) })),
+      toggle: { label: tr('Плавный переход на стыке'), value: t.smoothLoop, set: (v) => set({ smoothLoop: v }) },
       reset: () => set({ loop: 0, smoothLoop: true }),
     },
     metro: {
-      title: 'Метроном',
+      title: tr('Метроном'),
       note: bpm ? `${bpm} BPM` : '',
-      big: t.metro ? 'Вкл' : 'Выкл',
-      sub: bpm ? 'Щелчок в такт, слышно только тебе' : 'Нужен темп трека: он появится после обработки на сервере',
+      big: t.metro ? tr('Вкл') : tr('Выкл'),
+      sub: bpm ? tr('Щелчок в такт, слышно только тебе') : tr('Нужен темп трека: он появится после обработки на сервере'),
       options: [
-        { label: 'Выкл', on: !t.metro, pick: () => set({ metro: false }) },
-        { label: 'Вкл', on: t.metro, pick: () => set({ metro: true }) },
+        { label: tr('Выкл'), on: !t.metro, pick: () => set({ metro: false }) },
+        { label: tr('Вкл'), on: t.metro, pick: () => set({ metro: true }) },
       ],
-      toggle: { label: 'Акцент на первую долю', value: t.accent, set: (v) => set({ accent: v }) },
+      toggle: { label: tr('Акцент на первую долю'), value: t.accent, set: (v) => set({ accent: v }) },
       reset: () => set({ metro: false, accent: true }),
     },
     fx: {
-      title: 'Эффекты',
-      note: 'на весь микс',
+      title: tr('Эффекты'),
+      note: tr('на весь микс'),
       big: '',
       sub: '',
       options: [],
-      toggle: { label: 'Нормализовать громкость', value: t.normalize, set: (v) => set({ normalize: v }) },
+      toggle: { label: tr('Нормализовать громкость'), value: t.normalize, set: (v) => set({ normalize: v }) },
       reset: () => set({ fx: DEFAULT_TOOLS.fx, normalize: true }),
     },
   };
@@ -91,7 +92,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   const sh = tool ? sheets[tool] : null;
   const fx = t.fx;
   const setFx = (patch: Partial<Tools['fx']>) => set({ fx: { ...fx, ...patch } });
-  const filterText = Math.abs(fx.filter - 0.5) < 0.02 ? 'выкл' : fx.filter < 0.5 ? 'низы' : 'верха';
+  const filterText = Math.abs(fx.filter - 0.5) < 0.02 ? tr('выкл') : fx.filter < 0.5 ? tr('низы') : tr('верха');
 
   return (
     <PullSheet
@@ -139,20 +140,20 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
             {tool === 'fx' && (
               <View style={styles.knobs}>
                 <Knob
-                  label="Реверб"
+                  label={tr('Реверб')}
                   value={fx.reverb}
                   onChange={(v) => setFx({ reverb: v })}
                   valueText={`${Math.round(fx.reverb * 100)}%`}
                 />
                 <Knob
-                  label="Эхо"
+                  label={tr('Эхо')}
                   value={fx.echo}
                   onChange={(v) => setFx({ echo: v })}
                   valueText={`${Math.round(fx.echo * 100)}%`}
                 />
-                <Knob label="Фильтр" bipolar value={fx.filter} onChange={(v) => setFx({ filter: v })} valueText={filterText} />
+                <Knob label={tr('Фильтр')} bipolar value={fx.filter} onChange={(v) => setFx({ filter: v })} valueText={filterText} />
                 <Knob
-                  label="Лимит"
+                  label={tr('Лимит')}
                   value={fx.limit}
                   onChange={(v) => setFx({ limit: v })}
                   valueText={`-${(3 * (1 - fx.limit)).toFixed(1)} dB`}
@@ -166,23 +167,23 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
               <Text style={[type.caption, { fontSize: 11, lineHeight: 15, minHeight: 45, marginTop: spacing[2] }]}>
                 {live
                   ? tool === 'fx'
-                    ? 'Все эффекты слышно сразу, так же будет звучать сохранённый файл.'
+                    ? tr('Все эффекты слышно сразу, так же будет звучать сохранённый файл.')
                     : t.keepTempo
-                      ? 'Тон меняется сразу, темп остаётся прежним.'
-                      : 'Тон и темп меняются вместе, как на виниле.'
+                      ? tr('Тон меняется сразу, темп остаётся прежним.')
+                      : tr('Тон и темп меняются вместе, как на виниле.')
                   : rendering
-                  ? 'Готовлю звук на сервере, несколько секунд…'
+                  ? tr('Готовлю звук на сервере, несколько секунд…')
                   : fxFailed
-                    ? 'Сервер не успел приготовить звук. Сдвинь ползунок ещё раз или проверь, что ПК с сервером включён.'
+                    ? tr('Сервер не успел приготовить звук. Сдвинь ползунок ещё раз или проверь, что ПК с сервером включён.')
                   : !server && tool === 'fx'
-                    ? 'Эффекты работают, когда трек разложен на сервере.'
+                    ? tr('Эффекты работают, когда трек разложен на сервере.')
                     : !server && t.keepTempo
-                      ? 'Без сервера Тон слышно, если выключить «Сохранять темп»: тогда он меняется вместе с темпом, как на виниле.'
+                      ? tr('Без сервера Тон слышно, если выключить «Сохранять темп»: тогда он меняется вместе с темпом, как на виниле.')
                     : tool === 'fx'
-                      ? 'Реверб, эхо и фильтр слышно через несколько секунд после того, как отпустишь ползунок. Лимит и нормализация применяются при сохранении.'
+                      ? tr('Реверб, эхо и фильтр слышно через несколько секунд после того, как отпустишь ползунок. Лимит и нормализация применяются при сохранении.')
                       : t.keepTempo
-                        ? 'Тон меняет сервер, темп остаётся прежним.'
-                        : 'Тон и темп меняются вместе, как на виниле.'}
+                        ? tr('Тон меняет сервер, темп остаётся прежним.')
+                        : tr('Тон и темп меняются вместе, как на виниле.')}
               </Text>
             )}
 

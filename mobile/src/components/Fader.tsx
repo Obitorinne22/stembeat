@@ -10,6 +10,7 @@ import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-n
 import { dock, studio, type } from '@/theme';
 import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
+import { tr } from '@/lib/i18n';
 
 const STICK_W = 3;
 const BARS = 44;
@@ -137,7 +138,7 @@ export function Fader({
       </GestureDetector>
       {showLevel ? (
         <Text style={[type.mono, { fontSize: 12, width: 40, textAlign: 'right', color: onLight ? dock.textSecondary : dragLevel !== null ? studio.textStrong : studio.textSecondary }]}>
-          {shown < 0.005 ? 'выкл' : `${Math.round(shown * 100)}%`}
+          {shown < 0.005 ? tr('выкл') : `${Math.round(shown * 100)}%`}
         </Text>
       ) : null}
     </>

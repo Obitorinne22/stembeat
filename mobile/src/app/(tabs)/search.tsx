@@ -12,6 +12,7 @@ import { searchCollections, type Collection } from '@/lib/collections';
 import { shownPost } from '@/lib/features';
 import { search, sceneAvailable, type Author, type Post } from '@/lib/scene';
 import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Filter = 'all' | 'tracks' | 'people' | 'collections';
 
@@ -58,14 +59,14 @@ export default function SearchScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: spacing[2], paddingBottom: BOTTOM_SPACE, gap: 14 }}
       >
-        <AppHeader title="Поиск" />
+        <AppHeader title={tr('Поиск')} />
         <View style={styles.field}>
           <SearchIcon size={18} color={studio.textSecondary} />
           <TextInput
-            accessibilityLabel="Поиск"
+            accessibilityLabel={tr('Поиск')}
             value={q}
             onChangeText={setQ}
-            placeholder="Артисты, треки, альбомы"
+            placeholder={tr('Артисты, треки, альбомы')}
             placeholderTextColor={studio.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -73,17 +74,17 @@ export default function SearchScreen() {
             style={[styles.input, { outlineStyle: 'none' } as object]}
           />
           {q ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Очистить" hitSlop={8} onPress={() => setQ('')}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Очистить')} hitSlop={8} onPress={() => setQ('')}>
               <X size={18} color={studio.textSecondary} />
             </Pressable>
           ) : null}
         </View>
         <UnderlineTabs
           options={[
-            { id: 'all', label: 'Всё' },
-            { id: 'tracks', label: 'Треки' },
-            { id: 'people', label: 'Артисты' },
-            { id: 'collections', label: 'Альбомы' },
+            { id: 'all', label: tr('Всё') },
+            { id: 'tracks', label: tr('Треки') },
+            { id: 'people', label: tr('Артисты') },
+            { id: 'collections', label: tr('Альбомы') },
           ]}
           value={filter}
           onChange={setFilter}
@@ -92,17 +93,17 @@ export default function SearchScreen() {
         {error ? <Text style={[type.caption, { textAlign: 'center' }]}>{error}</Text> : null}
         {!sceneAvailable() ? (
           <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>
-            Поиск работает, когда приложение подключено к серверу.
+            {tr('Поиск работает, когда приложение подключено к серверу.')}
           </Text>
         ) : q.trim().length < 2 ? (
-          <EmptyState title="Кого ищем?" sub="Напиши хотя бы две буквы: ник автора, название трека, альбома или плейлиста." />
+          <EmptyState title={tr('Кого ищем?')} sub={tr('Напиши хотя бы две буквы: ник автора, название трека, альбома или плейлиста.')} />
         ) : res && !showPeople && !showPosts && !showCols ? (
-          <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>Ничего не нашлось по «{q.trim()}».</Text>
+          <Text style={[type.caption, { textAlign: 'center', marginTop: 24 }]}>{tr('Ничего не нашлось по «')}{q.trim()}».</Text>
         ) : null}
 
         {showPeople && (
           <View style={{ marginTop: 6 }}>
-            <SectionTitle>Артисты</SectionTitle>
+            <SectionTitle>{tr('Артисты')}</SectionTitle>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -117,7 +118,7 @@ export default function SearchScreen() {
         )}
         {showPosts && (
           <View style={{ marginTop: 6 }}>
-            <SectionTitle>Треки</SectionTitle>
+            <SectionTitle>{tr('Треки')}</SectionTitle>
             <View style={{ marginHorizontal: -8, gap: 2 }}>
               {res!.posts.map((p) => (
                 <PostRow key={p.id} post={p} queue={res!.posts} onChange={replace} />
@@ -127,7 +128,7 @@ export default function SearchScreen() {
         )}
         {showCols && (
           <View style={{ marginTop: 6 }}>
-            <SectionTitle>Альбомы и плейлисты</SectionTitle>
+            <SectionTitle>{tr('Альбомы и плейлисты')}</SectionTitle>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 18 }}>
               {res!.cols.map((c) => (
                 <CollectionCard key={c.id} item={c} width={tile} />

@@ -31,6 +31,7 @@ import { isSplit, toolsOf, useStore, type Track } from '@/lib/store';
 import { splitFromPlayer } from '@/lib/upload';
 import { addToQueue } from '@/lib/upNext';
 import { font, GUTTER, spacing, studio, type } from '@/theme';
+import { tr, trServer } from '@/lib/i18n';
 
 /** The seek line and the two times, on their own subscription to the player's position. */
 function Progress({ track, live }: { track: Track; live: boolean }) {
@@ -43,7 +44,7 @@ function Progress({ track, live }: { track: Track; live: boolean }) {
     <View style={{ alignSelf: 'stretch' }}>
       <SeekBar
         line
-        accessibilityLabel="Перемотка"
+        accessibilityLabel={tr('Перемотка')}
         seed={track.id}
         value={duration > 0 ? Math.min(1, (live ? position : 0) / duration) : 0}
         onLive={(v) => setDragAt(v * duration)}
@@ -105,8 +106,8 @@ export default function PlayerScreen() {
   if (!track) {
     return (
       <PullScreen pull={pull} style={styles.center}>
-        <Text style={type.title}>Трек не найден</Text>
-        <PillButton label="В Медиатеку" onPress={() => router.replace('/library')} />
+        <Text style={type.title}>{tr('Трек не найден')}</Text>
+        <PillButton label={tr('В Медиатеку')} onPress={() => router.replace('/library')} />
       </PullScreen>
     );
   }
@@ -120,8 +121,8 @@ export default function PlayerScreen() {
   // The art fills the width like Spotify's, but leaves room for everything under it on small phones.
   const art = Math.round(Math.min(width - GUTTER * 2, height - insets.top - insets.bottom - 430, 380));
   const subtitle = split
-    ? (track.preset && presetById(track.preset)?.label) || 'Свой микс'
-    : (author ?? 'Мой трек');
+    ? (track.preset && presetById(track.preset)?.label) || tr('Свой микс')
+    : (author ?? tr('Мой трек'));
 
   const onPlay = () => {
     if (!live) {
@@ -142,12 +143,12 @@ export default function PlayerScreen() {
   };
 
   const splitLabel = split
-    ? 'Дорожки и запись'
+    ? tr('Дорожки и запись')
     : splitting
-      ? `Делится · ${Math.round(track.progress * 100)}%`
+      ? tr('Делится · {0}%', { 0: Math.round(track.progress * 100) })
       : asking
-        ? 'Проверяю сервер…'
-        : 'Разделить на дорожки';
+        ? tr('Проверяю сервер…')
+        : tr('Разделить на дорожки');
 
   return (
     <PullScreen pull={pull}>
@@ -165,13 +166,13 @@ export default function PlayerScreen() {
 
       {/* Pull this strip (or the cover) down, or tap the bar, to fold into the mini-player. */}
       <PullStrip pull={pull} style={{ paddingTop: topInset + 4 }}>
-        <Grabber label="Свернуть в мини-плеер" onClose={pull.close} />
+        <Grabber label={tr('Свернуть в мини-плеер')} onClose={pull.close} />
         <View style={styles.topRow}>
           <View style={{ width: 44 }} />
-          <Text style={styles.from}>Медиатека</Text>
+          <Text style={styles.from}>{tr('Медиатека')}</Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Ещё: поделиться, очередь, название"
+            accessibilityLabel={tr('Ещё: поделиться, очередь, название')}
             onPress={() => setSheet('more')}
             hitSlop={10}
             style={styles.more}
@@ -186,8 +187,8 @@ export default function PlayerScreen() {
           <SwipeTrack onNext={skipNext} onPrev={skipPrev}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
-              accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
+              accessibilityLabel={isPlaying ? tr('Пауза') : tr('Играть')}
+              accessibilityHint={tr('Смахни влево или вправо, чтобы переключить трек')}
               onPress={onPlay}
               style={[styles.art, { width: art, height: art }]}
             >
@@ -205,7 +206,7 @@ export default function PlayerScreen() {
         <View style={styles.titleRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${track.title}. Изменить название и обложку`}
+            accessibilityLabel={tr('{title}. Изменить название и обложку', { title: track.title })}
             onPress={() => setEdit(true)}
             style={{ flex: 1, minWidth: 0, gap: 2 }}
           >
@@ -218,7 +219,7 @@ export default function PlayerScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={track.liked ? 'Убрать из понравившихся' : 'Нравится'}
+            accessibilityLabel={track.liked ? tr('Убрать из понравившихся') : tr('Нравится')}
             onPress={() => updateTrack(track.id, { liked: !track.liked })}
             hitSlop={12}
           >
@@ -230,12 +231,12 @@ export default function PlayerScreen() {
 
         <View style={styles.controls}>
           <ShuffleButton size={22} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Предыдущий" onPress={skipPrev} hitSlop={12}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Предыдущий')} onPress={skipPrev} hitSlop={12}>
             <SkipBack size={32} color={studio.textPrimary} fill={studio.textPrimary} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
+            accessibilityLabel={isPlaying ? tr('Пауза') : tr('Играть')}
             onPress={onPlay}
             style={({ pressed }) => [styles.play, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
           >
@@ -245,7 +246,7 @@ export default function PlayerScreen() {
               <Play size={30} color={studio.onPrimary} fill={studio.onPrimary} style={{ marginLeft: 3 }} />
             )}
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Следующий" onPress={skipNext} hitSlop={12}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Следующий')} onPress={skipNext} hitSlop={12}>
             <SkipForward size={32} color={studio.textPrimary} fill={studio.textPrimary} />
           </Pressable>
           <RepeatButton size={22} />
@@ -255,21 +256,21 @@ export default function PlayerScreen() {
             the queue on the right; then our big one, the split (or the stems once split). */}
         <View style={{ gap: spacing[3], alignSelf: 'stretch' }}>
           <View style={styles.smallRow}>
-            <SmallButton label="Устройства: этот телефон, Bluetooth и AirPlay" onPress={() => setSheet('devices')}>
+            <SmallButton label={tr('Устройства: этот телефон, Bluetooth и AirPlay')} onPress={() => setSheet('devices')}>
               <MonitorSpeaker size={21} color={studio.textStrong} />
             </SmallButton>
             <SmallButton
-              label="Эквалайзер"
+              label={tr('Эквалайзер')}
               on={eqOn}
               onPress={() => router.push({ pathname: '/eq/[id]', params: { id: track.id } })}
             >
               <SlidersHorizontal size={20} color={eqOn ? studio.onPrimary : studio.textStrong} />
             </SmallButton>
             <View style={{ flex: 1 }} />
-            <SmallButton label="Поделиться" onPress={() => router.push({ pathname: '/share/[id]', params: { id: track.id } })}>
+            <SmallButton label={tr('Поделиться')} onPress={() => router.push({ pathname: '/share/[id]', params: { id: track.id } })}>
               <Share2 size={20} color={studio.textStrong} />
             </SmallButton>
-            <SmallButton label="Очередь" onPress={() => setSheet('queue')}>
+            <SmallButton label={tr('Очередь')} onPress={() => setSheet('queue')}>
               <ListMusic size={21} color={studio.textStrong} />
             </SmallButton>
           </View>
@@ -278,8 +279,8 @@ export default function PlayerScreen() {
             accessibilityLabel={splitLabel}
             accessibilityHint={
               split
-                ? 'Режимы, громкость дорожек, запись голоса и Сцена'
-                : 'Разделит трек на голос, ударные, бас и остальное'
+                ? tr('Режимы, громкость дорожек, запись голоса и Сцена')
+                : tr('Разделит трек на голос, ударные, бас и остальное')
             }
             disabled={asking}
             onPress={onSplit}
@@ -291,7 +292,7 @@ export default function PlayerScreen() {
           </Pressable>
           {track.splitError && !splitting ? (
             <Text accessibilityRole="alert" style={styles.note}>
-              {track.splitError}
+              {trServer(track.splitError)}
             </Text>
           ) : null}
         </View>
@@ -308,7 +309,7 @@ export default function PlayerScreen() {
         onShare={() => router.push({ pathname: '/share/[id]', params: { id: track.id } })}
         onAddToQueue={() => {
           addToQueue(track.id);
-          setToast('Добавлено в очередь');
+          setToast(tr('Добавлено в очередь'));
         }}
         onQueue={() => setSheet('queue')}
         onEdit={() => setEdit(true)}

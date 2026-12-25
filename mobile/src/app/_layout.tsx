@@ -18,6 +18,7 @@ import { loadServerChoice } from '@/lib/api';
 import { resumePending } from '@/lib/jobs';
 import { startNowPlaying } from '@/lib/nowPlaying';
 import { studio } from '@/theme';
+import { initLang, tr, useLang } from '@/lib/i18n';
 
 /**
  * Screens that slide up and are pulled down by hand (components/pull.tsx). They move themselves, so the
@@ -46,15 +47,15 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const btn = { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 } as const;
   return (
     <View style={{ flex: 1, backgroundColor: studio.backgroundBody, justifyContent: 'center', padding: 28, gap: 14 }}>
-      <Text style={{ color: studio.textPrimary, fontSize: 22, fontWeight: '700' }}>Что-то пошло не так</Text>
+      <Text style={{ color: studio.textPrimary, fontSize: 22, fontWeight: '700' }}>{tr('Что-то пошло не так')}</Text>
       <Text style={{ color: studio.textSecondary, fontSize: 15, lineHeight: 21 }}>
-        Экран не смог открыться. Твои треки на месте. Сделай скриншот этого экрана, если ошибка повторится.
+        {tr('Экран не смог открыться. Твои треки на месте. Сделай скриншот этого экрана, если ошибка повторится.')}
       </Text>
       <Text selectable style={{ color: studio.textSecondary, fontSize: 12, fontFamily: 'Courier' }} numberOfLines={6}>
         {error.message}
       </Text>
       <Pressable onPress={() => void retry()} style={[btn, { backgroundColor: studio.primary }]}>
-        <Text style={{ color: studio.onPrimary, fontSize: 16, fontWeight: '600' }}>Попробовать снова</Text>
+        <Text style={{ color: studio.onPrimary, fontSize: 16, fontWeight: '600' }}>{tr('Попробовать снова')}</Text>
       </Pressable>
       <Pressable
         onPress={() => {
@@ -66,7 +67,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         }}
         style={[btn, { borderWidth: 1, borderColor: studio.outline }]}
       >
-        <Text style={{ color: studio.textPrimary, fontSize: 16 }}>На главную</Text>
+        <Text style={{ color: studio.textPrimary, fontSize: 16 }}>{tr('На главную')}</Text>
       </Pressable>
     </View>
   );
@@ -93,7 +94,11 @@ export default function RootLayout() {
   const showOnboarding = signedIn && !hasProfile;
   const inApp = (signedIn && hasProfile) || (!signedIn && guest);
 
+  const langReady = useLang((s) => s.ready);
+  const lang = useLang((s) => s.lang);
+
   useEffect(() => {
+    void initLang();
     void initAuth();
     // Lock screen, Control Center, Android media notification, headphone buttons.
     startNowPlaying();
@@ -114,7 +119,7 @@ export default function RootLayout() {
     const t = setTimeout(() => setWaited(true), 8000);
     return () => clearTimeout(t);
   }, []);
-  const ready = ((loaded || !!error) && authReady) || waited;
+  const ready = ((loaded || !!error) && authReady && langReady) || waited;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
@@ -123,7 +128,8 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: studio.backgroundBody }}>
-      <SafeAreaProvider>
+      {/* key: a new interface language redraws every screen (lib/i18n). */}
+      <SafeAreaProvider key={lang}>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: studio.backgroundBody } }}>
           {/* Signed out and not a guest: welcome, email sign-in / sign-up. */}

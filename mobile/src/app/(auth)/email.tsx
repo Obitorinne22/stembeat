@@ -11,6 +11,7 @@ import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { IconButton, PillButton } from '@/components/ui';
 import { resetPassword, signInWithEmail, signUpWithEmail, validateCredentials, validateProfile } from '@/lib/auth';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function EmailAuth() {
   const params = useLocalSearchParams<{ mode?: string }>();
@@ -56,8 +57,8 @@ export default function EmailAuth() {
     try {
       await resetPassword(email);
       Alert.alert(
-        'Письмо отправлено',
-        `Открой ссылку из письма на ${email.trim()} на этом телефоне: приложение откроется и попросит новый пароль. Письмо может попасть в «Спам».`,
+        tr('Письмо отправлено'),
+        tr('Открой ссылку из письма на {0} на этом телефоне: приложение откроется и попросит новый пароль. Письмо может попасть в «Спам».', { 0: email.trim() }),
       );
     } catch (e) {
       setError((e as Error).message);
@@ -68,20 +69,20 @@ export default function EmailAuth() {
     <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingHorizontal: GUTTER, paddingTop: spacing[2] }}>
-          <IconButton label="Назад" onPress={() => router.back()}>
+          <IconButton label={tr('Назад')} onPress={() => router.back()}>
             <ChevronLeft size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
         <FitScroll style={{ paddingHorizontal: GUTTER, paddingBottom: spacing[4], gap: spacing[4] }}>
           <View style={{ gap: spacing[2], marginTop: spacing[3] }}>
-            <Text style={type.display}>{signup ? 'Регистрация' : 'Вход'}</Text>
+            <Text style={type.display}>{signup ? tr('Регистрация') : tr('Вход')}</Text>
             <Text style={type.caption}>
-              {signup ? 'Почта, пароль, имя и никнейм.' : 'По паролю или по коду, который придёт на почту.'}
+              {signup ? tr('Почта, пароль, имя и никнейм.') : tr('По паролю или по коду, который придёт на почту.')}
             </Text>
           </View>
 
           <Field
-            label="Почта"
+            label={tr('Почта')}
             value={email}
             onChangeText={(v) => {
               setEmail(v);
@@ -95,17 +96,17 @@ export default function EmailAuth() {
             textContentType="emailAddress"
           />
           <Field
-            label="Пароль"
+            label={tr('Пароль')}
             value={password}
             onChangeText={(v) => {
               setPassword(v);
               setError(null);
             }}
-            placeholder={signup ? 'Минимум 8 символов' : 'Пароль'}
+            placeholder={signup ? tr('Минимум 8 символов') : tr('Пароль')}
             password
             autoComplete={signup ? 'new-password' : 'current-password'}
             textContentType={signup ? 'newPassword' : 'password'}
-            error={tried && password.length < 8 ? 'Минимум 8 символов' : null}
+            error={tried && password.length < 8 ? tr('Минимум 8 символов') : null}
           />
 
           {signup && (
@@ -123,7 +124,7 @@ export default function EmailAuth() {
           <View style={{ flex: 1 }} />
           <FormError message={error} />
           <PillButton
-            label={busy ? 'Подожди…' : signup ? 'Создать аккаунт' : 'Войти'}
+            label={busy ? tr('Подожди…') : signup ? tr('Создать аккаунт') : tr('Войти')}
             onPress={submit}
             disabled={busy}
             variant="solid"
@@ -132,7 +133,7 @@ export default function EmailAuth() {
 
           {!signup && (
             <PillButton
-              label="Войти по коду из письма"
+              label={tr('Войти по коду из письма')}
               variant="outline"
               onPress={() => router.push({ pathname: '/code', params: { email: email.trim() } })}
               disabled={busy}
@@ -141,7 +142,7 @@ export default function EmailAuth() {
           )}
           {!signup && (
             <Pressable accessibilityRole="button" onPress={forgot} style={{ alignSelf: 'center', padding: spacing[2] }}>
-              <Text style={type.caption}>Забыл пароль</Text>
+              <Text style={type.caption}>{tr('Забыл пароль')}</Text>
             </Pressable>
           )}
           <Pressable
@@ -154,8 +155,8 @@ export default function EmailAuth() {
             style={{ alignSelf: 'center', padding: spacing[2] }}
           >
             <Text style={type.caption}>
-              {signup ? 'Уже есть аккаунт? ' : 'Нет аккаунта? '}
-              <Text style={{ color: studio.textPrimary }}>{signup ? 'Войти' : 'Зарегистрироваться'}</Text>
+              {signup ? tr('Уже есть аккаунт? ') : tr('Нет аккаунта? ')}
+              <Text style={{ color: studio.textPrimary }}>{signup ? tr('Войти') : tr('Зарегистрироваться')}</Text>
             </Text>
           </Pressable>
         </FitScroll>

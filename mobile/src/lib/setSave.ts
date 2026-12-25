@@ -9,13 +9,14 @@ import type { SetRecording } from '../../modules/set-recorder';
 import { dir, exportUri, shareFile } from './files';
 import { clock, tracklistText, type TracklistItem } from './scene';
 import { useStore, type TrackExport } from './store';
+import { tr } from '@/lib/i18n';
 
 export type SetTrackItem = { title: string; at: number };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export function setTitle(at: number) {
   const d = new Date(at);
-  return `DJ-сет ${pad(d.getDate())}.${pad(d.getMonth() + 1)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return tr('DJ-сет {0}.{1}, {2}:{3}', { 0: pad(d.getDate()), 1: pad(d.getMonth() + 1), 2: pad(d.getHours()), 3: pad(d.getMinutes()) });
 }
 
 /** «Artist - Title» lines with timestamps for the publish screen. */
@@ -57,7 +58,7 @@ export function saveSet(rec: SetRecording, startedAt: number, items: SetTrackIte
   store.updateTrack(track.id, {
     status: 'done',
     progress: 1,
-    stage: 'Готово',
+    stage: tr('Готово'),
     duration: rec.duration || null,
   });
 
@@ -66,13 +67,13 @@ export function saveSet(rec: SetRecording, startedAt: number, items: SetTrackIte
     try {
       const copy = new File(dir('exports'), `${title.replace(/[:,]/g, '')} ${stamp}.m4a`);
       new File(dir('sources'), sourceFile).copySync(copy);
-      audio = { file: copy.name, format: 'm4a', at: Date.now(), label: 'DJ-сет' };
+      audio = { file: copy.name, format: 'm4a', at: Date.now(), label: tr('DJ-сет') };
     } catch {
       audio = null;
     }
   }
   const videoFile = rec.video ? move(rec.video, 'exports', `${title.replace(/[:,]/g, '')} ${stamp}.mp4`) : null;
-  const video: TrackExport | null = videoFile ? { file: videoFile, format: 'mp4', at: Date.now(), label: 'DJ-сет · видео' } : null;
+  const video: TrackExport | null = videoFile ? { file: videoFile, format: 'mp4', at: Date.now(), label: tr('DJ-сет · видео') } : null;
   // Newest first in Готовые: the video above the sound.
   if (audio) store.addExport(track.id, audio);
   if (video) store.addExport(track.id, video);
@@ -85,7 +86,7 @@ export function offerSet(s: SavedSet, length: number) {
   if (s.video) {
     const v = s.video;
     buttons.push({
-      text: 'Видео в TikTok / Reels',
+      text: tr('Видео в TikTok / Reels'),
       onPress: () => {
         const uri = exportUri(v);
         if (uri) void shareFile(uri, 'mp4').catch(() => {});
@@ -95,15 +96,15 @@ export function offerSet(s: SavedSet, length: number) {
   if (s.audio) {
     const a = s.audio;
     buttons.push({
-      text: 'Выложить на Сцену',
+      text: tr('Выложить на Сцену'),
       onPress: () =>
         router.replace({ pathname: '/publish/[id]', params: { id: s.trackId, file: a.file, kind: 'set', tracklist: s.tracklist } }),
     });
   }
-  buttons.push({ text: 'Готово', style: 'cancel' });
+  buttons.push({ text: tr('Готово'), style: 'cancel' });
   Alert.alert(
-    'Сет сохранён',
-    `${clock(length)}${s.audio ? '' : ', без звука'}. Он в Медиатеке → Готовые: оттуда можно выложить на Сцену или поделиться.`,
+    tr('Сет сохранён'),
+    tr('{0}{1}. Он в Медиатеке → Готовые: оттуда можно выложить на Сцену или поделиться.', { 0: clock(length), 1: s.audio ? '' : tr(', без звука') }),
     buttons,
   );
 }

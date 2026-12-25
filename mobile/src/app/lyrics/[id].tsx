@@ -14,6 +14,7 @@ import { IconButton } from '@/components/ui';
 import { isSynced, linesFromText, lyricsText } from '@/lib/lyrics';
 import { useStore } from '@/lib/store';
 import { font, GUTTER, spacing, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function LyricsEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,13 +41,13 @@ export default function LyricsEditor() {
 
   const paste = async () => {
     const clip = (await Clipboard.getStringAsync().catch(() => '')).trim();
-    if (!clip) return Alert.alert('Буфер пуст', 'Скопируй текст в заметках или в чате и нажми ещё раз.');
+    if (!clip) return Alert.alert(tr('Буфер пуст'), tr('Скопируй текст в заметках или в чате и нажми ещё раз.'));
     setText((t) => (t.trim() ? `${t.replace(/\s+$/, '')}\n\n${clip}` : clip));
   };
   const clear = () =>
-    Alert.alert('Стереть весь текст?', undefined, [
-      { text: 'Отмена', style: 'cancel' },
-      { text: 'Стереть', style: 'destructive', onPress: () => setText('') },
+    Alert.alert(tr('Стереть весь текст?'), undefined, [
+      { text: tr('Отмена'), style: 'cancel' },
+      { text: tr('Стереть'), style: 'destructive', onPress: () => setText('') },
     ]);
 
   return (
@@ -54,37 +55,37 @@ export default function LyricsEditor() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <PullStrip pull={pull}>
       <View style={{ paddingTop: top }}>
-        <Grabber onClose={pull.close} label="Закрыть текст" />
+        <Grabber onClose={pull.close} label={tr('Закрыть текст')} />
       </View>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
-          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Текст песни</Text>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{tr('Текст песни')}</Text>
           <Text numberOfLines={1} style={type.caption}>
             {track?.title ?? ''}
           </Text>
         </View>
-        <IconButton label="Вставить из буфера" onPress={paste}>
+        <IconButton label={tr('Вставить из буфера')} onPress={paste}>
           <ClipboardPaste size={18} color={studio.textPrimary} />
         </IconButton>
-        <IconButton label="Стереть текст" onPress={clear} disabled={!text}>
+        <IconButton label={tr('Стереть текст')} onPress={clear} disabled={!text}>
           <Eraser size={18} color={studio.textPrimary} />
         </IconButton>
       </View>
       </PullStrip>
       {isSynced(track?.lyrics) ? (
-        <Text style={styles.note}>Строки из распознавания идут в такт с песней. Исправленная строка остаётся на своём месте.</Text>
+        <Text style={styles.note}>{tr('Строки из распознавания идут в такт с песней. Исправленная строка остаётся на своём месте.')}</Text>
       ) : null}
       <TextInput
         value={text}
         onChangeText={setText}
         multiline
         autoFocus={!text}
-        placeholder={'Первая строка куплета\nВторая строка…'}
+        placeholder={tr('Первая строка куплета\nВторая строка…')}
         placeholderTextColor={studio.textMuted}
         selectionColor={studio.textStrong}
         textAlignVertical="top"
         autoCapitalize="sentences"
-        accessibilityLabel="Текст песни"
+        accessibilityLabel={tr('Текст песни')}
         style={styles.input}
       />
     </KeyboardAvoidingView>

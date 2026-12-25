@@ -18,15 +18,16 @@ import { DJ_ENABLED, shownPost } from '@/lib/features';
 import { fetchFeed, sceneAvailable, type Author, type FeedTab, type Post } from '@/lib/scene';
 import { useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Filter = 'all' | 'tracks' | FeedTab;
 
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Всё' },
-  { id: 'tracks', label: 'Треки' },
-  { id: 'sets', label: DJ_ENABLED ? 'Сеты' : 'Сеты · скоро' },
-  { id: 'stems', label: 'Открытые стемы' },
-  { id: 'following', label: 'Подписки' },
+  { id: 'all', get label() { return tr('Всё'); } },
+  { id: 'tracks', get label() { return tr('Треки'); } },
+  { id: 'sets', get label() { return tr(DJ_ENABLED ? 'Сеты' : 'Сеты · скоро'); } },
+  { id: 'stems', get label() { return tr('Открытые стемы'); } },
+  { id: 'following', get label() { return tr('Подписки'); } },
 ];
 
 type Feeds = { new: Post[]; following: Post[]; sets: Post[]; stems: Post[] };
@@ -44,7 +45,7 @@ export default function Home() {
   const load = useCallback(async () => {
     if (!sceneAvailable()) {
       setFeeds(NONE);
-      setError('Сцена работает, когда приложение подключено к серверу.');
+      setError(tr('Сцена работает, когда приложение подключено к серверу.'));
       return;
     }
     // DJ sets are hidden for the beta (lib/features.ts): no sets feed, and set posts are left out of the rest.
@@ -85,21 +86,21 @@ export default function Home() {
   const empty =
     filter === 'sets' && !DJ_ENABLED ? (
       <EmptyState
-        title="DJ-сеты скоро"
-        sub="Скоро здесь появятся сеты: две деки, стемы, запись микса с треклистом и публикация на Сцену."
+        title={tr('DJ-сеты скоро')}
+        sub={tr('Скоро здесь появятся сеты: две деки, стемы, запись микса с треклистом и публикация на Сцену.')}
       />
     ) : error != null ? (
-      <EmptyState title="Не загрузилось" sub={error} />
+      <EmptyState title={tr('Не загрузилось')} sub={error} />
     ) : feeds == null ? (
-      <Text style={[type.caption, { textAlign: 'center', paddingVertical: 40 }]}>Загружаю…</Text>
+      <Text style={[type.caption, { textAlign: 'center', paddingVertical: 40 }]}>{tr('Загружаю…')}</Text>
     ) : filter === 'following' && !signedIn ? (
-      <EmptyState title="Войди в аккаунт" sub="Подписывайся на авторов, и их новинки появятся здесь." />
+      <EmptyState title={tr('Войди в аккаунт')} sub={tr('Подписывайся на авторов, и их новинки появятся здесь.')} />
     ) : filter === 'following' ? (
-      <EmptyState title="Пока пусто" sub="Подпишись на авторов на главной или через поиск." />
+      <EmptyState title={tr('Пока пусто')} sub={tr('Подпишись на авторов на главной или через поиск.')} />
     ) : (
       <EmptyState
-        title="Здесь будут новинки"
-        sub="Стань первым: выложи свой бит или трек. Публикуется только своя музыка."
+        title={tr('Здесь будут новинки')}
+        sub={tr('Стань первым: выложи свой бит или трек. Публикуется только своя музыка.')}
       />
     );
 
@@ -150,12 +151,12 @@ export default function Home() {
             <View style={{ gap: 28 }}>
               <QuickGrid posts={f.new.slice(0, 6)} />
               <PublishBanner />
-              <Shelf title="Новые релизы" posts={f.new.filter((p) => p.kind === 'track').slice(0, 12)} />
-              {f.following.length > 0 && <Shelf title="Из подписок" posts={f.following.slice(0, 12)} />}
+              <Shelf title={tr('Новые релизы')} posts={f.new.filter((p) => p.kind === 'track').slice(0, 12)} />
+              {f.following.length > 0 && <Shelf title={tr('Из подписок')} posts={f.following.slice(0, 12)} />}
               <Authors posts={f.new} />
-              {f.sets.length > 0 && <Shelf title="DJ-сеты" posts={f.sets.slice(0, 12)} />}
+              {f.sets.length > 0 && <Shelf title={tr('DJ-сеты')} posts={f.sets.slice(0, 12)} />}
               {f.stems.length > 0 && (
-                <Shelf title="Открытые стемы" sub="Авторы разрешили брать дорожки" posts={f.stems.slice(0, 12)} />
+                <Shelf title={tr('Открытые стемы')} sub={tr('Авторы разрешили брать дорожки')} posts={f.stems.slice(0, 12)} />
               )}
               <StudioBanner />
             </View>
@@ -203,7 +204,7 @@ function ShelfTitle({ title, sub, onMore }: { title: string; sub?: string; onMor
       </View>
       {onMore ? (
         <Pressable accessibilityRole="link" hitSlop={8} onPress={onMore}>
-          <Text style={[type.caption, { fontSize: 13, color: studio.textSecondary }]}>Все</Text>
+          <Text style={[type.caption, { fontSize: 13, color: studio.textSecondary }]}>{tr('Все')}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -234,7 +235,7 @@ function Shelf({ title, sub, posts }: { title: string; sub?: string; posts: Post
               <PostCover post={p} size={TILE} radius={0} />
               {/* Tape stickers like the concept: BPM on paper, set / open stems on red. */}
               <View style={styles.tapes}>
-                {p.kind === 'set' ? <Tape label="Сет" dark size={10} /> : p.openStems ? <Tape label="Стемы" dark size={10} /> : null}
+                {p.kind === 'set' ? <Tape label={tr('Сет')} dark size={10} /> : p.openStems ? <Tape label={tr('Стемы')} dark size={10} /> : null}
                 {p.bpm ? <Tape label={`${Math.round(p.bpm)} BPM`} size={10} /> : null}
               </View>
             </View>
@@ -259,7 +260,7 @@ function Authors({ posts }: { posts: Post[] }) {
   if (people.length < 2) return null;
   return (
     <View style={{ gap: 12 }}>
-      <ShelfTitle title="Авторы" />
+      <ShelfTitle title={tr('Авторы')} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -270,7 +271,7 @@ function Authors({ posts }: { posts: Post[] }) {
           <Pressable
             key={a.id}
             accessibilityRole="button"
-            accessibilityLabel={`Профиль ${a.username}`}
+            accessibilityLabel={tr('Профиль {username}', { username: a.username })}
             onPress={() => router.push({ pathname: '/artist/[username]', params: { username: a.username } })}
             style={({ pressed }) => [{ width: 112, alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 }]}
           >
@@ -290,7 +291,7 @@ function PublishBanner() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Выложить свой трек на Сцену"
+      accessibilityLabel={tr('Выложить свой трек на Сцену')}
       onPress={() => router.push('/publish/pick')}
       style={({ pressed }) => [styles.banner, styles.publish, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
@@ -298,8 +299,8 @@ function PublishBanner() {
         <Send size={20} color={studio.onPrimary} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>Выложить трек</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>{DJ_ENABLED ? 'Твой бит, трек или DJ-сет на Сцену' : 'Твой бит или трек на Сцену'}</Text>
+        <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>{tr('Выложить трек')}</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>{DJ_ENABLED ? tr('Твой бит, трек или DJ-сет на Сцену') : tr('Твой бит или трек на Сцену')}</Text>
       </View>
       <ChevronRight size={20} color={studio.textSecondary} />
     </Pressable>
@@ -311,7 +312,7 @@ function StudioBanner() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Открыть главную"
+      accessibilityLabel={tr('Открыть главную')}
       onPress={() => router.navigate('/')}
       style={({ pressed }) => [styles.banner, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
@@ -319,8 +320,8 @@ function StudioBanner() {
         <AudioLines size={22} color={studio.onPrimary} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>Своя музыка</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>Открой свои треки на главной</Text>
+        <Text style={[type.tab, { fontSize: 17, letterSpacing: 0, color: studio.textPrimary }]}>{tr('Своя музыка')}</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>{tr('Открой свои треки на главной')}</Text>
       </View>
       <ChevronRight size={20} color={studio.textSecondary} />
     </Pressable>

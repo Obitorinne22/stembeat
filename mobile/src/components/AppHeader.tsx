@@ -9,6 +9,7 @@ import { spacing, studio, type } from '@/theme';
 import { Mask } from './Mask';
 import { Avatar } from './ui';
 import { Wordmark } from './Wordmark';
+import { tr } from '@/lib/i18n';
 
 /**
  * The logo spot on welcome and Pro: the Hella Sound mask with its jack (it used to be an empty slot
@@ -30,7 +31,7 @@ export function LogoSlot() {
 export function ProfileButton() {
   const profile = useAuth((s) => s.profile);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Профиль" hitSlop={4} onPress={() => router.push('/profile')}>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr('Профиль')} hitSlop={4} onPress={() => router.push('/profile')}>
       <Avatar uri={profile?.avatarUrl ?? null} name={profile?.firstName ?? ''} diameter={36} />
     </Pressable>
   );

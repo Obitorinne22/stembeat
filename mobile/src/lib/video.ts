@@ -13,6 +13,7 @@ import { coverUri, safeName } from './files';
 import { presetById } from './presets';
 import { effectiveMix, toolsOf, type Track } from './store';
 import { exportFx } from './tools';
+import { tr } from '@/lib/i18n';
 
 export const VIDEO_LENGTHS = [15, 30, 60] as const;
 export type VideoLength = (typeof VIDEO_LENGTHS)[number];
@@ -56,7 +57,7 @@ async function multipart(fields: Record<string, string>, file?: { field: string;
 
 /** Starts the render on the server. `start` is in seconds of the track. */
 export async function startVideo(t: Track, opts: { start: number; length: VideoLength }): Promise<VideoJob> {
-  if (t.demo || !t.jobId) throw new Error('Видео собирается на сервере: сначала раздели трек.');
+  if (t.demo || !t.jobId) throw new Error(tr('Видео собирается на сервере: сначала раздели трек.'));
   const mix = effectiveMix(t);
   const options = {
     volumes: Object.fromEntries(STEM_ORDER.map((s) => [s, mix[s]])),
@@ -64,7 +65,7 @@ export async function startVideo(t: Track, opts: { start: number; length: VideoL
     start: Math.max(0, opts.start),
     length: opts.length,
     title: t.title,
-    label: t.preset ? presetById(t.preset).label : 'Свой микс',
+    label: t.preset ? presetById(t.preset).label : tr('Свой микс'),
     author: useAuth.getState().profile?.username ?? null,
     // Free videos carry the HELLA SOUND mark; Pro ones go clean.
     wordmark: !isPro(),
@@ -112,6 +113,6 @@ export async function downloadVideo(id: string, t: Track): Promise<string> {
 
 /** Share sheet: «Сохранить видео», TikTok, Instagram, Telegram… */
 export async function shareVideo(uri: string) {
-  if (!(await Sharing.isAvailableAsync())) throw new Error('На этом устройстве нельзя поделиться файлом');
-  await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: 'Видео для TikTok и Reels' });
+  if (!(await Sharing.isAvailableAsync())) throw new Error(tr('На этом устройстве нельзя поделиться файлом'));
+  await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: tr('Видео для TikTok и Reels') });
 }

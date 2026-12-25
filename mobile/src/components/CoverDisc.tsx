@@ -9,6 +9,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { studio, font } from '@/theme';
 import { DotMask } from './DotMask';
 import { Halftone, halftoneFor } from './Halftone';
+import { tr } from '@/lib/i18n';
 
 export const CoverDisc = memo(function CoverDisc({
   size = 44,
@@ -48,7 +49,7 @@ export const CoverDisc = memo(function CoverDisc({
     >
       <View style={[styles.center, { width: badge, height: badge, borderRadius: badge / 2, backgroundColor: studio.backgroundBody }]}>
         <Text
-          accessibilityLabel="Без обложки"
+          accessibilityLabel={tr('Без обложки')}
           style={{ ...font.heavy, fontSize: badge * 0.68, lineHeight: badge * 0.86, color: studio.textPrimary }}
         >
           ?

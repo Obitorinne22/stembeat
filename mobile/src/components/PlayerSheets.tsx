@@ -29,6 +29,7 @@ import { usePlayMode } from '@/lib/playMode';
 import { useStore, type Track } from '@/lib/store';
 import { removeFromQueue, SLEEP_MINUTES, useUpNext, type Sleep } from '@/lib/upNext';
 import { font, GUTTER, spacing, studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 function Strip({ title, close }: { title: string; close: () => void }) {
   return (
@@ -98,13 +99,13 @@ export function MoreSheet({
     if (then) setTimeout(then, 120);
   };
   return (
-    <PullSheet visible={visible} onClose={closed} glass strip={(close) => <Strip title="Трек" close={close} />}>
+    <PullSheet visible={visible} onClose={closed} glass strip={(close) => <Strip title={tr('Трек')} close={close} />}>
       {(close) => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
-          <Row icon={<Share2 {...ICON} />} label="Поделиться" onPress={pick(close, onShare)} />
-          <Row icon={<ListPlus {...ICON} />} label="Добавить в очередь" onPress={pick(close, onAddToQueue)} />
-          <Row icon={<ListMusic {...ICON} />} label="Перейти к очереди" onPress={pick(close, onQueue)} />
-          <Row icon={<Pencil {...ICON} />} label="Изменить название и обложку" onPress={pick(close, onEdit)} />
+          <Row icon={<Share2 {...ICON} />} label={tr('Поделиться')} onPress={pick(close, onShare)} />
+          <Row icon={<ListPlus {...ICON} />} label={tr('Добавить в очередь')} onPress={pick(close, onAddToQueue)} />
+          <Row icon={<ListMusic {...ICON} />} label={tr('Перейти к очереди')} onPress={pick(close, onQueue)} />
+          <Row icon={<Pencil {...ICON} />} label={tr('Изменить название и обложку')} onPress={pick(close, onEdit)} />
         </View>
       )}
     </PullSheet>
@@ -122,17 +123,17 @@ function useMinuteTick() {
 }
 
 export function sleepLabel(sleep: Sleep) {
-  if (!sleep) return 'Таймер сна';
-  if (sleep.kind === 'end') return 'До конца трека';
+  if (!sleep) return tr('Таймер сна');
+  if (sleep.kind === 'end') return tr('До конца трека');
   const left = Math.max(1, Math.ceil((sleep.at - Date.now()) / 60_000));
-  return `Сон через ${left} мин`;
+  return tr('Сон через {left} мин', { left });
 }
 
 function TrackLine({ track, onPress, right }: { track: Track; onPress?: () => void; right?: ReactNode }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Играть ${track.title}`}
+      accessibilityLabel={tr('Играть {title}', { title: track.title })}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
@@ -175,7 +176,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
       }}
       glass
       style={{ height: Math.round(height * 0.6) }}
-      strip={(close) => <Strip title={picking ? 'Таймер сна' : 'Очередь'} close={close} />}
+      strip={(close) => <Strip title={picking ? tr('Таймер сна') : tr('Очередь')} close={close} />}
     >
       {() => (
         <View style={{ flex: 1 }}>
@@ -185,7 +186,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
                 <Row
                   key={m}
                   icon={<Moon {...ICON} />}
-                  label={`${m} минут`}
+                  label={tr('{m} минут', { m })}
                   right={sleep?.kind === 'minutes' && sleep.minutes === m ? <Check {...ICON} /> : null}
                   onPress={() => {
                     setSleepTimer(m);
@@ -195,7 +196,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
               ))}
               <Row
                 icon={<Moon {...ICON} />}
-                label="До конца трека"
+                label={tr('До конца трека')}
                 right={sleep?.kind === 'end' ? <Check {...ICON} /> : null}
                 onPress={() => {
                   setSleepTimer('end');
@@ -205,7 +206,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
               {sleep ? (
                 <Row
                   icon={<X {...ICON} />}
-                  label="Выключить таймер"
+                  label={tr('Выключить таймер')}
                   onPress={() => {
                     setSleepTimer(null);
                     setPicking(false);
@@ -217,13 +218,13 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
             <ScrollView contentContainerStyle={{ paddingBottom: spacing[3] }}>
               {current ? (
                 <>
-                  <Text style={styles.section}>Сейчас играет</Text>
+                  <Text style={styles.section}>{tr('Сейчас играет')}</Text>
                   <TrackLine track={current} />
                 </>
               ) : null}
               {lined.length ? (
                 <>
-                  <Text style={styles.section}>Далее в очереди</Text>
+                  <Text style={styles.section}>{tr('Далее в очереди')}</Text>
                   {lined.map((id, i) => {
                     const t = byId(id);
                     if (!t) return null;
@@ -238,7 +239,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
                         right={
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={`Убрать из очереди ${t.title}`}
+                            accessibilityLabel={tr('Убрать из очереди {title}', { title: t.title })}
                             onPress={() => removeFromQueue(i)}
                             hitSlop={10}
                             style={styles.smallRound}
@@ -251,14 +252,14 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
                   })}
                 </>
               ) : null}
-              <Text style={styles.section}>{shuffled ? 'Дальше вразброс из Медиатеки' : 'Дальше из Медиатеки'}</Text>
+              <Text style={styles.section}>{shuffled ? tr('Дальше вразброс из Медиатеки') : tr('Дальше из Медиатеки')}</Text>
               {next.length ? (
                 next.map((id) => {
                   const t = byId(id);
                   return t ? <TrackLine key={id} track={t} onPress={() => playTrack(id)} /> : null;
                 })
               ) : (
-                <Text style={styles.empty}>Это последний трек. Добавь ещё через «+» или включи повтор.</Text>
+                <Text style={styles.empty}>{tr('Это последний трек. Добавь ещё через «+» или включи повтор.')}</Text>
               )}
             </ScrollView>
           )}
@@ -266,7 +267,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
           <View style={[styles.footer, { paddingBottom: Math.max(bottom, spacing[3]) }]}>
             <Chip
               on={shuffle}
-              label="Перемешать"
+              label={tr('Перемешать')}
               onPress={() => {
                 void Haptics.selectionAsync();
                 toggleShuffle();
@@ -303,7 +304,7 @@ function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () 
 // ---------- «Устройства» ----------
 
 const deviceName = () =>
-  Platform.OS === 'ios' ? ((Platform as { isPad?: boolean }).isPad ? 'Этот iPad' : 'Этот iPhone') : 'Этот телефон';
+  Platform.OS === 'ios' ? ((Platform as { isPad?: boolean }).isPad ? tr('Этот iPad') : tr('Этот iPhone')) : tr('Этот телефон');
 
 function outputIcon(o: AudioOutput | undefined) {
   const t = o?.type ?? '';
@@ -328,21 +329,21 @@ export function DevicesSheet({ visible, onClose }: { visible: boolean; onClose: 
   const here = onPhone(out);
 
   return (
-    <PullSheet visible={visible} onClose={onClose} glass strip={(close) => <Strip title="Устройства" close={close} />}>
+    <PullSheet visible={visible} onClose={onClose} glass strip={(close) => <Strip title={tr('Устройства')} close={close} />}>
       {() => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
-          <Text style={styles.section}>Сейчас играет на</Text>
+          <Text style={styles.section}>{tr('Сейчас играет на')}</Text>
           <Row
             icon={here ? <Smartphone {...ICON} /> : outputIcon(out)}
             label={here ? deviceName() : (out?.name ?? deviceName())}
-            sub={here ? 'Динамик телефона' : `Через ${deviceName().replace('Этот ', '')}`}
+            sub={here ? tr('Динамик телефона') : tr('Через {0}', { 0: Platform.OS === 'ios' ? ((Platform as { isPad?: boolean }).isPad ? 'iPad' : 'iPhone') : tr('телефон') })}
             right={<View style={styles.liveDot} />}
           />
-          <Text style={styles.section}>Другие устройства</Text>
+          <Text style={styles.section}>{tr('Другие устройства')}</Text>
           <Text style={styles.hint}>
             {Platform.OS === 'ios'
-              ? 'Наушники, колонки и телевизоры с AirPlay. Список показывает сам iPhone.'
-              : 'Bluetooth-наушники и колонки подключаются в настройках телефона.'}
+              ? tr('Наушники, колонки и телевизоры с AirPlay. Список показывает сам iPhone.')
+              : tr('Bluetooth-наушники и колонки подключаются в настройках телефона.')}
           </Text>
           <OutputButton />
         </View>
@@ -360,12 +361,12 @@ function OutputButton() {
   const label = (
     <View pointerEvents="none" style={styles.outputInner}>
       <Bluetooth size={18} color={studio.onPrimary} strokeWidth={2.2} />
-      <Text style={styles.outputText}>Bluetooth и AirPlay</Text>
+      <Text style={styles.outputText}>{tr('Bluetooth и AirPlay')}</Text>
     </View>
   );
   if (Platform.OS === 'ios' && RoutePickerView) {
     return (
-      <View accessible accessibilityRole="button" accessibilityLabel="Bluetooth и AirPlay" style={styles.output}>
+      <View accessible accessibilityRole="button" accessibilityLabel={tr('Bluetooth и AirPlay')} style={styles.output}>
         {label}
         <RoutePickerView tint="#00000000" activeTint="#00000000" style={StyleSheet.absoluteFill} />
       </View>
@@ -374,7 +375,7 @@ function OutputButton() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Bluetooth и AirPlay"
+      accessibilityLabel={tr('Bluetooth и AirPlay')}
       onPress={() => {
         if (Platform.OS === 'android') void Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS').catch(() => Linking.openSettings());
         else void Linking.openSettings();

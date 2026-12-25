@@ -29,6 +29,7 @@ export type EqPreset = { id: string; label: string; gains: number[]; note: strin
 
 // Curves tuned by ear for rap and beats over phone speakers and earbuds.
 export const EQ_PRESETS: EqPreset[] = [
+  // Labels stay in Russian here (tests load this file without the app): screens wrap them in tr().
   { id: 'flat', label: 'Оригинал', gains: FLAT, note: 'без изменений' },
   { id: 'bass', label: 'Больше баса', gains: [6, 5, 3.5, 1.5, 0, -0.5, 0, 0, 0.5, 1], note: 'плотный низ для 808' },
   { id: 'beat', label: 'Хип-хоп', gains: [3, 4.5, 2, -1.5, -2, -0.5, 1.5, 3, 2, 1], note: 'удар бочки и щелчок снейра' },

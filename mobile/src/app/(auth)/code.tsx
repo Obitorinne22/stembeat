@@ -14,6 +14,7 @@ import { IconButton, PillButton } from '@/components/ui';
 import { resendSignUpCode, sendEmailCode, verifyEmailCode } from '@/lib/auth';
 import { CODE_LENGTH, extractCode } from '@/lib/code';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 /** Supabase sends one letter per address a minute. */
 const RESEND_SECONDS = 60;
@@ -55,7 +56,7 @@ export default function CodeAuth() {
   const verify = async (digits: string) => {
     if (busy) return;
     if (digits.length !== CODE_LENGTH) {
-      setError(`В коде ${CODE_LENGTH} цифр`);
+      setError(tr('В коде {CODE_LENGTH} цифр', { CODE_LENGTH }));
       return;
     }
     setError(null);
@@ -81,7 +82,7 @@ export default function CodeAuth() {
   const paste = (text: string) => {
     const digits = extractCode(text);
     if (digits.length === CODE_LENGTH) changeCode(digits);
-    else setError('В буфере нет кода. Скопируй 6 цифр из письма');
+    else setError(tr('В буфере нет кода. Скопируй 6 цифр из письма'));
   };
 
   const changeEmail = () => {
@@ -98,17 +99,17 @@ export default function CodeAuth() {
     <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingHorizontal: GUTTER, paddingTop: spacing[2] }}>
-          <IconButton label="Назад" onPress={() => router.back()}>
+          <IconButton label={tr('Назад')} onPress={() => router.back()}>
             <ChevronLeft size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
         <FitScroll style={{ paddingHorizontal: GUTTER, paddingBottom: spacing[4], gap: spacing[4] }}>
           <View style={{ gap: spacing[2], marginTop: spacing[3] }}>
-            <Text style={type.display}>{onCode ? 'Код из письма' : 'Вход по коду'}</Text>
+            <Text style={type.display}>{onCode ? tr('Код из письма') : tr('Вход по коду')}</Text>
             <Text style={type.caption}>
               {onCode
-                ? `Письмо отправлено на ${email.trim()}. Если его нет, посмотри в «Спаме». Если в письме ссылка, открой её на этом телефоне.`
-                : 'Пришлём код на почту, пароль не нужен. Если аккаунта ещё нет, он создастся.'}
+                ? tr('Письмо отправлено на {0}. Если его нет, посмотри в «Спаме». Если в письме ссылка, открой её на этом телефоне.', { 0: email.trim() })
+                : tr('Пришлём код на почту, пароль не нужен. Если аккаунта ещё нет, он создастся.')}
             </Text>
           </View>
 
@@ -117,7 +118,7 @@ export default function CodeAuth() {
           ) : (
             <Field
               key="email"
-              label="Почта"
+              label={tr('Почта')}
               value={email}
               onChangeText={(v) => {
                 setEmail(v);
@@ -141,7 +142,7 @@ export default function CodeAuth() {
             <PasteCode onPaste={paste} />
           ) : (
             <PillButton
-              label={busy ? 'Подожди…' : onCode ? 'Войти' : 'Получить код'}
+              label={busy ? tr('Подожди…') : onCode ? tr('Войти') : tr('Получить код')}
               onPress={() => (onCode ? verify(code) : send())}
               disabled={busy}
               variant="solid"
@@ -151,7 +152,7 @@ export default function CodeAuth() {
           {onCode && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Pressable accessibilityRole="button" onPress={changeEmail} disabled={busy} style={{ paddingVertical: spacing[2] }}>
-                <Text style={type.caption}>Другая почта</Text>
+                <Text style={type.caption}>{tr('Другая почта')}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -160,7 +161,7 @@ export default function CodeAuth() {
                 style={{ paddingVertical: spacing[2] }}
               >
                 <Text style={[type.caption, !waiting && { color: studio.textPrimary }]}>
-                  {waiting ? `Новый код через ${wait} с` : 'Отправить ещё раз'}
+                  {waiting ? tr('Новый код через {wait} с', { wait }) : tr('Отправить ещё раз')}
                 </Text>
               </Pressable>
             </View>
@@ -191,7 +192,7 @@ function PasteCode({ onPaste }: { onPaste: (text: string) => void }) {
   }
   return (
     <PillButton
-      label="Вставить код"
+      label={tr('Вставить код')}
       variant="solid"
       onPress={() => {
         Clipboard.getStringAsync().then(onPaste, () => onPaste(''));

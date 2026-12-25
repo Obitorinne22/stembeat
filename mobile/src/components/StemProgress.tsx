@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { stem, STEM_LABEL, STEM_ORDER, studio, type, type StemId } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 const BARS = 40;
 
@@ -70,7 +71,7 @@ function StemLane({ id, fill, state }: { id: StemId; fill: number; state: 'done'
           {STEM_LABEL[id]}
         </Text>
         <Text style={[type.mono, state === 'done' && { color }]}>
-          {state === 'done' ? 'готово' : state === 'running' ? `${pct}%` : 'в очереди'}
+          {state === 'done' ? tr('готово') : state === 'running' ? `${pct}%` : tr('в очереди')}
         </Text>
       </View>
       <View style={styles.scale} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>

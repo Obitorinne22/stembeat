@@ -26,13 +26,14 @@ import { useAuth } from '@/lib/auth';
 import { coverUri, sourceUri } from '@/lib/files';
 import { useStore } from '@/lib/store';
 import { dock, font, GUTTER, spacing, studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Bg = 'cover' | 'ink' | 'paper' | 'dots';
 const BGS: { id: Bg; label: string }[] = [
-  { id: 'cover', label: 'Обложка' },
-  { id: 'ink', label: 'Чёрный' },
-  { id: 'paper', label: 'Светлый' },
-  { id: 'dots', label: 'Точки' },
+  { id: 'cover', get label() { return tr('Обложка'); } },
+  { id: 'ink', get label() { return tr('Чёрный'); } },
+  { id: 'paper', get label() { return tr('Светлый'); } },
+  { id: 'dots', get label() { return tr('Точки'); } },
 ];
 
 export default function ShareScreen() {
@@ -63,9 +64,9 @@ export default function ShareScreen() {
     try {
       // Full HD story size, whatever the preview's size on screen.
       const uri = await captureRef(card, { format: 'png', quality: 1, width: 1080, height: 1920 });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Поделиться треком' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: tr('Поделиться треком') });
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -73,19 +74,19 @@ export default function ShareScreen() {
 
   const shareFile = async () => {
     const uri = sourceUri(track);
-    if (!uri) return Alert.alert('Файла нет', 'Файл трека не нашёлся в телефоне.');
+    if (!uri) return Alert.alert(tr('Файла нет'), tr('Файл трека не нашёлся в телефоне.'));
     try {
       await Sharing.shareAsync(uri, { dialogTitle: track.title });
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     }
   };
 
   return (
     <PullScreen pull={pull}>
       <PullStrip pull={pull} style={{ paddingTop: topInset + 4 }}>
-        <Grabber label="Закрыть" onClose={pull.close} />
-        <Text style={styles.title}>Поделиться</Text>
+        <Grabber label={tr('Закрыть')} onClose={pull.close} />
+        <Text style={styles.title}>{tr('Поделиться')}</Text>
       </PullStrip>
 
       <View style={styles.body}>
@@ -134,7 +135,7 @@ export default function ShareScreen() {
         <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, spacing[4]) }]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Отправить трек файлом"
+            accessibilityLabel={tr('Отправить трек файлом')}
             onPress={shareFile}
             style={({ pressed }) => [styles.round, pressed && { opacity: 0.75 }]}
           >
@@ -142,14 +143,14 @@ export default function ShareScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Поделиться картинкой"
-            accessibilityHint="Истории, мессенджеры, сохранить в Фото"
+            accessibilityLabel={tr('Поделиться картинкой')}
+            accessibilityHint={tr('Истории, мессенджеры, сохранить в Фото')}
             disabled={busy}
             onPress={shareImage}
             style={({ pressed }) => [styles.main, { opacity: busy ? 0.6 : pressed ? 0.85 : 1 }]}
           >
             <Share2 size={18} color={studio.onPrimary} />
-            <Text style={styles.mainText}>{busy ? 'Готовлю картинку…' : 'Поделиться картинкой'}</Text>
+            <Text style={styles.mainText}>{busy ? tr('Готовлю картинку…') : tr('Поделиться картинкой')}</Text>
           </Pressable>
         </View>
       </View>

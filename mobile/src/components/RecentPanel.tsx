@@ -20,6 +20,7 @@ import { font, spacing, studio } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { Grabber } from './Grabber';
 import { flyTime } from './pull';
+import { tr } from '@/lib/i18n';
 
 const PER_PAGE = 4;
 const ROW_H = 72;
@@ -106,12 +107,12 @@ export function RecentPanel({ panel, onPick }: { panel: ReturnType<typeof useRec
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, dim]}>
-        <Pressable accessibilityLabel="Закрыть" style={StyleSheet.absoluteFill} onPress={hide} />
+        <Pressable accessibilityLabel={tr('Закрыть')} style={StyleSheet.absoluteFill} onPress={hide} />
       </Animated.View>
       <GestureDetector gesture={gesture}>
         <Animated.View style={[styles.panel, { width: panelW, height: panelH, paddingTop: insets.top + spacing[6] }, move]}>
           <Text accessibilityRole="header" style={styles.heading}>
-            Недавно слушали
+            {tr('Недавно слушали')}
           </Text>
           <ScrollView
             horizontal
@@ -139,7 +140,7 @@ export function RecentPanel({ panel, onPick }: { panel: ReturnType<typeof useRec
           <View style={styles.dots}>
             {pages.length > 1 ? pages.map((_, i) => <View key={i} style={[styles.dotPage, i === page && styles.dotOn]} />) : null}
           </View>
-          <Grabber label="Свернуть" onClose={hide} />
+          <Grabber label={tr('Свернуть')} onClose={hide} />
         </Animated.View>
       </GestureDetector>
     </View>
@@ -154,13 +155,13 @@ function Row({ track, last, onPress }: { track: Track; last: boolean; onPress: (
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${track.title}${playing ? ', играет' : ''}`}
+      accessibilityLabel={`${track.title}${playing ? tr(', играет') : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, current && styles.rowOn, !current && !last && styles.rowLine, pressed && { opacity: 0.75 }]}
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={playing ? 'Пауза' : 'Слушать'}
+        accessibilityLabel={playing ? tr('Пауза') : tr('Слушать')}
         disabled={!ready}
         onPress={() => {
           if (current) toggle();
@@ -186,12 +187,12 @@ function Row({ track, last, onPress }: { track: Track; last: boolean; onPress: (
           {track.title}
         </Text>
         <Text numberOfLines={1} style={styles.sub}>
-          {track.status !== 'done' ? 'Делится…' : track.preset ? (presetById(track.preset)?.label ?? 'Свой микс') : 'Свой микс'}
+          {track.status !== 'done' ? tr('Делится…') : track.preset ? (presetById(track.preset)?.label ?? tr('Свой микс')) : tr('Свой микс')}
         </Text>
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={track.liked ? 'Убрать из любимых' : 'В любимые'}
+        accessibilityLabel={track.liked ? tr('Убрать из любимых') : tr('В любимые')}
         hitSlop={8}
         onPress={() => useStore.getState().updateTrack(track.id, { liked: !track.liked })}
       >

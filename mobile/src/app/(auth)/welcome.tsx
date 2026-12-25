@@ -17,6 +17,7 @@ import { FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
 import { AUTH_DEMO, appleSignInPossible, continueAsGuest, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 // Crowd under a club light, black and white. Unsplash License (free for commercial use, no credit needed):
 // https://unsplash.com/photos/thKdhsk9yjw by @cmrcn_. Graded to grayscale in the repo copy.
@@ -74,7 +75,7 @@ export default function Welcome() {
         <View style={{ gap: spacing[3], paddingBottom: spacing[2] }}>
           <FormError message={error} />
           <PillButton
-            label={busy === 'google' ? 'Подожди…' : 'Продолжить с Google'}
+            label={busy === 'google' ? tr('Подожди…') : tr('Продолжить с Google')}
             variant="solid"
             icon={<GoogleIcon />}
             onPress={run('google', signInWithGoogle)}
@@ -94,7 +95,7 @@ export default function Welcome() {
             </View>
           ) : (
             <PillButton
-              label={busy === 'apple' ? 'Подожди…' : 'Продолжить с Apple'}
+              label={busy === 'apple' ? tr('Подожди…') : tr('Продолжить с Apple')}
               variant="outline"
               icon={<AppleIcon color={studio.textPrimary} />}
               onPress={run('apple', signInWithApple)}
@@ -104,7 +105,7 @@ export default function Welcome() {
           )}
           {/* One button for e-mail: the next screen signs in, and switches to sign-up in one tap. */}
           <PillButton
-            label="Войти по почте"
+            label={tr('Войти по почте')}
             variant="outline"
             icon={<Mail size={16} color={studio.textPrimary} />}
             onPress={() => router.push({ pathname: '/email', params: { mode: 'signin' } })}
@@ -113,25 +114,25 @@ export default function Welcome() {
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityHint="Треки сохранятся на телефоне, делиться ими можно после входа"
+            accessibilityHint={tr('Треки сохранятся на телефоне, делиться ими можно после входа')}
             onPress={continueAsGuest}
             disabled={busy !== null}
             hitSlop={8}
             style={{ alignSelf: 'center', paddingVertical: spacing[2], paddingHorizontal: spacing[4] }}
           >
-            <Text style={[type.caption, { color: studio.textPrimary }]}>Без аккаунта</Text>
+            <Text style={[type.caption, { color: studio.textPrimary }]}>{tr('Без аккаунта')}</Text>
           </Pressable>
           <Text style={styles.legal}>
-            Продолжая, ты принимаешь{' '}
+            {tr('Продолжая, ты принимаешь')}{' '}
             <Text accessibilityRole="link" onPress={openDoc(TERMS_URL)} style={styles.legalLink}>
-              условия использования
+              {tr('условия использования')}
             </Text>{' '}
-            и{' '}
+            {tr('и')}{' '}
             <Text accessibilityRole="link" onPress={openDoc(PRIVACY_URL)} style={styles.legalLink}>
-              политику конфиденциальности
+              {tr('политику конфиденциальности')}
             </Text>
             .
-            {AUTH_DEMO ? '\nДемо-режим: Supabase ещё не подключён, вход локальный.' : ''}
+            {AUTH_DEMO ? tr('\nДемо-режим: Supabase ещё не подключён, вход локальный.') : ''}
           </Text>
         </View>
       </SafeAreaView>

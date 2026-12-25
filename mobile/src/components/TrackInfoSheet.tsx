@@ -17,6 +17,7 @@ import { glass } from './Glass';
 import { DockActions, DockPanel } from './DockPanel';
 import { Grabber } from './Grabber';
 import { PullSheet } from './pull';
+import { tr } from '@/lib/i18n';
 
 export function trackAuthor(): string | null {
   return useAuth.getState().profile?.username ?? null;
@@ -30,7 +31,7 @@ export function TrackInfoSheet({
   onClose,
   value,
   onSave,
-  heading = 'О треке',
+  heading = tr('О треке'),
 }: {
   track: Track;
   visible: boolean;
@@ -56,7 +57,7 @@ export function TrackInfoSheet({
   const pick = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Нет доступа к фото', 'Разреши доступ к фото в настройках, чтобы добавить обложку.');
+      Alert.alert(tr('Нет доступа к фото'), tr('Разреши доступ к фото в настройках, чтобы добавить обложку.'));
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -75,7 +76,7 @@ export function TrackInfoSheet({
 
   const save = (done: () => void = onClose) => {
     const clean = title.trim();
-    if (!clean) return Alert.alert('Название пустое', 'Придумай название треку.');
+    if (!clean) return Alert.alert(tr('Название пустое'), tr('Придумай название треку.'));
     if (current.cover && current.cover !== cover) dropCover(current.cover);
     if (onSave) onSave({ title: clean.slice(0, 80), cover });
     else updateTrack(track.id, { title: clean.slice(0, 80), cover });
@@ -89,10 +90,10 @@ export function TrackInfoSheet({
 
   const dismiss = () => {
     if (!dirty) return onClose();
-    Alert.alert('Сохранить изменения?', 'Ты поменял название или обложку трека.', [
-      { text: 'Не сохранять', style: 'destructive', onPress: discard },
-      { text: 'Отмена', style: 'cancel' },
-      { text: 'Сохранить', onPress: () => save() },
+    Alert.alert(tr('Сохранить изменения?'), tr('Ты поменял название или обложку трека.'), [
+      { text: tr('Не сохранять'), style: 'destructive', onPress: discard },
+      { text: tr('Отмена'), style: 'cancel' },
+      { text: tr('Сохранить'), onPress: () => save() },
     ]);
   };
 
@@ -114,7 +115,7 @@ export function TrackInfoSheet({
           <View style={{ flexDirection: 'row', gap: spacing[4], alignItems: 'center' }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={preview ? 'Сменить обложку' : 'Добавить обложку'}
+              accessibilityLabel={preview ? tr('Сменить обложку') : tr('Добавить обложку')}
               onPress={pick}
             >
               {preview ? (
@@ -122,26 +123,26 @@ export function TrackInfoSheet({
               ) : (
                 <View style={[styles.cover, styles.coverEmpty]}>
                   <ImagePlus size={26} color={studio.textPrimary} />
-                  <Text style={[type.caption, { fontSize: 11 }]}>Обложка</Text>
+                  <Text style={[type.caption, { fontSize: 11 }]}>{tr('Обложка')}</Text>
                 </View>
               )}
             </Pressable>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={type.label}>Автор</Text>
-              <Text style={[type.bodyStrong, { fontSize: 17 }]}>{author ?? 'Гость'}</Text>
+              <Text style={type.label}>{tr('Автор')}</Text>
+              <Text style={[type.bodyStrong, { fontSize: 17 }]}>{author ?? tr('Гость')}</Text>
               <Text style={[type.caption, { fontSize: 12 }]}>
-                {author ? 'Это твой никнейм, меняется в профиле.' : 'Войди, чтобы подписывать треки своим ником.'}
+                {author ? tr('Это твой никнейм, меняется в профиле.') : tr('Войди, чтобы подписывать треки своим ником.')}
               </Text>
             </View>
           </View>
 
           <View style={{ marginTop: spacing[5] }}>
             <Field
-              label="Название"
+              label={tr('Название')}
               value={title}
               onChangeText={setTitle}
               maxLength={80}
-              placeholder="Как назовёшь трек?"
+              placeholder={tr('Как назовёшь трек?')}
               returnKeyType="done"
             />
           </View>
@@ -150,7 +151,7 @@ export function TrackInfoSheet({
           <DockPanel>
             <DockActions
               icon={<Trash2 size={20} color={dock.textPrimary} />}
-              resetLabel="Убрать обложку"
+              resetLabel={tr('Убрать обложку')}
               onReset={
                 cover
                   ? () => {

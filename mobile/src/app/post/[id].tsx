@@ -23,6 +23,7 @@ import { clock, deletePost, fetchCredit, fetchPost, type Credit, type Post } fro
 import { pauseScene, playPost, seekScene, skipScene, skipSceneBack, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { tr } from '@/lib/i18n';
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -78,7 +79,7 @@ export default function PostScreen() {
       <PullScreen pull={pull} style={styles.center}>
         {/* A post that never loads must still be closable. */}
         <Grabber onClose={pull.close} style={{ position: 'absolute', top }} />
-        <Text style={type.caption}>{missing ? 'Трек удалён или недоступен.' : 'Загружаю…'}</Text>
+        <Text style={type.caption}>{missing ? tr('Трек удалён или недоступен.') : tr('Загружаю…')}</Text>
       </PullScreen>
     );
   }
@@ -106,10 +107,10 @@ export default function PostScreen() {
   };
 
   const remove = () =>
-    Alert.alert('Удалить со Сцены?', 'Трек пропадёт из ленты и профиля. В твоей Студии он останется.', [
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(tr('Удалить со Сцены?'), tr('Трек пропадёт из ленты и профиля. В твоей Студии он останется.'), [
+      { text: tr('Отмена'), style: 'cancel' },
       {
-        text: 'Удалить',
+        text: tr('Удалить'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -117,7 +118,7 @@ export default function PostScreen() {
             await deletePost(post);
             pull.close();
           } catch (e) {
-            Alert.alert('Не удалось удалить', (e as Error).message);
+            Alert.alert(tr('Не удалось удалить'), (e as Error).message);
           }
         },
       },
@@ -146,8 +147,8 @@ export default function PostScreen() {
         {/* The glass panel overlaps the bottom of the cover, so the cover frosts through it. */}
         <Glass strong glow={playing} intensity={60} style={styles.panel}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {post.kind === 'set' ? <Tag label="диджей-сет" color={stem.bass} /> : null}
-            {post.openStems ? <Tag label="открытые стемы" color={studio.textPrimary} /> : null}
+            {post.kind === 'set' ? <Tag label={tr('диджей-сет')} color={stem.bass} /> : null}
+            {post.openStems ? <Tag label={tr('открытые стемы')} color={studio.textPrimary} /> : null}
             {post.genre ? <Tag label={post.genre} /> : null}
           </View>
           <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{post.title}</Text>
@@ -157,7 +158,7 @@ export default function PostScreen() {
 
           <View style={styles.transport}>
             <ShuffleButton />
-            <IconButton label={playing ? 'Пауза' : 'Играть'} filled diameter={52} onPress={() => playPost(post)}>
+            <IconButton label={playing ? tr('Пауза') : tr('Играть')} filled diameter={52} onPress={() => playPost(post)}>
               {playing ? (
                 <Pause size={20} color={studio.onPrimary} fill={studio.onPrimary} />
               ) : (
@@ -178,7 +179,7 @@ export default function PostScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={post.liked ? 'Убрать лайк' : 'Нравится'}
+              accessibilityLabel={post.liked ? tr('Убрать лайк') : tr('Нравится')}
               onPress={() => toggleLike(post, setPost)}
               hitSlop={8}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
@@ -192,7 +193,7 @@ export default function PostScreen() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Добавить в плейлист"
+              accessibilityLabel={tr('Добавить в плейлист')}
               onPress={() =>
                 router.push({
                   pathname: '/collect/[postId]',
@@ -203,12 +204,12 @@ export default function PostScreen() {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
             >
               <ListPlus size={21} color={studio.textSecondary} />
-              <Text style={[type.caption, { fontSize: 13 }]}>В плейлист</Text>
+              <Text style={[type.caption, { fontSize: 13 }]}>{tr('В плейлист')}</Text>
             </Pressable>
             {myId === post.author.id ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Удалить со Сцены"
+                accessibilityLabel={tr('Удалить со Сцены')}
                 onPress={remove}
                 hitSlop={8}
                 style={{ marginLeft: 'auto' }}
@@ -226,7 +227,7 @@ export default function PostScreen() {
             style={{ paddingHorizontal: GUTTER, marginTop: spacing[3] }}
           >
             <Text numberOfLines={1} style={[type.caption, { fontSize: 13, color: studio.textPrimary }]}>
-              Бит: {credit.username} — {credit.title}
+              {tr('Бит:')}{' '}{credit.username} — {credit.title}
             </Text>
           </Pressable>
         ) : null}
@@ -235,15 +236,15 @@ export default function PostScreen() {
           <View style={styles.beat}>
             <Text style={[type.caption, { fontSize: 12 }]}>
               {DJ_ENABLED
-                ? 'Открытый бит: можно записать на нём свой куплет или свести на пульте.'
-                : 'Открытый бит: можно записать на нём свой куплет.'}{' '}
-              Трек на нём будет подписан «Бит:{' '}
+                ? tr('Открытый бит: можно записать на нём свой куплет или свести на пульте.')
+                : tr('Открытый бит: можно записать на нём свой куплет.')}{' '}
+              {tr('Трек на нём будет подписан «Бит:')}{' '}
               {post.author.username}».
             </Text>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <PillButton
-                  label={taking === 'studio' ? 'Скачиваю…' : 'Записать на этот бит'}
+                  label={taking === 'studio' ? tr('Скачиваю…') : tr('Записать на этот бит')}
                   variant="solid"
                   disabled={!!taking}
                   onPress={() => void take('studio')}
@@ -251,7 +252,7 @@ export default function PostScreen() {
               </View>
               {DJ_ENABLED && (
                 <PillButton
-                  label={taking === 'dj' ? 'Скачиваю…' : 'На деку'}
+                  label={taking === 'dj' ? tr('Скачиваю…') : tr('На деку')}
                   disabled={!!taking}
                   onPress={() => void take('dj')}
                 />
@@ -266,7 +267,7 @@ export default function PostScreen() {
 
         {post.kind === 'set' && post.tracklist.length > 0 && (
           <View style={{ paddingHorizontal: GUTTER, marginTop: spacing[4], gap: 4 }}>
-            <Text style={type.label}>Треклист · {post.tracklist.length}</Text>
+            <Text style={type.label}>{tr('Треклист ·')}{' '}{post.tracklist.length}</Text>
             {post.tracklist.map((t, i) => {
               const now = isCurrent && i === nowIndex;
               return (
@@ -315,7 +316,7 @@ export default function PostScreen() {
         </View>
         {post.author.id !== myId ? (
           <IconButton
-            label="Пожаловаться или заблокировать"
+            label={tr('Пожаловаться или заблокировать')}
             onPress={() =>
               router.push({
                 pathname: '/report',

@@ -34,6 +34,7 @@ import { clock, parseTracklist, publish, sceneAvailable } from '@/lib/scene';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, stem, studio, type, font } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { tr } from '@/lib/i18n';
 
 type Kind = 'track' | 'set' | 'remix';
 
@@ -43,18 +44,18 @@ const RULES_URL = 'https://claude.ai/artifact/Fqf7WDmA4fGU32o1KM51tz';
 const ALL_KINDS: { id: Kind; title: string; sub: string }[] = [
   {
     id: 'track',
-    title: 'Мой трек',
-    sub: 'Бит или трек, который сделал ты. Увидят все.',
+    get title() { return tr('Мой трек'); },
+    get sub() { return tr('Бит или трек, который сделал ты. Увидят все.'); },
   },
   {
     id: 'set',
-    title: 'DJ-сет',
-    sub: 'Длинный микс с треклистом и таймкодами.',
+    get title() { return tr('DJ-сет'); },
+    get sub() { return tr('Длинный микс с треклистом и таймкодами.'); },
   },
   {
     id: 'remix',
-    title: 'Кавер',
-    sub: 'Твой голос поверх чужого трека. Выложить можно, но правообладатель может попросить убрать: лучше записывать на свои или открытые биты со Сцены.',
+    get title() { return tr('Кавер'); },
+    get sub() { return tr('Твой голос поверх чужого трека. Выложить можно, но правообладатель может попросить убрать: лучше записывать на свои или открытые биты со Сцены.'); },
   },
 ];
 
@@ -94,23 +95,23 @@ export default function Publish() {
   const source = saved
     ? `${saved.label} · ${saved.format.toUpperCase()}`
     : track.status === 'done'
-      ? 'Текущий микс, соберётся в MP3'
-      : 'Трек ещё разделяется';
+      ? tr('Текущий микс, соберётся в MP3')
+      : tr('Трек ещё разделяется');
   const blocked = !sceneAvailable()
-    ? 'Публикация работает, когда приложение подключено к серверу.'
+    ? tr('Публикация работает, когда приложение подключено к серверу.')
     : !signedIn
-      ? 'Войди в аккаунт: на Сцене трек подписывается твоим ником.'
+      ? tr('Войди в аккаунт: на Сцене трек подписывается твоим ником.')
       : fileMissing
-        ? 'Файл не найден на телефоне. Сохрани трек ещё раз.'
+        ? tr('Файл не найден на телефоне. Сохрани трек ещё раз.')
         : kind === 'remix' && !ownVoice
-          ? 'Чужой трек без твоего голоса выложить нельзя: он останется в Медиатеке. Запиши куплет в Студии.'
+          ? tr('Чужой трек без твоего голоса выложить нельзя: он останется в Медиатеке. Запиши куплет в Студии.')
           : null;
   const ready = !blocked && rights && !!title.trim() && (!!saved || track.status === 'done');
 
   const go = async () => {
-    if (!title.trim()) return Alert.alert('Название пустое', 'Придумай название треку.');
+    if (!title.trim()) return Alert.alert(tr('Название пустое'), tr('Придумай название треку.'));
     if (!rights)
-      return Alert.alert('Подтверди права', 'Отметь, что это твоя музыка или у тебя есть право её публиковать.');
+      return Alert.alert(tr('Подтверди права'), tr('Отметь, что это твоя музыка или у тебя есть право её публиковать.'));
     Keyboard.dismiss();
     try {
       const res = await publish(
@@ -137,7 +138,7 @@ export default function Publish() {
       router.replace({ pathname: '/post/[id]', params: { id: res.postId } });
     } catch (e) {
       setStage(null);
-      Alert.alert('Не удалось опубликовать', (e as Error).message);
+      Alert.alert(tr('Не удалось опубликовать'), (e as Error).message);
     }
   };
 
@@ -163,8 +164,8 @@ export default function Publish() {
         }}
       >
         <View style={styles.head}>
-          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Выложить на Сцену</Text>
-          <IconButton label="Закрыть" onPress={() => router.back()}>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{tr('Выложить на Сцену')}</Text>
+          <IconButton label={tr('Закрыть')} onPress={() => router.back()}>
             <X size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
@@ -174,21 +175,21 @@ export default function Publish() {
             <CoverDisc size={76} uri={cover} seed={track.id} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <TextInput
-                accessibilityLabel="Название"
+                accessibilityLabel={tr('Название')}
                 value={title}
                 onChangeText={setTitle}
                 maxLength={80}
-                placeholder="Название трека"
+                placeholder={tr('Название трека')}
                 placeholderTextColor={studio.textMuted}
                 returnKeyType="done"
                 style={styles.titleInput}
               />
               <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-                {username ?? 'Гость'} · {source}
+                {username ?? tr('Гость')} · {source}
               </Text>
               {track.basedOn ? (
                 <Text numberOfLines={1} style={[type.caption, { fontSize: 12, color: studio.textPrimary }]}>
-                  Бит: {track.basedOn.author} — {track.basedOn.title}
+                  {tr('Бит:')}{' '}{track.basedOn.author} — {track.basedOn.title}
                 </Text>
               ) : null}
             </View>
@@ -233,7 +234,7 @@ export default function Publish() {
           </Text>
 
           <Field
-            label="Жанр"
+            label={tr('Жанр')}
             optional
             value={genre}
             onChangeText={setGenre}
@@ -244,18 +245,18 @@ export default function Publish() {
           {kind === 'track' && (
             <View style={styles.toggle}>
               <View style={{ flex: 1 }}>
-                <Text style={[type.bodyStrong, { fontSize: 15 }]}>Открытые стемы</Text>
-                <Text style={[type.caption, { fontSize: 12 }]}>Другие смогут взять дорожки для своей версии</Text>
+                <Text style={[type.bodyStrong, { fontSize: 15 }]}>{tr('Открытые стемы')}</Text>
+                <Text style={[type.caption, { fontSize: 12 }]}>{tr('Другие смогут взять дорожки для своей версии')}</Text>
               </View>
-              <Toggle value={openStems} onValueChange={setOpenStems} accessibilityLabel="Открытые дорожки" />
+              <Toggle value={openStems} onValueChange={setOpenStems} accessibilityLabel={tr('Открытые дорожки')} />
             </View>
           )}
 
           {kind === 'set' && (
             <View style={{ flexGrow: 1, gap: 6, minHeight: 140 }}>
-              <Text style={type.label}>Треклист</Text>
+              <Text style={type.label}>{tr('Треклист')}</Text>
               <TextInput
-                accessibilityLabel="Треклист"
+                accessibilityLabel={tr('Треклист')}
                 multiline
                 value={tracklist}
                 onChangeText={setTracklist}
@@ -265,11 +266,11 @@ export default function Publish() {
               />
               <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
                 {parsed.length > 0
-                  ? `Нашёл ${parsed.length}: ${parsed
+                  ? tr('Нашёл {length}: {1}', { length: parsed.length, 1: parsed
                       .slice(0, 3)
                       .map((t) => `${clock(t.at)} ${t.title}`)
-                      .join(' · ')}`
-                  : 'Одна строка на трек: время, исполнитель, название.'}
+                      .join(' · ') })
+                  : tr('Одна строка на трек: время, исполнитель, название.')}
               </Text>
             </View>
           )}
@@ -288,7 +289,7 @@ export default function Publish() {
               }
             >
               <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: studio.red }]}>
-                Этот файл уже на Сцене. Открыть публикацию
+                {tr('Этот файл уже на Сцене. Открыть публикацию')}
               </Text>
             </Pressable>
           ) : null}
@@ -311,12 +312,12 @@ export default function Publish() {
             </View>
             <Text style={[type.caption, { flex: 1, color: studio.textPrimary }]}>
               {kind === 'set'
-                ? 'Это мой сет: я свёл его сам, а не выкладываю чужой. '
+                ? tr('Это мой сет: я свёл его сам, а не выкладываю чужой. ')
                 : kind === 'remix'
-                  ? 'Голос мой. Я понимаю, что трек под ним чужой и его могут попросить убрать. '
+                  ? tr('Голос мой. Я понимаю, что трек под ним чужой и его могут попросить убрать. ')
                   : track.basedOn
-                    ? `Голос мой, бит открытый: ${track.basedOn.author}. `
-                    : 'Это моя музыка или у меня есть право её публиковать. '}
+                    ? tr('Голос мой, бит открытый: {author}. ', { author: track.basedOn.author })
+                    : tr('Это моя музыка или у меня есть право её публиковать. ')}
               <Text
                 accessibilityRole="link"
                 onPress={() => void Linking.openURL(RULES_URL)}
@@ -325,7 +326,7 @@ export default function Publish() {
                   textDecorationLine: 'underline',
                 }}
               >
-                Правила
+                {tr('Правила')}
               </Text>
             </Text>
           </Pressable>
@@ -333,12 +334,12 @@ export default function Publish() {
             <Text style={[type.caption, { fontSize: 12, textAlign: 'center', color: stem.vocals }]}>{blocked}</Text>
           ) : null}
           {blocked && sceneAvailable() && !signedIn ? (
-            <PillButton label="Войти" variant="solid" onPress={() => router.push('/profile')} />
+            <PillButton label={tr('Войти')} variant="solid" onPress={() => router.push('/profile')} />
           ) : kind === 'remix' && !ownVoice ? (
-            <PillButton label="Оставить в Медиатеке" onPress={() => router.back()} />
+            <PillButton label={tr('Оставить в Медиатеке')} onPress={() => router.back()} />
           ) : (
             <PillButton
-              label={stage ? `${stage}…` : 'Опубликовать'}
+              label={stage ? `${stage}…` : tr('Опубликовать')}
               variant="solid"
               disabled={!!stage || !ready}
               onPress={go}

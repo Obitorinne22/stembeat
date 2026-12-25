@@ -17,6 +17,7 @@ import { Glass, glass } from './Glass';
 import { Halftone, halftoneFor } from './Halftone';
 import { Mask } from './Mask';
 import { Avatar } from './ui';
+import { tr } from '@/lib/i18n';
 
 /**
  * A post's cover, or (without a picture) a xerox halftone with the mini mask, picked from the post's
@@ -107,7 +108,7 @@ export function AuthorRow({ author, right }: { author: Author; right?: React.Rea
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Профиль ${author.username}`}
+      accessibilityLabel={tr('Профиль {username}', { username: author.username })}
       onPress={() => router.push({ pathname: '/artist/[username]', params: { username: author.username } })}
       style={({ pressed }) => [styles.authorRow, pressed && { opacity: 0.7 }]}
     >
@@ -135,7 +136,7 @@ export async function toggleLike(post: Post, onChange: (p: Post) => void) {
   } catch (e) {
     onChange(post);
     patchScenePost(post.id, { liked: post.liked, likeCount: post.likeCount });
-    Alert.alert('Лайк не сохранён', (e as Error).message);
+    Alert.alert(tr('Лайк не сохранён'), (e as Error).message);
   }
 }
 
@@ -155,7 +156,7 @@ export function PostCard({
   const meta = [
     post.genre,
     post.bpm ? `${post.bpm} BPM` : null,
-    post.kind === 'set' && post.tracklist.length ? `${post.tracklist.length} треков` : null,
+    post.kind === 'set' && post.tracklist.length ? tr('{length} треков', { length: post.tracklist.length }) : null,
     clock(post.duration),
   ]
     .filter(Boolean)
@@ -180,7 +181,7 @@ export function PostCard({
           <View style={styles.cardHead}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Автор ${post.author.username}`}
+              accessibilityLabel={tr('Автор {username}', { username: post.author.username })}
               hitSlop={6}
               onPress={() => router.push({ pathname: '/artist/[username]', params: { username: post.author.username } })}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}
@@ -190,8 +191,8 @@ export function PostCard({
                 {post.author.username}
               </Text>
             </Pressable>
-            {post.kind === 'set' ? <Tag label="сет" color={stem.bass} /> : null}
-            {post.openStems ? <Tag label="стемы" color={studio.textPrimary} /> : null}
+            {post.kind === 'set' ? <Tag label={tr('сет')} color={stem.bass} /> : null}
+            {post.openStems ? <Tag label={tr('стемы')} color={studio.textPrimary} /> : null}
             <Text style={[type.caption, { fontSize: 12, marginLeft: 'auto' }]}>{timeAgo(Date.parse(post.createdAt))}</Text>
           </View>
 
@@ -207,7 +208,7 @@ export function PostCard({
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={playing ? 'Пауза' : 'Играть'}
+              accessibilityLabel={playing ? tr('Пауза') : tr('Играть')}
               onPress={() => playPost(post, queue)}
               hitSlop={6}
               style={styles.play}
@@ -223,7 +224,7 @@ export function PostCard({
           <View style={styles.cardActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={post.liked ? 'Убрать лайк' : 'Нравится'}
+              accessibilityLabel={post.liked ? tr('Убрать лайк') : tr('Нравится')}
               onPress={() => toggleLike(post, onChange)}
               hitSlop={8}
               style={styles.action}
@@ -238,7 +239,7 @@ export function PostCard({
             {post.kind === 'set' && post.tracklist.length ? (
               <View style={styles.action}>
                 <ListMusic size={16} color={studio.textSecondary} />
-                <Text style={[type.caption, { fontSize: 12 }]}>треклист</Text>
+                <Text style={[type.caption, { fontSize: 12 }]}>{tr('треклист')}</Text>
               </View>
             ) : null}
           </View>
@@ -264,10 +265,10 @@ export function CollectionCard({ item, width }: { item: Collection; width: numbe
           <XeroxCover seed={item.id} size={width} radius={0} />
         )}
         <View style={styles.cKind}>
-          <Text style={styles.tagText}>{item.kind === 'album' ? 'Альбом' : 'Плейлист'}</Text>
+          <Text style={styles.tagText}>{item.kind === 'album' ? tr('Альбом') : tr('Плейлист')}</Text>
         </View>
         {!item.isPublic ? (
-          <View style={styles.cLock} accessibilityLabel="Видно только тебе">
+          <View style={styles.cLock} accessibilityLabel={tr('Видно только тебе')}>
             <Lock size={12} color={studio.textPrimary} />
           </View>
         ) : null}
@@ -457,7 +458,7 @@ export function ArtistBubble({ author, size = 92 }: { author: Author; size?: num
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Профиль ${author.username}`}
+      accessibilityLabel={tr('Профиль {username}', { username: author.username })}
       onPress={() => router.push({ pathname: '/artist/[username]', params: { username: author.username } })}
       style={({ pressed }) => [{ width: size + 8, alignItems: 'center', gap: 8 }, pressed && { opacity: 0.7 }]}
     >
@@ -492,8 +493,8 @@ export function PostRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${post.title}, ${post.author.username}${playing ? ', играет' : ''}`}
-      accessibilityHint="Нажми, чтобы слушать. Удерживай, чтобы открыть трек"
+      accessibilityLabel={`${post.title}, ${post.author.username}${playing ? tr(', играет') : ''}`}
+      accessibilityHint={tr('Нажми, чтобы слушать. Удерживай, чтобы открыть трек')}
       onPress={() => playPost(post, queue)}
       onLongPress={onLongPress ?? open}
       style={({ pressed }) => [rs.row, current && rs.rowOn, pressed && { opacity: 0.75 }]}
@@ -506,18 +507,18 @@ export function PostRow({
           </View>
         ) : null}
       </View>
-      <Pressable onPress={open} style={{ flex: 1, minWidth: 0, gap: 2 }} accessibilityRole="link" accessibilityLabel={`Открыть ${post.title}`}>
+      <Pressable onPress={open} style={{ flex: 1, minWidth: 0, gap: 2 }} accessibilityRole="link" accessibilityLabel={tr('Открыть {title}', { title: post.title })}>
         <Text numberOfLines={1} style={rs.rowTitle}>
           {post.title}
         </Text>
         <Text numberOfLines={1} style={rs.rowSub}>
           {post.author.username}
-          {post.kind === 'set' ? ' · сет' : post.openStems ? ' · стемы' : ''}
+          {post.kind === 'set' ? tr(' · сет') : post.openStems ? tr(' · стемы') : ''}
         </Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={post.liked ? 'Убрать лайк' : 'Нравится'}
+        accessibilityLabel={post.liked ? tr('Убрать лайк') : tr('Нравится')}
         onPress={() => toggleLike(post, onChange)}
         hitSlop={8}
       >

@@ -1,0 +1,4 @@
+{
+  "NSMicrophoneUsageDescription": "マイクはスタジオでビートに合わせて声を録音するために使います。",
+  "NSPhotoLibraryUsageDescription": "写真と動画へのアクセスは、アバターやカバー、動画から音声を取り出すために使います。"
+}

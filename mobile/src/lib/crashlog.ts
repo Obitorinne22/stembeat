@@ -12,6 +12,7 @@ import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
+import { tr } from '@/lib/i18n';
 
 export type CrashEntry = { at: number; kind: 'error' | 'fatal' | 'screen' | 'closed' | 'memory'; where: string; message: string };
 
@@ -133,7 +134,7 @@ export function installCrashGuards() {
       at: prev.at,
       kind: 'closed',
       where: prev.screen + (prev.audio ? ` · ${prev.audio}` : ''),
-      message: 'Приложение закрылось само (вылет или iOS освободил память)',
+      message: tr('Приложение закрылось само (вылет или iOS освободил память)'),
     });
   }
   session.build = String(Constants.expoConfig?.version ?? '');
@@ -147,7 +148,7 @@ export function installCrashGuards() {
   });
   if (Platform.OS !== 'web') {
     AppState.addEventListener('memoryWarning', () => {
-      push({ at: Date.now(), kind: 'memory', where: session.screen + (session.audio ? ` · ${session.audio}` : ''), message: 'iOS: мало памяти' });
+      push({ at: Date.now(), kind: 'memory', where: session.screen + (session.audio ? ` · ${session.audio}` : ''), message: tr('iOS: мало памяти') });
       memoryListeners.forEach((fn) => {
         try {
           fn();
