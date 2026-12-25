@@ -10,10 +10,9 @@ import { useTopInset } from '@/components/useTopInset';
 import { IconButton } from '@/components/ui';
 import { askBlock, REASONS, report, type ReportReason } from '@/lib/moderation';
 import { me } from '@/lib/scene';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
-const DANGER = studio.red;
 
 export default function ReportScreen() {
   const { postId, profileId, username } = useLocalSearchParams<{ postId?: string; profileId?: string; username?: string }>();
@@ -73,8 +72,8 @@ export default function ReportScreen() {
             onPress={block}
             style={({ pressed }) => [styles.row, { marginTop: spacing[6], borderTopWidth: 0 }, pressed && { opacity: 0.6 }]}
           >
-            <Ban size={18} color={DANGER} />
-            <Text style={[type.bodyStrong, { flex: 1, color: DANGER }]}>{tr('Заблокировать @')}{username}</Text>
+            <Ban size={18} color={studio.red} />
+            <Text style={[type.bodyStrong, { flex: 1, color: studio.red }]}>{tr('Заблокировать @')}{username}</Text>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -82,7 +81,7 @@ export default function ReportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -91,4 +90,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: studio.hairline,
   },
-});
+}));

@@ -32,7 +32,7 @@ import { coverUri, exportUri } from '@/lib/files';
 import { DJ_ENABLED } from '@/lib/features';
 import { clock, parseTracklist, publish, sceneAvailable } from '@/lib/scene';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, stem, studio, type, font } from '@/theme';
+import { GUTTER, spacing, stem, studio, type, font, themed, shine } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 import { tr } from '@/lib/i18n';
 
@@ -351,7 +351,7 @@ export default function Publish() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
   },
   kindOn: { backgroundColor: studio.primary },
   kindLocked: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: shine(0.06),
     borderWidth: 1,
     borderColor: `${stem.vocals}88`,
   },
@@ -440,4 +440,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

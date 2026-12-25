@@ -11,7 +11,7 @@ import { timeAgo } from '@/lib/format';
 import { formatTime, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { useStore, type Track } from '@/lib/store';
-import { font, spacing, studio, type } from '@/theme';
+import { font, spacing, studio, type, themed, isLight } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { tr } from '@/lib/i18n';
 
@@ -159,7 +159,7 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   actionWrap: { width: ACTION_W, paddingVertical: 6, paddingLeft: 8 },
   action: {
     flex: 1,
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     backgroundColor: studio.backgroundBody,
   },
   // The same shade as glass over black, but opaque (see above).
-  rowOn: { backgroundColor: '#171716' },
+  rowOn: { backgroundColor: isLight() ? '#E9E6DF' : '#171716' },
   cover: { borderRadius: 12, borderWidth: 0 },
   veil: {
     position: 'absolute',
@@ -200,4 +200,4 @@ const styles = StyleSheet.create({
   title: { ...font.bold, fontSize: 17, letterSpacing: -0.3, color: studio.textStrong },
   sub: { ...font.regular, fontSize: 13, color: studio.textSecondary },
   time: { ...font.semibold, fontSize: 15, minWidth: 40, textAlign: 'right', color: studio.textSecondary, fontVariant: ['tabular-nums'] },
-});
+}));

@@ -31,7 +31,7 @@ import { presetById } from '@/lib/presets';
 import { isSplit, toolsOf, useStore, type Track } from '@/lib/store';
 import { splitFromPlayer } from '@/lib/upload';
 import { addToQueue } from '@/lib/upNext';
-import { font, GUTTER, spacing, studio, type } from '@/theme';
+import { font, GUTTER, spacing, studio, type, themed } from '@/theme';
 import { tr, trServer } from '@/lib/i18n';
 
 /** The seek line and the two times, on their own subscription to the player's position. */
@@ -339,7 +339,7 @@ function SmallButton({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], backgroundColor: studio.backgroundBody },
   from: { ...font.semibold, fontSize: 14, color: studio.textStrong, textAlign: 'center' },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: GUTTER - 8 },
@@ -395,4 +395,4 @@ const styles = StyleSheet.create({
   },
   roundOn: { backgroundColor: studio.primary },
   note: { ...font.regular, fontSize: 13, lineHeight: 18, color: studio.textSecondary, textAlign: 'center' },
-});
+}));

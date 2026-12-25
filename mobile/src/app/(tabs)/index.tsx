@@ -32,7 +32,7 @@ import { pauseScene, useScenePlayer } from '@/lib/scenePlayer';
 import { presetById } from '@/lib/presets';
 import { isSplit, recentTracks, useStore, type Track } from '@/lib/store';
 import { pickAndImport } from '@/lib/upload';
-import { font, spacing, studio } from '@/theme';
+import { font, spacing, studio, themed, isLight } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const NEW = '__new__';
@@ -369,7 +369,7 @@ function CardArt({ track, size }: { track: Track; size: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: studio.backgroundBody },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[4] },
   side: { width: 44 },
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: studio.panel,
     shadowColor: '#000',
-    shadowOpacity: 0.5,
+    shadowOpacity: isLight() ? 0.25 : 0.5,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 14 },
   },
@@ -444,4 +444,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

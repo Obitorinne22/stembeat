@@ -8,7 +8,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Fader } from '@/components/Fader';
 import { UnderlineTabs } from '@/components/Scene';
 import { VOCAL_PRESETS, type VocalFx, type VocalPresetId } from '@/lib/studio';
-import { font, spacing, studio, type } from '@/theme';
+import { font, spacing, studio, type, themed, shine } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type Param = { key: Exclude<keyof VocalFx, 'radio'>; label: string; min: number; max: number; step: number; unit: string };
@@ -154,10 +154,10 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 42 },
   rowLabel: { ...font.semibold, width: 126, fontSize: 14, color: studio.textPrimary },
   rowValue: { ...font.medium, width: 54, textAlign: 'right', fontSize: 12, color: studio.textSecondary, fontVariant: ['tabular-nums'] },
-  chip: { height: 38, minWidth: 44, paddingHorizontal: 15, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF14' },
+  chip: { height: 38, minWidth: 44, paddingHorizontal: 15, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: shine(0.08) },
   chipText: { ...font.semibold, fontSize: 14, color: studio.textPrimary },
-});
+}));

@@ -4,7 +4,7 @@ import { memo, useId } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 
-import { studio } from '@/theme';
+import { night as studio } from '@/theme';
 
 /** ht1 red + paper dots, ht2 diagonal paper stripes, ht3 grey with fine dots, ht4 paper with ink dots. */
 export type HalftoneKind = 'red' | 'stripes' | 'grey' | 'paper' | 'ink';

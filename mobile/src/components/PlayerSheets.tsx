@@ -29,7 +29,7 @@ import { playTrack, setSleepTimer, upcoming, usePlayer } from '@/lib/player';
 import { usePlayMode } from '@/lib/playMode';
 import { useStore, type Track } from '@/lib/store';
 import { removeFromQueue, SLEEP_MINUTES, useUpNext, type Sleep } from '@/lib/upNext';
-import { font, GUTTER, spacing, studio } from '@/theme';
+import { font, GUTTER, spacing, studio, themed, tint } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 function Strip({ title, close }: { title: string; close: () => void }) {
@@ -66,7 +66,7 @@ function Row({ icon, label, sub, onPress, right }: { icon: ReactNode; label: str
   );
 }
 
-const ICON = { size: 22, color: studio.textStrong, strokeWidth: 2 } as const;
+const ICON = themed(() => ({ size: 22, color: studio.textStrong, strokeWidth: 2 }));
 
 /** The playing track's colours, for the sheets on Android (see PullSheet's `behind`). */
 function Behind() {
@@ -395,7 +395,7 @@ function OutputButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   strip: { paddingTop: spacing[2], paddingBottom: spacing[2], paddingHorizontal: GUTTER, gap: spacing[2] },
   heading: { ...font.heading, fontSize: 22, letterSpacing: -0.4, color: studio.textStrong },
   section: { ...font.semibold, fontSize: 13, color: studio.textSecondary, paddingHorizontal: GUTTER, marginTop: spacing[3], marginBottom: 2 },
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.18)',
+    backgroundColor: tint(0.18),
   },
   footer: {
     flexDirection: 'row',
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: spacing[3],
-    backgroundColor: 'rgba(237,235,230,0.2)',
+    backgroundColor: tint(0.2),
   },
   chipOn: { backgroundColor: studio.primary },
   chipText: { ...font.semibold, fontSize: 15, color: studio.textStrong },
@@ -445,4 +445,4 @@ const styles = StyleSheet.create({
   },
   outputInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   outputText: { ...font.headingSemi, fontSize: 16, color: studio.onPrimary },
-});
+}));

@@ -14,7 +14,7 @@ import { deleteTrackFiles, sourceUri } from '@/lib/files';
 import { resplit, stopTracking } from '@/lib/jobs';
 import { useStore } from '@/lib/store';
 import { formatTime } from '@/lib/player';
-import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
+import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, themed } from '@/theme';
 import { tr, trServer } from '@/lib/i18n';
 
 /** The concept's steps, for when the server sends no stage text. */
@@ -151,10 +151,10 @@ export default function Processing() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   // Tall touch strip so the pull is easy to start from the top of the sheet.
   top: { alignItems: 'center', paddingTop: 10, paddingBottom: spacing[3] },
   status: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing[3] },
   stems: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing[3], marginBottom: spacing[4] },
   actions: { flexDirection: 'row', gap: spacing[2], paddingBottom: spacing[4] },
-});
+}));

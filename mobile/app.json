@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.stembeat",
@@ -47,7 +47,28 @@
           "cameraPermission": false
         }
       ],
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon-light.png",
+          "imageWidth": 340,
+          "android": {
+            "image": "./assets/splash-icon-light.png",
+            "imageWidth": 288,
+            "backgroundColor": "#F4F2ED",
+            "dark": {
+              "image": "./assets/splash-icon.png",
+              "backgroundColor": "#0A0A0A"
+            }
+          },
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F2ED",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0A0A0A"
+          }
+        }
+      ],
       "expo-web-browser",
       "expo-apple-authentication",
       "expo-sharing",
@@ -67,11 +88,6 @@
     ],
     "scheme": "stembeat",
     "backgroundColor": "#0A0A0A",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0A0A0A"
-    },
     "experiments": {
       "typedRoutes": true
     },

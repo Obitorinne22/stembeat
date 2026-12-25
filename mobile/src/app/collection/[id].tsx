@@ -22,7 +22,7 @@ import {
 import { plural } from '@/lib/format';
 import { clock, type Post } from '@/lib/scene';
 import { playPost } from '@/lib/scenePlayer';
-import { GUTTER, spacing, stem, studio, type } from '@/theme';
+import { GUTTER, spacing, stem, studio, type, themed } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 import { tr } from '@/lib/i18n';
 
@@ -293,7 +293,7 @@ export default function CollectionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: studio.backgroundBody },
   top: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row' },
   art: { alignItems: 'center', justifyContent: 'center', height: 260 },
@@ -330,4 +330,4 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: studio.primary,
   },
-});
+}));

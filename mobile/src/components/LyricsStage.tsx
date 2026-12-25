@@ -8,7 +8,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance,
 
 import { currentLine, isSynced, type LyricLine } from '@/lib/lyrics';
 import { seek, usePlayer } from '@/lib/player';
-import { font, GUTTER, studio } from '@/theme';
+import { font, GUTTER, studio, themed, tint } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 export const LyricsStage = memo(function LyricsStage({
@@ -87,7 +87,7 @@ export const LyricsStage = memo(function LyricsStage({
   );
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   stage: { overflow: 'hidden' },
   list: { paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 80, gap: 14 },
   line: { ...font.heavy, fontSize: 26, lineHeight: 31, letterSpacing: -0.3, color: studio.textStrong },
@@ -104,8 +104,8 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.12)',
+    backgroundColor: tint(0.12),
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: studio.outline,
   },
-});
+}));

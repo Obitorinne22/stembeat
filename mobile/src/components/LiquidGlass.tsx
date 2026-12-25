@@ -9,7 +9,7 @@ import { useCallback, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { create } from 'zustand';
 
-import { studio } from '@/theme';
+import { studio, isLight, scheme } from '@/theme';
 
 /** Apple's real glass is there (iOS 26+, and not one of the early betas without the API). */
 export const LIQUID = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
@@ -56,6 +56,7 @@ export function LiquidGlass({
    * through it instead of a grey plate, a <Backdrop still>. */
   behind?: ReactNode;
 }) {
+  const day = isLight();
   const target = useTargets((s) => (over ? s.nodes[over] : null)) ?? null;
   // Below Android 12 there is no fast blur: a dark plate that text reads on.
   const node = Number(Platform.Version) >= 31 ? target : null;
@@ -63,8 +64,8 @@ export function LiquidGlass({
     return (
       <GlassView
         glassEffectStyle="regular"
-        colorScheme="dark"
-        tintColor={light ? 'rgba(10,10,10,0.12)' : 'rgba(10,10,10,0.5)'}
+        colorScheme={scheme()}
+        tintColor={day ? `rgba(255,255,255,${light ? 0.2 : 0.45})` : `rgba(10,10,10,${light ? 0.12 : 0.5})`}
         isInteractive={interactive}
         style={[style, { borderRadius: radius }]}
       >
@@ -80,7 +81,7 @@ export function LiquidGlass({
         {light || solid ? null : (
           <BlurView
             intensity={46}
-            tint="dark"
+            tint={scheme()}
             blurMethod="dimezisBlurViewSdk31Plus"
             blurTarget={node ? { current: node } : undefined}
             style={StyleSheet.absoluteFill}
@@ -95,17 +96,21 @@ export function LiquidGlass({
         <View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: light ? 'rgba(237,235,230,0.10)' : solid ? (behind ? 'rgba(16,16,16,0.42)' : 'rgba(20,20,20,0.92)') : 'rgba(22,22,22,0.6)' },
+            {
+              backgroundColor: day
+                ? `rgba(252,251,248,${light ? 0.42 : solid ? (behind ? 0.5 : 0.95) : 0.62})`
+                : light ? 'rgba(237,235,230,0.10)' : solid ? (behind ? 'rgba(16,16,16,0.42)' : 'rgba(20,20,20,0.92)') : 'rgba(22,22,22,0.6)',
+            },
           ]}
         />
         <LinearGradient
-          colors={['rgba(255,255,255,0.15)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.07)']}
+          colors={day ? ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.3)'] : ['rgba(255,255,255,0.15)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.07)']}
           locations={[0, 0.5, 1]}
           start={{ x: 0.1, y: 0 }}
           end={{ x: 0.9, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
-        <View style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 1, borderColor: 'rgba(255,255,255,0.13)', borderTopColor: 'rgba(255,255,255,0.3)' }]} />
+        <View style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 1, borderColor: day ? 'rgba(10,10,10,0.09)' : 'rgba(255,255,255,0.13)', borderTopColor: day ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)' }]} />
       </View>
       {children}
     </View>

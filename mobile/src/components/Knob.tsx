@@ -5,7 +5,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedProps } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 
-import { studio, type, font } from '@/theme';
+import { studio, type, font, isLight, night } from '@/theme';
 import { useSlider } from './useSlider';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -31,19 +31,24 @@ export function Knob({
   value,
   onChange,
   size = 52,
-  color = studio.textPrimary,
+  night: dark,
   bipolar = false,
   label,
   valueText,
+  color,
 }: {
   value: number;
   onChange: (v: number) => void;
   size?: number;
   color?: string;
+  /** On a screen that is dark in both themes (the DJ console). */
+  night?: boolean;
   bipolar?: boolean;
   label: string;
   valueText?: string;
 }) {
+  const day = isLight() && !dark;
+  const ink = dark ? night.textPrimary : studio.textPrimary;
   const ring = size + 10;
   const c = ring / 2;
   const r = ring / 2 - 2;
@@ -79,25 +84,25 @@ export function Knob({
         <Svg width={ring} height={ring}>
           <Defs>
             <RadialGradient id={gid} cx="35%" cy="28%" r="75%">
-              <Stop offset="0" stopColor="#444340" />
-              <Stop offset="0.58" stopColor="#161616" />
-              <Stop offset="1" stopColor="#111111" />
+              <Stop offset="0" stopColor={day ? '#FFFFFF' : '#444340'} />
+              <Stop offset="0.58" stopColor={day ? '#F0EDE7' : '#161616'} />
+              <Stop offset="1" stopColor={day ? '#DAD6CD' : '#111111'} />
             </RadialGradient>
           </Defs>
-          <Path d={arcPath(c, r, START, START + 270)} stroke="#FFFFFF1A" strokeWidth={3} fill="none" strokeLinecap="round" />
-          <AnimatedPath animatedProps={arcProps} stroke={color} strokeWidth={3} fill="none" strokeLinecap="round" />
-          <Circle cx={c} cy={c} r={size / 2} fill={`url(#${gid})`} stroke="#121212" strokeWidth={2} />
+          <Path d={arcPath(c, r, START, START + 270)} stroke={day ? '#0A0A0A1F' : '#FFFFFF1A'} strokeWidth={3} fill="none" strokeLinecap="round" />
+          <AnimatedPath animatedProps={arcProps} stroke={color ?? ink} strokeWidth={3} fill="none" strokeLinecap="round" />
+          <Circle cx={c} cy={c} r={size / 2} fill={`url(#${gid})`} stroke={day ? '#CFCBC1' : '#121212'} strokeWidth={2} />
           <AnimatedLine
             animatedProps={pointerProps}
-            stroke={studio.textPrimary}
+            stroke={ink}
             strokeWidth={2}
             strokeLinecap="round"
           />
         </Svg>
       </View>
       </GestureDetector>
-      <Text style={[type.label, { fontSize: size > 30 ? 12 : 10, letterSpacing: 0, ...font.semibold }]}>{label}</Text>
-      {valueText !== undefined && <Text style={[type.mono, { fontSize: 11, color: studio.textPrimary }]}>{valueText}</Text>}
+      <Text style={[type.label, { fontSize: size > 30 ? 12 : 10, letterSpacing: 0, ...font.semibold }, dark && { color: night.textSecondary }]}>{label}</Text>
+      {valueText !== undefined && <Text style={[type.mono, { fontSize: 11, color: ink }]}>{valueText}</Text>}
     </View>
   );
 }

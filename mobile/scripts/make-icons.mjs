@@ -3,7 +3,7 @@
 //   node --experimental-strip-types scripts/make-icons.mjs [--sheet out.png]
 // Needs Playwright's Chromium (preinstalled in the cloud sandbox).
 import { createRequire } from 'node:module';
-import { buildMaskDots, eqFill, LOGO_COLS, LOGO_ROWS, logoDots } from '../src/lib/maskDots.ts';
+import { buildMaskDots, eqFill, LOGO_COLS, LOGO_ROWS, logoDots, MASK_PLATE, maskPlate } from '../src/lib/maskDots.ts';
 
 const require = createRequire(import.meta.url);
 const INK = '#0A0A0A';
@@ -47,6 +47,7 @@ export function logoSvg(size, v) {
   if (v.bgDots) {
     out.push(`<defs><pattern id="b" width="${m.p}" height="${m.p}" patternUnits="userSpaceOnUse"><circle cx="${m.p / 2}" cy="${m.p / 2}" r="${m.p * 0.17}" fill="${v.bgDots}"/></pattern></defs><rect width="${size}" height="${size}" fill="url(#b)"/>`);
   }
+  if (v.plate) out.push(`<path d="${MASK_PLATE}" transform="${maskPlate(s, size / 2, top)}" fill="${v.plate}"/>`);
   m.dots.forEach((d) => out.push(c(d, fg)));
   m.jack.forEach((d) => out.push(c(d, fg)));
   m.jackTip.forEach((d) => out.push(c(d, v.accent ?? RED)));
@@ -102,7 +103,10 @@ if (!direct) {
   await render(
     [
       [draw(1024, { ...v, face: 0.66 }), 1024],
-      [draw(1024, { ...v, bg: 'none', face: 0.42 }), 1024],
+      // The launch screens show the mask alone, as SplashOverlay does right after them.
+      [draw(1024, { ...v, bg: 'none', bgDots: undefined, face: 0.42 }), 1024],
+      // For the light theme: the same dots on a black face.
+      [draw(1024, { ...v, bg: 'none', bgDots: undefined, plate: INK, face: 0.42 }), 1024],
       [draw(512, { ...v, bg: 'none', face: 0.46 }), 512],
       [`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="${iconBg}"/></svg>`, 512],
       [draw(432, { ...v, bg: 'none', fg: '#fff', accent: '#fff', tab: '#fff', hole: 'none', face: 0.5 }), 432],
@@ -111,6 +115,7 @@ if (!direct) {
     [
       'assets/icon.png',
       'assets/splash-icon.png',
+      'assets/splash-icon-light.png',
       'assets/android-icon-foreground.png',
       'assets/android-icon-background.png',
       'assets/android-icon-monochrome.png',

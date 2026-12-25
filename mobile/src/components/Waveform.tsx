@@ -6,7 +6,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 
 import { formatTime } from '@/lib/player';
-import { studio, type } from '@/theme';
+import { studio, type, themed, tint } from '@/theme';
 import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
 import { tr } from '@/lib/i18n';
@@ -85,7 +85,7 @@ export function Waveform({
           style={{ height: 40, justifyContent: 'center' }}
         >
           <View pointerEvents="none" style={styles.bars}>
-            {row('#EDEBE633')}
+            {row(tint(0.2))}
           </View>
           {/* Played part: the same bars in white, revealed up to the playhead on the UI thread. */}
           <Animated.View pointerEvents="none" style={[styles.played, playedStyle]}>
@@ -105,7 +105,7 @@ export function Waveform({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   bars: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 2 },
   played: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, overflow: 'hidden' },
   head: {
@@ -117,4 +117,4 @@ const styles = StyleSheet.create({
     backgroundColor: studio.textStrong,
   },
   knob: { position: 'absolute', left: 0, top: -KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: studio.textStrong },
-});
+}));

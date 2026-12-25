@@ -25,7 +25,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView, type GestureType } fr
 import Animated, { Easing, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { studio } from '@/theme';
+import { studio, themed, isLight, scheme } from '@/theme';
 import { DOCK_RADIUS } from './DockPanel';
 import { tr } from '@/lib/i18n';
 
@@ -294,10 +294,10 @@ function SheetBody({
             <>
               <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.backgroundBody }]} />
               {behind}
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,17,0.45)' }]} />
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: isLight() ? 'rgba(247,245,241,0.5)' : 'rgba(17,17,17,0.45)' }]} />
             </>
           ) : (
-            <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+            <BlurView intensity={40} tint={scheme()} style={StyleSheet.absoluteFill} />
           )}
           <PullStrip pull={pull}>{strip(close)}</PullStrip>
           {children(close)}
@@ -307,10 +307,10 @@ function SheetBody({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
-  dim: { backgroundColor: 'rgba(0,0,0,0.6)' },
-  dimLight: { backgroundColor: 'rgba(0,0,0,0.25)' },
+  dim: { backgroundColor: `rgba(0,0,0,${isLight() ? 0.35 : 0.6})` },
+  dimLight: { backgroundColor: `rgba(0,0,0,${isLight() ? 0.18 : 0.25})` },
   screen: {
     flex: 1,
     overflow: 'hidden',
@@ -321,10 +321,12 @@ const styles = StyleSheet.create({
   sheet: {
     overflow: 'hidden',
     // Frosted glass over what is behind, every sheet the same. Android blurs less, so it is darker there.
-    backgroundColor: Platform.OS === 'android' ? 'rgba(17,17,17,0.9)' : 'rgba(17,17,17,0.62)',
+    backgroundColor: isLight()
+      ? `rgba(247,245,241,${Platform.OS === 'android' ? 0.94 : 0.74})`
+      : `rgba(17,17,17,${Platform.OS === 'android' ? 0.9 : 0.62})`,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: studio.outline,
     borderTopLeftRadius: DOCK_RADIUS,
     borderTopRightRadius: DOCK_RADIUS,
   },
-});
+}));

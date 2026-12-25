@@ -5,7 +5,7 @@ import { RotateCcw } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { dock, font, spacing } from '@/theme';
+import { dock, font, spacing, themed } from '@/theme';
 import { LiquidGlass } from './LiquidGlass';
 import { tr } from '@/lib/i18n';
 
@@ -23,12 +23,12 @@ export function DockPanel({ children, style }: { children: ReactNode; style?: St
 
 const dockPanel: ViewStyle = { marginHorizontal: spacing[2], paddingVertical: spacing[3], paddingHorizontal: spacing[3], gap: spacing[2] };
 
-export const dockCard: ViewStyle = {
+export const dockCard: ViewStyle = themed(() => ({
   borderRadius: DOCK_CARD_RADIUS,
   backgroundColor: dock.card,
   borderWidth: StyleSheet.hairlineWidth,
   borderColor: dock.hairline,
-};
+}));
 
 /** The bottom row of a tool on the glass panel: round reset on the left, ink «Готово» over the rest. */
 export function DockActions({ onReset, onDone, resetLabel = tr('Сбросить'), doneLabel = tr('Готово'), icon }: {
@@ -63,10 +63,10 @@ export function DockActions({ onReset, onDone, resetLabel = tr('Сбросить
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   round: { width: 50, height: 50, borderRadius: 25, backgroundColor: dock.highlight, alignItems: 'center', justifyContent: 'center' },
   done: { flex: 1, height: 50, borderRadius: 25, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
   doneText: { ...font.semibold, fontSize: 16, color: dock.onInk },
   pressed: { opacity: 0.75 },
-});
+}));

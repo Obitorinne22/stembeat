@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/auth';
 import { DJ_ENABLED, shownPost } from '@/lib/features';
 import { fetchFeed, sceneAvailable, type Author, type FeedTab, type Post } from '@/lib/scene';
 import { useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type Filter = 'all' | 'tracks' | FeedTab;
@@ -329,7 +329,7 @@ function StudioBanner() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -388,4 +388,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

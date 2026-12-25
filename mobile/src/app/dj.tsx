@@ -44,7 +44,7 @@ import {
   type DeckId,
 } from '@/lib/dj';
 import { useStore } from '@/lib/store';
-import { stem, STEM_LABEL, STEM_ORDER, studio, font } from '@/theme';
+import { STEM_LABEL, STEM_ORDER, font, themed, night as studio, nightStem as stem } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type Panel = { kind: 'modes' | 'mixer' | 'tracks' | 'bpm' | 'key'; id: DeckId } | { kind: 'settings' } | null;
@@ -191,7 +191,7 @@ function MasterMask({ width }: { width: number }) {
   const a = useTrack(bpm?.trackId ?? null);
   return (
     <View style={{ alignItems: 'center', gap: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Mask width={width} cable={false} live={playing} bpm={bpm ? liveBpm(bpm, a) : null} levels={playing ? undefined : SILENT} />
+      <Mask color={studio.textPrimary} width={width} cable={false} live={playing} bpm={bpm ? liveBpm(bpm, a) : null} levels={playing ? undefined : SILENT} />
       <Text style={styles.masterLabel}>{tr('МАСТЕР')}</Text>
     </View>
   );
@@ -288,7 +288,7 @@ function Center({ onClose }: { onClose: () => void }) {
         <Pressable accessibilityRole="button" accessibilityLabel={tr('Закрыть пульт')} onPress={onClose} hitSlop={8} style={styles.closeBtn}>
           <X size={14} color={studio.textPrimary} />
         </Pressable>
-        <Wordmark size={16} />
+        <Wordmark size={16} style={{ color: studio.textPrimary }} />
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Запись сета')} onPress={toggleRecord} style={[styles.rec, !!rec && styles.recOn]}>
         <View style={[styles.recDot, !!rec && { backgroundColor: '#E3262B' }]} />
@@ -508,7 +508,7 @@ function Toast() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: studio.backgroundBody },
   note: { ...font.regular, fontSize: 14, lineHeight: 20, color: studio.textSecondary },
   pillBtn: { height: 44, paddingHorizontal: 22, borderRadius: 22, backgroundColor: studio.primary, justifyContent: 'center' },
@@ -579,4 +579,4 @@ const styles = StyleSheet.create({
   padSub: { ...font.semibold, fontSize: 8.5, letterSpacing: 0.4, textTransform: 'uppercase', color: studio.textMuted },
   toast: { position: 'absolute', top: 52, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: studio.primary },
   toastText: { ...font.semibold, fontSize: 12, color: studio.onPrimary },
-});
+}));

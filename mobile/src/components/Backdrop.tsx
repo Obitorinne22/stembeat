@@ -18,7 +18,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { artColor } from '@/lib/artColor';
 import { usePlayer } from '@/lib/player';
 import { useScenePlayer } from '@/lib/scenePlayer';
-import { studio } from '@/theme';
+import { themed, isLight, night, veil } from '@/theme';
 
 /** Seconds of drift so far, and how lively it is now: 0 = at rest, 1 = music plays. */
 const clock = makeMutable(0);
@@ -80,7 +80,10 @@ export function Backdrop({ uri, seed, still }: {
   const { width: w, height: h } = useWindowDimensions();
   const focused = useIsFocused();
   const calm = useReducedMotion();
-  const light = uri ? studio.textStrong : artColor(seed).light;
+  const day = isLight();
+  const color = artColor(seed);
+  // In the light theme the lights are paper over a cover, and the track's pastel without one.
+  const light = uri ? night.textStrong : day ? color.dayLight : color.light;
   const power = uri ? 0.13 : 0.42;
 
   // Unequal periods (about 20 to 35 s with music), so the picture never visibly repeats.
@@ -143,11 +146,15 @@ export function Backdrop({ uri, seed, still }: {
           </Animated.View>
         </>
       ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: artColor(seed).glow, opacity: 0.8 }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: day ? color.day : color.glow, opacity: 0.8 }]} />
       )}
       <LinearGradient
         // Deeper over a cover: small text must read on a white one too.
-        colors={uri ? ['rgba(10,10,10,0.42)', 'rgba(10,10,10,0.64)', 'rgba(10,10,10,0.8)'] : ['rgba(10,10,10,0.35)', 'rgba(10,10,10,0.55)', 'rgba(10,10,10,0.72)']}
+        colors={
+          uri
+            ? day ? [veil(0.74), veil(0.8), veil(0.88)] : [veil(0.42), veil(0.64), veil(0.8)]
+            : day ? [veil(0.1), veil(0.3), veil(0.5)] : [veil(0.35), veil(0.55), veil(0.72)]
+        }
         locations={[0, 0.45, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -185,6 +192,6 @@ function Light({ color, w, h, x, y, style }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
-});
+}));

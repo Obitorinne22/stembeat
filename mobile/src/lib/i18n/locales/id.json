@@ -1221,5 +1221,9 @@
  "lead vocal step failed, keeping all vocals in «Вокал»": "lead vocal step failed, keeping all vocals in «Vocals»",
  "Запускаем разделение": "Memulai pemisahan",
  "Файл больше {0} МБ": "File lebih dari {0} MB",
- "Видео больше {0} МБ": "Video lebih dari {0} MB"
+ "Видео больше {0} МБ": "Video lebih dari {0} MB",
+ "Тема": "Tema",
+ "Как в системе": "Sistem",
+ "Светлая": "Terang",
+ "Тёмная": "Gelap"
 }

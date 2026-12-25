@@ -21,7 +21,7 @@ import { useStore, type Track, type TrackExport } from '@/lib/store';
 import { deleteTrack } from '@/lib/trash';
 import { sceneAvailable } from '@/lib/scene';
 import { pickAndImport } from '@/lib/upload';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type TabId = 'ready' | 'drafts' | 'sources' | 'lists' | 'liked';
@@ -268,7 +268,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
             {title}
           </Text>
           <Text numberOfLines={1} style={[type.mono, { fontSize: 11 }]}>
-            {item.postId ? <Text style={{ color: ON_SCENE }}>{tr('На Сцене ·')}{' '}</Text> : null}
+            {item.postId ? <Text style={{ color: studio.textStrong }}>{tr('На Сцене ·')}{' '}</Text> : null}
             {item.label} · {item.format.toUpperCase()} · {timeAgo(item.at)}
           </Text>
         </View>
@@ -284,7 +284,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
         hitSlop={8}
         style={[styles.exportShare, item.postId && styles.onScene]}
       >
-        <Send size={17} color={item.postId ? ON_SCENE : studio.textPrimary} />
+        <Send size={17} color={item.postId ? studio.textStrong : studio.textPrimary} />
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Отправить файл: {title}', { title })} onPress={share} hitSlop={12} style={styles.exportShare}>
         <Share2 size={18} color={studio.textPrimary} />
@@ -293,9 +293,8 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
   );
 }
 
-const ON_SCENE = studio.textStrong;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   onScene: { borderRadius: 22, backgroundColor: studio.glass },
   exportRow: {
     flexDirection: 'row',
@@ -326,4 +325,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   empty: { alignItems: 'center', gap: spacing[3], paddingTop: spacing[12] },
-});
+}));
