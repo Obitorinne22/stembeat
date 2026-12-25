@@ -12,7 +12,7 @@ import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel, Segmented } from '@/components/ui';
-import { leaveGuest, saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
+import { saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
 import { deleteAccount } from '@/lib/moderation';
 import { FREE_PER_DAY, uploadsLeft } from '@/lib/pro';
 import { QUALITY_OPTIONS } from '@/lib/quality';
@@ -36,7 +36,8 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!profile) return <GuestProfile />;
+  // Only for the moment between «Выйти» and the welcome screen.
+  if (!profile) return null;
 
   const dirty =
     names.firstName !== profile.firstName ||
@@ -216,30 +217,6 @@ function SplitQualityPicker() {
         {current.hint}{' '}{tr('Для новых треков; старый можно загрузить заново. Время примерное, для трека на 3–4 минуты.')}
       </Text>
     </View>
-  );
-}
-
-/** «Без аккаунта»: explain why to sign in, keep the local tracks. */
-function GuestProfile() {
-  return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <View style={styles.top}>
-        <IconButton label={tr('Назад')} onPress={() => router.back()}>
-          <ChevronLeft size={18} color={studio.textPrimary} />
-        </IconButton>
-        <Text style={type.label}>{tr('Профиль')}</Text>
-        <View style={{ width: 44 }} />
-      </View>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], paddingHorizontal: GUTTER }}>
-        <Avatar uri={null} name="" diameter={112} />
-        <Text style={[type.title, { textAlign: 'center' }]}>{tr('Ты без аккаунта')}</Text>
-        <Text style={[type.caption, { textAlign: 'center' }]}>
-          {tr('Треки хранятся на этом телефоне. Войди, чтобы поставить фото, выбрать никнейм и делиться треками.')}
-        </Text>
-        <PillButton label={tr('Войти или создать аккаунт')} onPress={leaveGuest} style={{ alignSelf: 'stretch', minHeight: 50 }} />
-        <LanguagePicker style={{ alignSelf: 'stretch', marginTop: spacing[6] }} />
-      </View>
-    </SafeAreaView>
   );
 }
 

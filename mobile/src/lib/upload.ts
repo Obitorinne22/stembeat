@@ -5,7 +5,7 @@ import * as VideoThumbnails from 'expo-video-thumbnails';
 import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
 import { apiUrl, serverHint, serverKind, serverProbe, SIGN_IN_NEEDED, type UploadFile } from './api';
-import { ensureServerSession, leaveGuest } from './auth';
+import { hasServerSession, signOut } from './auth';
 import { keepCover, keepSource } from './files';
 import { splitPlain, startProcessing, titleFromFile } from './jobs';
 import { logUpload, requirePro, uploadsLeft } from './pro';
@@ -30,9 +30,9 @@ type Source = 'files' | 'gallery';
 export async function pickAndProcess(preset: PresetId | null = null, { open = true }: { open?: boolean } = {}): Promise<string | undefined> {
   // Free: a few new tracks a week; the Pro screen explains when the next free one comes.
   if (uploadsLeft() <= 0 && !requirePro('limit')) return;
-  // The cloud needs a session: a guest gets an anonymous one now, so nobody picks a song only to be
-  // told afterwards to sign in. If that is not possible, say so before the file picker opens.
-  if (serverKind() === 'cloud' && (await ensureServerSession()) !== 'ok') {
+  // The cloud needs a session. If it is gone, say so before the file picker opens, so nobody picks
+  // a song only to be told afterwards to sign in.
+  if (serverKind() === 'cloud' && !(await hasServerSession())) {
     askSignIn();
     return;
   }
@@ -95,7 +95,7 @@ export async function pickAndImport({ open = true }: { open?: boolean } = {}): P
  */
 export async function splitFromPlayer(track: Track): Promise<boolean> {
   if (uploadsLeft() <= 0 && !requirePro('limit')) return false;
-  if (serverKind() === 'cloud' && (await ensureServerSession()) !== 'ok') {
+  if (serverKind() === 'cloud' && !(await hasServerSession())) {
     askSignIn();
     return false;
   }
@@ -191,7 +191,7 @@ async function videoCover(uri: string): Promise<string | undefined> {
 function askSignIn() {
   if (Platform.OS === 'web') return;
   Alert.alert(tr('Нужен аккаунт'), tr(SIGN_IN_NEEDED), [
-    { text: tr('Войти'), onPress: leaveGuest },
+    { text: tr('Войти'), onPress: () => void signOut() },
     { text: tr('Отмена'), style: 'cancel' },
   ]);
 }

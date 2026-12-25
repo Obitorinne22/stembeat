@@ -1,5 +1,5 @@
 // «Сцена»: published tracks and DJ sets in Supabase (tables posts, likes, follows; buckets tracks,
-// covers). Reading is open to everyone, guests included; publishing, likes and follows need sign-in.
+// covers). Reading is open to everyone; publishing, likes and follows need sign-in.
 // Only the author's own music goes public (rights_confirmed), remixes of others' songs stay private.
 import { useAuth } from './auth';
 import { coverUri, exportUri, renderMix } from './files';
@@ -75,7 +75,7 @@ function publicUrl(bucket: 'tracks' | 'covers', path: string | null) {
 let blocked: Set<string> | null = null;
 let blockedFor: string | null = null;
 
-/** Ids of authors the signed-in user blocked (cached; empty for guests or before the migration). */
+/** Ids of authors the signed-in user blocked (cached; empty when signed out or before the migration). */
 export async function blockedIds(): Promise<Set<string>> {
   const uid = me();
   if (!uid) return new Set();

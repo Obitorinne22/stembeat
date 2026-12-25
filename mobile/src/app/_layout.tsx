@@ -89,10 +89,9 @@ export default function RootLayout() {
   const authReady = useAuth((s) => s.ready);
   const signedIn = useAuth((s) => !!s.user);
   const hasProfile = useAuth((s) => !!s.profile);
-  const guest = useAuth((s) => s.guest);
-  const showAuth = !signedIn && !guest;
+  const showAuth = !signedIn;
   const showOnboarding = signedIn && !hasProfile;
-  const inApp = (signedIn && hasProfile) || (!signedIn && guest);
+  const inApp = signedIn && hasProfile;
 
   const langReady = useLang((s) => s.ready);
   const lang = useLang((s) => s.lang);
@@ -132,7 +131,7 @@ export default function RootLayout() {
       <SafeAreaProvider key={lang}>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: studio.backgroundBody } }}>
-          {/* Signed out and not a guest: welcome, email sign-in / sign-up. */}
+          {/* Signed out: welcome, email sign-in / sign-up. */}
           <Stack.Protected guard={showAuth} redirectTo={showOnboarding ? '/onboarding' : '/'}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
