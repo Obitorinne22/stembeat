@@ -17,6 +17,7 @@ import { useStore } from '@/lib/store';
 import { dock, font, spacing } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { SwipeTrack } from './SwipeTrack';
+import { tr } from '@/lib/i18n';
 
 export const MINI_H = 66;
 
@@ -38,8 +39,8 @@ export function MiniPlayer() {
       <SwipeTrack onNext={skipScene} onPrev={skipSceneBack}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Открыть ${p.title}`}
-        accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
+        accessibilityLabel={tr('Открыть {title}', { title: p.title })}
+        accessibilityHint={tr('Смахни влево или вправо, чтобы переключить трек')}
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: p.id } })}
       >
         <View style={styles.pill}>
@@ -62,7 +63,7 @@ export function MiniPlayer() {
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={scene.playing ? 'Пауза' : 'Играть'}
+            accessibilityLabel={scene.playing ? tr('Пауза') : tr('Играть')}
             onPress={toggleScene}
             hitSlop={8}
             style={styles.play}
@@ -91,8 +92,8 @@ export function MiniPlayer() {
     <SwipeTrack onNext={skipNext} onPrev={skipPrev}>
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Открыть ${t.title}`}
-      accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
+      accessibilityLabel={tr('Открыть {title}', { title: t.title })}
+      accessibilityHint={tr('Смахни влево или вправо, чтобы переключить трек')}
       onPress={() => router.push({ pathname: '/player/[id]', params: { id: t.id } })}
     >
       <View style={styles.pill}>
@@ -102,13 +103,13 @@ export function MiniPlayer() {
             {t.title}
           </Text>
           <Text numberOfLines={1} style={styles.sub}>
-            {t.preset ? presetById(t.preset).label : 'Свой микс'}
+            {t.preset ? presetById(t.preset).label : tr('Свой микс')}
           </Text>
         </View>
         <Like on={!!t.liked} onPress={() => useStore.getState().updateTrack(t.id, { liked: !t.liked })} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={playing ? 'Пауза' : 'Играть'}
+          accessibilityLabel={playing ? tr('Пауза') : tr('Играть')}
           onPress={toggle}
           hitSlop={8}
           style={styles.play}
@@ -157,7 +158,7 @@ function Like({ on, onPress }: { on: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={on ? 'Убрать из любимых' : 'В любимые'}
+      accessibilityLabel={on ? tr('Убрать из любимых') : tr('В любимые')}
       accessibilityState={{ selected: on }}
       onPress={onPress}
       hitSlop={6}
@@ -171,7 +172,7 @@ function Like({ on, onPress }: { on: boolean; onPress: () => void }) {
 /** Shown only on pause (user asked, 2026-11-12): closes the player and hides the pill. */
 function Close({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Закрыть плеер" onPress={onPress} hitSlop={8} style={styles.close}>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr('Закрыть плеер')} onPress={onPress} hitSlop={8} style={styles.close}>
       <X size={18} color={dock.iconMuted} strokeWidth={2.2} />
     </Pressable>
   );

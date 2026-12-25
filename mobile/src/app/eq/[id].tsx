@@ -43,6 +43,7 @@ import { coverUri } from '@/lib/files';
 import { liveEq, load, play, readSpectrum, toggle, usePlayer } from '@/lib/player';
 import { toolsOf, useStore } from '@/lib/store';
 import { dock, font, GUTTER, spacing, studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -132,26 +133,26 @@ export default function EqScreen() {
   const preset = presetOf(eq.preset);
   const big =
     active >= 0
-      ? `${fmtDb(eq.gains[active])} дБ`
+      ? tr('{0} дБ', { 0: fmtDb(eq.gains[active]) })
       : !eq.on
-        ? 'Без эквалайзера'
-        : (preset?.label ?? 'Свой звук');
+        ? tr('Без эквалайзера')
+        : (preset?.label ?? tr('Свой звук'));
   const small =
     active >= 0
-      ? `${EQ_LABELS[active]} Гц`
+      ? tr('{0} Гц', { 0: tr(EQ_LABELS[active]) })
       : !eq.on
-          ? 'включи, чтобы слышать настройку'
-          : (preset?.note ?? 'твоя кривая');
+          ? tr('включи, чтобы слышать настройку')
+          : (preset?.note ?? tr('твоя кривая'));
 
   return (
     <PullScreen pull={pull}>
       <Backdrop uri={coverUri(track)} />
 
       <PullStrip pull={pull} style={{ paddingTop: topInset }}>
-        <Grabber label="Закрыть эквалайзер" onClose={pull.close} style={{ marginTop: spacing[1] }} />
+        <Grabber label={tr('Закрыть эквалайзер')} onClose={pull.close} style={{ marginTop: spacing[1] }} />
         <View style={styles.top}>
-          <Text style={styles.title}>Эквалайзер</Text>
-          <Toggle value={eq.on} onValueChange={setOn} accessibilityLabel="Эквалайзер" />
+          <Text style={styles.title}>{tr('Эквалайзер')}</Text>
+          <Toggle value={eq.on} onValueChange={setOn} accessibilityLabel={tr('Эквалайзер')} />
         </View>
       </PullStrip>
 
@@ -164,7 +165,7 @@ export default function EqScreen() {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
+          accessibilityLabel={isPlaying ? tr('Пауза') : tr('Играть')}
           disabled={track.status !== 'done'}
           onPress={() => {
             // Opened from home the track may not be in the player yet: load it and play.
@@ -262,20 +263,20 @@ export default function EqScreen() {
 
         <View style={styles.option}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.optionTitle}>Авто-громкость</Text>
+            <Text style={styles.optionTitle}>{tr('Авто-громкость')}</Text>
             <Text style={styles.optionSub}>
-              {native ? 'Подъём полос не перегружает звук' : 'В Expo Go эквалайзер слышно в сохранённом файле'}
+              {native ? tr('Подъём полос не перегружает звук') : tr('В Expo Go эквалайзер слышно в сохранённом файле')}
             </Text>
           </View>
-          <Toggle onLight accessibilityLabel="Авто-громкость" value={eq.autoGain} onValueChange={(v) => commit({ ...eq, autoGain: v })} />
+          <Toggle onLight accessibilityLabel={tr('Авто-громкость')} value={eq.autoGain} onValueChange={(v) => commit({ ...eq, autoGain: v })} />
         </View>
 
         <View style={styles.bottom}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Сбросить" hitSlop={6} onPress={reset} style={styles.resetBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Сбросить')} hitSlop={6} onPress={reset} style={styles.resetBtn}>
             <RotateCcw size={20} color={dock.textPrimary} />
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Готово" onPress={pull.close} style={styles.done}>
-            <Text style={[styles.softText, { color: dock.card }]}>Готово</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Готово')} onPress={pull.close} style={styles.done}>
+            <Text style={[styles.softText, { color: dock.card }]}>{tr('Готово')}</Text>
           </Pressable>
         </View>
       </DockPanel>
@@ -466,8 +467,8 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
       <GestureDetector gesture={gesture}>
         <View
           accessible
-          accessibilityLabel="График эквалайзера"
-          accessibilityHint="Проведи пальцем вверх или вниз, чтобы поднять или опустить полосу"
+          accessibilityLabel={tr('График эквалайзера')}
+          accessibilityHint={tr('Проведи пальцем вверх или вниз, чтобы поднять или опустить полосу')}
           style={{ width: W, height: H }}
         >
           <Svg width={W} height={H}>
@@ -520,7 +521,7 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
       <View style={[styles.hzRow, { width: W }]}>
         {EQ_FREQS.map((hz, i) => (
           <Text key={hz} style={[styles.hz, { left: bandX[i] - 16 }]}>
-            {EQ_LABELS[i]}
+            {tr(EQ_LABELS[i])}
           </Text>
         ))}
       </View>

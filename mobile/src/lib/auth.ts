@@ -16,6 +16,7 @@ import { logError } from './crashlog';
 import { setPlan } from './pro';
 import { syncPurchases } from './purchases';
 import { supabase } from './supabase';
+import { tr } from '@/lib/i18n';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -66,14 +67,14 @@ export function normalizeUsername(v: string) {
 }
 
 export function validateProfile(p: Pick<Profile, 'firstName' | 'username'>): string | null {
-  if (!p.firstName.trim()) return 'Напиши имя';
-  if (!USERNAME_RE.test(p.username)) return 'Ник: от 3 до 24 символов, латиница, цифры, точка или _';
+  if (!p.firstName.trim()) return tr('Напиши имя');
+  if (!USERNAME_RE.test(p.username)) return tr('Ник: от 3 до 24 символов, латиница, цифры, точка или _');
   return null;
 }
 
 export function validateCredentials(email: string, password: string): string | null {
-  if (!/^\S+@\S+\.\S+$/.test(email.trim())) return 'Проверь почту';
-  if (password.length < 8) return 'Пароль: минимум 8 символов';
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) return tr('Проверь почту');
+  if (password.length < 8) return tr('Пароль: минимум 8 символов');
   return null;
 }
 
@@ -196,7 +197,7 @@ export async function signUpWithEmail(
     return { needsConfirmation: false };
   }
 
-  if (!(await isUsernameFree(profile.username))) throw new AuthError('Этот ник уже занят');
+  if (!(await isUsernameFree(profile.username))) throw new AuthError(tr('Этот ник уже занят'));
 
   // Profile fields go into user metadata; a database trigger creates the profiles row from them
   // (works even when email confirmation is on and there is no session yet).
@@ -212,7 +213,7 @@ export async function signUpWithEmail(
   // Supabase answers «ok» for an address that already has an account (so nobody can probe emails)
   // and sends no letter. It gives that away by returning a user with no identities.
   if (data.user && (data.user.identities?.length ?? 0) === 0) {
-    throw new AuthError('Эта почта уже зарегистрирована. Войди или нажми «Забыл пароль»');
+    throw new AuthError(tr('Эта почта уже зарегистрирована. Войди или нажми «Забыл пароль»'));
   }
   return { needsConfirmation: !data.session };
 }
@@ -234,7 +235,7 @@ export async function signInWithEmail(email: string, password: string) {
  * templates contain {{ .Token }}; with the stock template it holds a link, which works too.
  */
 export async function sendEmailCode(email: string) {
-  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError('Проверь почту: похоже, в адресе ошибка');
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError(tr('Проверь почту: похоже, в адресе ошибка'));
   if (!supabase) return;
   const { error } = await supabase.auth.signInWithOtp({
     email: email.trim(),
@@ -265,7 +266,7 @@ export async function resendSignUpCode(email: string) {
 }
 
 export async function resetPassword(email: string) {
-  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError('Напиши почту, на которую регистрировался');
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new AuthError(tr('Напиши почту, на которую регистрировался'));
   if (!supabase) return;
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirectUri() });
   if (error) throw new AuthError(translate(error.message));
@@ -283,10 +284,10 @@ export async function isAppleNativeAvailable() {
 export async function signInWithApple() {
   if (!supabase) return demoSocial('apple');
   if (isSideloadBuild()) {
-    throw new AuthError('Вход через Apple заработает в версии из App Store. Пока войди через Google или по почте');
+    throw new AuthError(tr('Вход через Apple заработает в версии из App Store. Пока войди через Google или по почте'));
   }
   if (!(await isAppleNativeAvailable())) {
-    if (!(await providerEnabled('apple'))) throw new AuthError('Вход через Apple ещё не включён. Пока войди по почте');
+    if (!(await providerEnabled('apple'))) throw new AuthError(tr('Вход через Apple ещё не включён. Пока войди по почте'));
     return signInWithOAuth('apple');
   }
 
@@ -301,7 +302,7 @@ export async function signInWithApple() {
       ],
       nonce: hashedNonce,
     });
-    if (!cred.identityToken) throw new AuthError('Apple не вернул токен');
+    if (!cred.identityToken) throw new AuthError(tr('Apple не вернул токен'));
     const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: cred.identityToken, nonce: rawNonce });
     if (error) throw new AuthError(translate(error.message));
     // Apple sends the name only on the very first sign-in: keep it for onboarding.
@@ -319,7 +320,7 @@ export async function signInWithApple() {
 export async function signInWithGoogle() {
   if (!supabase) return demoSocial('google');
   if (!(await providerEnabled('google'))) {
-    throw new AuthError('Вход через Google ещё не включён на сервере. Пока войди по почте');
+    throw new AuthError(tr('Вход через Google ещё не включён на сервере. Пока войди по почте'));
   }
   return signInWithOAuth('google');
 }
@@ -359,11 +360,11 @@ async function signInWithOAuth(provider: 'google' | 'apple') {
     provider,
     options: { redirectTo, skipBrowserRedirect: true },
   });
-  if (error || !data.url) throw new AuthError(translate(error?.message ?? 'Не удалось открыть вход'));
+  if (error || !data.url) throw new AuthError(translate(error?.message ?? tr('Не удалось открыть вход')));
   const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (res.type !== 'success') return; // closed by the user
   const code = new URL(res.url).searchParams.get('code');
-  if (!code) throw new AuthError('Вход не завершён, попробуй ещё раз');
+  if (!code) throw new AuthError(tr('Вход не завершён, попробуй ещё раз'));
   const { error: exErr } = await supabase.auth.exchangeCodeForSession(code);
   if (exErr) throw new AuthError(translate(exErr.message));
 }
@@ -376,14 +377,14 @@ export async function finishEmailLink(code: string): Promise<{ recovery: boolean
     // The same link opened twice, or on another phone: the session may already be there.
     const { data: s } = await supabase.auth.getSession();
     if (s.session) return { recovery: false };
-    throw new AuthError('Ссылка устарела или открыта не на этом телефоне. Запроси письмо ещё раз');
+    throw new AuthError(tr('Ссылка устарела или открыта не на этом телефоне. Запроси письмо ещё раз'));
   }
   // supabase-js returns redirectType at runtime ("recovery" for a password reset) but does not type it.
   return { recovery: (data as { redirectType?: string | null }).redirectType === 'recovery' };
 }
 
 export async function setNewPassword(password: string) {
-  if (password.length < 8) throw new AuthError('Пароль: минимум 8 символов');
+  if (password.length < 8) throw new AuthError(tr('Пароль: минимум 8 символов'));
   if (!supabase) return;
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw new AuthError(translate(error.message));
@@ -396,7 +397,7 @@ function redirectUri() {
 function demoSocial(provider: 'apple' | 'google') {
   useAuth.setState({
     user: { id: 'demo', email: null, provider: 'demo' },
-    suggestedName: { first: provider === 'apple' ? 'Илья' : '', last: '' },
+    suggestedName: { first: provider === 'apple' ? tr('Илья') : '', last: '' },
   });
 }
 
@@ -421,10 +422,10 @@ export async function saveProfile(p: Profile) {
     avatarUrl: p.avatarUrl,
   };
   const user = useAuth.getState().user;
-  if (!user) throw new AuthError('Сначала войди');
+  if (!user) throw new AuthError(tr('Сначала войди'));
 
   if (supabase) {
-    if (!(await isUsernameFree(clean.username))) throw new AuthError('Этот ник уже занят');
+    if (!(await isUsernameFree(clean.username))) throw new AuthError(tr('Этот ник уже занят'));
     const { error } = await supabase.from('profiles').upsert({
       id: user.id,
       first_name: clean.firstName,
@@ -433,7 +434,7 @@ export async function saveProfile(p: Profile) {
       bio: clean.bio || null,
       avatar_url: clean.avatarUrl,
     });
-    if (error) throw new AuthError(error.code === '23505' ? 'Этот ник уже занят' : 'Не удалось сохранить профиль');
+    if (error) throw new AuthError(error.code === '23505' ? tr('Этот ник уже занят') : tr('Не удалось сохранить профиль'));
   }
   useAuth.setState({ profile: clean });
 }
@@ -499,24 +500,24 @@ export async function ensureServerSession(): Promise<'ok' | 'signin'> {
 
 function translate(msg: string) {
   const m = msg.toLowerCase();
-  if (m.includes('invalid login credentials')) return 'Неверная почта или пароль';
-  if (m.includes('already registered')) return 'Эта почта уже зарегистрирована. Войди или восстанови пароль';
-  if (m.includes('same password') || m.includes('should be different')) return 'Новый пароль совпадает со старым';
-  if (m.includes('email not confirmed')) return 'Почта не подтверждена. Нажми «Войти по коду из письма»';
-  if (m.includes('expired') || m.includes('token')) return 'Код неверный или устарел. Проверь цифры или запроси новый';
+  if (m.includes('invalid login credentials')) return tr('Неверная почта или пароль');
+  if (m.includes('already registered')) return tr('Эта почта уже зарегистрирована. Войди или восстанови пароль');
+  if (m.includes('same password') || m.includes('should be different')) return tr('Новый пароль совпадает со старым');
+  if (m.includes('email not confirmed')) return tr('Почта не подтверждена. Нажми «Войти по коду из письма»');
+  if (m.includes('expired') || m.includes('token')) return tr('Код неверный или устарел. Проверь цифры или запроси новый');
   // «For security purposes, you can only request this after 43 seconds.»
   const wait = m.match(/after (\d+) second/);
-  if (wait) return `Новое письмо можно запросить через ${wait[1]} с`;
-  if (m.includes('not authorized')) return 'Письма на эту почту пока не отправляются. Можно продолжить без аккаунта';
-  if (m.includes('network') || m.includes('fetch')) return 'Нет связи с сервером. Проверь интернет и попробуй ещё раз';
-  if (m.includes('password')) return 'Пароль слишком простой';
+  if (wait) return tr('Новое письмо можно запросить через {0} с', { 0: wait[1] });
+  if (m.includes('not authorized')) return tr('Письма на эту почту пока не отправляются. Можно продолжить без аккаунта');
+  if (m.includes('network') || m.includes('fetch')) return tr('Нет связи с сервером. Проверь интернет и попробуй ещё раз');
+  if (m.includes('password')) return tr('Пароль слишком простой');
   // Supabase's built-in mailer sends only a few letters an hour (and only to the project team) until
   // the project gets its own SMTP: say the letter could not go, not «too many attempts».
   if (m.includes('email rate limit') || m.includes('sending') || m.includes('smtp')) {
-    return 'Письмо сейчас не отправилось. Попробуй позже или продолжи без аккаунта';
+    return tr('Письмо сейчас не отправилось. Попробуй позже или продолжи без аккаунта');
   }
-  if (m.includes('rate limit')) return 'Слишком много попыток, подожди минуту';
-  return 'Что-то пошло не так, попробуй ещё раз';
+  if (m.includes('rate limit')) return tr('Слишком много попыток, подожди минуту');
+  return tr('Что-то пошло не так, попробуй ещё раз');
 }
 
 /** Upload a picked photo to the public «avatars» bucket and return its URL (local URI in demo mode). */
@@ -526,6 +527,6 @@ export async function uploadAvatar(localUri: string): Promise<string> {
   const body = await localBytes(localUri);
   const path = `${user.id}/avatar-${Date.now()}.jpg`;
   const { error } = await supabase.storage.from('avatars').upload(path, body, { contentType: 'image/jpeg', upsert: true });
-  if (error) throw new AuthError('Не удалось загрузить фото');
+  if (error) throw new AuthError(tr('Не удалось загрузить фото'));
   return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
 }

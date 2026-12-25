@@ -13,6 +13,7 @@ import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { useBeatPulse } from '@/lib/beat';
 import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
 import { brandRed, studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 const PAPER = studio.textPrimary;
 const RED = brandRed;
@@ -68,7 +69,7 @@ export const DotMask = memo(function DotMask({
   const art = useMemo(() => build(width, height), [width, height]);
   const pulse = useBeatPulse(beatBpm, beatOffset, live);
   return (
-    <View style={{ width, height }} pointerEvents="none" accessibilityRole="image" accessibilityLabel="Маска Hella Sound из точек">
+    <View style={{ width, height }} pointerEvents="none" accessibilityRole="image" accessibilityLabel={tr('Маска Hella Sound из точек')}>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
           <Pattern id="dotmaskbg" width={art.p} height={art.p} patternUnits="userSpaceOnUse">

@@ -3,6 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { tr } from '@/lib/i18n';
 
 /** off: stop after the last track; all: start the list again; one: play the same track again. */
 export type Repeat = 'off' | 'all' | 'one';
@@ -34,9 +35,9 @@ export const usePlayMode = create<PlayMode>()(
 );
 
 export const REPEAT_LABEL: Record<Repeat, string> = {
-  off: 'Повтор выключен',
-  all: 'Повторять все',
-  one: 'Повторять трек',
+  get off() { return tr('Повтор выключен'); },
+  get all() { return tr('Повторять все'); },
+  get one() { return tr('Повторять трек'); },
 };
 
 /**

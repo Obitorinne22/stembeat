@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 
 import { TabBar } from '@/components/TabBar';
 import { studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export default function TabsLayout() {
   return (
@@ -15,10 +16,10 @@ export default function TabsLayout() {
       }}
     >
       {/* index = the home carousel (2026-12-24), so «/» and every sign-in land on it. */}
-      <Tabs.Screen name="index" options={{ title: 'Создать' }} />
-      <Tabs.Screen name="scene" options={{ title: 'Сцена' }} />
-      <Tabs.Screen name="search" options={{ title: 'Поиск' }} />
-      <Tabs.Screen name="library" options={{ title: 'Медиатека' }} />
+      <Tabs.Screen name="index" options={{ title: tr('Создать') }} />
+      <Tabs.Screen name="scene" options={{ title: tr('Сцена') }} />
+      <Tabs.Screen name="search" options={{ title: tr('Поиск') }} />
+      <Tabs.Screen name="library" options={{ title: tr('Медиатека') }} />
     </Tabs>
   );
 }

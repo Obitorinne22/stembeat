@@ -80,6 +80,7 @@ import { VoiceRecorder } from '@/lib/voiceRecorder';
 import { alignTake } from '@/lib/align';
 import { addLines, lyricsText, placeHeard } from '@/lib/lyrics';
 import { dock, font, GUTTER, spacing, stem, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 // Record = the one signal red (Hella Sound).
 const REC = studio.red;
@@ -193,7 +194,7 @@ export default function StudioScreen() {
     if (!todo.length) return;
     const timer = setTimeout(() => {
       todo.forEach(([k, key]) => {
-        setBusy((b) => ({ ...b, [k.id]: 'Обрабатываю на сервере…' }));
+        setBusy((b) => ({ ...b, [k.id]: tr('Обрабатываю на сервере…') }));
         renderPreview(track, k, live ? serverPartOf(fxOf(k)) : undefined)
           .then((uri) => {
             setPreviews((p) => ({ ...p, [k.id]: { key, uri } }));
@@ -203,8 +204,8 @@ export default function StudioScreen() {
             setBusy((b) => ({
               ...b,
               [k.id]: /network|fetch|connect/i.test(e.message)
-                ? 'Эффекты не применились: сервер не отвечает. Пока играет запись без обработки.'
-                : `Эффекты не применились: ${e.message}`,
+                ? tr('Эффекты не применились: сервер не отвечает. Пока играет запись без обработки.')
+                : tr('Эффекты не применились: {message}', { message: e.message }),
             })),
           );
       });
@@ -251,8 +252,8 @@ export default function StudioScreen() {
   if (!track) {
     return (
       <PullScreen pull={pull} style={styles.center}>
-        <Text style={type.title}>Трек не найден</Text>
-        <PillButton label="Назад" onPress={pull.close} />
+        <Text style={type.title}>{tr('Трек не найден')}</Text>
+        <PillButton label={tr('Назад')} onPress={pull.close} />
       </PullScreen>
     );
   }
@@ -265,7 +266,7 @@ export default function StudioScreen() {
   const startRecording = async () => {
     const perm = await requestRecordingPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Нет доступа к микрофону', 'Разреши микрофон для Hella Sound (или Expo Go) в Настройках телефона.');
+      Alert.alert(tr('Нет доступа к микрофону'), tr('Разреши микрофон для Hella Sound (или Expo Go) в Настройках телефона.'));
       return;
     }
     try {
@@ -301,7 +302,7 @@ export default function StudioScreen() {
       pause();
       voice.current?.dispose();
       voice.current = null;
-      Alert.alert('Не получилось начать запись', (e as Error).message);
+      Alert.alert(tr('Не получилось начать запись'), (e as Error).message);
     }
   };
 
@@ -330,7 +331,7 @@ export default function StudioScreen() {
       const n = takes.length + 1;
       const take: StudioTake = {
         id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-        name: `Дубль ${n}`,
+        name: tr('Дубль {n}', { n }),
         file: keepTake(uri),
         createdAt: Date.now(),
         recordedAt: at,
@@ -348,18 +349,18 @@ export default function StudioScreen() {
       addTake(track.id, take);
       setSelected(take.id);
       if (v?.onSpeaker && !v.cancelsEcho)
-        setNote('Бит играл из динамика, поэтому он слышен и в записи. Для чистого голоса надень наушники или включи «Глушить бит из динамика».');
+        setNote(tr('Бит играл из динамика, поэтому он слышен и в записи. Для чистого голоса надень наушники или включи «Глушить бит из динамика».'));
       seek(Math.max(0, at));
       // «Голос сам встаёт в долю»: the take's syllables against the beat grid (native engine only).
       if (v && playbackRate(toolsOf(track)) === 1) {
         void alignTake(takeUri(take) ?? uri, take.recordedAt, track.bpm, track.beatOffset ?? 0).then((shift) => {
           if (shift == null) return;
           updateTake(track.id, take.id, { nudge: shift });
-          setNote(`${take.name} выровнен по биту: ${shift > 0 ? '+' : ''}${Math.round(shift * 1000)} мс. Поправить можно в «Сдвиг».`);
+          setNote(tr('{name} выровнен по биту: {1}{2} мс. Поправить можно в «Сдвиг».', { name: take.name, 1: shift > 0 ? '+' : '', 2: Math.round(shift * 1000) }));
         });
       }
     } catch (e) {
-      Alert.alert('Запись не сохранилась', (e as Error).message);
+      Alert.alert(tr('Запись не сохранилась'), (e as Error).message);
     }
   };
 
@@ -381,7 +382,7 @@ export default function StudioScreen() {
       const uri = exportUri(e);
       if (uri) await shareFile(uri, e.format);
     } catch (err) {
-      Alert.alert('Не удалось свести', (err as Error).message);
+      Alert.alert(tr('Не удалось свести'), (err as Error).message);
     } finally {
       setMixing(false);
     }
@@ -407,7 +408,7 @@ export default function StudioScreen() {
       />
     );
   };
-  const voiceName = nextVoice.preset ? VOCAL_PRESETS.find((p) => p.id === nextVoice.preset)?.label : 'Свои настройки';
+  const voiceName = nextVoice.preset ? VOCAL_PRESETS.find((p) => p.id === nextVoice.preset)?.label : tr('Свои настройки');
   const pickTake = (takeId: string) => setSelected((was) => (was === takeId ? null : takeId));
   const moveTake = (takeId: string, shift: number) => {
     const k = useStore.getState().tracks.find((t) => t.id === track.id)?.takes?.find((t) => t.id === takeId);
@@ -422,14 +423,14 @@ export default function StudioScreen() {
       const heard = await transcribeTake(track, k, lyricsText(track.lyrics));
       const lines = placeHeard(heard, takeIn(k));
       if (!lines.length) {
-        Alert.alert('Слов не слышно', 'В этом дубле сервер не разобрал слов. Попробуй дубль, где голос громче бита.');
+        Alert.alert(tr('Слов не слышно'), tr('В этом дубле сервер не разобрал слов. Попробуй дубль, где голос громче бита.'));
         return;
       }
       const had = useStore.getState().tracks.find((t) => t.id === track.id)?.lyrics ?? [];
       const apply = (mode: 'replace' | 'add') => {
         updateTrack(track.id, { lyrics: mode === 'replace' ? lines : addLines(had, lines) });
         setShowLyrics(true);
-        setNote(`${k.name}: распознано строк — ${lines.length}. Проверь слова: карандаш внизу текста открывает правку.`);
+        setNote(tr('{name}: распознано строк — {length}. Проверь слова: карандаш внизу текста открывает правку.', { name: k.name, length: lines.length }));
       };
       if (!had.some((l) => l.text.trim())) return apply('replace');
       const pick = await askLyricsMode(lines.length);
@@ -437,8 +438,8 @@ export default function StudioScreen() {
     } catch (e) {
       const m = (e as Error).message;
       Alert.alert(
-        'Не получилось распознать',
-        /network|fetch|connect/i.test(m) ? 'Сервер не отвечает. Попробуй, когда будет связь.' : m,
+        tr('Не получилось распознать'),
+        /network|fetch|connect/i.test(m) ? tr('Сервер не отвечает. Попробуй, когда будет связь.') : m,
       );
     } finally {
       setHearing(null);
@@ -446,10 +447,10 @@ export default function StudioScreen() {
   };
 
   const deleteTake = (k: StudioTake) =>
-    Alert.alert(`Удалить «${k.name}»?`, 'Запись удалится с телефона.', [
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(tr('Удалить «{name}»?', { name: k.name }), tr('Запись удалится с телефона.'), [
+      { text: tr('Отмена'), style: 'cancel' },
       {
-        text: 'Удалить',
+        text: tr('Удалить'),
         style: 'destructive',
         onPress: () => {
           removeTake(track.id, k.id);
@@ -464,10 +465,10 @@ export default function StudioScreen() {
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
       {/* Grabber instead of a chevron: pull the header down (or tap the bar) to close. */}
       <PullStrip pull={pull} style={{ paddingTop: topInset }}>
-      <Grabber label="Закрыть студию" onClose={pull.close} />
+      <Grabber label={tr('Закрыть студию')} onClose={pull.close} />
       <View style={styles.top}>
         <View style={{ flex: 1 }}>
-          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Запись</Text>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{tr('Запись')}</Text>
           <Text numberOfLines={1} style={type.caption}>
             {track.title}
           </Text>
@@ -476,7 +477,7 @@ export default function StudioScreen() {
         <Pressable
           accessibilityRole="switch"
           accessibilityState={{ checked: showLyrics }}
-          accessibilityLabel="Текст песни"
+          accessibilityLabel={tr('Текст песни')}
           onPress={() => setShowLyrics(!showLyrics)}
           hitSlop={4}
           style={({ pressed }) => [styles.lyricsBtn, showLyrics && styles.lyricsBtnOn, pressed && { opacity: 0.7 }]}
@@ -526,17 +527,17 @@ export default function StudioScreen() {
         {!takes.length && !recording ? (
           <View style={styles.hint}>
             <Headphones size={18} color={studio.textSecondary} />
-            <Text style={[type.caption, { flexShrink: 1 }]}>Надень наушники и нажми запись. Голос ляжет поверх бита.</Text>
+            <Text style={[type.caption, { flexShrink: 1 }]}>{tr('Надень наушники и нажми запись. Голос ляжет поверх бита.')}</Text>
           </View>
         ) : null}
         {playbackRate(tools) !== 1 ? (
           <View style={styles.warn}>
             <Text style={[type.caption, { fontSize: 12, color: studio.textPrimary }]}>
-              Темп трека изменён. Свести можно только в оригинальном темпе, иначе голос разъедется с битом.
+              {tr('Темп трека изменён. Свести можно только в оригинальном темпе, иначе голос разъедется с битом.')}
             </Text>
             <PillButton
               small
-              label="Вернуть темп 1×"
+              label={tr('Вернуть темп 1×')}
               onPress={() => useStore.getState().setTools(track.id, { tempo: 1, keepTempo: true })}
             />
           </View>
@@ -545,8 +546,8 @@ export default function StudioScreen() {
           <View style={styles.warn}>
             <Text style={[type.caption, { fontSize: 12, color: studio.textPrimary }]}>
               {problem === 'offline'
-                ? 'Сервер не отвечает: записывать и слушать можно, а эффекты и сведение заработают, когда сервер снова будет на связи.'
-                : 'Трек не разделён на сервере: записывать можно, бит играет оригиналом, но эффекты и сведение с битом заработают, когда сервер разделит трек.'}
+                ? tr('Сервер не отвечает: записывать и слушать можно, а эффекты и сведение заработают, когда сервер снова будет на связи.')
+                : tr('Трек не разделён на сервере: записывать можно, бит играет оригиналом, но эффекты и сведение с битом заработают, когда сервер разделит трек.')}
             </Text>
           </View>
         ) : null}
@@ -567,15 +568,15 @@ export default function StudioScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: voiceOpen }}
-              accessibilityLabel={`Настройки голоса: ${voiceName}`}
+              accessibilityLabel={tr('Настройки голоса: {voiceName}', { voiceName })}
               onPress={() => setVoiceOpen(!voiceOpen)}
               hitSlop={10}
               style={styles.voiceHead}
             >
               <SlidersHorizontal size={20} color={studio.textPrimary} />
               <View style={{ flex: 1 }}>
-                <Text style={type.bodyStrong}>Настройки голоса</Text>
-                <Text numberOfLines={1} style={type.caption}>{voiceOpen ? 'Для следующей записи' : nextVoice.preset === 'raw' ? 'Тон, автотюн, тембр, эффекты' : voiceName}</Text>
+                <Text style={type.bodyStrong}>{tr('Настройки голоса')}</Text>
+                <Text numberOfLines={1} style={type.caption}>{voiceOpen ? tr('Для следующей записи') : nextVoice.preset === 'raw' ? tr('Тон, автотюн, тембр, эффекты') : voiceName}</Text>
               </View>
               <ChevronRight size={18} color={studio.textSecondary} style={voiceOpen ? { transform: [{ rotate: '90deg' }] } : undefined} />
             </Pressable>
@@ -584,7 +585,7 @@ export default function StudioScreen() {
         ) : null}
         {!sel && takes.length && !recording && !voiceOpen ? (
           <Text style={[type.caption, { textAlign: 'center' }]}>
-            Нажми на дубль, чтобы его настроить. Веди пальцем, чтобы передвинуть.
+            {tr('Нажми на дубль, чтобы его настроить. Веди пальцем, чтобы передвинуть.')}
           </Text>
         ) : null}
       </ScrollView>
@@ -593,9 +594,9 @@ export default function StudioScreen() {
       <DockPanel>
         <View style={[dockCard, styles.settings]}>
           <View style={styles.row}>
-            <Text style={styles.setLabel}>Громкость бита</Text>
+            <Text style={styles.setLabel}>{tr('Громкость бита')}</Text>
             <Fader
-              accessibilityLabel="Громкость бита в студии"
+              accessibilityLabel={tr('Громкость бита в студии')}
               value={track.studioBeat ?? 1}
               color={dock.ink}
               onLive={setBeatGain}
@@ -607,10 +608,10 @@ export default function StudioScreen() {
           {live && !recording ? (
             <View style={[styles.row, styles.setLine]}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.setLabel}>Записываю без наушников</Text>
-                <Text style={styles.setSub}>{echoCancel ? 'Бит из динамика глушится, голос проще' : 'Выключено: голос пишется чисто'}</Text>
+                <Text style={styles.setLabel}>{tr('Записываю без наушников')}</Text>
+                <Text style={styles.setSub}>{echoCancel ? tr('Бит из динамика глушится, голос проще') : tr('Выключено: голос пишется чисто')}</Text>
               </View>
-              <Toggle onLight value={echoCancel} onValueChange={setEchoCancel} accessibilityLabel="Глушить бит из динамика при записи" />
+              <Toggle onLight value={echoCancel} onValueChange={setEchoCancel} accessibilityLabel={tr('Глушить бит из динамика при записи')} />
             </View>
           ) : null}
         </View>
@@ -618,7 +619,7 @@ export default function StudioScreen() {
           <View style={styles.side}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="В начало"
+              accessibilityLabel={tr('В начало')}
               disabled={!!recording}
               onPress={() => seek(0)}
               style={({ pressed }) => [styles.tBtn, !!recording && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
@@ -627,7 +628,7 @@ export default function StudioScreen() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={playing ? 'Пауза' : 'Играть'}
+              accessibilityLabel={playing ? tr('Пауза') : tr('Играть')}
               onPress={togglePlay}
               style={({ pressed }) => [styles.tBtn, pressed && { opacity: 0.7 }]}
             >
@@ -640,7 +641,7 @@ export default function StudioScreen() {
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={recording ? 'Остановить запись' : 'Записать голос'}
+            accessibilityLabel={recording ? tr('Остановить запись') : tr('Записать голос')}
             onPress={recording ? stopRecording : startRecording}
             style={({ pressed }) => [styles.recRing, pressed && { opacity: 0.8 }]}
           >
@@ -649,12 +650,12 @@ export default function StudioScreen() {
           <View style={[styles.side, { justifyContent: 'flex-end' }]}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Свести голос с битом в один файл"
+              accessibilityLabel={tr('Свести голос с битом в один файл')}
               disabled={!canMix}
               onPress={mixDown}
               style={({ pressed }) => [styles.mix, !canMix && styles.mixOff, pressed && { opacity: 0.8 }]}
             >
-              <Text style={[styles.mixText, !canMix && { color: dock.textSecondary }]}>{mixing ? 'Свожу…' : 'Свести'}</Text>
+              <Text style={[styles.mixText, !canMix && { color: dock.textSecondary }]}>{mixing ? tr('Свожу…') : tr('Свести')}</Text>
             </Pressable>
           </View>
         </View>
@@ -670,7 +671,7 @@ function Clock({ length, recording }: { length: number; recording: boolean }) {
   return (
     <View style={{ alignItems: 'flex-end' }}>
       <Text style={[styles.clock, recording && { color: REC }]}>{formatTime(position)}</Text>
-      <Text style={type.caption}>{recording ? 'идёт запись' : `из ${formatTime(length)}`}</Text>
+      <Text style={type.caption}>{recording ? tr('идёт запись') : tr('из {0}', { 0: formatTime(length) })}</Text>
     </View>
   );
 }
@@ -709,7 +710,7 @@ const Timeline = memo(function Timeline({
       <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         <Pressable
           accessibilityRole="adjustable"
-          accessibilityLabel="Бит. Нажми, чтобы перейти к месту"
+          accessibilityLabel={tr('Бит. Нажми, чтобы перейти к месту')}
           onPress={(e) => w && seek((e.nativeEvent.locationX / w) * span)}
           style={styles.beatLane}
         >
@@ -733,7 +734,7 @@ const Timeline = memo(function Timeline({
         {recording ? (
           <View style={styles.lane}>
             <View style={[styles.clip, styles.clipRec, { left: x(recording.at), width: Math.max(4, x(recording.at + recSeconds) - x(recording.at)) }]} />
-            <Text style={[styles.laneName, { left: x(recording.at) + 4 }]}>● Запись</Text>
+            <Text style={[styles.laneName, { left: x(recording.at) + 4 }]}>{tr('● Запись')}</Text>
           </View>
         ) : null}
         <Playhead x={x} />
@@ -794,7 +795,7 @@ function TakeLane({ k, on, w, span, bpm, locked, onPress, onMove }: {
     .onEnd((e, ok) => {
       scheduleOnRN(end, e.translationX, ok);
     });
-  const label = shift !== null ? `с ${clockTenths(takeIn(k) + shift)}` : `${k.name}${hasFx(fxOf(k)) ? ' · эффекты' : ''}`;
+  const label = shift !== null ? tr('с {0}', { 0: clockTenths(takeIn(k) + shift) }) : `${k.name}${hasFx(fxOf(k)) ? tr(' · эффекты') : ''}`;
 
   return (
     <GestureDetector gesture={pan}>
@@ -802,10 +803,10 @@ function TakeLane({ k, on, w, span, bpm, locked, onPress, onMove }: {
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         accessibilityLabel={`${k.name}, ${formatTime(takeStart(k))}`}
-        accessibilityHint="Веди в сторону, чтобы передвинуть дубль по биту"
+        accessibilityHint={tr('Веди в сторону, чтобы передвинуть дубль по биту')}
         accessibilityActions={[
-          { name: 'increment', label: 'Позже на долю' },
-          { name: 'decrement', label: 'Раньше на долю' },
+          { name: 'increment', label: tr('Позже на долю') },
+          { name: 'decrement', label: tr('Раньше на долю') },
         ]}
         onAccessibilityAction={(e) => {
           const beat = 60 / (bpm || 92);
@@ -878,52 +879,52 @@ function TakePanel({
         <PillButton
           small
           variant={take.on ? 'primary' : 'outline'}
-          label={take.on ? 'Звучит' : 'Выключен'}
-          accessibilityLabel={take.on ? 'Выключить дубль' : 'Включить дубль'}
+          label={take.on ? tr('Звучит') : tr('Выключен')}
+          accessibilityLabel={take.on ? tr('Выключить дубль') : tr('Включить дубль')}
           onPress={() => onPatch({ on: !take.on })}
         />
-        <IconButton label="Распознать текст дубля" onPress={onRecognize} disabled={hearing}>
+        <IconButton label={tr('Распознать текст дубля')} onPress={onRecognize} disabled={hearing}>
           {hearing ? <ActivityIndicator size="small" color={studio.textPrimary} /> : <Captions size={17} color={studio.textPrimary} />}
         </IconButton>
-        <IconButton label="Удалить дубль" onPress={onDelete}>
+        <IconButton label={tr('Удалить дубль')} onPress={onDelete}>
           <Trash2 size={16} color={studio.textPrimary} />
         </IconButton>
       </View>
       {status ? <Text style={[type.caption, { fontSize: 12 }]}>{status}</Text> : null}
-      {hearing ? <Text style={[type.caption, { fontSize: 12 }]}>Слушаю слова… обычно до минуты.</Text> : null}
+      {hearing ? <Text style={[type.caption, { fontSize: 12 }]}>{tr('Слушаю слова… обычно до минуты.')}</Text> : null}
 
-      <SectionLabel>Голос</SectionLabel>
+      <SectionLabel>{tr('Голос')}</SectionLabel>
       {voice}
 
-      <SectionLabel>Громкость и обрезка</SectionLabel>
-      <PanelRow label="Громкость" value={`${Math.round(take.volume * 100)}%`}>
+      <SectionLabel>{tr('Громкость и обрезка')}</SectionLabel>
+      <PanelRow label={tr('Громкость')} value={`${Math.round(take.volume * 100)}%`}>
         <Fader
-          accessibilityLabel="Громкость дубля"
+          accessibilityLabel={tr('Громкость дубля')}
           value={take.volume / 1.5}
           color={studio.textStrong}
           onLive={(v) => setTakeVolume(take.id, v * 1.5)}
           onChange={(v) => onPatch({ volume: Math.round(v * 150) / 100 })}
         />
       </PanelRow>
-      <PanelRow label="Начало" value={`${take.trimStart.toFixed(1)} с`}>
+      <PanelRow label={tr('Начало')} value={tr('{0} с', { 0: take.trimStart.toFixed(1) })}>
         <Fader
-          accessibilityLabel="Обрезать начало дубля"
+          accessibilityLabel={tr('Обрезать начало дубля')}
           value={take.trimStart / d}
           color={studio.textPrimary}
           onChange={(v) => onPatch({ trimStart: Math.min(v * d, take.trimEnd - 0.2) })}
         />
       </PanelRow>
-      <PanelRow label="Конец" value={`${take.trimEnd.toFixed(1)} с`}>
+      <PanelRow label={tr('Конец')} value={tr('{0} с', { 0: take.trimEnd.toFixed(1) })}>
         <Fader
-          accessibilityLabel="Обрезать конец дубля"
+          accessibilityLabel={tr('Обрезать конец дубля')}
           value={take.trimEnd / d}
           color={studio.textPrimary}
           onChange={(v) => onPatch({ trimEnd: Math.max(v * d, take.trimStart + 0.2) })}
         />
       </PanelRow>
-      <PanelRow label="Сдвиг" value={`${take.nudge > 0 ? '+' : ''}${Math.round(take.nudge * 1000)} мс`}>
+      <PanelRow label={tr('Сдвиг')} value={tr('{0}{1} мс', { 0: take.nudge > 0 ? '+' : '', 1: Math.round(take.nudge * 1000) })}>
         <Fader
-          accessibilityLabel="Сдвинуть дубль относительно бита"
+          accessibilityLabel={tr('Сдвинуть дубль относительно бита')}
           value={take.nudge + 0.5}
           color={studio.textPrimary}
           onChange={(v) => onPatch({ nudge: Math.round((v - 0.5) * 100) / 100 })}
@@ -938,12 +939,12 @@ function askFormat(): Promise<'mp3' | 'wav' | null> {
   return new Promise((resolve) => {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
-        { title: 'Свести в файл', options: ['MP3 (меньше весит)', 'WAV (без сжатия) · Pro', 'Отмена'], cancelButtonIndex: 2 },
+        { title: tr('Свести в файл'), options: [tr('MP3 (меньше весит)'), tr('WAV (без сжатия) · Pro'), tr('Отмена')], cancelButtonIndex: 2 },
         (i) => resolve(i === 0 ? 'mp3' : i === 1 ? 'wav' : null),
       );
     } else {
-      Alert.alert('Свести в файл', 'В каком формате?', [
-        { text: 'Отмена', style: 'cancel', onPress: () => resolve(null) },
+      Alert.alert(tr('Свести в файл'), tr('В каком формате?'), [
+        { text: tr('Отмена'), style: 'cancel', onPress: () => resolve(null) },
         { text: 'WAV · Pro', onPress: () => resolve('wav') },
         { text: 'MP3', onPress: () => resolve('mp3') },
       ]);
@@ -952,18 +953,18 @@ function askFormat(): Promise<'mp3' | 'wav' | null> {
 }
 
 function askLyricsMode(n: number): Promise<'replace' | 'add' | null> {
-  const title = `Распознано строк: ${n}`;
+  const title = tr('Распознано строк: {n}', { n });
   return new Promise((resolve) => {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
-        { title, message: 'В песне уже есть текст.', options: ['Добавить к тексту', 'Заменить весь текст', 'Отмена'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
+        { title, message: tr('В песне уже есть текст.'), options: [tr('Добавить к тексту'), tr('Заменить весь текст'), tr('Отмена')], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
         (i) => resolve(i === 0 ? 'add' : i === 1 ? 'replace' : null),
       );
     } else {
-      Alert.alert(title, 'В песне уже есть текст.', [
-        { text: 'Отмена', style: 'cancel', onPress: () => resolve(null) },
-        { text: 'Заменить', style: 'destructive', onPress: () => resolve('replace') },
-        { text: 'Добавить', onPress: () => resolve('add') },
+      Alert.alert(title, tr('В песне уже есть текст.'), [
+        { text: tr('Отмена'), style: 'cancel', onPress: () => resolve(null) },
+        { text: tr('Заменить'), style: 'destructive', onPress: () => resolve('replace') },
+        { text: tr('Добавить'), onPress: () => resolve('add') },
       ]);
     }
   });
@@ -971,9 +972,9 @@ function askLyricsMode(n: number): Promise<'replace' | 'add' | null> {
 
 function confirmVoiceOnly(): Promise<boolean> {
   return new Promise((resolve) =>
-    Alert.alert('Трек не разделён', 'Сервер не знает этот бит, поэтому в файл попадёт только голос. Свести?', [
-      { text: 'Отмена', style: 'cancel', onPress: () => resolve(false) },
-      { text: 'Только голос', onPress: () => resolve(true) },
+    Alert.alert(tr('Трек не разделён'), tr('Сервер не знает этот бит, поэтому в файл попадёт только голос. Свести?'), [
+      { text: tr('Отмена'), style: 'cancel', onPress: () => resolve(false) },
+      { text: tr('Только голос'), onPress: () => resolve(true) },
     ]),
   );
 }

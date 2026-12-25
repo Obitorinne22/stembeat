@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // «Эквалайзер»: a 10-band graphic EQ on the whole mix, like the one in Apple Music but with a live
 // spectrum and a drawn curve. The same numbers drive three places, so they always agree:
 //   1. the native engine (lib/engine.ts setGraphicEq): live sound while the track plays,
@@ -29,18 +30,18 @@ export type EqPreset = { id: string; label: string; gains: number[]; note: strin
 
 // Curves tuned by ear for rap and beats over phone speakers and earbuds.
 export const EQ_PRESETS: EqPreset[] = [
-  { id: 'flat', label: 'Оригинал', gains: FLAT, note: 'без изменений' },
-  { id: 'bass', label: 'Больше баса', gains: [6, 5, 3.5, 1.5, 0, -0.5, 0, 0, 0.5, 1], note: 'плотный низ для 808' },
-  { id: 'beat', label: 'Хип-хоп', gains: [3, 4.5, 2, -1.5, -2, -0.5, 1.5, 3, 2, 1], note: 'удар бочки и щелчок снейра' },
-  { id: 'vocal', label: 'Вокал', gains: [-2, -1.5, -1, 0, 1, 2.5, 3.5, 3, 1.5, 0.5], note: 'голос вперёд' },
-  { id: 'clear', label: 'Чёткость', gains: [0, 0, -1, -2, -1, 0, 1.5, 3, 4, 4.5], note: 'меньше мути, больше воздуха' },
-  { id: 'club', label: 'Клуб', gains: [5, 4, 2, 0, -1.5, -1.5, 0, 2, 3.5, 3], note: 'мощный низ и яркий верх' },
-  { id: 'concert', label: 'Концерт', gains: [3, 2, 0.5, -1, -1.5, 0, 1.5, 2.5, 3, 2.5], note: 'как со сцены' },
-  { id: 'warm', label: 'Тёплый', gains: [2, 2.5, 2, 1, 0.5, 0, -1, -2, -2.5, -3], note: 'мягко, без резкости' },
-  { id: 'lofi', label: 'Лоу-фай', gains: [-6, -3, 0, 2, 3, 2, 0, -3, -7, -10], note: 'как с кассеты' },
-  { id: 'bassdown', label: 'Меньше баса', gains: [-6, -5, -3, -1, 0, 0, 0, 0, 0, 0], note: 'для громких колонок' },
-  { id: 'night', label: 'Ночью', gains: [-3, -2, 0, 0, 0, 0, 0, -1.5, -3, -4], note: 'тише низ и шипящие' },
-  { id: 'phone', label: 'Динамик телефона', gains: [-6, -3, 2, 3, 2, 1, 1.5, 1, 0, -1], note: 'слышно без наушников' },
+  { id: 'flat', get label() { return tr('Оригинал'); }, gains: FLAT, get note() { return tr('без изменений'); } },
+  { id: 'bass', get label() { return tr('Больше баса'); }, gains: [6, 5, 3.5, 1.5, 0, -0.5, 0, 0, 0.5, 1], get note() { return tr('плотный низ для 808'); } },
+  { id: 'beat', get label() { return tr('Хип-хоп'); }, gains: [3, 4.5, 2, -1.5, -2, -0.5, 1.5, 3, 2, 1], get note() { return tr('удар бочки и щелчок снейра'); } },
+  { id: 'vocal', get label() { return tr('Вокал'); }, gains: [-2, -1.5, -1, 0, 1, 2.5, 3.5, 3, 1.5, 0.5], get note() { return tr('голос вперёд'); } },
+  { id: 'clear', get label() { return tr('Чёткость'); }, gains: [0, 0, -1, -2, -1, 0, 1.5, 3, 4, 4.5], get note() { return tr('меньше мути, больше воздуха'); } },
+  { id: 'club', get label() { return tr('Клуб'); }, gains: [5, 4, 2, 0, -1.5, -1.5, 0, 2, 3.5, 3], get note() { return tr('мощный низ и яркий верх'); } },
+  { id: 'concert', get label() { return tr('Концерт'); }, gains: [3, 2, 0.5, -1, -1.5, 0, 1.5, 2.5, 3, 2.5], get note() { return tr('как со сцены'); } },
+  { id: 'warm', get label() { return tr('Тёплый'); }, gains: [2, 2.5, 2, 1, 0.5, 0, -1, -2, -2.5, -3], get note() { return tr('мягко, без резкости'); } },
+  { id: 'lofi', get label() { return tr('Лоу-фай'); }, gains: [-6, -3, 0, 2, 3, 2, 0, -3, -7, -10], get note() { return tr('как с кассеты'); } },
+  { id: 'bassdown', get label() { return tr('Меньше баса'); }, gains: [-6, -5, -3, -1, 0, 0, 0, 0, 0, 0], get note() { return tr('для громких колонок'); } },
+  { id: 'night', get label() { return tr('Ночью'); }, gains: [-3, -2, 0, 0, 0, 0, 0, -1.5, -3, -4], get note() { return tr('тише низ и шипящие'); } },
+  { id: 'phone', get label() { return tr('Динамик телефона'); }, gains: [-6, -3, 2, 3, 2, 1, 1.5, 1, 0, -1], get note() { return tr('слышно без наушников'); } },
 ];
 
 export function presetOf(id: string) {

@@ -1,21 +1,17 @@
+import { lang, plural, tr } from '@/lib/i18n';
+
 export function timeAgo(ts: number, now = Date.now()) {
   const min = Math.round((now - ts) / 60000);
-  if (min < 1) return 'только что';
-  if (min < 60) return `${min} мин назад`;
+  if (min < 1) return tr('только что');
+  if (min < 60) return tr('{min} мин назад', { min });
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} ч назад`;
+  if (h < 24) return tr('{h} ч назад', { h });
   const d = Math.round(h / 24);
-  if (d === 1) return 'вчера';
-  return `${d} ${plural(d, 'день', 'дня', 'дней')} назад`;
+  if (d === 1) return tr('вчера');
+  return tr('{d} {1} назад', { d, 1: plural(d, 'день', 'дня', 'дней') });
 }
 
-export function plural(n: number, one: string, few: string, many: string) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
+export { plural };
 
 /** «A minor» → «Am», «F# major» → «F#» for compact rows. */
 export function shortKey(key: string | null) {
@@ -24,10 +20,12 @@ export function shortKey(key: string | null) {
   return mode?.startsWith('min') ? `${note}m` : note;
 }
 
+const DOT_LANGS = ['en', 'zh', 'ja', 'ko', 'hi'];
+
 /** Counters like the big streaming apps: «950», «10,6 тыс.», «1,1 млн». */
 export function compact(n: number) {
-  const f = (v: number) => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, '').replace('.', ','));
+  const f = (v: number) => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, '').replace('.', DOT_LANGS.includes(lang()) ? '.' : ','));
   if (n < 1000) return String(n);
-  if (n < 1_000_000) return `${f(n / 1000)} тыс.`;
-  return `${f(n / 1_000_000)} млн`;
+  if (n < 1_000_000) return tr('{0} тыс.', { 0: f(n / 1000) });
+  return tr('{0} млн', { 0: f(n / 1_000_000) });
 }

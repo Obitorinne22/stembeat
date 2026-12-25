@@ -15,6 +15,7 @@ import { resplit, stopTracking } from '@/lib/jobs';
 import { useStore } from '@/lib/store';
 import { formatTime } from '@/lib/player';
 import { GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type } from '@/theme';
+import { tr, trServer } from '@/lib/i18n';
 
 /** The concept's steps, for when the server sends no stage text. */
 const STEPS: [number, string][] = [
@@ -54,9 +55,9 @@ export default function Processing() {
   if (!track) {
     return (
       <PullScreen pull={pull} style={{ alignItems: 'center', justifyContent: 'center', gap: 16, padding: GUTTER }}>
-        <Text style={type.title}>Трек не найден</Text>
-        <Text style={[type.caption, { textAlign: 'center' }]}>Он мог быть удалён. Новые треки лежат в Медиатеке.</Text>
-        <PillButton label="В Медиатеку" onPress={() => router.replace('/library')} />
+        <Text style={type.title}>{tr('Трек не найден')}</Text>
+        <Text style={[type.caption, { textAlign: 'center' }]}>{tr('Он мог быть удалён. Новые треки лежат в Медиатеке.')}</Text>
+        <PillButton label={tr('В Медиатеку')} onPress={() => router.replace('/library')} />
       </PullScreen>
     );
   }
@@ -72,7 +73,7 @@ export default function Processing() {
     try {
       await resplit(track.id);
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setRetrying(false);
     }
@@ -91,8 +92,8 @@ export default function Processing() {
       <SafeAreaView edges={['left', 'right']} style={{ flex: 1, paddingHorizontal: GUTTER, paddingBottom: insets.bottom }}>
       {/* Grabber + title: pull down from here to close (the wave and buttons below keep their taps). */}
       <PullStrip pull={pull} style={styles.top}>
-        <Grabber label="Свернуть, обработка продолжится" onClose={collapse} />
-        <Text style={[type.tab, { letterSpacing: 0, color: studio.textPrimary, marginTop: 8 }]}>Разделяем</Text>
+        <Grabber label={tr('Свернуть, обработка продолжится')} onClose={collapse} />
+        <Text style={[type.tab, { letterSpacing: 0, color: studio.textPrimary, marginTop: 8 }]}>{tr('Разделяем')}</Text>
       </PullStrip>
 
       {/* Concept: the title, one white wave that splits into the 4 stem waves behind the progress
@@ -114,7 +115,7 @@ export default function Processing() {
       <View style={styles.status}>
         <Text style={[type.display, { fontSize: 44, lineHeight: 50 }]}>{failed ? '×' : `${pct}%`}</Text>
         <Text numberOfLines={2} style={[type.caption, { flex: 1, textAlign: 'right', fontSize: 13 }]}>
-          {failed ? (track.error ?? 'Не получилось. Попробуй другой файл') : track.stage || stepFor(pct)}
+          {failed ? (track.error ? trServer(track.error) : tr('Не получилось. Попробуй другой файл')) : trServer(track.stage) || tr(stepFor(pct))}
         </Text>
       </View>
 
@@ -135,14 +136,14 @@ export default function Processing() {
 
       <View style={{ flex: 1 }} />
       <Text style={[type.caption, { textAlign: 'center', marginBottom: spacing[3] }]}>
-        Можно свернуть: обработка продолжится, прогресс виден внизу экрана.
+        {tr('Можно свернуть: обработка продолжится, прогресс виден внизу экрана.')}
       </Text>
       <View style={styles.actions}>
-        <PillButton label={failed ? 'Удалить' : 'Отменить'} variant="outline" onPress={cancel} style={{ flex: 1 }} />
+        <PillButton label={failed ? tr('Удалить') : tr('Отменить')} variant="outline" onPress={cancel} style={{ flex: 1 }} />
         {canRetry ? (
-          <PillButton label={retrying ? 'Отправляю…' : 'Попробовать снова'} disabled={retrying} onPress={() => void retry()} style={{ flex: 2 }} />
+          <PillButton label={retrying ? tr('Отправляю…') : tr('Попробовать снова')} disabled={retrying} onPress={() => void retry()} style={{ flex: 2 }} />
         ) : (
-          <PillButton label="Свернуть" onPress={collapse} style={{ flex: 2 }} />
+          <PillButton label={tr('Свернуть')} onPress={collapse} style={{ flex: 2 }} />
         )}
       </View>
       </SafeAreaView>

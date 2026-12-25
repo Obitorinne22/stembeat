@@ -9,6 +9,7 @@ import { formatTime } from '@/lib/player';
 import { studio, type } from '@/theme';
 import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
+import { tr } from '@/lib/i18n';
 
 const KNOB = 18;
 
@@ -76,8 +77,8 @@ export function Waveform({
         <View
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel="Перемотка"
-          accessibilityValue={{ text: `${formatTime(position)} из ${formatTime(duration)}` }}
+          accessibilityLabel={tr('Перемотка')}
+          accessibilityValue={{ text: tr('{0} из {1}', { 0: formatTime(position), 1: formatTime(duration) }) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => onSeek(Math.max(0, position + (e.nativeEvent.actionName === 'increment' ? 10 : -10)))}
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}

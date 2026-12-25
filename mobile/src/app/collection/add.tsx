@@ -19,6 +19,7 @@ import {
 } from '@/lib/collections';
 import { clock, search, type Post } from '@/lib/scene';
 import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Source = 'mine' | 'liked' | 'search';
 
@@ -67,11 +68,11 @@ export default function AddTracks() {
   const sources = useMemo(
     () =>
       album
-        ? [{ id: 'mine' as const, label: 'Мои релизы' }]
+        ? [{ id: 'mine' as const, label: tr('Мои релизы') }]
         : [
-            { id: 'mine' as const, label: 'Мои релизы' },
-            { id: 'liked' as const, label: 'Понравились' },
-            { id: 'search' as const, label: 'Поиск' },
+            { id: 'mine' as const, label: tr('Мои релизы') },
+            { id: 'liked' as const, label: tr('Понравились') },
+            { id: 'search' as const, label: tr('Поиск') },
           ],
     [album],
   );
@@ -88,7 +89,7 @@ export default function AddTracks() {
         return n;
       });
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -99,16 +100,16 @@ export default function AddTracks() {
 
   const empty =
     error && source !== 'search' ? (
-      <EmptyState title="Не загрузилось" sub={error} />
+      <EmptyState title={tr('Не загрузилось')} sub={error} />
     ) : items == null ? (
-      <Text style={[type.caption, { textAlign: 'center', paddingVertical: 40 }]}>Загружаю…</Text>
+      <Text style={[type.caption, { textAlign: 'center', paddingVertical: 40 }]}>{tr('Загружаю…')}</Text>
     ) : source === 'mine' ? (
-      <EmptyState title="Пока нет релизов" sub="Открой свой трек в Студии и нажми «Выложить», он появится здесь." />
+      <EmptyState title={tr('Пока нет релизов')} sub={tr('Открой свой трек в Студии и нажми «Выложить», он появится здесь.')} />
     ) : source === 'liked' ? (
-      <EmptyState title="Пока пусто" sub="Ставь ♥ трекам на Сцене, и они появятся здесь." />
+      <EmptyState title={tr('Пока пусто')} sub={tr('Ставь ♥ трекам на Сцене, и они появятся здесь.')} />
     ) : (
       <Text style={[type.caption, { textAlign: 'center', paddingVertical: 40 }]}>
-        {q.trim().length < 2 ? 'Набери название трека или ник автора.' : 'Ничего не нашлось.'}
+        {q.trim().length < 2 ? tr('Набери название трека или ник автора.') : tr('Ничего не нашлось.')}
       </Text>
     );
 
@@ -123,12 +124,12 @@ export default function AddTracks() {
           <View style={{ gap: 14, marginBottom: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>Добавить треки</Text>
+                <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{tr('Добавить треки')}</Text>
                 <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-                  {col ? `в «${col.title}» · добавлено ${added}` : ' '}
+                  {col ? tr('в «{title}» · добавлено {added}', { title: col.title, added }) : ' '}
                 </Text>
               </View>
-              <IconButton label="Готово" onPress={() => router.back()}>
+              <IconButton label={tr('Готово')} onPress={() => router.back()}>
                 <X size={18} color={studio.textPrimary} />
               </IconButton>
             </View>
@@ -138,9 +139,9 @@ export default function AddTracks() {
                 value={q}
                 onChangeText={setQ}
                 autoFocus
-                placeholder="Трек или автор"
+                placeholder={tr('Трек или автор')}
                 placeholderTextColor={studio.textMuted}
-                accessibilityLabel="Поиск по Сцене"
+                accessibilityLabel={tr('Поиск по Сцене')}
                 style={styles.search}
               />
             ) : null}

@@ -21,6 +21,7 @@ import { pauseScene } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { tr } from '@/lib/i18n';
 
 export default function ReadyPlayer() {
   const { id, file } = useLocalSearchParams<{ id: string; file: string }>();
@@ -71,8 +72,8 @@ export default function ReadyPlayer() {
   if (!here) {
     return (
       <PullScreen pull={pull} style={styles.center}>
-        <Text style={type.title}>Файл не найден</Text>
-        <PillButton label="Назад" onPress={pull.close} />
+        <Text style={type.title}>{tr('Файл не найден')}</Text>
+        <PillButton label={tr('Назад')} onPress={pull.close} />
       </PullScreen>
     );
   }
@@ -85,16 +86,16 @@ export default function ReadyPlayer() {
   const art = Math.min(width - GUTTER * 2, height * 0.42);
 
   const toggle = () => {
-    if (!uri) return Alert.alert('Файл не найден', 'Сохрани трек ещё раз.');
+    if (!uri) return Alert.alert(tr('Файл не найден'), tr('Сохрани трек ещё раз.'));
     if (status.playing) player.pause();
     else player.play();
   };
   const share = async () => {
-    if (!uri) return Alert.alert('Файл не найден', 'Сохрани трек ещё раз.');
+    if (!uri) return Alert.alert(tr('Файл не найден'), tr('Сохрани трек ещё раз.'));
     try {
       await shareFile(uri, e.format);
     } catch (err) {
-      Alert.alert('Не получилось', (err as Error).message);
+      Alert.alert(tr('Не получилось'), (err as Error).message);
     }
   };
 
@@ -105,8 +106,8 @@ export default function ReadyPlayer() {
       <Grabber onClose={pull.close} />
       <View style={styles.top}>
         <View style={{ width: 44 }} />
-        <Text style={type.label}>Готовый трек</Text>
-        <IconButton label="Отправить файл" onPress={share}>
+        <Text style={type.label}>{tr('Готовый трек')}</Text>
+        <IconButton label={tr('Отправить файл')} onPress={share}>
           <Share2 size={18} color={studio.textPrimary} />
         </IconButton>
       </View>
@@ -130,14 +131,14 @@ export default function ReadyPlayer() {
               {e.label} · {e.format.toUpperCase()} · {timeAgo(e.at)}
             </Text>
           </View>
-          <IconButton label="Изменить название и обложку" onPress={() => setEdit(true)}>
+          <IconButton label={tr('Изменить название и обложку')} onPress={() => setEdit(true)}>
             <Pencil size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
 
         <View style={{ alignSelf: 'stretch' }}>
           <SeekBar
-            accessibilityLabel="Перемотка"
+            accessibilityLabel={tr('Перемотка')}
             seed={`${t.id}${e.file}`}
             value={duration > 0 ? Math.min(1, (status.currentTime ?? 0) / duration) : 0}
             onLive={(v) => setDragAt(v * duration)}
@@ -155,7 +156,7 @@ export default function ReadyPlayer() {
         <View style={styles.controls}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Предыдущий"
+            accessibilityLabel={tr('Предыдущий')}
             disabled={index <= 0}
             onPress={() => go(-1)}
             hitSlop={12}
@@ -165,7 +166,7 @@ export default function ReadyPlayer() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={status.playing ? 'Пауза' : 'Играть'}
+            accessibilityLabel={status.playing ? tr('Пауза') : tr('Играть')}
             onPress={toggle}
             style={({ pressed }) => [styles.play, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
           >
@@ -177,7 +178,7 @@ export default function ReadyPlayer() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Следующий"
+            accessibilityLabel={tr('Следующий')}
             disabled={index >= all.length - 1}
             onPress={() => go(1)}
             hitSlop={12}
@@ -189,7 +190,7 @@ export default function ReadyPlayer() {
 
         {/* Saved files are what people publish: the way to Сцена is right under the player. */}
         <PillButton
-          label={e.postId ? 'Открыть на Сцене' : 'Выложить на Сцену'}
+          label={e.postId ? tr('Открыть на Сцене') : tr('Выложить на Сцену')}
           icon={<Send size={16} color={e.postId ? studio.textStrong : studio.textSecondary} />}
           style={{ alignSelf: 'stretch' }}
           onPress={() => {
@@ -204,7 +205,7 @@ export default function ReadyPlayer() {
         <TrackInfoSheet
           track={t}
           visible
-          heading="Готовый трек"
+          heading={tr('Готовый трек')}
           value={{ title, cover: e.cover }}
           onSave={(v) => updateExport(t.id, e.file, { title: v.title, cover: v.cover })}
           onClose={() => setEdit(false)}

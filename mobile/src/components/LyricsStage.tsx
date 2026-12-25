@@ -9,6 +9,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance,
 import { currentLine, isSynced, type LyricLine } from '@/lib/lyrics';
 import { seek, usePlayer } from '@/lib/player';
 import { font, GUTTER, studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 export const LyricsStage = memo(function LyricsStage({
   lines,
@@ -41,9 +42,9 @@ export const LyricsStage = memo(function LyricsStage({
     <View style={[styles.stage, style]} onLayout={(e) => (height.current = e.nativeEvent.layout.height)}>
       {empty ? (
         <Pressable accessibilityRole="button" onPress={onEdit} style={styles.empty}>
-          <Text style={styles.emptyTitle}>Впиши слова куплета</Text>
+          <Text style={styles.emptyTitle}>{tr('Впиши слова куплета')}</Text>
           <Text style={styles.emptySub}>
-            Они будут здесь крупно, чтобы читать во время записи. Или запиши дубль и нажми «Распознать текст».
+            {tr('Они будут здесь крупно, чтобы читать во время записи. Или запиши дубль и нажми «Распознать текст».')}
           </Text>
         </Pressable>
       ) : (
@@ -51,7 +52,7 @@ export const LyricsStage = memo(function LyricsStage({
           ref={scroll}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.list}
-          accessibilityLabel="Текст песни"
+          accessibilityLabel={tr('Текст песни')}
         >
           {rows.map((l) => {
             const now = l.i === cur;
@@ -61,7 +62,7 @@ export const LyricsStage = memo(function LyricsStage({
                 key={l.i}
                 disabled={l.at == null}
                 accessibilityRole={l.at != null ? 'button' : 'text'}
-                accessibilityHint={l.at != null ? 'Перейти к этой строке' : undefined}
+                accessibilityHint={l.at != null ? tr('Перейти к этой строке') : undefined}
                 onPress={() => l.at != null && seek(l.at)}
                 onLayout={(e) => (tops.current[l.i] = e.nativeEvent.layout.y)}
               >
@@ -75,7 +76,7 @@ export const LyricsStage = memo(function LyricsStage({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Изменить текст песни"
+        accessibilityLabel={tr('Изменить текст песни')}
         onPress={onEdit}
         hitSlop={6}
         style={({ pressed }) => [styles.edit, pressed && { opacity: 0.7 }]}

@@ -22,38 +22,39 @@ import { deleteTrack } from '@/lib/trash';
 import { sceneAvailable } from '@/lib/scene';
 import { pickAndImport } from '@/lib/upload';
 import { GUTTER, spacing, studio, type } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type TabId = 'ready' | 'drafts' | 'sources' | 'lists' | 'liked';
 
 const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => boolean }[] = [
   {
     id: 'ready',
-    label: 'Готовые',
-    note: 'Сохранённые MP3 и WAV. Нажми на трек, чтобы послушать. Справа: выложить на Сцену и отправить файл.',
+    get label() { return tr('Готовые'); },
+    get note() { return tr('Сохранённые MP3 и WAV. Нажми на трек, чтобы послушать. Справа: выложить на Сцену и отправить файл.'); },
     filter: (t) => (t.exports?.length ?? 0) > 0,
   },
   {
     id: 'drafts',
-    label: 'Черновики',
-    note: 'Разделённые треки: миксы, которые ты настроил, но ещё не сохранил в файл.',
+    get label() { return tr('Черновики'); },
+    get note() { return tr('Разделённые треки: миксы, которые ты настроил, но ещё не сохранил в файл.'); },
     filter: (t) => t.status === 'done' && !t.plain,
   },
   {
     id: 'sources',
-    label: 'Исходники',
-    note: 'Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.',
+    get label() { return tr('Исходники'); },
+    get note() { return tr('Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.'); },
     filter: () => true,
   },
   {
     id: 'lists',
-    label: 'Плейлисты',
-    note: 'Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.',
+    get label() { return tr('Плейлисты'); },
+    get note() { return tr('Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.'); },
     filter: () => false,
   },
   {
     id: 'liked',
-    label: 'Понравившиеся',
-    note: 'Треки, которые тебе понравились. Сердечко на экране трека.',
+    get label() { return tr('Понравившиеся'); },
+    get note() { return tr('Треки, которые тебе понравились. Сердечко на экране трека.'); },
     filter: (t) => !!t.liked,
   },
 ];
@@ -112,7 +113,7 @@ export default function Library() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: GUTTER, paddingTop: spacing[2] }}>
-        <AppHeader title="Медиатека" />
+        <AppHeader title={tr('Медиатека')} />
         <View accessibilityRole="tablist" style={{ marginTop: spacing[3] }}>
           <UnderlineTabs
             options={TABS.map((x) => ({
@@ -178,13 +179,13 @@ export default function Library() {
                 : items.map((t) => <TrackRow key={t.id} track={t} onDelete={() => deleteTrack(t)} />)}
               {empty && (
                 <EmptyState
-                  title={ready ? 'Пока нет сохранённых файлов' : 'Здесь пусто'}
+                  title={ready ? tr('Пока нет сохранённых файлов') : tr('Здесь пусто')}
                   sub={
                     ready
-                      ? 'Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV. Отсюда его можно выложить на Сцену.'
-                      : 'Загрузи трек, и он появится здесь.'
+                      ? tr('Открой трек и нажми «Сохранить», чтобы получить MP3 или WAV. Отсюда его можно выложить на Сцену.')
+                      : tr('Загрузи трек, и он появится здесь.')
                   }
-                  action={!ready ? <PillButton label="Загрузить трек" onPress={() => pickAndImport()} /> : undefined}
+                  action={!ready ? <PillButton label={tr('Загрузить трек')} onPress={() => pickAndImport()} /> : undefined}
                 />
               )}
             </ScrollView>
@@ -201,13 +202,13 @@ function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collect
   if (!sceneAvailable() || !signedIn) {
     return (
       <View style={styles.empty}>
-        <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>Собирай свои подборки</Text>
+        <Text style={[type.title, { fontSize: 22, textAlign: 'center' }]}>{tr('Собирай свои подборки')}</Text>
         <Text style={[type.caption, { textAlign: 'center' }]}>
           {sceneAvailable()
-            ? 'Войди в аккаунт, чтобы создавать альбомы и плейлисты.'
-            : 'Плейлисты работают, когда приложение подключено к серверу.'}
+            ? tr('Войди в аккаунт, чтобы создавать альбомы и плейлисты.')
+            : tr('Плейлисты работают, когда приложение подключено к серверу.')}
         </Text>
-        {sceneAvailable() && <PillButton label="Войти" onPress={() => router.push('/profile')} />}
+        {sceneAvailable() && <PillButton label={tr('Войти')} onPress={() => router.push('/profile')} />}
       </View>
     );
   }
@@ -215,7 +216,7 @@ function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collect
     <View style={styles.grid}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Новый плейлист или альбом"
+        accessibilityLabel={tr('Новый плейлист или альбом')}
         onPress={() => router.push('/collection/edit')}
         style={({ pressed }) => [{ width: tile, gap: 6, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
       >
@@ -224,8 +225,8 @@ function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collect
             <Plus size={26} color={studio.onPrimary} strokeWidth={2.5} />
           </View>
         </View>
-        <Text style={[type.bodyStrong, { fontSize: 15 }]}>Создать</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>Плейлист или альбом</Text>
+        <Text style={[type.bodyStrong, { fontSize: 15 }]}>{tr('Создать')}</Text>
+        <Text style={[type.caption, { fontSize: 12 }]}>{tr('Плейлист или альбом')}</Text>
       </Pressable>
       {(cols ?? []).map((c) => (
         <CollectionCard key={c.id} item={c} width={tile} />
@@ -237,11 +238,11 @@ function Playlists({ signedIn, cols, width }: { signedIn: boolean; cols: Collect
 function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
   const share = async () => {
     const uri = exportUri(item);
-    if (!uri) return Alert.alert('Файл не найден', 'Сохрани трек ещё раз.');
+    if (!uri) return Alert.alert(tr('Файл не найден'), tr('Сохрани трек ещё раз.'));
     try {
       await shareFile(uri, item.format);
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     }
   };
   const title = item.title ?? track.title;
@@ -251,7 +252,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
       {/* The row opens the player; sending the file is its own button on the right. */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${item.label}, ${item.format.toUpperCase()}. Слушать`}
+        accessibilityLabel={tr('{title}, {label}, {2}. Слушать', { title, label: item.label, 2: item.format.toUpperCase() })}
         onPress={() => router.push({ pathname: '/ready/[id]', params: { id: track.id, file: item.file } })}
         style={({ pressed }) => [styles.exportMain, { opacity: pressed ? 0.7 : 1 }]}
       >
@@ -267,14 +268,14 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
             {title}
           </Text>
           <Text numberOfLines={1} style={[type.mono, { fontSize: 11 }]}>
-            {item.postId ? <Text style={{ color: ON_SCENE }}>На Сцене · </Text> : null}
+            {item.postId ? <Text style={{ color: ON_SCENE }}>{tr('На Сцене ·')}{' '}</Text> : null}
             {item.label} · {item.format.toUpperCase()} · {timeAgo(item.at)}
           </Text>
         </View>
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={item.postId ? `Открыть на Сцене: ${title}` : `Выложить на Сцену: ${title}`}
+        accessibilityLabel={item.postId ? tr('Открыть на Сцене: {title}', { title }) : tr('Выложить на Сцену: {title}', { title })}
         onPress={() =>
           item.postId
             ? router.push({ pathname: '/post/[id]', params: { id: item.postId } })
@@ -285,7 +286,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
       >
         <Send size={17} color={item.postId ? ON_SCENE : studio.textPrimary} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Отправить файл: ${title}`} onPress={share} hitSlop={12} style={styles.exportShare}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Отправить файл: {title}', { title })} onPress={share} hitSlop={12} style={styles.exportShare}>
         <Share2 size={18} color={studio.textPrimary} />
       </Pressable>
     </View>

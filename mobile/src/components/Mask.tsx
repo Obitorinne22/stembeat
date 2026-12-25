@@ -10,6 +10,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
 import { brandRed, studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 const P = studio.textPrimary;
 const RED = brandRed;
@@ -55,7 +56,7 @@ export const Mask = memo(function Mask({ width, cable = true, live, bpm, levels,
       style={{ width, height: art.height, overflow: 'visible' }}
       pointerEvents="none"
       accessibilityRole="image"
-      accessibilityLabel="Маска Hella Sound"
+      accessibilityLabel={tr('Маска Hella Sound')}
     >
       <Svg width={width} height={art.height} style={{ position: 'absolute' }}>
         {art.jack.map((d, k) => (

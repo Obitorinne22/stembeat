@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { studio } from '@/theme';
 import { DotMask } from './DotMask';
 import { DOCK_CARD_RADIUS } from './DockPanel';
+import { tr } from '@/lib/i18n';
 
 export const TrackArt = memo(function TrackArt({
   width,
@@ -39,7 +40,7 @@ export const TrackArt = memo(function TrackArt({
     <View style={[styles.area, { width, height }]} pointerEvents="box-none">
       <View style={{ width: side, height: side }}>
         {cover ? (
-          <Pressable accessibilityRole="imagebutton" accessibilityLabel="Открыть обложку" onPress={() => setOpen(true)}>
+          <Pressable accessibilityRole="imagebutton" accessibilityLabel={tr('Открыть обложку')} onPress={() => setOpen(true)}>
             <Image source={{ uri: cover }} style={[styles.cover, { width: side, height: side }]} contentFit="cover" transition={200} />
           </Pressable>
         ) : (
@@ -60,7 +61,7 @@ function CoverViewer({ uri, visible, onClose }: { uri: string; visible: boolean;
   const side = Math.min(width - 32, height * 0.7);
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Закрыть обложку" onPress={onClose} style={styles.viewer}>
+      <Pressable accessibilityLabel={tr('Закрыть обложку')} onPress={onClose} style={styles.viewer}>
         <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,8,0.72)' }]} />
         <Image source={{ uri }} style={{ width: side, height: side, borderRadius: DOCK_CARD_RADIUS }} contentFit="cover" />

@@ -16,6 +16,7 @@ import Animated, {
 import { brandRed, studio } from '@/theme';
 import { Mask } from './Mask';
 import { Wordmark } from './Wordmark';
+import { tr } from '@/lib/i18n';
 
 const SHOW_MS = 1300;
 
@@ -53,7 +54,7 @@ export function SplashOverlay() {
   }, [reduce]);
   if (!show) return null;
   return (
-    <Animated.View exiting={FadeOut.duration(300)} style={styles.root} accessibilityLabel="Hella Sound загружается">
+    <Animated.View exiting={FadeOut.duration(300)} style={styles.root} accessibilityLabel={tr('Hella Sound загружается')}>
       <Mask width={190} live={!reduce} />
       <Wordmark size={44} />
       <View style={styles.dots}>

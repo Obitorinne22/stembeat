@@ -4,15 +4,16 @@ import { Alert } from 'react-native';
 
 import { signOut } from './auth';
 import { blockedIds, db, forgetBlocks, requireUser, SceneError } from './scene';
+import { tr } from '@/lib/i18n';
 
 export type ReportReason = 'copyright' | 'offensive' | 'spam' | 'impersonation' | 'other';
 
 export const REASONS: { id: ReportReason; label: string }[] = [
-  { id: 'copyright', label: 'Чужая музыка, нарушены права' },
-  { id: 'offensive', label: 'Оскорбления или неприемлемое' },
-  { id: 'spam', label: 'Спам' },
-  { id: 'impersonation', label: 'Выдаёт себя за другого' },
-  { id: 'other', label: 'Другое' },
+  { id: 'copyright', get label() { return tr('Чужая музыка, нарушены права'); } },
+  { id: 'offensive', get label() { return tr('Оскорбления или неприемлемое'); } },
+  { id: 'spam', get label() { return tr('Спам'); } },
+  { id: 'impersonation', get label() { return tr('Выдаёт себя за другого'); } },
+  { id: 'other', get label() { return tr('Другое'); } },
 ];
 
 export async function report(target: { postId?: string; profileId?: string }, reason: ReportReason) {
@@ -21,7 +22,7 @@ export async function report(target: { postId?: string; profileId?: string }, re
     .from('reports')
     .insert({ reporter_id: uid, post_id: target.postId ?? null, profile_id: target.profileId ?? null, reason });
   // A repeated report of the same post is fine: it is already with us.
-  if (error && error.code !== '23505') throw new SceneError('Не удалось отправить жалобу, попробуй ещё раз');
+  if (error && error.code !== '23505') throw new SceneError(tr('Не удалось отправить жалобу, попробуй ещё раз'));
 }
 
 export async function setBlocked(authorId: string, block: boolean) {
@@ -29,7 +30,7 @@ export async function setBlocked(authorId: string, block: boolean) {
   const res = block
     ? await db().from('blocks').upsert({ blocker_id: uid, blocked_id: authorId }, { ignoreDuplicates: true })
     : await db().from('blocks').delete().eq('blocker_id', uid).eq('blocked_id', authorId);
-  if (res.error) throw new SceneError('Не получилось, попробуй ещё раз');
+  if (res.error) throw new SceneError(tr('Не получилось, попробуй ещё раз'));
   const set = await blockedIds();
   if (block) set.add(authorId);
   else set.delete(authorId);
@@ -37,17 +38,17 @@ export async function setBlocked(authorId: string, block: boolean) {
 
 export function askBlock(author: { id: string; username: string }, onDone?: () => void) {
   Alert.alert(
-    `Заблокировать @${author.username}?`,
-    'Ты больше не увидишь его треки и профиль в ленте и поиске, подписки друг на друга отменятся.',
+    tr('Заблокировать @{username}?', { username: author.username }),
+    tr('Ты больше не увидишь его треки и профиль в ленте и поиске, подписки друг на друга отменятся.'),
     [
-      { text: 'Отмена', style: 'cancel' },
+      { text: tr('Отмена'), style: 'cancel' },
       {
-        text: 'Заблокировать',
+        text: tr('Заблокировать'),
         style: 'destructive',
         onPress: () =>
           void setBlocked(author.id, true)
             .then(() => onDone?.())
-            .catch((e) => Alert.alert('Не получилось', (e as Error).message)),
+            .catch((e) => Alert.alert(tr('Не получилось'), (e as Error).message)),
       },
     ],
   );
@@ -76,7 +77,7 @@ export async function deleteAccount() {
     }
   }
   const { error } = await db().rpc('delete_my_account');
-  if (error) throw new SceneError('Не удалось удалить аккаунт. Напиши нам, и мы удалим его вручную');
+  if (error) throw new SceneError(tr('Не удалось удалить аккаунт. Напиши нам, и мы удалим его вручную'));
   forgetBlocks();
   await signOut();
 }

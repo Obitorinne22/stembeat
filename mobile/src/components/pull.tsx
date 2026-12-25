@@ -26,6 +26,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { studio } from '@/theme';
 import { DOCK_RADIUS } from './DockPanel';
+import { tr } from '@/lib/i18n';
 
 /** Settles without a bounce: a panel that overshoots looks broken. */
 export const SETTLE = { damping: 34, stiffness: 320, mass: 1, overshootClamping: true } as const;
@@ -152,7 +153,7 @@ export function PullScreen({
   return (
     <View style={{ flex: 1 }}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dim]} />
-      {top > 0 ? <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={close} style={{ height: top }} /> : null}
+      {top > 0 ? <Pressable accessibilityRole="button" accessibilityLabel={tr('Закрыть')} onPress={close} style={{ height: top }} /> : null}
       <Animated.View accessibilityViewIsModal style={[styles.screen, style, move]}>
         {children}
       </Animated.View>
@@ -221,7 +222,7 @@ function SheetBody({
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, glass && styles.dimLight, dim]} />
-      <Pressable accessibilityLabel="Закрыть" style={{ flex: 1 }} onPress={ask ?? close} />
+      <Pressable accessibilityLabel={tr('Закрыть')} style={{ flex: 1 }} onPress={ask ?? close} />
       <Animated.View accessibilityViewIsModal style={[styles.sheet, glass && styles.glass, style, move]}>
         {glass ? <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} /> : null}
         <PullStrip pull={pull}>{strip(close)}</PullStrip>

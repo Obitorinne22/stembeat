@@ -31,6 +31,7 @@ import { presetById } from '@/lib/presets';
 import { isSplit, useStore, type Track } from '@/lib/store';
 import { pickAndImport } from '@/lib/upload';
 import { font, spacing, stem, STEM_ORDER, studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 const NEW = '__new__';
 
@@ -41,10 +42,10 @@ export function openTrack(t: Track) {
 }
 
 export function trackSubtitle(t: Track) {
-  if (t.status === 'failed') return 'Не удалось обработать';
-  if (t.status !== 'done') return `Делится · ${Math.round(t.progress * 100)}%`;
-  if (t.demo || t.plain) return 'Трек';
-  return (t.preset && presetById(t.preset)?.label) || 'Свой микс';
+  if (t.status === 'failed') return tr('Не удалось обработать');
+  if (t.status !== 'done') return tr('Делится · {0}%', { 0: Math.round(t.progress * 100) });
+  if (t.demo || t.plain) return tr('Трек');
+  return (t.preset && presetById(t.preset)?.label) || tr('Свой микс');
 }
 
 /** A colour for a track without a cover: one of the stem colours, stable per track. */
@@ -138,8 +139,8 @@ export default function CreateScreen() {
         <View style={styles.side} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Недавнее"
-          accessibilityHint="Открывает список недавно слушанных треков"
+          accessibilityLabel={tr('Недавнее')}
+          accessibilityHint={tr('Открывает список недавно слушанных треков')}
           onPress={recent.show}
           disabled={tracks.length === 0}
           style={({ pressed }) => [styles.pill, pressed && styles.pressed, tracks.length === 0 && { opacity: 0.5 }]}
@@ -147,7 +148,7 @@ export default function CreateScreen() {
           {tracks[0] ? (
             <CoverDisc size={24} uri={coverUri(tracks[0])} seed={tracks[0].id} style={styles.pillCover} />
           ) : null}
-          <Text style={styles.pillText}>Недавнее</Text>
+          <Text style={styles.pillText}>{tr('Недавнее')}</Text>
           <ChevronDown size={16} color={studio.textSecondary} strokeWidth={2.2} />
         </Pressable>
         <View style={[styles.side, { alignItems: 'flex-end' }]}>
@@ -186,10 +187,10 @@ export default function CreateScreen() {
 
         <View style={styles.caption}>
           <Text numberOfLines={1} style={styles.title}>
-            {current ? current.title : tracks.length ? 'Новый трек' : 'Твой первый бит'}
+            {current ? current.title : tracks.length ? tr('Новый трек') : tr('Твой первый бит')}
           </Text>
           <Text numberOfLines={1} style={styles.sub}>
-            {current ? trackSubtitle(current) : 'Песня или видео · MP3, M4A, WAV, MP4, MOV'}
+            {current ? trackSubtitle(current) : tr('Песня или видео · MP3, M4A, WAV, MP4, MOV')}
           </Text>
         </View>
 
@@ -200,7 +201,7 @@ export default function CreateScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  isSplit(current) ? 'Микс: открыть дорожки трека' : current.status === 'done' ? 'Открыть плеер' : 'Открыть прогресс'
+                  isSplit(current) ? tr('Микс: открыть дорожки трека') : current.status === 'done' ? tr('Открыть плеер') : tr('Открыть прогресс')
                 }
                 onPress={() =>
                   isSplit(current) ? router.push({ pathname: '/track/[id]', params: { id: current.id } }) : openTrack(current)
@@ -208,11 +209,11 @@ export default function CreateScreen() {
                 style={({ pressed }) => [styles.mix, pressed && styles.pressed]}
               >
                 <Radio size={18} color={studio.onPrimary} strokeWidth={2.2} />
-                <Text style={styles.mixText}>{isSplit(current) ? 'Микс' : current.status === 'done' ? 'Плеер' : 'Прогресс'}</Text>
+                <Text style={styles.mixText}>{isSplit(current) ? tr('Микс') : current.status === 'done' ? tr('Плеер') : tr('Прогресс')}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Эквалайзер"
+                accessibilityLabel={tr('Эквалайзер')}
                 // The sliders read as an equalizer (user, 2026-12-25); the old hidden «Студия» tab it
                 // pointed at never opened. Works for any track, split or not: EQ is on the whole mix.
                 onPress={() => router.push({ pathname: '/eq/[id]', params: { id: current.id } })}
@@ -224,12 +225,12 @@ export default function CreateScreen() {
           ) : (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Выбрать песню или видео"
+              accessibilityLabel={tr('Выбрать песню или видео')}
               onPress={() => void pickAndImport()}
               style={({ pressed }) => [styles.mix, styles.mixWide, pressed && styles.pressed]}
             >
               <Plus size={19} color={studio.onPrimary} strokeWidth={2.4} />
-              <Text style={styles.mixText}>Выбрать песню</Text>
+              <Text style={styles.mixText}>{tr('Выбрать песню')}</Text>
             </Pressable>
           )}
         </View>
@@ -254,7 +255,7 @@ function PlayButton({ track }: { track: Track }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={playing ? 'Пауза' : 'Слушать'}
+      accessibilityLabel={playing ? tr('Пауза') : tr('Слушать')}
       disabled={!ready}
       onPress={() => {
         if (loaded) toggle();
@@ -311,7 +312,7 @@ const CarouselCard = memo(function CarouselCard({
     <Animated.View style={[{ width: item, alignItems: 'center' }, style]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={track ? `Трек ${track.title}` : 'Новый трек'}
+        accessibilityLabel={track ? tr('Трек {title}', { title: track.title }) : tr('Новый трек')}
         onPress={() => onPress(i)}
         style={[styles.card, { width: cover, height: cover }]}
       >
@@ -322,8 +323,8 @@ const CarouselCard = memo(function CarouselCard({
             <View style={styles.newPlus}>
               <Plus size={34} color={studio.onPrimary} strokeWidth={2.2} />
             </View>
-            <Text style={styles.newTitle}>Новый трек</Text>
-            <Text style={styles.newSub}>Аудио или видео</Text>
+            <Text style={styles.newTitle}>{tr('Новый трек')}</Text>
+            <Text style={styles.newSub}>{tr('Аудио или видео')}</Text>
           </View>
         )}
       </Pressable>

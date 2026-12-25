@@ -22,6 +22,7 @@ import { beatAnchor } from '@/lib/beat';
 import { Mask, maskHeight } from './Mask';
 import { brandMotion, stem, STEM_ORDER, studio, type StemId } from '@/theme';
 import type { Mix } from '@/lib/presets';
+import { tr } from '@/lib/i18n';
 
 type Props = {
   size: number;
@@ -147,7 +148,7 @@ export const Vinyl = memo(function Vinyl({ size, mix, playing = false, glow = tr
   const offset = size * 0.14;
 
   return (
-    <View style={{ width: size, height: size }} accessibilityRole="image" accessibilityLabel="Пластинка трека">
+    <View style={{ width: size, height: size }} accessibilityRole="image" accessibilityLabel={tr('Пластинка трека')}>
       {STEM_GLOW &&
         STEM_ORDER.map((id) => (
           <GlowBlob

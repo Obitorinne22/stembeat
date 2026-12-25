@@ -22,11 +22,12 @@ import {
 } from '@/lib/collections';
 import { GUTTER, spacing, studio, type } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { tr } from '@/lib/i18n';
 
 
 const KINDS: { id: CollectionKind; sub: string }[] = [
-  { id: 'playlist', sub: 'Любые треки со Сцены' },
-  { id: 'album', sub: 'Только твои релизы' },
+  { id: 'playlist', get sub() { return tr('Любые треки со Сцены'); } },
+  { id: 'album', get sub() { return tr('Только твои релизы'); } },
 ];
 
 export default function EditCollection() {
@@ -62,7 +63,7 @@ export default function EditCollection() {
   const pick = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Нет доступа к фото', 'Разреши доступ к фото в настройках, чтобы добавить обложку.');
+      Alert.alert(tr('Нет доступа к фото'), tr('Разреши доступ к фото в настройках, чтобы добавить обложку.'));
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -82,7 +83,7 @@ export default function EditCollection() {
   };
 
   const save = async () => {
-    if (!title.trim()) return Alert.alert('Название пустое', `Придумай название ${kind === 'album' ? 'альбому' : 'плейлисту'}.`);
+    if (!title.trim()) return Alert.alert(tr('Название пустое'), tr('Придумай название {0}.', { 0: kind === 'album' ? tr('альбому') : tr('плейлисту') }));
     setBusy(true);
     try {
       const input = { kind, title, description, isPublic, cover };
@@ -94,13 +95,13 @@ export default function EditCollection() {
         router.replace({ pathname: '/collection/[id]', params: { id: newId, fresh: '1' } });
       }
     } catch (e) {
-      Alert.alert('Не получилось', (e as Error).message);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
     } finally {
       setBusy(false);
     }
   };
 
-  const noun = kind === 'album' ? 'альбом' : 'плейлист';
+  const noun = kind === 'album' ? tr('альбом') : tr('плейлист');
 
   return (
     <KeyboardAvoidingView
@@ -112,8 +113,8 @@ export default function EditCollection() {
         contentContainerStyle={{ paddingTop: top + spacing[3], paddingHorizontal: GUTTER, paddingBottom: 48, gap: 16 }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{id ? `Изменить ${noun}` : 'Новый'}</Text>
-          <IconButton label="Закрыть" onPress={() => router.back()}>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{id ? tr('Изменить {noun}', { noun }) : tr('Новый')}</Text>
+          <IconButton label={tr('Закрыть')} onPress={() => router.back()}>
             <X size={18} color={studio.textPrimary} />
           </IconButton>
         </View>
@@ -145,7 +146,7 @@ export default function EditCollection() {
         <View style={styles.coverRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={shown ? 'Сменить обложку' : 'Добавить обложку'}
+            accessibilityLabel={shown ? tr('Сменить обложку') : tr('Добавить обложку')}
             onPress={pick}
             style={({ pressed }) => [styles.cover, { opacity: pressed ? 0.8 : 1 }]}
           >
@@ -161,47 +162,47 @@ export default function EditCollection() {
             )}
           </Pressable>
           <View style={{ flex: 1, gap: 8 }}>
-            <Text style={type.label}>Обложка</Text>
+            <Text style={type.label}>{tr('Обложка')}</Text>
             <Text style={[type.caption, { fontSize: 12 }]}>
-              {shown ? 'Нажми, чтобы сменить.' : 'Без своей обложки покажем обложку первого трека.'}
+              {shown ? tr('Нажми, чтобы сменить.') : tr('Без своей обложки покажем обложку первого трека.')}
             </Text>
-            {shown ? <PillButton small variant="outline" label="Убрать" onPress={removeCover} /> : null}
+            {shown ? <PillButton small variant="outline" label={tr('Убрать')} onPress={removeCover} /> : null}
           </View>
         </View>
 
         <Field
-          label="Название"
+          label={tr('Название')}
           value={title}
           onChangeText={setTitle}
           maxLength={80}
           autoFocus={!id}
           editable={!loading}
-          placeholder={kind === 'album' ? 'Название альбома' : 'Например, «Для зала»'}
+          placeholder={kind === 'album' ? tr('Название альбома') : tr('Например, «Для зала»')}
         />
         <Field
-          label="Описание"
+          label={tr('Описание')}
           optional
           multiline
           value={description}
           onChangeText={setDescription}
           maxLength={300}
           editable={!loading}
-          placeholder="Пара слов о подборке"
+          placeholder={tr('Пара слов о подборке')}
         />
 
         <Glass style={styles.toggle}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[type.bodyStrong, { fontSize: 15 }]}>Видно всем</Text>
+            <Text style={[type.bodyStrong, { fontSize: 15 }]}>{tr('Видно всем')}</Text>
             <Text style={[type.caption, { fontSize: 12 }]}>
-              {isPublic ? 'Появится в твоём профиле и в поиске.' : 'Только для тебя: в Медиатеке.'}
+              {isPublic ? tr('Появится в твоём профиле и в поиске.') : tr('Только для тебя: в Медиатеке.')}
             </Text>
           </View>
-          <Toggle value={isPublic} onValueChange={setIsPublic} accessibilityLabel="Видно всем" />
+          <Toggle value={isPublic} onValueChange={setIsPublic} accessibilityLabel={tr('Видно всем')} />
         </Glass>
 
         <PillButton
           variant="solid"
-          label={busy ? 'Сохраняю…' : id ? 'Сохранить' : `Создать ${noun}`}
+          label={busy ? tr('Сохраняю…') : id ? tr('Сохранить') : tr('Создать {noun}', { noun })}
           disabled={busy || loading || !title.trim()}
           onPress={save}
         />

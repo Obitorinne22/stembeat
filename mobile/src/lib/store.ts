@@ -9,6 +9,7 @@ import type { LyricLine } from './lyrics';
 import { presetById, type Mix, type PresetId } from './presets';
 import { DEFAULT_QUALITY, type SplitQuality } from './quality';
 import { DEFAULT_STRIP, DEFAULT_TOOLS, type StripMap, type Tools } from './tools';
+import { tr } from '@/lib/i18n';
 
 export type Track = {
   id: string;
@@ -168,7 +169,7 @@ export const useStore = create<State>()(
           // A plain track is ready to play at once: there is nothing to wait for.
           status: plain ? 'done' : 'queued',
           progress: plain ? 1 : 0,
-          stage: plain ? '' : 'В очереди',
+          stage: plain ? '' : tr('В очереди'),
           stemsReady: [],
           bpm: null,
           key: null,

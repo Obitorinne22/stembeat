@@ -24,15 +24,16 @@ import { dock, font, spacing } from '@/theme';
 import { dockPanel } from './DockPanel';
 import { MINI_H, MiniPlayer } from './MiniPlayer';
 import { ProgressRing } from './ProgressRing';
+import { tr } from '@/lib/i18n';
 
 const ISLAND_H = 58;
 const PAD = 5;
 
 const ICONS: Record<string, { Icon: typeof Music2; label: string }> = {
-  index: { Icon: Music2, label: 'Создать' },
-  scene: { Icon: AudioLines, label: 'Сцена' },
-  search: { Icon: Search, label: 'Поиск' },
-  library: { Icon: LibraryBig, label: 'Медиатека' },
+  index: { Icon: Music2, get label() { return tr('Создать'); } },
+  scene: { Icon: AudioLines, get label() { return tr('Сцена'); } },
+  search: { Icon: Search, get label() { return tr('Поиск'); } },
+  library: { Icon: LibraryBig, get label() { return tr('Медиатека'); } },
 };
 
 /** Space screens leave at the bottom so content can scroll out from under the floating block. */
@@ -157,7 +158,7 @@ function PlusButton() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={busy ? `Трек делится: ${pct}%. Открыть` : 'Загрузить трек'}
+      accessibilityLabel={busy ? tr('Трек делится: {pct}%. Открыть', { pct }) : tr('Загрузить трек')}
       onPress={() => {
         if (busy) router.push({ pathname: '/processing/[id]', params: { id: busy.id } });
         else void pickAndImport();

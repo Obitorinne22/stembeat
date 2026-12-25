@@ -16,6 +16,7 @@ import { formatTime, seek, usePlayer } from '@/lib/player';
 import type { Track } from '@/lib/store';
 import { moveShift, takeIn, takeOut, takeStart, type StudioTake } from '@/lib/studio';
 import { font, studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 const PPS = 40;
 /** One bar = 0.1 s, the step the recorder samples loudness with. */
@@ -202,7 +203,7 @@ export function VoiceStage({ track, takes: saved, length, recording, live, selec
       <View
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel="Дорожка: бит и голос. Проведи в сторону, чтобы перейти к другому месту"
+        accessibilityLabel={tr('Дорожка: бит и голос. Проведи в сторону, чтобы перейти к другому месту')}
         accessibilityValue={{ text: formatTime(position) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) =>
@@ -226,7 +227,7 @@ export function VoiceStage({ track, takes: saved, length, recording, live, selec
         ) : null}
         {movingTake ? (
           <View pointerEvents="none" style={styles.badge}>
-            <Text style={styles.badgeText}>{`${movingTake.name} с ${clockTenths(takeIn(movingTake))}`}</Text>
+            <Text style={styles.badgeText}>{tr('{name} с {1}', { name: movingTake.name, 1: clockTenths(takeIn(movingTake)) })}</Text>
           </View>
         ) : null}
         <View pointerEvents="none" style={[styles.head, { bottom: RULER }, recording && { backgroundColor: studio.red }]}>

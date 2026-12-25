@@ -17,6 +17,7 @@ import { presetById } from './presets';
 import { pauseScene, resumeScene, seekScene, skipScene, skipSceneBack, useScenePlayer } from './scenePlayer';
 import { toolsOf, useStore } from './store';
 import { playbackRate } from './tools';
+import { tr } from '@/lib/i18n';
 
 type Info = {
   title: string;
@@ -51,7 +52,7 @@ function current(): Info | null {
   if (!t) return null;
   return {
     title: t.title,
-    artist: t.preset ? presetById(t.preset).label : 'Свой микс',
+    artist: t.preset ? presetById(t.preset).label : tr('Свой микс'),
     album: 'Hella Sound',
     artwork: coverUri(t) ?? undefined,
     duration: pl.duration || t.duration || 0,

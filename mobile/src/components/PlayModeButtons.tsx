@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { REPEAT_LABEL, usePlayMode } from '@/lib/playMode';
 import { studio } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 function Toggle({ on, label, onPress, children }: { on: boolean; label: string; onPress: () => void; children: React.ReactNode }) {
   return (
@@ -27,7 +28,7 @@ export function ShuffleButton({ size = 20 }: { size?: number }) {
   const on = usePlayMode((s) => s.shuffle);
   const toggle = usePlayMode((s) => s.toggleShuffle);
   return (
-    <Toggle on={on} label={on ? 'Вразброс включён' : 'Вразброс выключен'} onPress={toggle}>
+    <Toggle on={on} label={on ? tr('Вразброс включён') : tr('Вразброс выключен')} onPress={toggle}>
       <Shuffle size={size} color={studio.textStrong} strokeWidth={2.2} />
     </Toggle>
   );

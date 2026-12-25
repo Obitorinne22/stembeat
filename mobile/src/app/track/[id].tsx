@@ -31,6 +31,7 @@ import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { eqActive, eqOf } from '@/lib/eq';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
 import { dock, GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 /** Swipe up on the stems to open the console («Пульт»). */
 const swipeUp = (open: () => void) =>
@@ -134,8 +135,8 @@ export default function TrackScreen() {
   if (!track) {
     return (
       <PullScreen pull={pull} style={styles.center}>
-        <Text style={type.title}>Трек не найден</Text>
-        <PillButton label="На главную" onPress={pull.close} />
+        <Text style={type.title}>{tr('Трек не найден')}</Text>
+        <PillButton label={tr('На главную')} onPress={pull.close} />
       </PullScreen>
     );
   }
@@ -150,7 +151,7 @@ export default function TrackScreen() {
       closePlayer();
       router.replace({ pathname: '/processing/[id]', params: { id: track.id } });
     } catch (e) {
-      Alert.alert('Не получилось разделить', (e as Error).message);
+      Alert.alert(tr('Не получилось разделить'), (e as Error).message);
     } finally {
       setSplitting(false);
     }
@@ -171,19 +172,19 @@ export default function TrackScreen() {
       <View style={[styles.content, { paddingTop: topInset }]}>
         {/* Everything above the lanes can be pulled down to fold the screen into the mini-player. */}
         <PullStrip pull={pull} style={{ flex: 1 }}>
-        <Grabber label="Свернуть в мини-плеер" onClose={pull.close} />
+        <Grabber label={tr('Свернуть в мини-плеер')} onClose={pull.close} />
         {/* Three equal buttons, so the bar is even under the centred grabber. */}
         <View style={styles.top}>
           <TopButton
-            label="Записать"
-            a11y="Записать куплет на этот бит"
+            label={tr('Записать')}
+            a11y={tr('Записать куплет на этот бит')}
             Icon={Mic}
             disabled={track.status !== 'done'}
             onPress={() => router.push({ pathname: '/studio/[id]', params: { id: track.id } })}
           />
           <TopButton
-            label="На Сцену"
-            a11y="Выложить на Сцену"
+            label={tr('На Сцену')}
+            a11y={tr('Выложить на Сцену')}
             Icon={Send}
             disabled={track.status !== 'done'}
             onPress={() => router.push({ pathname: '/publish/[id]', params: { id: track.id } })}
@@ -198,8 +199,8 @@ export default function TrackScreen() {
             <SwipeTrack onNext={skipNext} onPrev={skipPrev}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
-              accessibilityHint="Смахни влево или вправо, чтобы переключить трек"
+              accessibilityLabel={isPlaying ? tr('Пауза') : tr('Играть')}
+              accessibilityHint={tr('Смахни влево или вправо, чтобы переключить трек')}
               onPress={toggle}
             >
               <TrackArt
@@ -220,7 +221,7 @@ export default function TrackScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3], alignSelf: 'stretch' }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={track.liked ? 'Убрать из понравившихся' : 'Нравится'}
+              accessibilityLabel={track.liked ? tr('Убрать из понравившихся') : tr('Нравится')}
               onPress={() => updateTrack(track.id, { liked: !track.liked })}
               hitSlop={10}
             >
@@ -232,7 +233,7 @@ export default function TrackScreen() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${track.title}. Изменить название и обложку`}
+              accessibilityLabel={tr('{title}. Изменить название и обложку', { title: track.title })}
               onPress={() => setInfo(true)}
               style={{ flex: 1, alignItems: 'center' }}
             >
@@ -243,7 +244,7 @@ export default function TrackScreen() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Изменить название и обложку"
+              accessibilityLabel={tr('Изменить название и обложку')}
               onPress={() => setInfo(true)}
               hitSlop={10}
             >
@@ -252,7 +253,7 @@ export default function TrackScreen() {
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${meta}. Открыть проверку сервера и звука`}
+            accessibilityLabel={tr('{meta}. Открыть проверку сервера и звука', { meta })}
             onPress={() => router.push({ pathname: '/diag', params: { id: track.id } })}
             hitSlop={6}
           >
@@ -271,24 +272,24 @@ export default function TrackScreen() {
           </Pressable>
           {noStems ? (
             <Notice
-              title={track.demo ? 'Трек ещё не разделён' : problem === 'offline' ? 'Нет связи с сервером' : 'Ошибка загрузки'}
+              title={track.demo ? tr('Трек ещё не разделён') : problem === 'offline' ? tr('Нет связи с сервером') : tr('Ошибка загрузки')}
               text={
                 track.demo
-                  ? 'Сейчас играет оригинал.'
+                  ? tr('Сейчас играет оригинал.')
                   : problem === 'offline'
-                    ? 'Проверь интернет и повтори попытку.'
+                    ? tr('Проверь интернет и повтори попытку.')
                     : problem === 'stems'
-                      ? 'Повтори попытку, пока играет оригинал.'
-                      : 'Загрузи трек заново, пока играет оригинал.'
+                      ? tr('Повтори попытку, пока играет оригинал.')
+                      : tr('Загрузи трек заново, пока играет оригинал.')
               }
-              action={track.demo ? 'Разделить' : problem === 'gone' ? 'Загрузить' : 'Повторить'}
+              action={track.demo ? tr('Разделить') : problem === 'gone' ? tr('Загрузить') : tr('Повторить')}
               busy={splitting}
               onPress={() => (track.demo || problem === 'gone' ? void splitAgain() : retryStems(track))}
             />
           ) : isLoaded && stemsPending ? (
             // The original plays while the four stems download, so a mode cannot take the voice out yet.
             <Text accessibilityLiveRegion="polite" style={[type.caption, { fontSize: 13, marginTop: 8 }]}>
-              Загружаю дорожки…
+              {tr('Загружаю дорожки…')}
             </Text>
           ) : null}
         </View>
@@ -306,7 +307,7 @@ export default function TrackScreen() {
             <Chip key={p.id} label={p.label} on={track.preset === p.id} onPress={() => setPreset(track.id, p.id)} />
           ))}
           <Chip
-            label="Свой микс"
+            label={tr('Свой микс')}
             on={track.preset === null}
             onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
           />
@@ -314,7 +315,7 @@ export default function TrackScreen() {
 
         <View style={styles.transport}>
           <ShuffleButton />
-          <IconButton label={isPlaying ? 'Пауза' : 'Играть'} filled onPress={toggle}>
+          <IconButton label={isPlaying ? tr('Пауза') : tr('Играть')} filled onPress={toggle}>
             {isPlaying ? (
               <Pause size={16} color={studio.onPrimary} fill={studio.onPrimary} />
             ) : (
@@ -326,7 +327,7 @@ export default function TrackScreen() {
         </View>
 
         <View style={{ marginTop: spacing[2] }} {...pultSwipe.panHandlers}>
-          <SectionLabel>Дорожки</SectionLabel>
+          <SectionLabel>{tr('Дорожки')}</SectionLabel>
           {STEM_ORDER.map((s) => {
             const muted = track.muted.includes(s);
             const soloed = track.solo.includes(s);
@@ -342,7 +343,7 @@ export default function TrackScreen() {
                 </Text>
                 <Fader
                   seed={`${track.id}-${s}`}
-                  accessibilityLabel={`Громкость: ${STEM_LABEL[s]}`}
+                  accessibilityLabel={tr('Громкость: {0}', { 0: STEM_LABEL[s] })}
                   value={level}
                   color={stem[s]}
                   disabled={silent}
@@ -353,10 +354,10 @@ export default function TrackScreen() {
                 <MS
                   label="M"
                   on={muted}
-                  a11y={`${muted ? 'Включить' : 'Заглушить'} ${STEM_LABEL[s]}`}
+                  a11y={`${muted ? tr('Включить') : tr('Заглушить')} ${STEM_LABEL[s]}`}
                   onPress={() => toggleMute(track.id, s)}
                 />
-                <MS label="S" on={soloed} a11y={`Соло ${STEM_LABEL[s]}`} onPress={() => toggleSolo(track.id, s)} />
+                <MS label="S" on={soloed} a11y={tr('Соло {0}', { 0: STEM_LABEL[s] })} onPress={() => toggleSolo(track.id, s)} />
               </View>
             );
           })}
@@ -370,23 +371,23 @@ export default function TrackScreen() {
           {/* «Пульт» leads the island, filled white so it reads as the main tool. */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Пульт"
-            accessibilityHint="Открывает микшерный пульт: фейдеры, эквалайзер, панорама"
+            accessibilityLabel={tr('Пульт')}
+            accessibilityHint={tr('Открывает микшерный пульт: фейдеры, эквалайзер, панорама')}
             onPress={() => router.push({ pathname: '/mixer/[id]', params: { id: track.id } })}
             style={styles.tool}
           >
             <View style={[styles.toolIcon, { backgroundColor: dock.ink, borderColor: dock.ink }]}>
               <SlidersVertical size={18} color={dock.card} />
             </View>
-            <Text style={[type.caption, { fontSize: 10, color: dock.textPrimary, fontWeight: '600' }]}>Пульт</Text>
+            <Text style={[type.caption, { fontSize: 10, color: dock.textPrimary, fontWeight: '600' }]}>{tr('Пульт')}</Text>
           </Pressable>
           {(
             [
-              { id: 'tempo', glyph: `${tools.tempo}×`, cap: 'Темп', on: tools.tempo !== 1 },
-              { id: 'key', glyph: signed(tools.key), cap: 'Тон', on: tools.key !== 0 },
-              { id: 'loop', glyph: tools.loop ? LOOPS[tools.loop].split(' ')[0] : 'A–B', cap: 'Луп', on: tools.loop > 0 },
-              { id: 'metro', glyph: '♩', cap: 'Клик', on: tools.metro },
-              { id: 'fx', glyph: 'FX', cap: 'Эффекты', on: tools.fx.reverb > 0 || tools.fx.echo > 0 || tools.fx.filter !== 0.5 },
+              { id: 'tempo', glyph: `${tools.tempo}×`, cap: tr('Темп'), on: tools.tempo !== 1 },
+              { id: 'key', glyph: signed(tools.key), cap: tr('Тон'), on: tools.key !== 0 },
+              { id: 'loop', glyph: tools.loop ? LOOPS[tools.loop].split(' ')[0] : 'A–B', cap: tr('Луп'), on: tools.loop > 0 },
+              { id: 'metro', glyph: '♩', cap: tr('Клик'), on: tools.metro },
+              { id: 'fx', glyph: 'FX', cap: tr('Эффекты'), on: tools.fx.reverb > 0 || tools.fx.echo > 0 || tools.fx.filter !== 0.5 },
             ] as { id: ToolId; glyph: string; cap: string; on: boolean }[]
           ).map((t) => (
             <Pressable
@@ -411,8 +412,8 @@ export default function TrackScreen() {
           ))}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Эквалайзер"
-            accessibilityHint="10 полос на весь микс, живой спектр и пресеты"
+            accessibilityLabel={tr('Эквалайзер')}
+            accessibilityHint={tr('10 полос на весь микс, живой спектр и пресеты')}
             accessibilityState={{ selected: eqOn }}
             onPress={() => router.push({ pathname: '/eq/[id]', params: { id: track.id } })}
             style={styles.tool}
@@ -478,7 +479,7 @@ function Notice({ title, text, action, busy, onPress }: {
         onPress={onPress}
         style={({ pressed }) => [styles.noticeBtn, (busy || pressed) && { opacity: 0.6 }]}
       >
-        <Text style={styles.noticeBtnText}>{busy ? 'Отправляю…' : action}</Text>
+        <Text style={styles.noticeBtnText}>{busy ? tr('Отправляю…') : action}</Text>
       </Pressable>
     </View>
   );

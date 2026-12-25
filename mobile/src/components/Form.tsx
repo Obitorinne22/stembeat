@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { studio, type, font } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type FieldProps = React.ComponentProps<typeof TextInput> & {
   label: string;
@@ -23,7 +24,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text style={type.label}>{label}</Text>
-        {optional && <Text style={[type.caption, { fontSize: 11 }]}>необязательно</Text>}
+        {optional && <Text style={[type.caption, { fontSize: 11 }]}>{tr('необязательно')}</Text>}
       </View>
       <View
         style={{
@@ -57,7 +58,7 @@ export function Field({ label, prefix, hint, error, optional, password, style, .
         {password && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={shown ? 'Скрыть пароль' : 'Показать пароль'}
+            accessibilityLabel={shown ? tr('Скрыть пароль') : tr('Показать пароль')}
             hitSlop={10}
             onPress={() => setShown((v) => !v)}
             style={{ paddingLeft: 8, paddingVertical: 8 }}
