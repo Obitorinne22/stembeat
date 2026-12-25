@@ -252,9 +252,7 @@ const styles = StyleSheet.create({
   stripBorder: { borderLeftWidth: 1, borderLeftColor: '#FFFFFF0F' },
   plate: {
     ...font.semibold,
-    fontSize: 11,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: 12,
     paddingVertical: 3,
     width: 58,
     textAlign: 'center',

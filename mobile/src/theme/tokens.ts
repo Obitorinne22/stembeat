@@ -337,7 +337,7 @@ export const brandType = {
   tab: { fontSize: 14, letterSpacing: 0 },
   body: { fontSize: 15, lineHeight: 21 },
   caption: { fontSize: 13, lineHeight: 18 },
-  label: { fontSize: 11, letterSpacing: 1.2 },  // semibold, uppercase, textSecondary
+  label: { fontSize: 13, letterSpacing: 0 },  // semibold, sentence case, textSecondary
 } as const;
 
 // Motion. While playing, the whole record spins at 33 1/3 rpm (1.8 s per turn); the sheen stays still.

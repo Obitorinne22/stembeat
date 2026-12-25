@@ -48,7 +48,6 @@ export const type = {
   label: {
     ...font.semibold,
     ...brandType.label,
-    textTransform: 'uppercase',
     color: studio.textSecondary,
   },
   mono: { ...font.mono, fontSize: 12, color: studio.textSecondary, fontVariant: ['tabular-nums'] },
