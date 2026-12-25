@@ -1103,10 +1103,10 @@
  "Самое быстрое разделение. Больше призвуков между дорожками.": "En hızlı ayrıştırma. Kanallar arasında daha çok sızma.",
  "Чисто": "Temiz",
  "~3 мин": "~3 dk",
- "Два прохода нейросети: меньше призвуков, чем «Быстро». Весь голос, с бэками и адлибами, в «Вокале».": "İki sinir ağı geçişi: «Hızlı»dan daha az sızma. Arka vokaller ve ad-lib'lerle tüm ses «Vokal»de.",
+ "Двойной проход: меньше призвуков, чем «Быстро». Весь голос, с бэками и адлибами, в «Вокале».": "İki geçiş: «Hızlı»dan daha az sızma. Arka vokaller ve ad-lib'lerle tüm ses «Vokal»de.",
  "Максимум": "Maksimum",
  "~3–4 мин": "~3–4 dk",
- "Точная модель из четырёх нейросетей: меньше всего призвуков между дорожками. Дольше всего.": "Dört sinir ağından hassas model: kanallar arasında en az sızma. En uzun süren.",
+ "Самое точное разделение: меньше всего призвуков между дорожками. Дольше всего.": "En hassas ayırma: kanallar arasında en az sızma. En uzun süren.",
  "Сцена работает, когда приложение подключено к серверу": "Sahne, uygulama sunucuya bağlıyken çalışır",
  "Не удалось загрузить ленту": "Akış yüklenemedi",
  "Не удалось загрузить трек": "Parça yüklenemedi",
@@ -1221,5 +1221,9 @@
  "lead vocal step failed, keeping all vocals in «Вокал»": "lead vocal step failed, keeping all vocals in «Vocals»",
  "Запускаем разделение": "Ayrıştırma başlatılıyor",
  "Файл больше {0} МБ": "Dosya {0} MB'tan büyük",
- "Видео больше {0} МБ": "Video {0} MB'tan büyük"
+ "Видео больше {0} МБ": "Video {0} MB'tan büyük",
+ "Тема": "Tema",
+ "Как в системе": "Sistem",
+ "Светлая": "Açık",
+ "Тёмная": "Koyu"
 }

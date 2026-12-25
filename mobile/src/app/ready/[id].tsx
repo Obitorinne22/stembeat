@@ -19,7 +19,7 @@ import { timeAgo } from '@/lib/format';
 import { formatTime, pause as pauseStudio } from '@/lib/player';
 import { pauseScene } from '@/lib/scenePlayer';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 import { tr } from '@/lib/i18n';
 
@@ -216,7 +216,7 @@ export default function ReadyPlayer() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
   top: {
     flexDirection: 'row',
@@ -244,4 +244,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

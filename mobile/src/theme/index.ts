@@ -2,9 +2,11 @@
 // Base scales come from the Astryx Neutral port in ./tokens.ts. Screens never use raw hex values.
 import type { TextStyle } from 'react-native';
 import { brandMotion, brandType, font, spacing, stem, studio } from './tokens';
+import { themed } from './scheme';
 import { tr } from '@/lib/i18n';
 
-export { brandFont, brandMotion, brandRed, dock, font, brandRadius, brandType, motion, radius, size, spacing, stem, studio } from './tokens';
+export { backgrounds, brandFont, brandMotion, brandRed, dock, font, brandRadius, brandType, motion, night, nightStem, radius, size, spacing, stem, studio } from './tokens';
+export { isLight, scheme, shine, themed, tint, veil, type Scheme } from './scheme';
 
 export type StemId = keyof typeof stem;
 export const STEM_ORDER: StemId[] = ['vocals', 'drums', 'bass', 'other'];
@@ -20,7 +22,7 @@ export const GUTTER = spacing[6];
 
 /** Text presets: the system face (SF Pro / Roboto) in sentence case, heavy headings like the
  * 2026-12-24 reference; numbers stay tabular. */
-export const type = {
+export const type = themed(() => ({
   display: {
     ...font.heading,
     ...brandType.display,
@@ -54,6 +56,6 @@ export const type = {
   mono: { ...font.mono, fontSize: 12, color: studio.textSecondary, fontVariant: ['tabular-nums'] },
   /** Times and values: bold, tabular, like «0:48 | 1:36». */
   num: { ...font.numeric, fontSize: 15, color: studio.textPrimary, fontVariant: ['tabular-nums'] },
-} satisfies Record<string, TextStyle>;
+} satisfies Record<string, TextStyle>));
 
 export const motionSpec = brandMotion;

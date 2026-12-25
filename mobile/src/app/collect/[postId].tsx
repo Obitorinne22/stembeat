@@ -20,7 +20,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { fetchPost } from '@/lib/scene';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 export default function Collect() {
@@ -185,7 +185,7 @@ export default function Collect() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -217,4 +217,4 @@ const styles = StyleSheet.create({
     borderColor: glass.border,
   },
   segOn: { backgroundColor: studio.primary, borderColor: studio.primary },
-});
+}));

@@ -6,7 +6,7 @@
 // Transforms and opacity only.
 import { Image } from 'expo-image';
 import { Heart, Pause } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -17,7 +17,7 @@ import { coverUri } from '@/lib/files';
 import { formatTime, load, play, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { recentTracks, useStore, type Track } from '@/lib/store';
-import { font, spacing, studio } from '@/theme';
+import { font, spacing, studio, themed, isLight } from '@/theme';
 import { CoverDisc } from './CoverDisc';
 import { Grabber } from './Grabber';
 import { LiquidGlass } from './LiquidGlass';
@@ -83,7 +83,7 @@ export function useRecentPanel() {
   return { at, open, show, hide, makeGesture, panelH };
 }
 
-export function RecentPanel({ panel, onPick }: { panel: ReturnType<typeof useRecentPanel>; onPick?: (t: Track) => void }) {
+export function RecentPanel({ panel, behind, onPick }: { panel: ReturnType<typeof useRecentPanel>; behind?: ReactNode; onPick?: (t: Track) => void }) {
   const { at, open, hide, makeGesture, panelH } = panel;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -112,7 +112,7 @@ export function RecentPanel({ panel, onPick }: { panel: ReturnType<typeof useRec
       </Animated.View>
       <Animated.View style={[styles.panel, { width: panelW, height: panelH }, move]}>
         {/* Runs on above the screen's edge, so only the lower corners are round. */}
-        <LiquidGlass radius={34} style={styles.glass} />
+        <LiquidGlass radius={34} style={styles.glass} behind={behind} />
         <GestureDetector gesture={byHead}>
           <View collapsable={false} style={[styles.head, { height: insets.top + HEAD_H }]}>
             <Text accessibilityRole="header" style={styles.heading}>
@@ -204,8 +204,8 @@ function Row({ track, last, onPress }: { track: Track; last: boolean; onPress: (
   );
 }
 
-const styles = StyleSheet.create({
-  scrim: { backgroundColor: 'rgba(0,0,0,0.5)' },
+const styles = themed(() => StyleSheet.create({
+  scrim: { backgroundColor: `rgba(0,0,0,${isLight() ? 0.25 : 0.5})` },
   panel: { position: 'absolute', top: 0, alignSelf: 'center', borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
   glass: { position: 'absolute', left: 0, right: 0, bottom: 0, top: -60 },
   head: { justifyContent: 'flex-end', paddingBottom: spacing[3], paddingHorizontal: spacing[5] },
@@ -226,4 +226,4 @@ const styles = StyleSheet.create({
   title: { ...font.bold, fontSize: 17, letterSpacing: -0.3, color: studio.textStrong },
   sub: { ...font.regular, fontSize: 14, color: studio.textSecondary },
   time: { ...font.semibold, fontSize: 15, color: studio.textSecondary, minWidth: 40, textAlign: 'right', fontVariant: ['tabular-nums'] },
-});
+}));

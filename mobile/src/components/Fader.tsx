@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 
-import { dock, studio, type } from '@/theme';
+import { dock, studio, type, themed, tint as layer } from '@/theme';
 import { useReveal } from './reveal';
 import { useSlider } from './useSlider';
 import { tr } from '@/lib/i18n';
@@ -93,7 +93,7 @@ export function Fader({
     const x = Math.max(0, Math.min(size.value - STICK_W, v.value * size.value - STICK_W / 2));
     return { transform: [{ translateX: x }, { scaleY: 1 + (6 / stickH) * grow.value }], opacity: v.value > 0.001 ? 1 : 0.5 };
   });
-  const dim = useMemo(() => row(bars, bars ? '#EDEBE62E' : onLight ? dock.highlight : '#EDEBE61A'), [bars, onLight]);
+  const dim = useMemo(() => row(bars, bars ? layer(0.18) : onLight ? dock.highlight : layer(0.1)), [bars, onLight]);
   const lit = useMemo(() => row(bars, tint), [bars, tint]);
   const shown = dragLevel ?? value;
 
@@ -151,11 +151,11 @@ function row(bars: number[] | null, c: string) {
   ));
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   // No plate behind the wave: only the wave itself (user, 2026-12-25).
   lane: { borderRadius: 3, overflow: 'hidden', justifyContent: 'center' },
   bars: { position: 'absolute', left: 0, top: 3, bottom: 3, right: 0, flexDirection: 'row', alignItems: 'center', gap: 1.5 },
   flat: { top: 0, bottom: 0, gap: 0 },
   // Full width, slid left so only the level shows; the bars inside slide back by the same amount.
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, overflow: 'hidden' },
-});
+}));

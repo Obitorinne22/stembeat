@@ -6,9 +6,11 @@ import { Toggle } from '@/components/Toggle';
 import { usePlayer } from '@/lib/player';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } from '@/lib/tools';
-import { dock, GUTTER, spacing, studio, type, font } from '@/theme';
+import { dock, GUTTER, spacing, studio, type, font, themed } from '@/theme';
 import { Knob } from './Knob';
 import { DockActions, DockPanel, dockCard } from './DockPanel';
+import { Backdrop } from './Backdrop';
+import { coverUri } from '@/lib/files';
 import { Grabber } from './Grabber';
 import { PullSheet } from './pull';
 import { tr } from '@/lib/i18n';
@@ -97,6 +99,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   return (
     <PullSheet
       visible={!!sh}
+      behind={<Backdrop still uri={coverUri(track)} seed={track.id} />}
       onClose={onClose}
       strip={(close) =>
         sh ? (
@@ -203,7 +206,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   strip: { paddingTop: 6, paddingHorizontal: GUTTER, paddingBottom: 4 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   big: {
@@ -220,4 +223,4 @@ const styles = StyleSheet.create({
   knobs: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: spacing[5], paddingBottom: spacing[2] },
   toggle: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: 16 },
   toggleText: { ...font.semibold, flex: 1, fontSize: 16, color: dock.textPrimary },
-});
+}));

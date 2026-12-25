@@ -4,13 +4,14 @@ import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { Camera, ChevronLeft } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Field, FormError } from '@/components/Form';
 import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { LanguagePicker } from '@/components/LanguagePicker';
+import { ThemePicker } from '@/components/ThemePicker';
 import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel, Segmented } from '@/components/ui';
 import { saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
@@ -18,8 +19,11 @@ import { deleteAccount } from '@/lib/moderation';
 import { FREE_PER_DAY, uploadsLeft } from '@/lib/pro';
 import { QUALITY_OPTIONS } from '@/lib/quality';
 import { useStore } from '@/lib/store';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
+
+/** Picking a theme draws the profile again: it opens where it was, with what was typed. */
+let kept: { y: number; names: NameValues; bio: string; at: number } | null = null;
 
 export default function ProfileScreen() {
   const profile = useAuth((s) => s.profile);
@@ -28,12 +32,18 @@ export default function ProfileScreen() {
   const allTracks = useStore((s) => s.tracks);
   const tracks = allTracks.filter((t) => t.status === 'done');
 
-  const [names, setNames] = useState<NameValues>({
-    firstName: profile?.firstName ?? '',
-    lastName: profile?.lastName ?? '',
-    username: profile?.username ?? '',
-  });
-  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [back] = useState(() => (kept && Date.now() - kept.at < 3000 ? kept : null));
+  const [names, setNames] = useState<NameValues>(
+    back?.names ?? {
+      firstName: profile?.firstName ?? '',
+      lastName: profile?.lastName ?? '',
+      username: profile?.username ?? '',
+    },
+  );
+  const [bio, setBio] = useState(back?.bio ?? profile?.bio ?? '');
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const y = useRef(0);
+  const returned = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -126,7 +136,20 @@ export default function ProfileScreen() {
           <View style={{ width: 44 }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={list}
+          onScroll={(e) => {
+            y.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={64}
+          onContentSizeChange={() => {
+            if (!back || returned.current) return;
+            returned.current = true;
+            list.current?.scrollTo({ y: back.y, animated: false });
+          }}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={{ alignItems: 'center', gap: spacing[3] }}>
             <Pressable accessibilityRole="button" accessibilityLabel={tr('Сменить фото профиля')} onPress={pickPhoto} disabled={busy}>
               <Avatar uri={profile.avatarUrl} name={names.firstName} diameter={112} />
@@ -182,6 +205,13 @@ export default function ProfileScreen() {
 
           <SplitQualityPicker />
 
+          <ThemePicker
+            style={{ marginTop: spacing[8] }}
+            onPick={() => {
+              kept = { y: y.current, names, bio, at: Date.now() };
+            }}
+          />
+
           <LanguagePicker style={{ marginTop: spacing[8] }} />
 
           <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>
@@ -224,7 +254,7 @@ function SplitQualityPicker() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -255,4 +285,4 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: spacing[4],
   },
-});
+}));

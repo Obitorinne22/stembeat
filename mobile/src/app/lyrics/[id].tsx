@@ -13,7 +13,7 @@ import { useTopInset } from '@/components/useTopInset';
 import { IconButton } from '@/components/ui';
 import { isSynced, linesFromText, lyricsText } from '@/lib/lyrics';
 import { useStore } from '@/lib/store';
-import { font, GUTTER, spacing, studio, type } from '@/theme';
+import { font, GUTTER, spacing, studio, type, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 export default function LyricsEditor() {
@@ -93,7 +93,7 @@ export default function LyricsEditor() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingHorizontal: GUTTER, paddingBottom: spacing[3] },
   note: { ...font.regular, fontSize: 12, lineHeight: 17, color: studio.textSecondary, paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
   input: {
@@ -106,4 +106,4 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     color: studio.textStrong,
   },
-});
+}));

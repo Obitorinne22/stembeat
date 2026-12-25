@@ -26,7 +26,7 @@ import { artColor } from '@/lib/artColor';
 import { useAuth } from '@/lib/auth';
 import { coverUri, sourceUri } from '@/lib/files';
 import { useStore } from '@/lib/store';
-import { font, GUTTER, spacing, studio } from '@/theme';
+import { font, GUTTER, spacing, studio, themed, night } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type Bg = 'cover' | 'ink' | 'paper' | 'dots';
@@ -57,7 +57,7 @@ export default function ShareScreen() {
   const cardW = Math.round((cardH * 9) / 16);
   const art = Math.round(cardW * 0.74);
   const light = bg === 'paper';
-  const ink = light ? studio.onPrimary : studio.textStrong;
+  const ink = light ? night.onPrimary : night.textStrong;
 
   const shareImage = async () => {
     if (Platform.OS === 'web') return;
@@ -94,7 +94,7 @@ export default function ShareScreen() {
         {/* What goes out is the inner view: a full 9:16 rectangle, edge to edge. Only the preview is
             rounded, by the frame around it: rounded corners in the file came out white in other apps. */}
         <View style={styles.card}>
-        <View ref={card} collapsable={false} style={{ width: cardW, height: cardH, backgroundColor: studio.backgroundBody }}>
+        <View ref={card} collapsable={false} style={{ width: cardW, height: cardH, backgroundColor: night.backgroundBody }}>
           <Background kind={bg} cover={cover} seed={track.id} />
           <View style={styles.cardContent}>
             <View style={[styles.art, { width: art, height: art }]}>
@@ -109,14 +109,14 @@ export default function ShareScreen() {
                 {track.title}
               </Text>
               {author ? (
-                <Text numberOfLines={1} style={[styles.trackSub, { color: light ? '#0A0A0A99' : studio.textSecondary }]}>
+                <Text numberOfLines={1} style={[styles.trackSub, { color: light ? '#0A0A0A99' : night.textSecondary }]}>
                   {author}
                 </Text>
               ) : null}
             </View>
           </View>
           <View style={styles.brand}>
-            <Mask width={Math.round(cardW * 0.07)} cable={false} color={light ? studio.onPrimary : undefined} />
+            <Mask width={Math.round(cardW * 0.07)} cable={false} color={light ? night.onPrimary : night.textPrimary} />
             <Wordmark size={Math.round(cardW * 0.05)} style={{ color: ink }} />
           </View>
         </View>
@@ -162,12 +162,13 @@ export default function ShareScreen() {
   );
 }
 
+/** The picture that goes out is the same in both themes. */
 function Background({ kind, cover, seed }: { kind: Bg; cover: string | null; seed: string }) {
-  if (kind === 'paper') return <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.textStrong }]} />;
-  if (kind === 'ink') return <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.backgroundBody }]} />;
+  if (kind === 'paper') return <View style={[StyleSheet.absoluteFill, { backgroundColor: night.textStrong }]} />;
+  if (kind === 'ink') return <View style={[StyleSheet.absoluteFill, { backgroundColor: night.backgroundBody }]} />;
   if (kind === 'dots')
     return (
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.backgroundBody }]}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: night.backgroundBody }]}>
         <Halftone kind="grey" width="100%" height="100%" style={{ opacity: 0.5 }} />
       </View>
     );
@@ -182,12 +183,12 @@ function Background({ kind, cover, seed }: { kind: Bg; cover: string | null; see
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   title: { ...font.heading, fontSize: 22, letterSpacing: -0.4, color: studio.textStrong, textAlign: 'center', marginTop: 2 },
   body: { flex: 1, alignItems: 'center', justifyContent: 'space-evenly', gap: spacing[3] },
   card: { borderRadius: DOCK_CARD_RADIUS, overflow: 'hidden' },
   cardContent: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
-  art: { borderRadius: 18, overflow: 'hidden', backgroundColor: studio.panel, alignItems: 'center', justifyContent: 'center' },
+  art: { borderRadius: 18, overflow: 'hidden', backgroundColor: night.panel, alignItems: 'center', justifyContent: 'center' },
   trackTitle: { ...font.heading, letterSpacing: -0.4 },
   trackSub: { ...font.regular, fontSize: 14 },
   brand: { position: 'absolute', bottom: 18, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
@@ -225,4 +226,4 @@ const styles = StyleSheet.create({
     backgroundColor: studio.primary,
   },
   mainText: { ...font.headingSemi, fontSize: 16, color: studio.onPrimary },
-});
+}));

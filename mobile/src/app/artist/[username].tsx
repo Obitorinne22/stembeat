@@ -20,7 +20,7 @@ import { compact, plural } from '@/lib/format';
 import { setBlocked } from '@/lib/moderation';
 import { clock, fetchArtist, setBanner, setFollowing, type ArtistPage, type Post } from '@/lib/scene';
 import { playPost, toggleScene, useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { GUTTER, spacing, studio, type, font, themed, veil, isLight, night } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const TOP_SHORT = 5;
@@ -180,7 +180,7 @@ export default function Artist() {
           )}
           <LinearGradient
             pointerEvents="none"
-            colors={['rgba(10,10,10,0.55)', 'rgba(10,10,10,0)', 'rgba(10,10,10,0)', studio.backgroundBody]}
+            colors={[isLight() ? veil(0.7) : 'rgba(10,10,10,0.55)', veil(0), veil(0), studio.backgroundBody]}
             locations={[0, 0.3, 0.6, 1]}
             style={StyleSheet.absoluteFill}
           />
@@ -193,6 +193,8 @@ export default function Artist() {
                 icon={<Camera size={14} color={studio.textPrimary} />}
                 disabled={bannerBusy}
                 onPress={bannerMenu}
+                // Over the picture: ink text needs paper under it.
+                style={isLight() ? { backgroundColor: veil(0.85) } : undefined}
               />
             </View>
           ) : null}
@@ -411,7 +413,7 @@ function TopRow({
         <PostCover post={post} size={56} radius={14} />
         {current ? (
           <View style={styles.nowBadge}>
-            {playing ? <Pause size={16} color={studio.textPrimary} fill={studio.textPrimary} /> : <Play size={16} color={studio.textPrimary} fill={studio.textPrimary} />}
+            {playing ? <Pause size={16} color={night.textPrimary} fill={night.textPrimary} /> : <Play size={16} color={night.textPrimary} fill={night.textPrimary} />}
           </View>
         ) : null}
       </View>
@@ -458,7 +460,7 @@ function ReleaseTile({ post, width }: { post: Post; width: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   top: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row', alignItems: 'center', gap: 12 },
   bar: {
     position: 'absolute',
@@ -498,4 +500,4 @@ const styles = StyleSheet.create({
   },
   shelf: { marginHorizontal: -GUTTER },
   shelfIn: { paddingHorizontal: GUTTER, gap: 14 },
-});
+}));

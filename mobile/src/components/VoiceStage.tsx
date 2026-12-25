@@ -15,7 +15,7 @@ import type { Peaks } from '@/lib/dj';
 import { formatTime, seek, usePlayer } from '@/lib/player';
 import type { Track } from '@/lib/store';
 import { moveShift, takeIn, takeOut, takeStart, type StudioTake } from '@/lib/studio';
-import { font, studio } from '@/theme';
+import { font, studio, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const PPS = 40;
@@ -238,7 +238,7 @@ export function VoiceStage({ track, takes: saved, length, recording, live, selec
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { overflow: 'hidden' },
   badge: { position: 'absolute', top: 14, alignSelf: 'center', paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: studio.primary },
   badgeText: { ...font.semibold, fontSize: 14, color: studio.onPrimary, fontVariant: ['tabular-nums'] },
@@ -248,4 +248,4 @@ const styles = StyleSheet.create({
   tickText: { ...font.medium, fontSize: 11, color: studio.textMuted, fontVariant: ['tabular-nums'] },
   head: { position: 'absolute', top: 0, left: '50%', width: 2, marginLeft: -1, backgroundColor: studio.textStrong },
   headDot: { position: 'absolute', top: 0, left: -4, width: 10, height: 10, borderRadius: 5, backgroundColor: studio.textStrong },
-});
+}));

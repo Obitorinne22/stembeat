@@ -24,7 +24,7 @@ import { CoverDisc } from '@/components/CoverDisc';
 import { DockPanel } from '@/components/DockPanel';
 import { Grabber } from '@/components/Grabber';
 import { Toggle } from '@/components/Toggle';
-import { PullScreen, PullStrip, usePull } from '@/components/pull';
+import { PullScreen, PullStrip, usePull, usePullBody } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { useBeatPulse } from '@/lib/beat';
 import {
@@ -43,7 +43,7 @@ import { coverUri } from '@/lib/files';
 import { liveEq, load, outputLatency, play, readSpectrum, toggle, usePlayer } from '@/lib/player';
 import { BARS, meterFrame } from '@/lib/spectrum';
 import { toolsOf, useStore } from '@/lib/store';
-import { dock, font, GUTTER, spacing, studio } from '@/theme';
+import { dock, font, GUTTER, spacing, studio, themed, tint } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -271,6 +271,7 @@ type GraphProps = {
 };
 
 function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOffset, onLive }: GraphProps) {
+  const body = usePullBody();
   const mid = H / 2;
   const half = H / 2 - 10;
   const bandX = useMemo(() => EQ_FREQS.map((f) => freqToX(f) * W), [W]);
@@ -417,6 +418,8 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
       activeBand.value = -1;
     });
 
+  if (body) pan.blocksExternalGesture(body);
+
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
     .onEnd((e) => {
@@ -518,6 +521,8 @@ function Knob({
   active: SharedValue<number>;
   yOf: (db: number) => number;
 }) {
+  // Read here, not in the worklet: it would keep the colours of the first theme it saw.
+  const { textStrong, backgroundBody, outline } = studio;
   const style = useAnimatedStyle(() => {
     const sel = active.value === i;
     const g = on.value ? gains.value[i] : 0;
@@ -526,17 +531,15 @@ function Knob({
     const moved = Math.abs(g) >= 0.25;
     return {
       transform: [{ translateX: x - KNOB / 2 }, { translateY: y - KNOB / 2 }, { scale: sel ? 1.5 : 1 }],
-      backgroundColor: moved || sel ? studio.textStrong : studio.backgroundBody,
-      borderColor: sel ? studio.outline : studio.textStrong,
+      backgroundColor: moved || sel ? textStrong : backgroundBody,
+      borderColor: sel ? outline : textStrong,
       borderWidth: sel ? 4 : 2,
     };
   });
   return <Animated.View pointerEvents="none" style={[styles.knob, style]} />;
 }
 
-const ROUND_BG = 'rgba(237,235,230,0.12)';
-
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: studio.backgroundBody },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
   title: { ...font.heavy, flex: 1, fontSize: 28, letterSpacing: -0.6, color: studio.textStrong },
@@ -544,7 +547,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: ROUND_BG,
+    backgroundColor: tint(0.12),
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: studio.outline,
     alignItems: 'center',
@@ -560,7 +563,7 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingRight: 16,
     borderRadius: 23,
-    backgroundColor: ROUND_BG,
+    backgroundColor: tint(0.12),
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: studio.outline,
   },
@@ -605,4 +608,4 @@ const styles = StyleSheet.create({
   softText: { ...font.semibold, fontSize: 16, color: dock.textPrimary },
   resetBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: dock.highlight, alignItems: 'center', justifyContent: 'center' },
   done: { flex: 1, height: 50, borderRadius: 25, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
-});
+}));

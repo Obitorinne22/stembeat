@@ -11,7 +11,7 @@ import { BOTTOM_SPACE } from '@/components/TabBar';
 import { searchCollections, type Collection } from '@/lib/collections';
 import { shownPost } from '@/lib/features';
 import { search, sceneAvailable, type Author, type Post } from '@/lib/scene';
-import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { GUTTER, spacing, studio, type, font, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type Filter = 'all' | 'tracks' | 'people' | 'collections';
@@ -141,7 +141,7 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: studio.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.glassEdge },
   input: { flex: 1, color: studio.textPrimary, ...font.regular, fontSize: 17 },
-});
+}));

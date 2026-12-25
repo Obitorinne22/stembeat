@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AudioRoute, RoutePickerView, type AudioOutput } from '../../modules/audio-route';
 import { CoverDisc } from './CoverDisc';
+import { Backdrop } from './Backdrop';
 import { Grabber } from './Grabber';
 import { PullScroll, PullSheet } from './pull';
 import { coverUri } from '@/lib/files';
@@ -28,7 +29,7 @@ import { playTrack, setSleepTimer, upcoming, usePlayer } from '@/lib/player';
 import { usePlayMode } from '@/lib/playMode';
 import { useStore, type Track } from '@/lib/store';
 import { removeFromQueue, SLEEP_MINUTES, useUpNext, type Sleep } from '@/lib/upNext';
-import { font, GUTTER, spacing, studio } from '@/theme';
+import { font, GUTTER, spacing, studio, themed, tint } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 function Strip({ title, close }: { title: string; close: () => void }) {
@@ -65,7 +66,14 @@ function Row({ icon, label, sub, onPress, right }: { icon: ReactNode; label: str
   );
 }
 
-const ICON = { size: 22, color: studio.textStrong, strokeWidth: 2 } as const;
+const ICON = themed(() => ({ size: 22, color: studio.textStrong, strokeWidth: 2 }));
+
+/** The playing track's colours, for the sheets on Android (see PullSheet's `behind`). */
+function Behind() {
+  const id = usePlayer((s) => s.trackId);
+  const track = useStore((s) => s.tracks.find((t) => t.id === (id ?? s.nowPlayingId)));
+  return track ? <Backdrop still uri={coverUri(track)} seed={track.id} /> : null;
+}
 
 // ---------- «⋯» ----------
 
@@ -99,7 +107,7 @@ export function MoreSheet({
     if (then) setTimeout(then, 120);
   };
   return (
-    <PullSheet visible={visible} onClose={closed} strip={(close) => <Strip title={tr('Трек')} close={close} />}>
+    <PullSheet behind={<Behind />} visible={visible} onClose={closed} strip={(close) => <Strip title={tr('Трек')} close={close} />}>
       {(close) => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
           <Row icon={<Share2 {...ICON} />} label={tr('Поделиться')} onPress={pick(close, onShare)} />
@@ -169,6 +177,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
 
   return (
     <PullSheet
+      behind={<Behind />}
       visible={visible}
       onClose={() => {
         setPicking(false);
@@ -328,7 +337,7 @@ export function DevicesSheet({ visible, onClose }: { visible: boolean; onClose: 
   const here = onPhone(out);
 
   return (
-    <PullSheet visible={visible} onClose={onClose} strip={(close) => <Strip title={tr('Устройства')} close={close} />}>
+    <PullSheet behind={<Behind />} visible={visible} onClose={onClose} strip={(close) => <Strip title={tr('Устройства')} close={close} />}>
       {() => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
           <Text style={styles.section}>{tr('Сейчас играет на')}</Text>
@@ -386,7 +395,7 @@ function OutputButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   strip: { paddingTop: spacing[2], paddingBottom: spacing[2], paddingHorizontal: GUTTER, gap: spacing[2] },
   heading: { ...font.heading, fontSize: 22, letterSpacing: -0.4, color: studio.textStrong },
   section: { ...font.semibold, fontSize: 13, color: studio.textSecondary, paddingHorizontal: GUTTER, marginTop: spacing[3], marginBottom: 2 },
@@ -402,7 +411,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(237,235,230,0.18)',
+    backgroundColor: tint(0.18),
   },
   footer: {
     flexDirection: 'row',
@@ -421,7 +430,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: spacing[3],
-    backgroundColor: 'rgba(237,235,230,0.2)',
+    backgroundColor: tint(0.2),
   },
   chipOn: { backgroundColor: studio.primary },
   chipText: { ...font.semibold, fontSize: 15, color: studio.textStrong },
@@ -436,4 +445,4 @@ const styles = StyleSheet.create({
   },
   outputInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   outputText: { ...font.headingSemi, fontSize: 16, color: studio.onPrimary },
-});
+}));

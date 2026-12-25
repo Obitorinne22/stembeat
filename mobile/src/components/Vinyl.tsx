@@ -20,7 +20,7 @@ import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path
 
 import { beatAnchor } from '@/lib/beat';
 import { Mask, maskHeight } from './Mask';
-import { brandMotion, stem, STEM_ORDER, studio, type StemId } from '@/theme';
+import { brandMotion, STEM_ORDER, type StemId, night as studio, nightStem as stem } from '@/theme';
 import type { Mix } from '@/lib/presets';
 import { tr } from '@/lib/i18n';
 
@@ -341,7 +341,7 @@ function LabelLogo({ size, labelR }: { size: number; labelR: number }) {
   const h = maskHeight(w, false);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: size / 2 - w / 2, top: size / 2 - h / 2 }}>
-      <Mask width={w} cable={false} />
+      <Mask width={w} cable={false} color={studio.textPrimary} />
     </View>
   );
 }

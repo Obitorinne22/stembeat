@@ -1103,10 +1103,10 @@
  "Самое быстрое разделение. Больше призвуков между дорожками.": "La separazione più veloce. Più rientri tra le tracce.",
  "Чисто": "Pulita",
  "~3 мин": "~3 min",
- "Два прохода нейросети: меньше призвуков, чем «Быстро». Весь голос, с бэками и адлибами, в «Вокале».": "Due passaggi di rete neurale: meno rientri di «Veloce». Tutta la voce, con cori e ad-lib, in «Voce».",
+ "Двойной проход: меньше призвуков, чем «Быстро». Весь голос, с бэками и адлибами, в «Вокале».": "Doppio passaggio: meno rientri di «Veloce». Tutta la voce, con cori e ad-lib, in «Voce».",
  "Максимум": "Massima",
  "~3–4 мин": "~3–4 min",
- "Точная модель из четырёх нейросетей: меньше всего призвуков между дорожками. Дольше всего.": "Modello preciso di quattro reti neurali: il minimo di rientri tra le tracce. La più lenta.",
+ "Самое точное разделение: меньше всего призвуков между дорожками. Дольше всего.": "La separazione più precisa: il minimo di rientri tra le tracce. La più lenta.",
  "Сцена работает, когда приложение подключено к серверу": "Scena funziona quando l'app è collegata al server",
  "Не удалось загрузить ленту": "Impossibile caricare il feed",
  "Не удалось загрузить трек": "Impossibile caricare il brano",
@@ -1221,5 +1221,9 @@
  "lead vocal step failed, keeping all vocals in «Вокал»": "lead vocal step failed, keeping all vocals in «Vocals»",
  "Запускаем разделение": "Avvio della separazione",
  "Файл больше {0} МБ": "Il file supera {0} MB",
- "Видео больше {0} МБ": "Il video supera {0} MB"
+ "Видео больше {0} МБ": "Il video supera {0} MB",
+ "Тема": "Tema",
+ "Как в системе": "Sistema",
+ "Светлая": "Chiaro",
+ "Тёмная": "Scuro"
 }

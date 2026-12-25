@@ -5,7 +5,7 @@ import { Repeat, Repeat1, Shuffle } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { REPEAT_LABEL, usePlayMode } from '@/lib/playMode';
-import { studio } from '@/theme';
+import { studio, themed, tint } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 function Toggle({ on, label, onPress, children }: { on: boolean; label: string; onPress: () => void; children: React.ReactNode }) {
@@ -45,9 +45,9 @@ export function RepeatButton({ size = 20 }: { size?: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   btn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   // On: the icon sits on a light disc and gets the dot; off: the same bright icon alone.
-  btnOn: { backgroundColor: 'rgba(237,235,230,0.22)' },
+  btnOn: { backgroundColor: tint(0.22) },
   dot: { position: 'absolute', bottom: 3, width: 4, height: 4, borderRadius: 2, backgroundColor: studio.textPrimary },
-});
+}));

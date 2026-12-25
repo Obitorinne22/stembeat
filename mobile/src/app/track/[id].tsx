@@ -4,7 +4,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Download, Heart, Mic, Pause, Pencil, Play, Send, SlidersHorizontal, SlidersVertical, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
@@ -31,7 +31,7 @@ import { PRESETS } from '@/lib/presets';
 import { effectiveMix, toolsOf, useStore } from '@/lib/store';
 import { eqActive, eqOf } from '@/lib/eq';
 import { LOOPS, signed, transposeKey } from '@/lib/tools';
-import { dock, GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font } from '@/theme';
+import { dock, GUTTER, spacing, stem, STEM_LABEL, STEM_ORDER, studio, type, font, themed, tint } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 /** Swipe up on the stems to open the console («Пульт»). */
@@ -56,6 +56,7 @@ function LiveWaveform({ seed, live, duration }: { seed: string; live: boolean; d
 
 export default function TrackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { height: windowH } = useWindowDimensions();
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const setPreset = useStore((s) => s.setPreset);
   const setStemVolume = useStore((s) => s.setStemVolume);
@@ -142,6 +143,8 @@ export default function TrackScreen() {
     );
   }
 
+  // A small phone (iPhone SE): lower lanes, no lanes heading, and the cover takes only what is left.
+  const low = windowH < 740;
   const isLoaded = trackId === track.id;
   // No stems behind the faders: a demo track, or the server lost the track / does not answer.
   const noStems = track.demo || (!!problem && isLoaded);
@@ -193,10 +196,10 @@ export default function TrackScreen() {
           <SaveButton track={track} render={(p) => <TopButton {...p} Icon={Download} />} />
         </View>
         <View
-          style={styles.recordArea}
+          style={[styles.recordArea, low && { minHeight: 0 }]}
           onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
         >
-          {area.h > 0 && (
+          {area.h >= (low ? 56 : 1) && (
             <SwipeTrack onNext={skipNext} onPrev={skipPrev}>
             <Pressable
               accessibilityRole="button"
@@ -206,7 +209,7 @@ export default function TrackScreen() {
             >
               <TrackArt
                 width={area.w}
-                height={Math.max(96, Math.min(300, area.h - 4))}
+                height={Math.max(low ? 52 : 96, Math.min(300, area.h - 4))}
                 cover={coverUri(track)}
                 playing={isPlaying && !loadingAudio}
                 bpm={track.bpm ? track.bpm * tools.tempo : null}
@@ -266,6 +269,7 @@ export default function TrackScreen() {
             </View>
           {noStems ? (
             <Notice
+              short={low}
               title={track.demo ? tr('Трек ещё не разделён') : problem === 'offline' ? tr('Нет связи с сервером') : tr('Ошибка загрузки')}
               text={
                 track.demo
@@ -321,14 +325,14 @@ export default function TrackScreen() {
         </View>
 
         <View style={{ marginTop: spacing[2] }} {...pultSwipe.panHandlers}>
-          <SectionLabel>{tr('Дорожки')}</SectionLabel>
+          {low ? null : <SectionLabel>{tr('Дорожки')}</SectionLabel>}
           {STEM_ORDER.map((s) => {
             const muted = track.muted.includes(s);
             const soloed = track.solo.includes(s);
             const silent = mix[s] === 0;
             const level = track.mix[s];
             return (
-              <View key={s} style={styles.stemRow}>
+              <View key={s} style={[styles.stemRow, low && { height: 37 }]}>
                 <Text
                   numberOfLines={1}
                   style={[type.tab, { width: 84, fontSize: 14, letterSpacing: 0, color: silent ? studio.textMuted : stem[s] }]}
@@ -436,6 +440,8 @@ function TopButton({ label, a11y, Icon, disabled, onPress }: {
   disabled?: boolean;
   onPress: () => void;
 }) {
+  // Three in a row: on a narrow phone the words need the room more than the air around them.
+  const narrow = useWindowDimensions().width < 390;
   return (
     <Pressable
       accessibilityRole="button"
@@ -443,10 +449,10 @@ function TopButton({ label, a11y, Icon, disabled, onPress }: {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.topBtn, disabled && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.topBtn, narrow && { paddingHorizontal: 4, gap: 4 }, disabled && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
     >
-      <Icon size={15} color={studio.textStrong} strokeWidth={2.1} />
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.topText}>
+      <Icon size={narrow ? 14 : 15} color={studio.textStrong} strokeWidth={2.1} />
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.topText, narrow && { fontSize: 12.5 }]}>
         {label}
       </Text>
     </Pressable>
@@ -454,7 +460,9 @@ function TopButton({ label, a11y, Icon, disabled, onPress }: {
 }
 
 /** A quiet note with one way out, in the app's own colours: never a red card (user, 2026-12-25). */
-function Notice({ title, text, action, busy, onPress }: {
+function Notice({ title, text, short, action, busy, onPress }: {
+  /** The title alone, where the screen is low. */
+  short?: boolean;
   title: string;
   text: string;
   action: string;
@@ -465,7 +473,7 @@ function Notice({ title, text, action, busy, onPress }: {
     <View accessibilityLiveRegion="polite" style={styles.notice}>
       <View style={{ flex: 1, gap: 1 }}>
         <Text style={styles.noticeTitle}>{title}</Text>
-        <Text style={[type.caption, { fontSize: 13 }]}>{text}</Text>
+        {short ? null : <Text style={[type.caption, { fontSize: 13 }]}>{text}</Text>}
       </View>
       <Pressable
         accessibilityRole="button"
@@ -512,7 +520,7 @@ function MS({ label, on, a11y, onPress }: { label: string; on: boolean; a11y: st
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   notice: {
     alignSelf: 'stretch',
     marginTop: 10,
@@ -541,7 +549,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: 'rgba(237,235,230,0.12)',
+    backgroundColor: tint(0.12),
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: studio.outline,
   },
@@ -583,4 +591,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

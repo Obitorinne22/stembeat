@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { size as touch, spacing, stem, studio, type, font } from '@/theme';
+import { size as touch, spacing, stem, studio, type, font, themed, tint } from '@/theme';
 import { glass } from './Glass';
 import { MaskAvatar } from './Mask';
 
@@ -37,7 +37,7 @@ export function PillButton({ label, onPress, variant = 'primary', icon, disabled
         small && styles.pillSmall,
         solid
           ? styles.pillPrimary
-          : { backgroundColor: strong ? 'rgba(237,235,230,0.12)' : glass.fill, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: strong ? glass.borderStrong : glass.border },
+          : { backgroundColor: strong ? tint(0.12) : glass.fill, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: strong ? glass.borderStrong : glass.border },
         { opacity: disabled ? 0.4 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
         style,
       ]}
@@ -224,7 +224,7 @@ export function StemDots({ mix }: { mix: Record<keyof typeof stem, number> }) {
 
 export const Hairline = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: studio.hairline }} />;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   pill: {
     minHeight: touch.touchMin,
     borderRadius: 999,
@@ -256,4 +256,4 @@ const styles = StyleSheet.create({
   },
   segmentOn: { backgroundColor: studio.primary },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-});
+}));

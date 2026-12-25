@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet } from 'react-native';
 
-import { dock, studio } from '@/theme';
+import { dock, studio, themed, shine } from '@/theme';
 
 const W = 50;
 const H = 30;
@@ -22,7 +22,7 @@ export function Toggle({ value, onValueChange, onLight, accessibilityLabel }: {
   }, [value, x]);
 
   const onBg = onLight ? dock.ink : studio.textStrong;
-  const offBg = onLight ? dock.highlight : '#FFFFFF26';
+  const offBg = onLight ? dock.highlight : shine(0.15);
   const knobOn = onLight ? dock.onInk : studio.backgroundBody;
   const knobOff = onLight ? dock.textSecondary : studio.textSecondary;
 
@@ -46,7 +46,7 @@ export function Toggle({ value, onValueChange, onLight, accessibilityLabel }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   track: { width: W, height: H, borderRadius: H / 2, padding: 3, justifyContent: 'center' },
   knob: {
     width: K,
@@ -58,4 +58,4 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
-});
+}));

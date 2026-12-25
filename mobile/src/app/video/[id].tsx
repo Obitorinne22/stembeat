@@ -16,7 +16,7 @@ import { formatTime, livePosition, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { effectiveMix, useStore } from '@/lib/store';
 import { downloadVideo, shareVideo, startVideo, videoStatus, VIDEO_LENGTHS, type VideoLength } from '@/lib/video';
-import { GUTTER, spacing, studio, type, font } from '@/theme';
+import { GUTTER, spacing, studio, type, font, themed, night, shine } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 type From = 'start' | 'here';
@@ -104,7 +104,7 @@ export default function VideoExport() {
       {/* What the video looks like: the same layout as the server draws, scaled down. */}
       <View style={styles.frame} accessibilityLabel={tr('Превью видео: пластинка и название {title}', { title: track.title })}>
         <View style={styles.mark}>
-          <Wordmark size={12} />
+          <Wordmark size={12} style={{ color: night.textPrimary }} />
         </View>
         <View style={{ marginTop: 26 }}>
           <Vinyl size={150} mix={mix} cover={cover} bpm={track.bpm} beatOffset={track.beatOffset} />
@@ -186,15 +186,16 @@ export default function VideoExport() {
 
 const FRAME_W = 220;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
+  // The video itself is black in both themes.
   frame: {
     alignSelf: 'center',
     width: FRAME_W,
     height: (FRAME_W * 16) / 9,
     borderRadius: 22,
-    backgroundColor: studio.backgroundBody,
+    backgroundColor: night.backgroundBody,
     borderWidth: 1,
-    borderColor: studio.hairline,
+    borderColor: night.hairline,
     alignItems: 'center',
     paddingTop: 22,
     paddingHorizontal: 18,
@@ -202,20 +203,20 @@ const styles = StyleSheet.create({
   },
   mark: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   dot: { width: 4, height: 4, borderRadius: 2 },
-  markText: { marginLeft: 4, ...font.display, fontSize: 9, letterSpacing: 2, color: studio.textPrimary },
+  markText: { marginLeft: 4, ...font.display, fontSize: 9, letterSpacing: 2, color: night.textPrimary },
   previewTitle: {
     marginTop: 26,
     ...font.display,
     fontSize: 17,
     lineHeight: 20,
     letterSpacing: 0.6,
-    color: studio.textPrimary,
+    color: night.textPrimary,
     textAlign: 'center',
   },
-  previewSub: { marginTop: 6, ...font.semibold, fontSize: 8, color: studio.textSecondary },
+  previewSub: { marginTop: 6, ...font.semibold, fontSize: 8, color: night.textSecondary },
   previewFacts: { marginTop: 4, ...font.numeric, fontSize: 7, letterSpacing: 0.6, color: '#FFFFFFAA' },
   previewBar: { marginTop: 'auto', marginBottom: 46, width: '100%', height: 1.5, backgroundColor: '#FFFFFF29' },
-  previewFill: { height: '100%', backgroundColor: studio.textPrimary },
-  bar: { height: 3, borderRadius: 2, backgroundColor: '#FFFFFF1F', overflow: 'hidden' },
+  previewFill: { height: '100%', backgroundColor: night.textPrimary },
+  bar: { height: 3, borderRadius: 2, backgroundColor: shine(0.12), overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: studio.textPrimary },
-});
+}));

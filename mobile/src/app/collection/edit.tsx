@@ -20,7 +20,7 @@ import {
   updateCollection,
   type CollectionKind,
 } from '@/lib/collections';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
 import { tr } from '@/lib/i18n';
 
@@ -211,7 +211,7 @@ export default function EditCollection() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   kind: {
     flex: 1,
     gap: 4,
@@ -244,4 +244,4 @@ const styles = StyleSheet.create({
     backgroundColor: glass.fillStrong,
   },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18 },
-});
+}));

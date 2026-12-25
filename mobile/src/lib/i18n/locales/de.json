@@ -635,7 +635,7 @@
  "Не получилось разделить": "Trennen fehlgeschlagen",
  "Записать": "Aufnehmen",
  "Записать куплет на этот бит": "Strophe auf diesem Beat aufnehmen",
- "На Сцену": "Auf die Szene",
+ "На Сцену": "Zur Szene",
  "Трек ещё не разделён": "Track noch nicht getrennt",
  "Нет связи с сервером": "Keine Verbindung zum Server",
  "Ошибка загрузки": "Upload-Fehler",
@@ -1103,10 +1103,10 @@
  "Самое быстрое разделение. Больше призвуков между дорожками.": "Die schnellste Trennung. Mehr Übersprechen zwischen den Spuren.",
  "Чисто": "Sauber",
  "~3 мин": "~3 Min.",
- "Два прохода нейросети: меньше призвуков, чем «Быстро». Весь голос, с бэками и адлибами, в «Вокале».": "Zwei Durchgänge des neuronalen Netzes: weniger Übersprechen als «Schnell». Die ganze Stimme, mit Backings und Ad-libs, im «Gesang».",
+ "Двойной проход: меньше призвуков, чем «Быстро». Весь голос, с бэками и адлибами, в «Вокале».": "Doppelter Durchgang: weniger Übersprechen als «Schnell». Die ganze Stimme, mit Backings und Ad-libs, im «Gesang».",
  "Максимум": "Maximum",
  "~3–4 мин": "~3–4 Min.",
- "Точная модель из четырёх нейросетей: меньше всего призвуков между дорожками. Дольше всего.": "Präzises Modell aus vier neuronalen Netzen: am wenigsten Übersprechen. Dauert am längsten.",
+ "Самое точное разделение: меньше всего призвуков между дорожками. Дольше всего.": "Die genaueste Trennung: am wenigsten Übersprechen. Dauert am längsten.",
  "Сцена работает, когда приложение подключено к серверу": "Die Szene funktioniert, wenn die App mit dem Server verbunden ist",
  "Не удалось загрузить ленту": "Feed konnte nicht geladen werden",
  "Не удалось загрузить трек": "Track konnte nicht geladen werden",
@@ -1221,5 +1221,9 @@
  "lead vocal step failed, keeping all vocals in «Вокал»": "lead vocal step failed, keeping all vocals in «Vocals»",
  "Запускаем разделение": "Trennung startet",
  "Файл больше {0} МБ": "Datei größer als {0} MB",
- "Видео больше {0} МБ": "Video größer als {0} MB"
+ "Видео больше {0} МБ": "Video größer als {0} MB",
+ "Тема": "Design",
+ "Как в системе": "System",
+ "Светлая": "Hell",
+ "Тёмная": "Dunkel"
 }

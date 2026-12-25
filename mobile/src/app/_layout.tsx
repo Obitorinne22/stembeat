@@ -2,7 +2,7 @@ import { JetBrainsMono_400Regular, JetBrainsMono_600SemiBold } from '@expo-googl
 import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { Oswald_400Regular, Oswald_500Medium, Oswald_600SemiBold, Oswald_700Bold } from '@expo-google-fonts/oswald';
 import { useFonts } from 'expo-font';
-import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
+import { router, Stack, useNavigationContainerRef, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
@@ -17,8 +17,9 @@ import { installCrashGuards, logScreenError, markScreen } from '@/lib/crashlog';
 import { loadServerChoice } from '@/lib/api';
 import { resumePending } from '@/lib/jobs';
 import { startNowPlaying } from '@/lib/nowPlaying';
-import { studio } from '@/theme';
+import { backgrounds, studio } from '@/theme';
 import { initLang, tr, useLang } from '@/lib/i18n';
+import { followPhone, initTheme, settleTheme, useTheme } from '@/lib/theme';
 
 /**
  * Screens that slide up and are pulled down by hand (components/pull.tsx). They move themselves, so the
@@ -30,6 +31,12 @@ const PULL = {
   gestureEnabled: false,
   contentStyle: { backgroundColor: 'transparent' },
 } as const;
+
+/**
+ * Screens with work that a redraw would lose (a take being recorded, a half-written text). The phone
+ * may switch to its night theme by itself: they keep the old theme until they are closed.
+ */
+const BUSY = /^\/(studio|publish|lyrics|report|collection\/(edit|add)|collect|dj|video|profile|email|code|onboarding)(\/|$)/;
 
 installCrashGuards();
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -96,8 +103,15 @@ export default function RootLayout() {
   const langReady = useLang((s) => s.ready);
   const lang = useLang((s) => s.lang);
 
+  const themeReady = useTheme((s) => s.ready);
+  const scheme = useTheme((s) => s.scheme);
+  const wanted = useTheme((s) => s.wanted);
+  const byHand = useTheme((s) => s.now);
+
+  useEffect(() => followPhone(), []);
   useEffect(() => {
     void initLang();
+    void initTheme();
     void initAuth();
     // Lock screen, Control Center, Android media notification, headphone buttons.
     startNowPlaying();
@@ -112,25 +126,41 @@ export default function RootLayout() {
     if (pathname) markScreen(pathname);
   }, [pathname]);
 
+  // A new theme draws every screen again (the key below); the way here (every open screen, with its
+  // parameters) is put back, so «back» still leads where it did.
+  const nav = useNavigationContainerRef();
+  useEffect(() => {
+    if (!themeReady || wanted === scheme || (!byHand && BUSY.test(pathname))) return;
+    const open = nav.getRootState();
+    settleTheme();
+    if (!open) return;
+    setTimeout(() => {
+      const target = nav.getRootState()?.key ?? open.key;
+      nav.dispatch({ type: 'RESET', payload: { ...open, key: target }, target });
+    }, 0);
+  }, [themeReady, wanted, scheme, byHand, pathname, nav]);
+
   // Fonts or sign-in that never answer must not keep the app on an empty screen.
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setWaited(true), 8000);
     return () => clearTimeout(t);
   }, []);
-  const ready = ((loaded || !!error) && authReady && langReady) || waited;
+  const ready = ((loaded || !!error) && authReady && langReady && themeReady) || waited;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
   if (!ready) return null;
+  // Named by the theme, not read from `studio`: this component stays while the theme changes.
+  const background = backgrounds[scheme];
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: studio.backgroundBody }}>
-      {/* key: a new interface language redraws every screen (lib/i18n). */}
-      <SafeAreaProvider key={lang}>
-        <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: studio.backgroundBody } }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: background }}>
+      {/* key: a new interface language or theme redraws every screen (lib/i18n, lib/theme). */}
+      <SafeAreaProvider key={`${lang} ${scheme}`}>
+        <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }}>
           {/* Signed out: welcome, email sign-in / sign-up. */}
           <Stack.Protected guard={showAuth} redirectTo={showOnboarding ? '/onboarding' : '/'}>
             <Stack.Screen name="(auth)" />

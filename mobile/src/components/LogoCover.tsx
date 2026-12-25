@@ -6,7 +6,7 @@ import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { tr } from '@/lib/i18n';
-import { studio } from '@/theme';
+import { themed, night as studio } from '@/theme';
 
 const LOGO = require('../../assets/art/logo.png');
 
@@ -21,8 +21,8 @@ export const LogoCover = memo(function LogoCover({ size, radius, style }: { size
   );
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: studio.backgroundBody },
   // Black on a black list needs an edge to read as a cover (radius 0: the parent rounds it and draws the edge).
   edge: { borderWidth: StyleSheet.hairlineWidth, borderColor: studio.outline },
-});
+}));

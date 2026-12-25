@@ -15,7 +15,7 @@ import { playerReport, usePlayer } from '@/lib/player';
 import { effectiveMix, useStore } from '@/lib/store';
 import { lastRecording } from '@/lib/voiceRecorder';
 import { VoiceSession } from '../../modules/voice-session';
-import { GUTTER, spacing, stem, STEM_LABEL, studio, type } from '@/theme';
+import { GUTTER, spacing, stem, STEM_LABEL, studio, type, themed } from '@/theme';
 import { locale, tr } from '@/lib/i18n';
 
 type Check = 'wait' | 'yes' | 'no';
@@ -223,7 +223,7 @@ function Row({ k, v, bad, dot }: { k: string; v: string; bad?: boolean; dot?: st
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: GUTTER, paddingVertical: spacing[3] },
   body: { paddingHorizontal: GUTTER, paddingBottom: spacing[6], gap: spacing[2] },
   card: { borderRadius: 18, padding: 14, gap: 8 },
@@ -231,4 +231,4 @@ const styles = StyleSheet.create({
   switch: { flexDirection: 'row', gap: 8, marginBottom: 4 },
   option: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.textPrimary },
   optionOn: { backgroundColor: studio.textPrimary },
-});
+}));

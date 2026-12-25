@@ -12,7 +12,7 @@ import { kindLabel, type Collection } from '@/lib/collections';
 import { plural, timeAgo } from '@/lib/format';
 import { clock, setLiked, type Author, type Post } from '@/lib/scene';
 import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
-import { GUTTER, stem, studio, type, font } from '@/theme';
+import { GUTTER, stem, studio, type, font, themed } from '@/theme';
 import { Glass, glass } from './Glass';
 import { LogoCover } from './LogoCover';
 import { Mask } from './Mask';
@@ -280,7 +280,7 @@ export function EmptyState({ title, sub, action }: { title: string; sub: string;
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));
 
 // ---------------------------------------------------------------------------------------------
 // 2026-12-24 reference pieces: big heavy section titles, underline tabs, round artist bubbles and
@@ -538,7 +538,7 @@ export function PostRow({
   );
 }
 
-const rs = StyleSheet.create({
+const rs = themed(() => StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
   sectionTitle: { ...font.heavy, fontSize: 28, letterSpacing: -0.8, color: studio.textStrong },
   tabsWrap: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: studio.hairline },
@@ -565,4 +565,4 @@ const rs = StyleSheet.create({
   rowTitle: { ...font.bold, fontSize: 17, letterSpacing: -0.3, color: studio.textStrong },
   rowSub: { ...font.regular, fontSize: 14, color: studio.textSecondary },
   rowTime: { ...font.semibold, fontSize: 15, minWidth: 40, textAlign: 'right', color: studio.textSecondary, fontVariant: ['tabular-nums'] },
-});
+}));

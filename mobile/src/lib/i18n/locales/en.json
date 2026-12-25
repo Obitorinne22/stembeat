@@ -1103,10 +1103,10 @@
  "Самое быстрое разделение. Больше призвуков между дорожками.": "The fastest split. More bleed between stems.",
  "Чисто": "Clean",
  "~3 мин": "~3 min",
- "Два прохода нейросети: меньше призвуков, чем «Быстро». Весь голос, с бэками и адлибами, в «Вокале».": "Two neural network passes: less bleed than «Fast». All of the voice, with backing vocals and ad-libs, is in «Vocals».",
+ "Двойной проход: меньше призвуков, чем «Быстро». Весь голос, с бэками и адлибами, в «Вокале».": "Two passes: less bleed than «Fast». All of the voice, with backing vocals and ad-libs, is in «Vocals».",
  "Максимум": "Maximum",
  "~3–4 мин": "~3–4 min",
- "Точная модель из четырёх нейросетей: меньше всего призвуков между дорожками. Дольше всего.": "A precise model of four neural networks: the least bleed between stems. Takes the longest.",
+ "Самое точное разделение: меньше всего призвуков между дорожками. Дольше всего.": "The most precise split: the least bleed between stems. Takes the longest.",
  "Сцена работает, когда приложение подключено к серверу": "Scene works when the app is connected to the server",
  "Не удалось загрузить ленту": "Couldn't load the feed",
  "Не удалось загрузить трек": "Couldn't load the track",
@@ -1221,5 +1221,9 @@
  "lead vocal step failed, keeping all vocals in «Вокал»": "lead vocal step failed, keeping all vocals in «Vocals»",
  "Запускаем разделение": "Starting the split",
  "Файл больше {0} МБ": "File is over {0} MB",
- "Видео больше {0} МБ": "Video is over {0} MB"
+ "Видео больше {0} МБ": "Video is over {0} MB",
+ "Тема": "Theme",
+ "Как в системе": "System",
+ "Светлая": "Light",
+ "Тёмная": "Dark"
 }

@@ -17,7 +17,7 @@ import { Wordmark } from '@/components/Wordmark';
 import { FormError } from '@/components/Form';
 import { PillButton } from '@/components/ui';
 import { AUTH_DEMO, appleSignInPossible, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
-import { GUTTER, spacing, studio, type } from '@/theme';
+import { GUTTER, spacing, studio, type, themed, veil, shine, isLight } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 // Crowd under a club light, black and white. Unsplash License (free for commercial use, no credit needed):
@@ -60,7 +60,7 @@ export default function Welcome() {
       {/* Light at the top stays, the lower part fades to black so white text and buttons always read. */}
       <LinearGradient
         pointerEvents="none"
-        colors={['#0A0A0A66', '#0A0A0A00', '#0A0A0ACC', '#0A0A0A']}
+        colors={[isLight() ? veil(0.6) : '#0A0A0A66', veil(0), veil(0.8), veil(1)]}
         locations={[0, 0.22, 0.55, 0.8]}
         style={StyleSheet.absoluteFill}
       />
@@ -153,11 +153,11 @@ function GoogleIcon() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: studio.backgroundBody },
   logo: { alignItems: 'center', gap: 12, marginBottom: spacing[6] },
   button: { minHeight: 52 },
   legalLink: { color: studio.textSecondary, textDecorationLine: 'underline' },
   legal: { ...type.caption, fontSize: 11, lineHeight: 15, textAlign: 'center', color: studio.textMuted },
-  appleFrame: { borderRadius: 999, borderWidth: 1, borderColor: '#FFFFFF59', overflow: 'hidden' },
-});
+  appleFrame: { borderRadius: 999, borderWidth: 1, borderColor: shine(0.35), overflow: 'hidden' },
+}));

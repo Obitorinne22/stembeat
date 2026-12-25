@@ -12,7 +12,7 @@ import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import { useBeatPulse } from '@/lib/beat';
 import { buildMaskDots, eqFill, eqJump, type Dot } from '@/lib/maskDots';
-import { brandRed, studio } from '@/theme';
+import { brandRed, night as studio } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const PAPER = studio.textPrimary;
