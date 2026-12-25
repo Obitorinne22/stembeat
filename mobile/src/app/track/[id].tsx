@@ -100,7 +100,16 @@ export default function TrackScreen() {
   const tries = useRef(0);
   const broken = trackId === id && (problem === 'offline' || problem === 'stems');
   useEffect(() => {
-    if (!broken || playing) return;
+    tries.current = 0;
+  }, [id]);
+  useEffect(() => {
+    // Healthy for a while = the next break gets its own three tries. Not at once: a retry clears
+    // the problem while it loads, and counting from zero each time would never stop.
+    if (!broken) {
+      const calm = setTimeout(() => (tries.current = 0), 60000);
+      return () => clearTimeout(calm);
+    }
+    if (playing) return;
     let timer: ReturnType<typeof setTimeout>;
     const again = () => {
       if (tries.current >= 3) return;

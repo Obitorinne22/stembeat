@@ -168,7 +168,12 @@ export async function transcribeTake(track: Track, k: StudioTake, hint: string):
   const post = (id: string) =>
     apiFetch(`/takes/${id}/transcribe`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
   let res = await post(await serverTake(track, k));
-  if (res.status === 404) res = await post(await serverTake(track, k, true));
+  if (res.status === 404) {
+    // FastAPI's own «Not Found» = this server has no such route yet; a lost take has our text.
+    const why = await errorText(res);
+    if (/^not found$/i.test(why.trim())) throw new Error('Распознавание текста появится после обновления сервера. Пока текст можно вписать вручную.');
+    res = await post(await serverTake(track, k, true));
+  }
   if (!res.ok) throw new Error(await errorText(res));
   const out = (await res.json()) as { lines?: HeardLine[] };
   return out.lines ?? [];
