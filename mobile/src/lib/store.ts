@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { StemId } from '@/theme';
 import type { JobStatus } from './api';
-import type { StudioTake } from './studio';
+import type { StudioTake, VocalFx, VocalPresetId } from './studio';
 import { presetById, type Mix, type PresetId } from './presets';
 import { DEFAULT_QUALITY, type SplitQuality } from './quality';
 import { DEFAULT_STRIP, DEFAULT_TOOLS, type StripMap, type Tools } from './tools';
@@ -47,6 +47,10 @@ export type Track = {
   takes?: StudioTake[];
   /** Студия: level of the beat under the vocals (0..1), on top of the track's own mix. */
   studioBeat?: number;
+  /** Студия: the voice the next take starts with (the last settings used). */
+  voice?: { preset: VocalPresetId | null; fx: VocalFx };
+  /** Студия: the key «Автотюн» snaps to, chosen by hand; absent = the track's own. */
+  voiceKey?: string | null;
   /** An open beat taken from «Сцена»: whose it is. A track published over it credits that post. */
   basedOn?: BeatCredit;
 };

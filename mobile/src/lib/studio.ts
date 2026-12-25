@@ -90,6 +90,22 @@ export const takeStart = (k: StudioTake) => k.recordedAt + k.nudge;
 export const takeIn = (k: StudioTake) => takeStart(k) + k.trimStart;
 export const takeOut = (k: StudioTake) => takeStart(k) + k.trimEnd;
 
+/**
+ * A take dragged by `d` seconds, kept on the track. Near a whole number of beats it snaps to it, so a
+ * take that sat in the groove still does after the move; `whole` allows only whole beats (the
+ * overview, where a pixel is half a second).
+ */
+export function moveShift(k: StudioTake, d: number, length: number, bpm: number | null, whole = false) {
+  const lo = -takeIn(k);
+  const hi = Math.max(lo, length - 0.5 - takeIn(k));
+  if (bpm && bpm > 30) {
+    const beat = 60 / bpm;
+    const at = Math.round(d / beat) * beat;
+    if (at >= lo && at <= hi && (whole || Math.abs(d - at) < 0.06)) return at;
+  }
+  return Math.max(lo, Math.min(hi, d));
+}
+
 export const fxOf = (k: StudioTake): VocalFx => ({ ...NEUTRAL_FX, ...k.fx });
 export const hasFx = (fx: VocalFx) =>
   (Object.keys(NEUTRAL_FX) as (keyof VocalFx)[]).some((key) => fx[key] !== NEUTRAL_FX[key]);
@@ -121,8 +137,10 @@ export function dropTakeFile(k: StudioTake) {
   }
 }
 
-/** The key «Автотюн» snaps to: the track's, moved with «Тон». */
-export const tuneKey = (t: Track) => transposeKey(t.key, toolsOf(t).key);
+/** The track's own key, moved with «Тон». */
+export const beatKey = (t: Track) => transposeKey(t.key, toolsOf(t).key);
+/** The key «Автотюн» snaps to: chosen by hand, else the beat's. */
+export const tuneKey = (t: Track) => t.voiceKey ?? beatKey(t);
 
 /** The take's server copy; uploads it when missing (or `again` after the server lost it). */
 async function serverTake(track: Track, k: StudioTake, again = false): Promise<string> {
