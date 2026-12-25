@@ -519,6 +519,20 @@ export async function signOut() {
   useAuth.setState({ user: null, profile: null, suggestedName: null, needsConsent: false });
 }
 
+/**
+ * «Выйти» on the onboarding screen. Someone who did not agree leaves no empty account behind. The
+ * database is asked again first: an account that has a profile or a consent, or that could not be
+ * checked (no network), is only signed out, never deleted.
+ */
+export async function leaveOnboarding() {
+  const id = useAuth.getState().user?.id;
+  if (supabase && id && (await fetchProfile(id)) === null && (await fetchConsent(id, {})) === false) {
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) logError(error, 'delete empty account');
+  }
+  await signOut();
+}
+
 /** Is there a session the processing server accepts? Asked BEFORE the user picks a file. */
 export async function hasServerSession(): Promise<boolean> {
   if (!supabase) return false;

@@ -9,7 +9,7 @@ import { FitScroll } from '@/components/FitScroll';
 import { FormError } from '@/components/Form';
 import { ProfileFields, type NameValues } from '@/components/ProfileFields';
 import { PillButton } from '@/components/ui';
-import { saveConsent, saveProfile, signOut, useAuth, validateProfile } from '@/lib/auth';
+import { leaveOnboarding, saveConsent, saveProfile, useAuth, validateProfile } from '@/lib/auth';
 import { GUTTER, spacing, type } from '@/theme';
 import { tr } from '@/lib/i18n';
 
@@ -43,6 +43,15 @@ export default function Onboarding() {
     }
   };
 
+  const leave = async () => {
+    setBusy(true);
+    try {
+      await leaveOnboarding();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -66,7 +75,7 @@ export default function Onboarding() {
             disabled={busy || (needsConsent && !allGiven(consents))}
             style={{ minHeight: 50 }}
           />
-          <Pressable accessibilityRole="button" onPress={signOut} style={{ alignSelf: 'center', padding: spacing[2] }}>
+          <Pressable accessibilityRole="button" onPress={leave} disabled={busy} style={{ alignSelf: 'center', padding: spacing[2] }}>
             <Text style={type.caption}>{tr('Выйти')}</Text>
           </Pressable>
         </FitScroll>
