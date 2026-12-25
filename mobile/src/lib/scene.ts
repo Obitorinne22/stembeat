@@ -159,28 +159,39 @@ export async function fetchPost(id: string): Promise<Post | null> {
 
 const like = (s: string) => `%${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
 
+type Person = { id: string; username: string; first_name: string; avatar_url: string | null };
+
+/** People by nickname or name, typos forgiven, closest first (database function search_people). */
+async function searchPeople(q: string): Promise<Person[]> {
+  const name = q.replace(/^@/, '').trim();
+  if (name.length < 2) return [];
+  const res = await db().rpc('search_people', { q: name });
+  if (!res.error) return (res.data ?? []) as Person[];
+  // The database does not have the function yet: plain «contains». Quoted, so a comma or a bracket
+  // in the query stays text and does not break the filter.
+  const pattern = `"${like(name).replace(/["\\]/g, (c) => `\\${c}`)}"`;
+  const plain = await db()
+    .from('profiles')
+    .select('id,username,first_name,avatar_url')
+    .or(`username.ilike.${pattern},first_name.ilike.${pattern}`)
+    .limit(12);
+  if (plain.error) throw new SceneError(tr('Поиск не сработал, попробуй ещё раз'));
+  return (plain.data ?? []) as Person[];
+}
+
 export async function search(query: string): Promise<{ people: Author[]; posts: Post[] }> {
   const q = query.trim();
   if (q.length < 2) return { people: [], posts: [] };
   const [people, posts] = await Promise.all([
-    db()
-      .from('profiles')
-      .select('id,username,first_name,avatar_url')
-      .or(`username.ilike.${like(q)},first_name.ilike.${like(q)}`)
-      .limit(10),
+    searchPeople(q),
     db().from('posts').select(POST_COLS).ilike('title', like(q)).order('like_count', { ascending: false }).limit(20),
   ]);
-  if (people.error || posts.error) throw new SceneError(tr('Поиск не сработал, попробуй ещё раз'));
+  if (posts.error) throw new SceneError(tr('Поиск не сработал, попробуй ещё раз'));
   const hide = await blockedIds();
   return {
-    people: (people.data ?? []).filter((p: { id: string }) => !hide.has(p.id)).map(
-      (p: { id: string; username: string; first_name: string; avatar_url: string | null }) => ({
-        id: p.id,
-        username: p.username,
-        firstName: p.first_name,
-        avatarUrl: p.avatar_url,
-      }),
-    ),
+    people: people
+      .filter((p) => !hide.has(p.id))
+      .map((p) => ({ id: p.id, username: p.username, firstName: p.first_name, avatarUrl: p.avatar_url })),
     posts: await toPosts((posts.data ?? []) as unknown as Row[]),
   };
 }

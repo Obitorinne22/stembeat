@@ -1225,5 +1225,9 @@
  "Тема": "Tema",
  "Как в системе": "Sistema",
  "Светлая": "Claro",
- "Тёмная": "Escuro"
+ "Тёмная": "Escuro",
+ "@{0} свободен": "@{0} está livre",
+ "@{0} уже занят": "@{0} já está em uso",
+ "Похожие свободные:": "Parecidos e livres:",
+ "Уже открыл ссылку? Войти с паролем": "Já abriu o link? Entrar com senha"
 }

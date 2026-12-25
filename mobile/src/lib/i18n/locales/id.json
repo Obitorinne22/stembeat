@@ -1225,5 +1225,9 @@
  "Тема": "Tema",
  "Как в системе": "Sistem",
  "Светлая": "Terang",
- "Тёмная": "Gelap"
+ "Тёмная": "Gelap",
+ "@{0} свободен": "@{0} tersedia",
+ "@{0} уже занят": "@{0} sudah dipakai",
+ "Похожие свободные:": "Mirip dan tersedia:",
+ "Уже открыл ссылку? Войти с паролем": "Sudah membuka tautan? Masuk dengan kata sandi"
 }
