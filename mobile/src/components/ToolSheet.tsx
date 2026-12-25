@@ -1,8 +1,9 @@
 // Bottom sheet for one tool on the track screen (Темп, Тон, Луп, Метроном, Эффекты), as in the mockup:
 // title + note, big value, option chips (or knobs for FX), one switch, «Сбросить» and «Готово».
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Toggle } from '@/components/Toggle';
 import { usePlayer } from '@/lib/player';
 import { toolsOf, useStore, type Track } from '@/lib/store';
 import { DEFAULT_TOOLS, KEYS, LOOPS, signed, TEMPOS, transposeKey, type Tools } from '@/lib/tools';
@@ -161,14 +162,7 @@ export function ToolSheet({ track, tool, onClose }: { track: Track; tool: ToolId
 
             <View style={styles.toggle}>
               <Text style={[type.bodyStrong, { flex: 1, fontSize: 14 }]}>{sh.toggle.label}</Text>
-              <Switch
-                accessibilityLabel={sh.toggle.label}
-                value={sh.toggle.value}
-                onValueChange={sh.toggle.set}
-                trackColor={{ true: studio.primary, false: '#FFFFFF26' }}
-                thumbColor={sh.toggle.value ? studio.onPrimary : studio.textSecondary}
-                ios_backgroundColor="#FFFFFF26"
-              />
+              <Toggle accessibilityLabel={sh.toggle.label} value={sh.toggle.value} onValueChange={sh.toggle.set} />
             </View>
             {(tool === 'key' || tool === 'fx') && (
               <Text style={[type.caption, { fontSize: 11, marginTop: spacing[2] }]}>

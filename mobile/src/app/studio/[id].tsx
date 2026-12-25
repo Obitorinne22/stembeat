@@ -10,13 +10,15 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Headphones, Mic, Pause, Play, SkipBack, Square, Trash2 } from 'lucide-react-native';
+import { Headphones, Mic, Pause, Play, SkipBack, Square, Trash2 } from 'lucide-react-native';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
 import { Glass } from '@/components/Glass';
+import { Grabber } from '@/components/Grabber';
+import { useDragToClose } from '@/components/useDragToClose';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton, SectionLabel } from '@/components/ui';
 import { exportUri, shareFile } from '@/lib/files';
@@ -105,6 +107,7 @@ export default function StudioScreen() {
   const duration = usePlayer((p) => p.duration);
   const problem = usePlayer((p) => p.problem);
   const topInset = useTopInset();
+  const drag = useDragToClose(() => router.back(), 110);
   const echoCancel = useStore((s) => !!s.echoCancel);
   const setEchoCancel = useStore((s) => s.setEchoCancel);
 
@@ -398,12 +401,13 @@ export default function StudioScreen() {
     ]);
 
   return (
+    <Animated.View style={[{ flex: 1, backgroundColor: studio.backgroundBody }, drag.style]}>
     <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1 }}>
-      <View style={[styles.top, { paddingTop: topInset + spacing[2] }]}>
-        <IconButton label="Закрыть студию" onPress={() => router.back()}>
-          <ChevronDown size={18} color={studio.textPrimary} />
-        </IconButton>
-        <View style={{ flex: 1, alignItems: 'center' }}>
+      {/* Grabber instead of a chevron: pull the header down (or tap the bar) to close. */}
+      <View {...drag.handlers} style={{ paddingTop: topInset }}>
+      <Grabber label="Закрыть студию" onClose={() => router.back()} />
+      <View style={styles.top}>
+        <View style={{ flex: 1 }}>
           <Text style={[type.title, { fontSize: 22, lineHeight: 26 }]}>Студия</Text>
           <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
             {track.title}
@@ -417,6 +421,7 @@ export default function StudioScreen() {
           disabled={mixing || !!recording || !takes.some((k) => k.on)}
           onPress={mixDown}
         />
+      </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -569,6 +574,7 @@ export default function StudioScreen() {
         </View>
       </View>
     </SafeAreaView>
+    </Animated.View>
   );
 }
 
