@@ -64,7 +64,7 @@ import { releaseTakes, setTakeSources, setTakeVolume, type TakeSource } from '@/
 import { playbackRate } from '@/lib/tools';
 import { VoiceRecorder } from '@/lib/voiceRecorder';
 import { alignTake } from '@/lib/align';
-import { GUTTER, spacing, stem, studio, type } from '@/theme';
+import { dock, GUTTER, spacing, stem, studio, type } from '@/theme';
 
 // Record = the one signal red (Hella Sound).
 const REC = studio.red;
@@ -519,18 +519,30 @@ export default function StudioScreen() {
         ) : null}
       </ScrollView>
 
-      <Glass strong island style={styles.transport}>
+      {/* White island, like the dock and the track screen's tools (2026-12-24/25 design). */}
+      <View style={styles.transport}>
         <View style={styles.transportRow}>
-          <IconButton label="В начало" disabled={!!recording} onPress={() => seek(0)}>
-            <SkipBack size={16} color={studio.textPrimary} />
-          </IconButton>
-          <IconButton label={playing ? 'Пауза' : 'Играть'} filled onPress={togglePlay}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="В начало"
+            disabled={!!recording}
+            onPress={() => seek(0)}
+            style={({ pressed }) => [styles.tBtn, !!recording && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
+          >
+            <SkipBack size={16} color={dock.ink} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={playing ? 'Пауза' : 'Играть'}
+            onPress={togglePlay}
+            style={({ pressed }) => [styles.tBtn, styles.tBtnFilled, pressed && { opacity: 0.8 }]}
+          >
             {playing ? (
-              <Pause size={16} color={studio.onPrimary} fill={studio.onPrimary} />
+              <Pause size={16} color={dock.card} fill={dock.card} />
             ) : (
-              <Play size={16} color={studio.onPrimary} fill={studio.onPrimary} />
+              <Play size={16} color={dock.card} fill={dock.card} style={{ marginLeft: 2 }} />
             )}
-          </IconButton>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={recording ? 'Остановить запись' : 'Записать голос'}
@@ -540,7 +552,7 @@ export default function StudioScreen() {
             {recording ? <Square size={20} color="#fff" fill="#fff" /> : <Mic size={24} color="#fff" />}
           </Pressable>
           <View style={{ flex: 1, alignItems: 'flex-end', gap: 4 }}>
-            <Clock length={length} />
+            <Clock length={length} onLight />
             {recording ? (
               <View style={styles.meter}>
                 <View
@@ -551,20 +563,20 @@ export default function StudioScreen() {
                 />
               </View>
             ) : (
-              <Text style={[type.caption, { fontSize: 11 }]}>{takes.length ? `дублей: ${takes.length}` : 'нет дублей'}</Text>
+              <Text style={[type.caption, { fontSize: 11, color: dock.textSecondary }]}>{takes.length ? `дублей: ${takes.length}` : 'нет дублей'}</Text>
             )}
           </View>
         </View>
-      </Glass>
+      </View>
     </SafeAreaView>
   );
 }
 
-function Clock({ length }: { length: number }) {
+function Clock({ length, onLight }: { length: number; onLight?: boolean }) {
   const position = usePlayer((p) => p.position);
   return (
-    <Text style={type.num}>
-      {formatTime(position)} <Text style={{ color: studio.textSecondary }}>/ {formatTime(length)}</Text>
+    <Text style={[type.num, onLight && { color: dock.textPrimary }]}>
+      {formatTime(position)} <Text style={{ color: onLight ? dock.textSecondary : studio.textSecondary }}>/ {formatTime(length)}</Text>
     </Text>
   );
 }
@@ -886,7 +898,23 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     paddingVertical: 10,
     paddingHorizontal: 12,
+    backgroundColor: dock.island,
+    shadowColor: dock.shadow,
+    shadowOpacity: 0.3,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 10,
   },
+  tBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: dock.hairline,
+  },
+  tBtnFilled: { backgroundColor: dock.ink, borderColor: dock.ink },
   transportRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   recBtn: {
     width: 60,
@@ -896,9 +924,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: REC,
     borderWidth: 3,
-    borderColor: studio.textPrimary,
+    borderColor: dock.card,
+    shadowColor: REC,
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   recBtnOn: { backgroundColor: '#B51D22' },
-  meter: { width: 90, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF1F', overflow: 'hidden' },
+  meter: { width: 90, height: 6, borderRadius: 3, backgroundColor: dock.highlight, overflow: 'hidden' },
   meterFill: { height: '100%', backgroundColor: REC },
 });
