@@ -157,7 +157,7 @@ export default function RootLayout() {
             />
             <Stack.Screen
               name="eq/[id]"
-              // The graph takes every drag (up/down moves a band), so close with the chevron.
+              // The graph takes every drag (up/down moves a band): the screen closes by pulling its top strip down.
               options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
             />
             <Stack.Screen
