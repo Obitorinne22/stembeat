@@ -100,11 +100,17 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
     ? 'Не получилось · нажми, чтобы узнать'
     : busy
       ? `Обработка · ${Math.round(track.progress * 100)}%`
-      : `${label} · ${timeAgo(track.updatedAt)}`;
+      : track.plain
+        ? `Трек · ${timeAgo(track.updatedAt)}`
+        : `${label} · ${timeAgo(track.updatedAt)}`;
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push({ pathname: busy || failed ? '/processing/[id]' : '/track/[id]', params: { id: track.id } })}
+      onPress={() =>
+        busy || failed
+          ? router.push({ pathname: '/processing/[id]', params: { id: track.id } })
+          : router.push({ pathname: '/player/[id]', params: { id: track.id, autoplay: '1' } })
+      }
       onLongPress={onLongPress}
       delayLongPress={400}
       style={({ pressed }) => [styles.row, current && styles.rowOn, { opacity: pressed ? 0.7 : 1 }]}

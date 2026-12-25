@@ -44,9 +44,11 @@ export default function Processing() {
   // Done: go straight to the track screen.
   useEffect(() => {
     if (track?.status !== 'done') return;
-    if (then === 'studio') router.replace({ pathname: '/studio/[id]', params: { id: track.id } });
+    // Split from the player but it did not work out: back to the player, which says why calmly.
+    if (track.plain) router.back();
+    else if (then === 'studio') router.replace({ pathname: '/studio/[id]', params: { id: track.id } });
     else router.replace({ pathname: '/track/[id]', params: { id: track.id } });
-  }, [track?.status, track?.id, then]);
+  }, [track?.status, track?.id, track?.plain, then]);
 
   // Never a blank black screen (user report, 2026-11-28): say what happened and offer a way out.
   if (!track) {

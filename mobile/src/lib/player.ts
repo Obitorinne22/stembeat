@@ -132,7 +132,7 @@ function release() {
 /** Load a track's stems (no-op if it is already loaded). */
 export function load(track: Track) {
   const s = usePlayer.getState();
-  const wantsStems = !track.demo && !!track.jobId && track.status === 'done';
+  const wantsStems = !track.demo && !track.plain && !!track.jobId && track.status === 'done';
   // Already loaded, unless it was loaded before its stems were ready, or after they failed.
   const ready = audioContext()
     ? !!deck && deckStems === (wantsStems && !s.problem)

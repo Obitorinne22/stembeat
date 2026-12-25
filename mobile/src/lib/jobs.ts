@@ -11,7 +11,7 @@ import { useStore } from './store';
 const POLL_MS = 1500;
 const timers = new Map<string, ReturnType<typeof setInterval>>();
 
-const titleFromFile = (name: string) => {
+export const titleFromFile = (name: string) => {
   const base = name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
   // Camera names (IMG 1234, VID 2026…, RPReplay…) say nothing: call it what it is.
   if (/^(img|vid|mov|rpreplay|screen ?recording|trim)\b/i.test(base)) return 'Звук из видео';
@@ -90,6 +90,54 @@ export async function resplit(trackId: string): Promise<void> {
   poll(trackId, job.id);
 }
 
+/**
+ * «Разделить на дорожки» in the player (2026-12-25): send a track that so far was only listened to.
+ * It keeps `plain` until the server is done, so a failure leaves it playable as before with a calm
+ * note (`splitError`) instead of a red error card. The caller has already checked the limit, the
+ * session and the server.
+ */
+export function splitPlain(trackId: string): void {
+  const { tracks, updateTrack } = useStore.getState();
+  const t = tracks.find((x) => x.id === trackId);
+  if (!t) return;
+  const uri = sourceUri(t);
+  if (!uri) {
+    updateTrack(trackId, { splitError: 'Файл трека не нашёлся в телефоне. Загрузи его заново.' });
+    return;
+  }
+  updateTrack(trackId, {
+    status: 'queued',
+    progress: 0,
+    stage: 'Отправляем трек на сервер',
+    stemsReady: [],
+    error: null,
+    splitError: null,
+  });
+  void (async () => {
+    try {
+      const job = await createJob({ uri, name: t.sourceName }, useStore.getState().splitQuality);
+      updateTrack(trackId, { jobId: job.id, status: job.status, stage: job.stage });
+      poll(trackId, job.id);
+    } catch (e) {
+      if (openLimitScreen(e)) return failSplit(trackId, 'Лимит на сегодня исчерпан.');
+      failSplit(trackId, 'Не получилось отправить трек. Проверь интернет и попробуй ещё раз.');
+    }
+  })();
+}
+
+/**
+ * The split did not work out. A track that was playing as a plain file goes back to that, with a
+ * short calm note; a track uploaded to be split (Студия, DJ) shows the failure as before.
+ */
+function failSplit(trackId: string, error: string, stage = 'Не получилось') {
+  const { tracks, updateTrack } = useStore.getState();
+  const t = tracks.find((x) => x.id === trackId);
+  if (t?.plain) updateTrack(trackId, { status: 'done', progress: 1, stage: '', jobId: null, splitError: error });
+  else updateTrack(trackId, { status: 'failed', stage, error });
+}
+
+const wasPlain = (id: string) => !!useStore.getState().tracks.find((t) => t.id === id)?.plain;
+
 /** The server's Free daily limit (429 with «сегодня»): show «Лимит на сегодня исчерпан, Pro скоро». */
 function openLimitScreen(e: unknown): boolean {
   if (!(e instanceof ApiError) || e.status !== 429 || !/сегодня/i.test(e.message)) return false;
@@ -103,12 +151,7 @@ export function resumePending() {
     if (t.status !== 'queued' && t.status !== 'running') continue;
     if (t.jobId && !t.demo) poll(t.id, t.jobId);
     // The app closed while the file was still going up: say so instead of «в очереди» forever.
-    else
-      useStore.getState().updateTrack(t.id, {
-        status: 'failed',
-        stage: 'Не удалось загрузить',
-        error: 'Загрузка прервалась. Загрузи трек ещё раз',
-      });
+    else failSplit(t.id, 'Загрузка прервалась. Попробуй разделить ещё раз.', 'Не удалось загрузить');
   }
 }
 
@@ -137,7 +180,10 @@ function poll(trackId: string, jobId: string) {
         key: j.key,
         duration: j.duration,
         error: j.error,
+        // Stems are there: the track is no longer a plain one.
+        ...(j.status === 'done' ? { plain: undefined, splitError: null } : {}),
       });
+      if (j.status === 'failed' && wasPlain(trackId)) failSplit(trackId, 'Не получилось разделить этот трек. Попробуй ещё раз.');
       if (j.status === 'done' || j.status === 'failed') stopTracking(trackId);
     } catch (e) {
       // A network blip keeps polling; a job the server lost (404) or a refused session stops it
@@ -149,7 +195,7 @@ function poll(trackId: string, jobId: string) {
       const verdict = pollVerdict(status, offlineSince, now);
       if (verdict.stop) {
         stopTracking(trackId);
-        useStore.getState().updateTrack(trackId, { status: 'failed', stage: 'Не получилось', error: verdict.error });
+        failSplit(trackId, wasPlain(trackId) ? 'Связь с сервером пропала. Попробуй разделить ещё раз.' : verdict.error);
       }
     }
   };

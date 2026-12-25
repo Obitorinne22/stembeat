@@ -28,22 +28,22 @@ import { DotMask } from '@/components/DotMask';
 import { coverUri } from '@/lib/files';
 import { load, play, toggle, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
-import { useStore, type Track } from '@/lib/store';
-import { pickAndProcess } from '@/lib/upload';
+import { isSplit, useStore, type Track } from '@/lib/store';
+import { pickAndImport } from '@/lib/upload';
 import { font, spacing, stem, STEM_ORDER, studio } from '@/theme';
 
 const NEW = '__new__';
 
-/** Where a tap on a track leads: the mixer when it is split, its progress while it is being split. */
+/** Where a tap on a track leads: the player (split or not), its progress while it is being split. */
 export function openTrack(t: Track) {
-  if (t.status === 'done') router.push({ pathname: '/track/[id]', params: { id: t.id } });
+  if (t.status === 'done') router.push({ pathname: '/player/[id]', params: { id: t.id } });
   else router.push({ pathname: '/processing/[id]', params: { id: t.id } });
 }
 
 export function trackSubtitle(t: Track) {
   if (t.status === 'failed') return 'Не удалось обработать';
   if (t.status !== 'done') return `Делится · ${Math.round(t.progress * 100)}%`;
-  if (t.demo) return 'Не разделён';
+  if (t.demo || t.plain) return 'Трек';
   return (t.preset && presetById(t.preset)?.label) || 'Свой микс';
 }
 
@@ -101,7 +101,7 @@ export default function CreateScreen() {
     (i: number) => {
       const { safe: centre, items: ids, byId: map } = at.current;
       if (i !== centre) return go(i);
-      if (ids[i] === NEW) return void pickAndProcess('beat');
+      if (ids[i] === NEW) return void pickAndImport();
       const t = map.get(ids[i]);
       if (t) openTrack(t);
     },
@@ -199,12 +199,16 @@ export default function CreateScreen() {
               <PlayButton track={current} />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={current.status === 'done' ? 'Микс: открыть пульт трека' : 'Открыть прогресс'}
-                onPress={() => openTrack(current)}
+                accessibilityLabel={
+                  isSplit(current) ? 'Микс: открыть дорожки трека' : current.status === 'done' ? 'Открыть плеер' : 'Открыть прогресс'
+                }
+                onPress={() =>
+                  isSplit(current) ? router.push({ pathname: '/track/[id]', params: { id: current.id } }) : openTrack(current)
+                }
                 style={({ pressed }) => [styles.mix, pressed && styles.pressed]}
               >
                 <Radio size={18} color={studio.onPrimary} strokeWidth={2.2} />
-                <Text style={styles.mixText}>{current.status === 'done' ? 'Микс' : 'Прогресс'}</Text>
+                <Text style={styles.mixText}>{isSplit(current) ? 'Микс' : current.status === 'done' ? 'Плеер' : 'Прогресс'}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -220,7 +224,7 @@ export default function CreateScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Выбрать песню или видео"
-              onPress={() => void pickAndProcess('beat')}
+              onPress={() => void pickAndImport()}
               style={({ pressed }) => [styles.mix, styles.mixWide, pressed && styles.pressed]}
             >
               <Plus size={19} color={studio.onPrimary} strokeWidth={2.4} />
