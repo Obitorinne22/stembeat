@@ -158,7 +158,7 @@ export default function AddTracks() {
               onPress={() => toggle(item)}
               style={({ pressed }) => [styles.row, on && styles.rowOn, { opacity: pressed ? 0.75 : 1 }]}
             >
-              <PostCover post={item} size={48} radius={10} />
+              <PostCover post={item} size={48} radius={12} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text numberOfLines={1} style={[type.bodyStrong, { fontSize: 15 }]}>
                   {item.title}

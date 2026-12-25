@@ -3,7 +3,7 @@
 // stem lanes and the tools island.
 import { router, useLocalSearchParams } from 'expo-router';
 import { Download, Heart, Mic, Pause, Pencil, Play, Send, SlidersHorizontal, SlidersVertical, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -20,6 +20,7 @@ import { useTopInset } from '@/components/useTopInset';
 import { TrackArt } from '@/components/TrackArt';
 import { IconButton, PillButton, SectionLabel } from '@/components/ui';
 import { Waveform } from '@/components/Waveform';
+import { jobState } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { camelotLabel, parseKey } from '@/lib/camelot';
 import { coverUri } from '@/lib/files';
@@ -93,6 +94,33 @@ export default function TrackScreen() {
   useEffect(() => {
     if (track?.status === 'done') load(track);
   }, [track?.id, track?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A lost connection mends itself: a few quiet tries before the user has to press anything. Never
+  // while the original is playing, because swapping the sound would cut it.
+  const tries = useRef(0);
+  const broken = trackId === id && (problem === 'offline' || problem === 'stems');
+  useEffect(() => {
+    if (!broken || playing) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const again = () => {
+      if (tries.current >= 3) return;
+      timer = setTimeout(async () => {
+        tries.current += 1;
+        const fresh = useStore.getState().tracks.find((x) => x.id === id);
+        const ok = !!fresh?.jobId && (await jobState(fresh.jobId).catch(() => 'offline')) === 'ok';
+        const p = usePlayer.getState();
+        if (stopped || p.trackId !== id || p.playing) return;
+        if (ok && fresh) retryStems(fresh);
+        else again();
+      }, [3000, 10000, 30000][tries.current]);
+    };
+    let stopped = false;
+    again();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [broken, playing, id]);
 
   if (!track) {
     return (

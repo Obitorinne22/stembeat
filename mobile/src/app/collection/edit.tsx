@@ -153,7 +153,7 @@ export default function EditCollection() {
               <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" />
             ) : (
               <>
-                <CoverDisc size={96} seed="new-collection" />
+                <CoverDisc size={120} seed="new-collection" />
                 <View style={styles.coverBadge}>
                   <ImagePlus size={16} color={studio.textPrimary} />
                 </View>
@@ -225,13 +225,11 @@ const styles = StyleSheet.create({
   cover: {
     width: 120,
     height: 120,
-    borderRadius: 16,
+    borderRadius: 22,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: glass.fill,
-    borderWidth: 1,
-    borderColor: glass.border,
+    backgroundColor: studio.panel,
   },
   coverBadge: {
     position: 'absolute',

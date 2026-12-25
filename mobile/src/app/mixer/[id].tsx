@@ -81,9 +81,9 @@ export default function Mixer() {
           </IconButton>
           <View style={{ flex: 1 }}>
             <Clock live={loaded} />
-            <Text style={[type.mono, { fontSize: 10 }]}>
-              ИЗ {clock(track.duration ?? duration).slice(0, 5)} ·{' '}
-              {(track.preset ? presetById(track.preset).label : 'свой микс').toUpperCase()}
+            <Text style={[type.mono, { fontSize: 12 }]}>
+              из {clock(track.duration ?? duration).slice(0, 5)} ·{' '}
+              {track.preset ? presetById(track.preset).label : 'Свой микс'}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -112,7 +112,7 @@ export default function Mixer() {
               <View key={s} style={[styles.strip, i > 0 && styles.stripBorder]}>
                 <Knob
                   size={24}
-                  label="ВЫС"
+                  label="Верх"
                   bipolar
                   color={stem[s]}
                   value={st.high}
@@ -120,13 +120,13 @@ export default function Mixer() {
                 />
                 <Knob
                   size={24}
-                  label="НИЗ"
+                  label="Низ"
                   bipolar
                   color={stem[s]}
                   value={st.low}
                   onChange={(v) => setStrip(track.id, s, { low: v })}
                 />
-                <Knob size={24} label="ПАН" bipolar value={st.pan} onChange={(v) => setStrip(track.id, s, { pan: v })} />
+                <Knob size={24} label="Пан" bipolar value={st.pan} onChange={(v) => setStrip(track.id, s, { pan: v })} />
                 <View style={{ flexDirection: 'row', gap: 4, marginTop: 2 }}>
                   <MS
                     text="M"
@@ -161,15 +161,10 @@ export default function Mixer() {
                     />
                   )}
                 </View>
-                <Text
-                  style={[
-                    styles.plate,
-                    { borderTopColor: active ? stem[s] : '#3A3A44', color: active ? studio.textPrimary : studio.textMuted },
-                  ]}
-                >
+                <Text style={[styles.plate, { color: active ? studio.textPrimary : studio.textMuted }]}>
                   {SHORT[s]}
                 </Text>
-                <Text style={[type.mono, { fontSize: 9 }]}>{muted ? 'MUTE' : `${volumeDb(track.mix[s])} dB`}</Text>
+                <Text style={[type.mono, { fontSize: 10 }]}>{muted ? 'выкл' : `${volumeDb(track.mix[s])} dB`}</Text>
               </View>
             );
           })}
@@ -206,13 +201,13 @@ function MS({
       hitSlop={8}
       style={{
         width: 28,
-        height: 24,
-        borderRadius: 5,
+        height: 28,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: on ? color : '#FFFFFF26',
-        backgroundColor: on ? color : '#141418',
+        borderColor: on ? color : studio.outline,
+        backgroundColor: on ? color : 'transparent',
       }}
     >
       <Text style={[type.mono, { fontSize: 10, color: on ? studio.onPrimary : studio.textSecondary }]}>{text}</Text>
@@ -228,10 +223,10 @@ const styles = StyleSheet.create({
     paddingTop: spacing[2],
     paddingHorizontal: spacing[2],
   },
-  panel: { backgroundColor: '#121212', borderWidth: 1, borderColor: '#FFFFFF14', borderRadius: 16 },
+  panel: { backgroundColor: studio.panel, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline, borderRadius: 22 },
   transport: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   clock: { ...font.bold, fontSize: 24, fontVariant: ['tabular-nums'], color: studio.textPrimary },
-  console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 18 },
+  console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 22 },
   scale: { width: 22, borderRightWidth: 1, borderRightColor: '#FFFFFF0F' },
   scaleText: { position: 'absolute', right: 3, ...font.semibold, fontSize: 8, color: studio.textMuted },
   strip: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 10 },
@@ -242,10 +237,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     width: 58,
     textAlign: 'center',
-    borderRadius: 4,
-    backgroundColor: '#16161B',
-    borderTopWidth: 2,
-    overflow: 'hidden',
   },
   actions: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: spacing[2], paddingBottom: spacing[4] },
 });

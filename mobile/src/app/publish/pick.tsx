@@ -110,7 +110,7 @@ function Row({
         <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" />
       ) : (
         <View style={[styles.cover, styles.coverEmpty]}>
-          <CoverDisc size={40} seed={track.id} />
+          <CoverDisc size={48} seed={track.id} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     borderColor: glass.border,
     backgroundColor: glass.fill,
   },
-  cover: { width: 48, height: 48, borderRadius: 10 },
-  coverEmpty: { backgroundColor: '#161616', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  cover: { width: 48, height: 48, borderRadius: 12 },
+  coverEmpty: { backgroundColor: studio.panel, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[3], paddingHorizontal: GUTTER * 2 },
 });

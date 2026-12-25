@@ -79,7 +79,7 @@ export default function ProScreen() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Wordmark size={compact ? 34 : 40} />
-          <Tape label="Pro" red rotate={-4} size={compact ? 16 : 18} />
+          <Tape label="Pro" dark size={compact ? 16 : 18} />
         </View>
         {why ? (
           <Text style={[type.caption, { textAlign: 'center', color: studio.red }]}>{why}</Text>

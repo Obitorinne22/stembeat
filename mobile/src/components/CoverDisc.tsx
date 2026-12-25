@@ -1,4 +1,4 @@
-// A track's cover as a square thumb, like an album cover (user, 2026-11-28, first «сделать круглым»,
+// A track's cover as a rounded square thumb (22 at most, like the cards), like an album cover (user, 2026-11-28, first «сделать круглым»,
 // then «сделай обложки квадратные»). The mini-player keeps a round disc (`round`, user 2026-11-28:
 // «на плеере должно быть круглым»). With a picture: the picture. Without one: a xerox halftone square
 // with a round «?» badge, in place of the old vinyl record.
@@ -7,6 +7,7 @@ import { memo } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { studio, font } from '@/theme';
+import { DotMask } from './DotMask';
 import { Halftone, halftoneFor } from './Halftone';
 
 export const CoverDisc = memo(function CoverDisc({
@@ -24,9 +25,17 @@ export const CoverDisc = memo(function CoverDisc({
   round?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const ring = { width: size, height: size, borderRadius: round ? size / 2 : size >= 80 ? 6 : 4, borderWidth: size >= 80 ? 2 : 1.5 };
+  const ring = { width: size, height: size, borderRadius: round ? size / 2 : Math.min(22, Math.round(size * 0.24)) };
   if (uri) {
     return <Image source={{ uri }} style={[styles.base, ring, style as object]} contentFit="cover" transition={200} />;
+  }
+  // Big empty covers are the logo made of dots, cut by the same rounded square, as in the player.
+  if (size >= 120) {
+    return (
+      <View style={[styles.base, ring, style]}>
+        <DotMask width={size} height={size} playing={false} />
+      </View>
+    );
   }
   const badge = Math.round(size * 0.5);
   return (
@@ -50,6 +59,6 @@ export const CoverDisc = memo(function CoverDisc({
 });
 
 const styles = StyleSheet.create({
-  base: { borderColor: studio.textPrimary, overflow: 'hidden' },
+  base: { overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center' },
 });

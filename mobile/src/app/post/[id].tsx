@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   cover: { width: 260, height: 260, borderRadius: 24 },
   panel: {
     marginHorizontal: GUTTER,
-    marginTop: -72,
+    marginTop: -24,
     borderRadius: 28,
     padding: 18,
     gap: 10,

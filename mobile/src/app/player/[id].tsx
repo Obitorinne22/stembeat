@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Heart, Pause, Pencil, Play, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DOCK_CARD_RADIUS } from '@/components/DockPanel';
@@ -18,7 +18,8 @@ import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SeekBar } from '@/components/SeekBar';
 import { SwipeTrack } from '@/components/SwipeTrack';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
-import { useDragToClose } from '@/components/useDragToClose';
+import { PullScreen, PullStrip, usePull } from '@/components/pull';
+import { useTopInset } from '@/components/useTopInset';
 import { PillButton } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { eqActive, eqOf } from '@/lib/eq';
@@ -66,8 +67,9 @@ export default function PlayerScreen() {
   const playing = usePlayer((p) => p.playing);
   const loading = usePlayer((p) => p.loading);
   const insets = useSafeAreaInsets();
+  const topInset = useTopInset();
   const { width, height } = useWindowDimensions();
-  const drag = useDragToClose(() => router.back(), 110);
+  const pull = usePull();
   const [edit, setEdit] = useState(false);
   const [asking, setAsking] = useState(false);
 
@@ -92,10 +94,10 @@ export default function PlayerScreen() {
 
   if (!track) {
     return (
-      <View style={[styles.center, { paddingTop: insets.top }]}>
+      <PullScreen pull={pull} style={styles.center}>
         <Text style={type.title}>Трек не найден</Text>
         <PillButton label="В Медиатеку" onPress={() => router.replace('/library')} />
-      </View>
+      </PullScreen>
     );
   }
 
@@ -138,7 +140,7 @@ export default function PlayerScreen() {
         : 'Разделить на дорожки';
 
   return (
-    <Animated.View style={[styles.root, drag.style]}>
+    <PullScreen pull={pull}>
       {/* The screen takes the cover's colour, like the home carousel: the cover blurred under a veil. */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         {cover ? (
@@ -152,13 +154,13 @@ export default function PlayerScreen() {
       </View>
 
       {/* Pull this strip (or the cover) down, or tap the bar, to fold into the mini-player. */}
-      <View {...drag.handlers} style={{ paddingTop: insets.top + 4 }}>
-        <Grabber label="Свернуть в мини-плеер" onClose={() => router.back()} />
+      <PullStrip pull={pull} style={{ paddingTop: topInset + 4 }}>
+        <Grabber label="Свернуть в мини-плеер" onClose={pull.close} />
         <Text style={styles.from}>Медиатека</Text>
-      </View>
+      </PullStrip>
 
       <View style={[styles.body, { paddingBottom: Math.max(insets.bottom, spacing[4]) }]}>
-        <View {...drag.handlers} style={{ alignItems: 'center' }}>
+        <PullStrip pull={pull} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
           <SwipeTrack onNext={skipNext} onPrev={skipPrev}>
             <Pressable
               accessibilityRole="button"
@@ -176,7 +178,7 @@ export default function PlayerScreen() {
               )}
             </Pressable>
           </SwipeTrack>
-        </View>
+        </PullStrip>
 
         <View style={styles.titleRow}>
           <Pressable
@@ -266,7 +268,7 @@ export default function PlayerScreen() {
       </View>
 
       {edit && <TrackInfoSheet track={track} visible onClose={() => setEdit(false)} />}
-    </Animated.View>
+    </PullScreen>
   );
 }
 
@@ -295,7 +297,6 @@ function RoundButton({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: studio.backgroundBody },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], backgroundColor: studio.backgroundBody },
   from: { ...font.semibold, fontSize: 13, color: studio.textSecondary, textAlign: 'center', marginTop: 2 },
   body: { flex: 1, paddingHorizontal: GUTTER, alignItems: 'center', justifyContent: 'space-evenly' },

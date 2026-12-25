@@ -12,7 +12,7 @@ import { askBlock, REASONS, report, type ReportReason } from '@/lib/moderation';
 import { me } from '@/lib/scene';
 import { GUTTER, spacing, studio, type } from '@/theme';
 
-const DANGER = '#E3262B';
+const DANGER = studio.red;
 
 export default function ReportScreen() {
   const { postId, profileId, username } = useLocalSearchParams<{ postId?: string; profileId?: string; username?: string }>();
@@ -44,7 +44,7 @@ export default function ReportScreen() {
     <View style={{ flex: 1, backgroundColor: studio.backgroundSheet }}>
       <ScrollView contentContainerStyle={{ paddingTop: top + spacing[3], paddingHorizontal: GUTTER, paddingBottom: 40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={type.label}>{postId ? 'Пожаловаться на трек' : 'Пожаловаться на профиль'}</Text>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30, flex: 1 }]}>{postId ? 'Жалоба на трек' : 'Жалоба на профиль'}</Text>
           <IconButton label="Закрыть" onPress={() => router.back()}>
             <X size={18} color={studio.textPrimary} />
           </IconButton>

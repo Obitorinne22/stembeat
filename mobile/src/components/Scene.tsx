@@ -4,7 +4,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Heart, ListMusic, Lock, Pause, Play } from 'lucide-react-native';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { kindLabel, type Collection } from '@/lib/collections';
 import { plural, timeAgo } from '@/lib/format';
@@ -23,7 +25,7 @@ import { Avatar } from './ui';
 export function PostCover({
   post,
   size,
-  radius = 4,
+  radius = 14,
 }: {
   post: Pick<Post, 'coverUrl'> & { id?: string; title?: string };
   size: number;
@@ -36,8 +38,10 @@ export function PostCover({
   );
 }
 
-export function XeroxCover({ seed, size, radius = 4 }: { seed: string; size: number; radius?: number }) {
-  const kind = halftoneFor(seed);
+export function XeroxCover({ seed, size, radius = 14 }: { seed: string; size: number; radius?: number }) {
+  // The paper mask needs an ink halftone behind it: on the light one it cannot be seen.
+  const picked = halftoneFor(seed);
+  const kind = picked === 'paper' ? 'ink' : picked;
   return (
     <Halftone
       kind={kind}
@@ -260,7 +264,7 @@ export function CollectionCard({ item, width }: { item: Collection; width: numbe
           <XeroxCover seed={item.id} size={width} radius={0} />
         )}
         <View style={styles.cKind}>
-          <Text style={styles.tagText}>{item.kind === 'album' ? 'АЛЬБОМ' : 'ПЛЕЙЛИСТ'}</Text>
+          <Text style={styles.tagText}>{item.kind === 'album' ? 'Альбом' : 'Плейлист'}</Text>
         </View>
         {!item.isPublic ? (
           <View style={styles.cLock} accessibilityLabel="Видно только тебе">
@@ -300,10 +304,10 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: studio.primary, borderColor: studio.primary },
   tag: { borderWidth: 1, borderColor: glass.borderStrong, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
-  tagText: { ...font.bold, fontSize: 10, letterSpacing: 0.6, color: studio.textSecondary },
+  tagText: { ...font.bold, fontSize: 11, letterSpacing: 0, color: studio.textPrimary },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   cTile: {
-    borderRadius: 16,
+    borderRadius: 18,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -331,9 +335,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: glass.fillStrong,
   },
-  cardWrap: { borderRadius: 8, overflow: 'hidden' },
+  cardWrap: { borderRadius: 22, overflow: 'hidden' },
   cardBg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transform: [{ scale: 1.4 }], opacity: 0.55, overflow: 'hidden' },
-  card: { borderRadius: 8, padding: 12, gap: 10 },
+  card: { borderRadius: 22, padding: 14, gap: 10 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardBody: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
@@ -365,33 +369,85 @@ export function SectionTitle({ children, action }: { children: React.ReactNode; 
   );
 }
 
-/** Text tabs with a short line under the open one (Всё · Треки · Артисты · Альбомы). */
+type TabOption<T extends string> = {
+  id: T;
+  label: string;
+  /** Drawn instead of the label (the label stays for screen readers). */
+  icon?: (color: string) => React.ReactNode;
+  count?: number;
+};
+
+/**
+ * Text tabs spread evenly over the full width, with a line exactly as wide as the open one. Labels are
+ * never squeezed: when they do not fit (big counts) the row scrolls. `at` is the page position of a
+ * pager in pages (0…n-1), so the line follows the finger; without it the line glides on tap.
+ */
 export function UnderlineTabs<T extends string>({
   options,
   value,
   onChange,
+  at,
+  compact,
 }: {
-  options: { id: T; label: string }[];
+  options: TabOption<T>[];
   value: T;
   onChange: (v: T) => void;
+  at?: SharedValue<number>;
+  /** Smaller type for five and more tabs. */
+  compact?: boolean;
 }) {
+  const index = Math.max(0, options.findIndex((o) => o.id === value));
+  const [lay, setLay] = useState<{ x: number; w: number }[]>(() => options.map(() => ({ x: 0, w: 0 })));
+  const scroller = useRef<ScrollViewInstance>(null);
+  const width = useRef(0);
+  const own = useSharedValue(index);
+  const first = lay[index];
+  useEffect(() => {
+    own.set(withTiming(index, { duration: 220, easing: Easing.out(Easing.cubic) }));
+    if (first.w && width.current) scroller.current?.scrollTo({ x: Math.max(0, first.x + first.w / 2 - width.current / 2), animated: true });
+  }, [index, own, first]);
+
+  // A 100 pt line, moved and scaled: transforms only (never `width`, see reveal.ts).
+  const line = useAnimatedStyle(() => {
+    const p = at ? at.value : own.value;
+    const steps = lay.map((_, i) => i);
+    const w = interpolate(p, steps, lay.map((l) => l.w), 'clamp');
+    const x = interpolate(p, steps, lay.map((l) => l.x), 'clamp');
+    return { transform: [{ translateX: x + w / 2 - 50 }, { scaleX: w / 100 }] };
+  });
+
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={rs.tabs} style={rs.tabsWrap}>
-      {options.map((o) => {
+    <ScrollView
+      ref={scroller}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      onLayout={(e) => (width.current = e.nativeEvent.layout.width)}
+      contentContainerStyle={[rs.tabs, compact && { gap: 11 }]}
+      style={rs.tabsWrap}
+    >
+      {options.map((o, i) => {
         const on = o.id === value;
+        const color = on ? studio.textStrong : studio.textMuted;
         return (
           <Pressable
             key={o.id}
             accessibilityRole="tab"
+            accessibilityLabel={o.count === undefined ? o.label : `${o.label}, ${o.count}`}
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.id)}
+            hitSlop={{ left: 8, right: 8 }}
+            onLayout={(e) => {
+              const { x, width: w } = e.nativeEvent.layout;
+              setLay((prev) => (prev[i]?.x === x && prev[i]?.w === w ? prev : options.map((_, j) => (j === i ? { x, w } : (prev[j] ?? { x: 0, w: 0 })))));
+            }}
             style={rs.tab}
           >
-            <Text style={[rs.tabText, on && rs.tabTextOn]}>{o.label}</Text>
-            <View style={[rs.tabLine, on && rs.tabLineOn]} />
+            {o.icon ? o.icon(color) : <Text style={[rs.tabText, compact && { fontSize: 14.5 }, { color }]}>{o.label}</Text>}
+            {o.count ? <Text style={rs.tabCount}>{o.count}</Text> : null}
           </Pressable>
         );
       })}
+      <Animated.View pointerEvents="none" style={[rs.tabLine, line]} />
     </ScrollView>
   );
 }
@@ -481,12 +537,11 @@ const rs = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
   sectionTitle: { ...font.heavy, fontSize: 28, letterSpacing: -0.8, color: studio.textStrong },
   tabsWrap: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: studio.hairline },
-  tabs: { gap: 26 },
-  tab: { paddingTop: 6, alignItems: 'flex-start' },
-  tabText: { ...font.semibold, fontSize: 18, letterSpacing: -0.3, color: studio.textMuted },
-  tabTextOn: { color: studio.textStrong },
-  tabLine: { marginTop: 10, height: 2.5, width: 30, borderRadius: 2, backgroundColor: 'transparent' },
-  tabLineOn: { backgroundColor: studio.textStrong },
+  tabs: { flexGrow: 1, justifyContent: 'space-between', gap: 20 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 44 },
+  tabText: { ...font.semibold, fontSize: 17, letterSpacing: -0.3 },
+  tabCount: { ...font.medium, fontSize: 12, color: studio.textMuted, fontVariant: ['tabular-nums'] },
+  tabLine: { position: 'absolute', left: 0, bottom: 0, width: 100, height: 2.5, borderRadius: 2, backgroundColor: studio.textStrong },
   bubbleRing: { borderWidth: 1.5, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   bubbleName: { ...font.semibold, fontSize: 14, color: studio.textPrimary, textAlign: 'center' },
   row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, borderRadius: 18 },

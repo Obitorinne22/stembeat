@@ -40,7 +40,7 @@ import {
   type EqSettings,
 } from '@/lib/eq';
 import { coverUri } from '@/lib/files';
-import { liveEq, readSpectrum, toggle, usePlayer } from '@/lib/player';
+import { liveEq, load, play, readSpectrum, toggle, usePlayer } from '@/lib/player';
 import { toolsOf, useStore } from '@/lib/store';
 import { dock, font, GUTTER, spacing, studio } from '@/theme';
 
@@ -68,6 +68,8 @@ export default function EqScreen() {
   const saved = eqOf(track ? toolsOf(track).eq : undefined);
   const [eq, setEq] = useState<EqSettings>(saved);
   const [active, setActive] = useState(-1);
+  // Which ends of the preset row have more chips hidden: only those ends fade.
+  const [chipEnds, setChipEnds] = useState({ left: false, right: true });
   // The screen keeps its own copy while open and writes the store on release / pick, so a drag
   // never re-renders the lists behind it.
   const eqRef = useRef(saved);
@@ -163,9 +165,16 @@ export default function EqScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={isPlaying ? 'Пауза' : 'Играть'}
-          disabled={!loaded}
-          onPress={toggle}
-          style={[styles.round, { width: 46, height: 46, borderRadius: 23 }, !loaded && { opacity: 0.4 }]}
+          disabled={track.status !== 'done'}
+          onPress={() => {
+            // Opened from home the track may not be in the player yet: load it and play.
+            if (loaded) toggle();
+            else {
+              load(track);
+              void play();
+            }
+          }}
+          style={[styles.round, { width: 46, height: 46, borderRadius: 23 }, track.status !== 'done' && { opacity: 0.4 }]}
         >
           {isPlaying ? (
             <Pause size={18} color={studio.textPrimary} fill={studio.textPrimary} />
@@ -199,7 +208,22 @@ export default function EqScreen() {
 
       {/* White panel at the bottom, like the dock on the home screen. */}
       <DockPanel style={styles.sheet}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ flexGrow: 0 }}>
+        {/* The presets scroll inside the panel's margins and fade out at an end with more chips,
+            so they never run past the white panel's edge (user, 2026-12-25). */}
+        <View style={styles.chipsClip}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+            style={{ flexGrow: 0 }}
+            scrollEventThrottle={32}
+            onScroll={(e) => {
+              const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent;
+              const left = o.x > 2;
+              const right = o.x + l.width < c.width - 2;
+              if (left !== chipEnds.left || right !== chipEnds.right) setChipEnds({ left, right });
+            }}
+          >
           {EQ_PRESETS.map((p) => {
             const sel = eq.preset === p.id;
             return (
@@ -215,7 +239,26 @@ export default function EqScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+          </ScrollView>
+          {chipEnds.left && (
+            <ExpoGradient
+              pointerEvents="none"
+              colors={[dock.background, 'rgba(246,245,242,0)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={[styles.chipsFade, { left: 0 }]}
+            />
+          )}
+          {chipEnds.right && (
+            <ExpoGradient
+              pointerEvents="none"
+              colors={['rgba(246,245,242,0)', dock.background]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={[styles.chipsFade, { right: 0 }]}
+            />
+          )}
+        </View>
 
         <View style={styles.option}>
           <View style={{ flex: 1 }}>
@@ -571,7 +614,9 @@ const styles = StyleSheet.create({
   hz: { ...font.medium, position: 'absolute', width: 32, textAlign: 'center', fontSize: 11, color: studio.textSecondary },
   // DockPanel gives the shape (edge to edge, top corners 30, bottom inset); rows here keep the gutter.
   sheet: { marginTop: spacing[4], paddingTop: spacing[4], paddingHorizontal: 0, gap: spacing[4] },
-  chips: { gap: spacing[2], paddingHorizontal: GUTTER },
+  chipsClip: { marginHorizontal: GUTTER, overflow: 'hidden' },
+  chips: { gap: spacing[2], paddingHorizontal: 2 },
+  chipsFade: { position: 'absolute', top: 0, bottom: 0, width: 16 },
   chip: {
     justifyContent: 'center',
     height: 38,

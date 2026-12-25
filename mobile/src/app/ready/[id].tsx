@@ -117,7 +117,7 @@ export default function ReadyPlayer() {
           {cover ? (
             <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
-            <CoverDisc size={art * 0.78} seed={t.id} />
+            <CoverDisc size={art} seed={t.id} />
           )}
         </PullStrip>
 
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#161616',
+    backgroundColor: studio.panel,
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], alignSelf: 'stretch' },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },

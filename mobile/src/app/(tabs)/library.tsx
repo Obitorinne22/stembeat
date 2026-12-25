@@ -3,13 +3,13 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedRef, useAnimatedScrollHandler, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppHeader } from '@/components/AppHeader';
 import { glass } from '@/components/Glass';
-import { CollectionCard, EmptyState } from '@/components/Scene';
+import { CollectionCard, EmptyState, UnderlineTabs } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { TrackRow } from '@/components/TrackRow';
 import { PillButton } from '@/components/ui';
@@ -52,7 +52,7 @@ const TABS: { id: TabId; label: string; note: string; filter: (t: Track) => bool
   },
   {
     id: 'liked',
-    label: '♥',
+    label: 'Понравившиеся',
     note: 'Треки, которые тебе понравились. Сердечко на экране трека.',
     filter: (t) => !!t.liked,
   },
@@ -65,7 +65,6 @@ export default function Library() {
   const { width: W } = useWindowDimensions();
   const START = 2; // «Исходники»: every track, the player's library (2026-12-25)
   const [tab, setTab] = useState<TabId>(TABS[START].id);
-  const [lay, setLay] = useState(() => TABS.map(() => ({ x: 0, w: 0 })));
   const pager = useAnimatedRef<Animated.ScrollView>();
   const scrollX = useSharedValue(START * W);
   const lastIndex = useRef(START);
@@ -108,56 +107,30 @@ export default function Library() {
     pager.current?.scrollTo({ x: i * W, animated: true });
   };
 
-  const pages = TABS.map((_, i) => i);
-  const line = useAnimatedStyle(() => {
-    const p = W > 0 ? scrollX.value / W : 0;
-    return {
-      width: interpolate(p, pages, lay.map((l) => l.w), 'clamp'),
-      transform: [{ translateX: interpolate(p, pages, lay.map((l) => l.x), 'clamp') }],
-    };
-  });
+  const page = useDerivedValue(() => (W > 0 ? scrollX.value / W : 0));
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: GUTTER, paddingTop: spacing[2] }}>
         <AppHeader title="Медиатека" />
-        <View accessibilityRole="tablist" style={styles.tabs}>
-          {TABS.map((x, i) => {
-            const on = x.id === tab;
-            return (
-              <Pressable
-                key={x.id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={x.id === 'liked' ? 'Понравившиеся' : x.label}
-                onPress={() => go(i)}
-                onLayout={(e) => {
-                  const { x: lx, width } = e.nativeEvent.layout;
-                  setLay((prev) => prev.map((l, j) => (j === i ? { x: lx, w: width } : l)));
-                }}
-                style={[styles.tab, (x.id === 'liked' || x.id === 'lists') && { flex: 0, minWidth: 44, paddingHorizontal: 4 }]}
-              >
-                {x.id === 'lists' ? (
-                  <ListMusic size={17} color={on ? studio.textStrong : studio.textSecondary} />
-                ) : x.id === 'liked' ? (
-                  <Heart
-                    size={16}
-                    color={on ? studio.textStrong : studio.textSecondary}
-                    fill={on ? studio.textStrong : 'transparent'}
-                  />
-                ) : (
-                  <Text
-                    numberOfLines={1}
-                    style={[type.tab, { fontSize: 13.5, fontWeight: '600', letterSpacing: -0.3, color: on ? studio.textStrong : studio.textMuted }]}
-                  >
-                    {x.label}
-                  </Text>
-                )}
-                <Text style={[type.mono, { fontSize: 10 }]}>{count(x)}</Text>
-              </Pressable>
-            );
-          })}
-          <Animated.View pointerEvents="none" style={[styles.line, line]} />
+        <View accessibilityRole="tablist" style={{ marginTop: spacing[3] }}>
+          <UnderlineTabs
+            options={TABS.map((x) => ({
+              id: x.id,
+              label: x.label,
+              count: count(x),
+              icon:
+                x.id === 'lists'
+                  ? (c: string) => <ListMusic size={19} color={c} />
+                  : x.id === 'liked'
+                    ? (c: string) => <Heart size={17} color={c} fill={x.id === tab ? c : 'transparent'} />
+                    : undefined,
+            }))}
+            value={tab}
+            onChange={(id) => go(TABS.findIndex((x) => x.id === id))}
+            at={page}
+            compact
+          />
         </View>
       </View>
 
@@ -294,7 +267,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
             {title}
           </Text>
           <Text numberOfLines={1} style={[type.mono, { fontSize: 11 }]}>
-            {item.postId ? <Text style={{ color: ON_SCENE }}>НА СЦЕНЕ · </Text> : null}
+            {item.postId ? <Text style={{ color: ON_SCENE }}>На Сцене · </Text> : null}
             {item.label} · {item.format.toUpperCase()} · {timeAgo(item.at)}
           </Text>
         </View>
@@ -322,7 +295,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
 const ON_SCENE = studio.textStrong;
 
 const styles = StyleSheet.create({
-  onScene: { borderRadius: 22, backgroundColor: 'rgba(227,38,43,0.14)' },
+  onScene: { borderRadius: 22, backgroundColor: studio.panelRaised },
   exportRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,27 +303,12 @@ const styles = StyleSheet.create({
     borderBottomColor: studio.hairline,
   },
   exportMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: 10 },
-  exportCover: { width: 46, height: 46, borderRadius: 10 },
-  exportCoverEmpty: { backgroundColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
+  exportCover: { width: 54, height: 54, borderRadius: 14 },
+  exportCoverEmpty: { backgroundColor: studio.panelRaised, alignItems: 'center', justifyContent: 'center' },
   exportShare: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  tabs: {
-    flexDirection: 'row',
-    marginTop: spacing[4],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: studio.hairline,
-  },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 12,
-  },
-  line: { position: 'absolute', left: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: studio.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 18, marginTop: spacing[4] },
   newTile: {
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: glass.borderStrong,
