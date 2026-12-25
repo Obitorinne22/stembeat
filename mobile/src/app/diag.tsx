@@ -205,7 +205,7 @@ export default function Diag() {
   );
 }
 
-const CRASH_KIND = { get error() { return tr('ошибка'); }, get fatal() { return tr('ошибка (поймана)'); }, get screen() { return tr('экран'); }, get closed() { return tr('вылет'); }, get memory() { return tr('память'); } } as const;
+const CRASH_KIND = { get error() { return tr('ошибка'); }, get fatal() { return tr('ошибка (поймана)'); }, get screen() { return tr('экран'); }, get closed() { return tr('вылет'); }, get memory() { return tr('память'); }, get freeze() { return tr('зависание'); } } as const;
 
 const yesNo = (c: Check) => (c === 'wait' ? tr('проверяю…') : c === 'yes' ? tr('да') : tr('нет'));
 

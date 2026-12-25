@@ -33,6 +33,7 @@ export default function Processing() {
   const { id, then } = useLocalSearchParams<{ id: string; then?: string }>();
   const track = useStore((s) => s.tracks.find((t) => t.id === id));
   const removeTrack = useStore((s) => s.removeTrack);
+  const updateTrack = useStore((s) => s.updateTrack);
   const topInset = useTopInset();
   const insets = useSafeAreaInsets();
   const [retrying, setRetrying] = useState(false);
@@ -41,15 +42,19 @@ export default function Processing() {
   // strip above it or press «Свернуть». Closing only hides it, the split keeps going.
   const pull = usePull();
   const collapse = pull.close;
+  const leaving = pull.leaving;
 
   // Done: go straight to the track screen.
   useEffect(() => {
     if (track?.status !== 'done') return;
+    // Already sliding away (pulled down, «Свернуть», «Отменить»): it goes back by itself. Navigating
+    // here too went back twice and closed the player under it as well.
+    if (leaving()) return;
     // Split from the player but it did not work out: back to the player, which says why calmly.
-    if (track.plain) router.back();
+    if (track.plain) collapse();
     else if (then === 'studio') router.replace({ pathname: '/studio/[id]', params: { id: track.id } });
     else router.replace({ pathname: '/track/[id]', params: { id: track.id } });
-  }, [track?.status, track?.id, track?.plain, then]);
+  }, [track?.status, track?.id, track?.plain, then, leaving, collapse]);
 
   // Never a blank black screen (user report, 2026-11-28): say what happened and offer a way out.
   if (!track) {
@@ -80,11 +85,18 @@ export default function Processing() {
   };
 
   const cancel = () => {
+    // First: the screen is leaving, so the «done» below does not navigate a second time.
+    collapse();
     stopTracking(track.id);
     if (track.jobId) void cancelJob(track.jobId);
-    deleteTrackFiles(track);
-    removeTrack(track.id);
-    collapse();
+    if (track.plain) {
+      // Split from the player: stop the split only. The track stays in Медиатека and keeps playing
+      // (before, «Отменить» deleted the song and its file while it played).
+      updateTrack(track.id, { status: 'done', progress: 1, stage: '', jobId: null, stemsReady: [], error: null, splitError: null });
+    } else {
+      deleteTrackFiles(track);
+      removeTrack(track.id);
+    }
   };
 
   return (

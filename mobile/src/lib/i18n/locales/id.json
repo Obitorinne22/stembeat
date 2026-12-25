@@ -1230,5 +1230,11 @@
  "@{0} свободен": "@{0} tersedia",
  "@{0} уже занят": "@{0} sudah dipakai",
  "Похожие свободные:": "Mirip dan tersedia:",
- "Уже открыл ссылку? Войти с паролем": "Sudah membuka tautan? Masuk dengan kata sandi"
+ "Уже открыл ссылку? Войти с паролем": "Sudah membuka tautan? Masuk dengan kata sandi",
+ "зависание": "macet",
+ "Экран не закрылся после смахивания": "Layar tidak tertutup setelah digeser",
+ "Интерфейс снова отвечает, не отвечал {0} с": "Antarmuka merespons lagi, sempat macet {0} dtk",
+ "Интерфейс не отвечает с {0}": "Antarmuka tidak merespons sejak {0}",
+ "Приложение не отвечало {0} с": "Aplikasi tidak merespons selama {0} dtk",
+ "последний отклик в {0}": "respons terakhir pukul {0}"
 }

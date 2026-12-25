@@ -1230,5 +1230,11 @@
  "@{0} свободен": "@{0} uygun",
  "@{0} уже занят": "@{0} alınmış",
  "Похожие свободные:": "Benzer ve uygun:",
- "Уже открыл ссылку? Войти с паролем": "Bağlantıyı açtın mı? Şifreyle giriş yap"
+ "Уже открыл ссылку? Войти с паролем": "Bağlantıyı açtın mı? Şifreyle giriş yap",
+ "зависание": "donma",
+ "Экран не закрылся после смахивания": "Kaydırdıktan sonra ekran kapanmadı",
+ "Интерфейс снова отвечает, не отвечал {0} с": "Arayüz yeniden yanıt veriyor, {0} sn takılı kaldı",
+ "Интерфейс не отвечает с {0}": "Arayüz {0} itibarıyla yanıt vermiyor",
+ "Приложение не отвечало {0} с": "Uygulama {0} sn yanıt vermedi",
+ "последний отклик в {0}": "son yanıt {0}"
 }

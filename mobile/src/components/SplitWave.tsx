@@ -44,7 +44,11 @@ export const SplitWave = memo(function SplitWave({
   useEffect(() => {
     cut.value = withTiming(Math.max(0, Math.min(1, progress)) * W, { duration: 600, easing: Easing.out(Easing.quad) });
   }, [progress, W, cut]);
-  const clip = useAnimatedStyle(() => ({ width: cut.value }));
+  // The passed part is uncovered by sliding a full-width window in from the left (its content slides
+  // the other way, so it stands still): transforms only. Animating `width` re-laid out the screen on
+  // every frame, and this screen is open the whole time a track is split.
+  const clip = useAnimatedStyle(() => ({ transform: [{ translateX: cut.value - W }] }));
+  const hold = useAnimatedStyle(() => ({ transform: [{ translateX: W - cut.value }] }));
   const line = useAnimatedStyle(() => ({
     transform: [{ translateX: cut.value - 1 }],
     opacity: cut.value <= 2 || cut.value >= W - 2 ? 0 : 0.85,
@@ -74,8 +78,9 @@ export const SplitWave = memo(function SplitWave({
             ))}
           </Svg>
           <Animated.View
-            style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden', backgroundColor: studio.backgroundBody }, clip]}
+            style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, width: W, overflow: 'hidden' }, clip]}
           >
+            <Animated.View style={[{ width: W, height: H, backgroundColor: studio.backgroundBody }, hold]}>
             <Svg width={W} height={H}>
               {bars.map((a, i) => {
                 const y0 = H / 2 - a / 2;
@@ -92,6 +97,7 @@ export const SplitWave = memo(function SplitWave({
                 ));
               })}
             </Svg>
+            </Animated.View>
           </Animated.View>
           <Animated.View
             pointerEvents="none"

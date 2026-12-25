@@ -485,7 +485,7 @@ export async function play() {
   // Only chosen so far (the home carousel, or the app was just opened): load it now.
   if (!usePlayer.getState().trackId) {
     const chosen = trackById(useStore.getState().nowPlayingId);
-    if (chosen?.status === 'done') load(chosen);
+    if (chosen && playable(chosen)) load(chosen);
   }
   await ensureMode();
   const s = usePlayer.getState();
@@ -671,7 +671,12 @@ function startTicker() {
 
 /** The order the studio player walks: the ready tracks as the library lists them. */
 const queue = createQueue();
-const readyIds = () => useStore.getState().tracks.filter((t) => t.status === 'done').map((t) => t.id);
+/**
+ * Can be played now: split, or a plain track whose split is still running (it plays its own file
+ * meanwhile; before, it dropped out of the queue and the player skipped past it).
+ */
+const playable = (t: Track) => t.status === 'done' || (!!t.plain && (t.status === 'queued' || t.status === 'running'));
+const readyIds = () => useStore.getState().tracks.filter(playable).map((t) => t.id);
 /** The loaded track, or the one the mini-player shows after a restart (not loaded yet). */
 const currentId = () => usePlayer.getState().trackId ?? useStore.getState().nowPlayingId;
 const trackById = (id: string | null) => (id ? (useStore.getState().tracks.find((t) => t.id === id) ?? null) : null);
@@ -723,7 +728,7 @@ const isReady = (id: string) => readyIds().includes(id);
 /** Play another track from the list now (a row in «Очередь»). */
 export function playTrack(id: string) {
   const t = trackById(id);
-  if (!t || t.status !== 'done') return;
+  if (!t || !playable(t)) return;
   pause();
   switchTo(t);
 }

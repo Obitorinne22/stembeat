@@ -1230,5 +1230,11 @@
  "@{0} свободен": "@{0} is available",
  "@{0} уже занят": "@{0} is taken",
  "Похожие свободные:": "Similar and available:",
- "Уже открыл ссылку? Войти с паролем": "Already opened the link? Sign in with password"
+ "Уже открыл ссылку? Войти с паролем": "Already opened the link? Sign in with password",
+ "зависание": "freeze",
+ "Экран не закрылся после смахивания": "The screen did not close after the swipe",
+ "Интерфейс снова отвечает, не отвечал {0} с": "The interface responds again, it was stuck for {0} s",
+ "Интерфейс не отвечает с {0}": "The interface has not responded since {0}",
+ "Приложение не отвечало {0} с": "The app did not respond for {0} s",
+ "последний отклик в {0}": "last response at {0}"
 }
