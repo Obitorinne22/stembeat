@@ -10,10 +10,10 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, Headphones, Pause, Play, SkipBack, SlidersHorizontal, Trash2 } from 'lucide-react-native';
+import { Captions, ChevronRight, Headphones, Pause, Play, ScrollText, SkipBack, SlidersHorizontal, Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActionSheetIOS, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fader } from '@/components/Fader';
 import { Glass } from '@/components/Glass';
 import { Grabber } from '@/components/Grabber';
+import { LyricsStage } from '@/components/LyricsStage';
 import { DockPanel, dockCard } from '@/components/DockPanel';
 import { Toggle } from '@/components/Toggle';
 import { PanelRow, VoicePanel } from '@/components/VoicePanel';
@@ -66,6 +67,7 @@ import {
   takeIn,
   takeStart,
   takeUri,
+  transcribeTake,
   tuneKey,
   VOCAL_PRESETS,
   type StudioTake,
@@ -76,6 +78,7 @@ import { releaseTakes, setTakeSources, setTakeVolume, type TakeSource } from '@/
 import { playbackRate } from '@/lib/tools';
 import { VoiceRecorder } from '@/lib/voiceRecorder';
 import { alignTake } from '@/lib/align';
+import { addLines, lyricsText, placeHeard } from '@/lib/lyrics';
 import { dock, font, GUTTER, spacing, stem, studio, type } from '@/theme';
 
 // Record = the one signal red (Hella Sound).
@@ -114,6 +117,10 @@ export default function StudioScreen() {
   const [selected, setSelected] = useState<string | null>(null);
   /** Voice settings open without a take: the voice the next take starts with. */
   const [voiceOpen, setVoiceOpen] = useState(false);
+  /** «Текст песни» in place of the wave; opens by itself when the song already has words. */
+  const [showLyrics, setShowLyrics] = useState(() => !!track?.lyrics?.length);
+  /** The take whose words the server is listening to now. */
+  const [hearing, setHearing] = useState<string | null>(null);
   const [mixing, setMixing] = useState(false);
   /** A short line under the timeline: what the app did by itself (aligned the take…). */
   const [note, setNote] = useState<string | null>(null);
@@ -407,6 +414,37 @@ export default function StudioScreen() {
     if (k) updateTake(track.id, takeId, { recordedAt: k.recordedAt + shift });
   };
 
+  // «Распознать текст»: the take's words become lines of «Текст песни», each at the moment it is sung.
+  const recognize = async (k: StudioTake) => {
+    if (hearing) return;
+    setHearing(k.id);
+    try {
+      const heard = await transcribeTake(track, k, lyricsText(track.lyrics));
+      const lines = placeHeard(heard, takeIn(k));
+      if (!lines.length) {
+        Alert.alert('Слов не слышно', 'В этом дубле сервер не разобрал слов. Попробуй дубль, где голос громче бита.');
+        return;
+      }
+      const had = useStore.getState().tracks.find((t) => t.id === track.id)?.lyrics ?? [];
+      const apply = (mode: 'replace' | 'add') => {
+        updateTrack(track.id, { lyrics: mode === 'replace' ? lines : addLines(had, lines) });
+        setShowLyrics(true);
+        setNote(`${k.name}: распознано строк — ${lines.length}. Проверь слова: карандаш внизу текста открывает правку.`);
+      };
+      if (!had.some((l) => l.text.trim())) return apply('replace');
+      const pick = await askLyricsMode(lines.length);
+      if (pick) apply(pick);
+    } catch (e) {
+      const m = (e as Error).message;
+      Alert.alert(
+        'Не получилось распознать',
+        /network|fetch|connect/i.test(m) ? 'Сервер не отвечает. Попробуй, когда будет связь.' : m,
+      );
+    } finally {
+      setHearing(null);
+    }
+  };
+
   const deleteTake = (k: StudioTake) =>
     Alert.alert(`Удалить «${k.name}»?`, 'Запись удалится с телефона.', [
       { text: 'Отмена', style: 'cancel' },
@@ -435,12 +473,29 @@ export default function StudioScreen() {
           </Text>
         </View>
         <Clock length={length} recording={!!recording} />
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: showLyrics }}
+          accessibilityLabel="Текст песни"
+          onPress={() => setShowLyrics(!showLyrics)}
+          hitSlop={4}
+          style={({ pressed }) => [styles.lyricsBtn, showLyrics && styles.lyricsBtnOn, pressed && { opacity: 0.7 }]}
+        >
+          <ScrollText size={20} color={showLyrics ? studio.onPrimary : studio.textStrong} />
+        </Pressable>
       </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* The stage takes all free height, so the screen has no empty middle; with a take open it
             gets smaller and the take's settings follow. */}
+        {showLyrics ? (
+          <LyricsStage
+            lines={track.lyrics ?? []}
+            onEdit={() => router.push(`/lyrics/${track.id}`)}
+            style={[styles.stage, sel || (voiceOpen && !recording) ? { height: 170 } : { flex: 1, minHeight: 200 }]}
+          />
+        ) : (
         <VoiceStage
           track={track}
           takes={takes}
@@ -451,6 +506,7 @@ export default function StudioScreen() {
           onMove={moveTake}
           style={[styles.stage, sel || (voiceOpen && !recording) ? { height: 150 } : { flex: 1, minHeight: 170 }]}
         />
+        )}
         <Timeline
           track={track}
           takes={takes}
@@ -500,6 +556,8 @@ export default function StudioScreen() {
             take={sel}
             status={busy[sel.id] ?? null}
             voice={voicePanel(sel)}
+            hearing={hearing === sel.id}
+            onRecognize={() => void recognize(sel)}
             onPatch={(patch) => updateTake(track.id, sel.id, patch)}
             onDelete={() => deleteTake(sel)}
           />
@@ -799,12 +857,16 @@ function TakePanel({
   take,
   status,
   voice,
+  hearing,
+  onRecognize,
   onPatch,
   onDelete,
 }: {
   take: StudioTake;
   status: string | null;
   voice: ReactNode;
+  hearing: boolean;
+  onRecognize: () => void;
   onPatch: (patch: Partial<StudioTake>) => void;
   onDelete: () => void;
 }) {
@@ -820,11 +882,15 @@ function TakePanel({
           accessibilityLabel={take.on ? 'Выключить дубль' : 'Включить дубль'}
           onPress={() => onPatch({ on: !take.on })}
         />
+        <IconButton label="Распознать текст дубля" onPress={onRecognize} disabled={hearing}>
+          {hearing ? <ActivityIndicator size="small" color={studio.textPrimary} /> : <Captions size={17} color={studio.textPrimary} />}
+        </IconButton>
         <IconButton label="Удалить дубль" onPress={onDelete}>
           <Trash2 size={16} color={studio.textPrimary} />
         </IconButton>
       </View>
       {status ? <Text style={[type.caption, { fontSize: 12 }]}>{status}</Text> : null}
+      {hearing ? <Text style={[type.caption, { fontSize: 12 }]}>Слушаю слова… обычно до минуты.</Text> : null}
 
       <SectionLabel>Голос</SectionLabel>
       {voice}
@@ -885,6 +951,24 @@ function askFormat(): Promise<'mp3' | 'wav' | null> {
   });
 }
 
+function askLyricsMode(n: number): Promise<'replace' | 'add' | null> {
+  const title = `Распознано строк: ${n}`;
+  return new Promise((resolve) => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title, message: 'В песне уже есть текст.', options: ['Добавить к тексту', 'Заменить весь текст', 'Отмена'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
+        (i) => resolve(i === 0 ? 'add' : i === 1 ? 'replace' : null),
+      );
+    } else {
+      Alert.alert(title, 'В песне уже есть текст.', [
+        { text: 'Отмена', style: 'cancel', onPress: () => resolve(null) },
+        { text: 'Заменить', style: 'destructive', onPress: () => resolve('replace') },
+        { text: 'Добавить', onPress: () => resolve('add') },
+      ]);
+    }
+  });
+}
+
 function confirmVoiceOnly(): Promise<boolean> {
   return new Promise((resolve) =>
     Alert.alert('Трек не разделён', 'Сервер не знает этот бит, поэтому в файл попадёт только голос. Свести?', [
@@ -899,6 +983,17 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER, paddingBottom: spacing[2] },
   scroll: { flexGrow: 1, paddingHorizontal: GUTTER, paddingBottom: spacing[4], gap: spacing[3] },
   stage: { marginHorizontal: -GUTTER },
+  lyricsBtn: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(237,235,230,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
+  },
+  lyricsBtnOn: { backgroundColor: studio.primary, borderColor: studio.primary },
   clock: { ...font.heavy, fontSize: 34, lineHeight: 38, letterSpacing: -0.5, color: studio.textStrong, fontVariant: ['tabular-nums'] },
   timeline: { borderRadius: 20, padding: 10 },
   beatLane: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 2 },
