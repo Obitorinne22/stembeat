@@ -23,8 +23,8 @@ export function Toggle({ value, onValueChange, onLight, accessibilityLabel }: {
 
   const onBg = onLight ? dock.ink : studio.textStrong;
   const offBg = onLight ? dock.highlight : '#FFFFFF26';
-  const knobOn = onLight ? dock.card : studio.backgroundBody;
-  const knobOff = onLight ? dock.card : studio.textSecondary;
+  const knobOn = onLight ? dock.onInk : studio.backgroundBody;
+  const knobOff = onLight ? dock.textSecondary : studio.textSecondary;
 
   return (
     <Pressable

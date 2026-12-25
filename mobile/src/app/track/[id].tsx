@@ -17,6 +17,7 @@ import { SwipeTrack } from '@/components/SwipeTrack';
 import { ToolSheet, type ToolId } from '@/components/ToolSheet';
 import { TrackInfoSheet } from '@/components/TrackInfoSheet';
 import { useTopInset } from '@/components/useTopInset';
+import { Backdrop } from '@/components/Backdrop';
 import { TrackArt } from '@/components/TrackArt';
 import { IconButton, PillButton, SectionLabel } from '@/components/ui';
 import { Waveform } from '@/components/Waveform';
@@ -164,10 +165,10 @@ export default function TrackScreen() {
   const keyNow = transposeKey(track.key, tools.key);
   const parsed = parseKey(keyNow);
   const cam = parsed ? camelotLabel(parsed) : null;
-  const meta = [bpmNow ? `${bpmNow} BPM` : null, keyNow].filter(Boolean).join(' · ');
 
   return (
     <PullScreen pull={pull}>
+    <Backdrop uri={coverUri(track)} seed={track.id} />
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
       <View style={[styles.content, { paddingTop: topInset }]}>
         {/* Everything above the lanes can be pulled down to fold the screen into the mini-player. */}
@@ -251,12 +252,6 @@ export default function TrackScreen() {
               <Pencil size={20} color={studio.textSecondary} />
             </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tr('{meta}. Открыть проверку сервера и звука', { meta })}
-            onPress={() => router.push({ pathname: '/diag', params: { id: track.id } })}
-            hitSlop={6}
-          >
             {/* Thin round outlines, one style for tempo, key and Camelot; the time is plain text. */}
             <View style={styles.meta}>
               {[bpmNow ? `${bpmNow} BPM` : null, keyNow, cam].filter(Boolean).map((x) => (
@@ -269,7 +264,6 @@ export default function TrackScreen() {
                 {` / ${formatTime(track.duration ?? duration)}`}
               </Text>
             </View>
-          </Pressable>
           {noStems ? (
             <Notice
               title={track.demo ? tr('Трек ещё не разделён') : problem === 'offline' ? tr('Нет связи с сервером') : tr('Ошибка загрузки')}
@@ -377,7 +371,7 @@ export default function TrackScreen() {
             style={styles.tool}
           >
             <View style={[styles.toolIcon, { backgroundColor: dock.ink, borderColor: dock.ink }]}>
-              <SlidersVertical size={18} color={dock.card} />
+              <SlidersVertical size={18} color={dock.onInk} />
             </View>
             <Text style={[type.caption, { fontSize: 10, color: dock.textPrimary, fontWeight: '600' }]}>{tr('Пульт')}</Text>
           </Pressable>
@@ -529,7 +523,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderRadius: DOCK_CARD_RADIUS,
-    backgroundColor: studio.panelRaised,
+    backgroundColor: studio.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.glassEdge,
   },
   noticeTitle: { ...font.semibold, fontSize: 15, color: studio.textStrong },
   noticeBtn: { height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: studio.primary, justifyContent: 'center' },
@@ -562,9 +558,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 15,
     borderRadius: 17,
-    backgroundColor: studio.panelRaised,
+    backgroundColor: studio.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.glassEdge,
   },
-  chipOn: { backgroundColor: studio.primary },
+  chipOn: { backgroundColor: studio.primary, borderColor: studio.primary },
   chipText: { ...font.semibold, fontSize: 15, letterSpacing: -0.2 },
   ms: {
     width: 34,

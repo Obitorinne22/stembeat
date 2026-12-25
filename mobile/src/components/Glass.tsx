@@ -9,12 +9,13 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 
 import { studio } from '@/theme';
+import { LIQUID, LiquidGlass } from './LiquidGlass';
 
 const paper = studio.textPrimary;
 
 export const glass = {
-  // Cards and chips: a cool grey (user, 2026-11-09: dark glass on every card is too much).
-  fill: 'rgba(237,235,230,0.07)',
+  // Cards and chips: clear glass, hardly a tint (user, 2026-12-25: the grey panels hit the eyes).
+  fill: studio.glass,
   // Islands and pills: a dark smoky tint, not grey (user, 2026-11-09: «цвет островков серый»).
   fillStrong: 'rgba(14,14,14,0.66)',
   // Menu islands (tab bar, mini-player, track tools): grey again as at first, in a cooler shade
@@ -73,6 +74,7 @@ export function Glass({
   const inner: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(flat)) (INNER_KEYS.has(k) ? inner : outer)[k] = v;
 
+  const clear = !strong && !dark && !ink && !island;
   const edge = 1;
   const r = Math.max(0, Math.min(radius, box.h / 2, box.w / 2) - edge / 2);
 
@@ -92,20 +94,21 @@ export function Glass({
         }
         style={[{ flexGrow: 1, overflow: 'hidden', borderRadius: radius }, inner as ViewStyle]}
       >
-        <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
+        {/* Clear cards lie on a dark, already blurred backdrop: a dark blur over it only made them grey. */}
+        {clear ? (LIQUID ? <LiquidGlass light radius={radius} style={StyleSheet.absoluteFill} /> : null) : <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />}
         <View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: ink ? glass.fillInk : dark ? glass.fillDark : island ? glass.fillIsland : strong ? glass.fillStrong : glass.fill,
+              backgroundColor: clear && LIQUID ? 'transparent' : ink ? glass.fillInk : dark ? glass.fillDark : island ? glass.fillIsland : strong ? glass.fillStrong : glass.fill,
             },
           ]}
         />
         {/* Sheen: light falls on the top half of the glass. */}
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
+          colors={[clear ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 0.6 }}
           style={StyleSheet.absoluteFill}

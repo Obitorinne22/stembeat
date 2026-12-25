@@ -296,7 +296,7 @@ function ExportRow({ track, item }: { track: Track; item: TrackExport }) {
 const ON_SCENE = studio.textStrong;
 
 const styles = StyleSheet.create({
-  onScene: { borderRadius: 22, backgroundColor: studio.panelRaised },
+  onScene: { borderRadius: 22, backgroundColor: studio.glass },
   exportRow: {
     flexDirection: 'row',
     alignItems: 'center',

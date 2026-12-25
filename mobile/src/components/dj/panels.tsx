@@ -243,7 +243,7 @@ export function Cover({ track, size }: { track: Track | null; size: number }) {
   // Xerox halftone from the track id (Hella Sound), dim while the deck is empty.
   return (
     <View style={{ opacity: track ? 1 : 0.35 }}>
-      <XeroxCover seed={track?.id ?? 'empty'} size={size} radius={size * 0.12} />
+      <XeroxCover size={size} radius={size * 0.12} />
     </View>
   );
 }

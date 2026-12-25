@@ -18,6 +18,7 @@ import { presetById } from '@/lib/presets';
 import { effectiveMix, stripsOf, toolsOf, useStore } from '@/lib/store';
 import { volumeDb } from '@/lib/tools';
 import { spacing, stem, STEM_ORDER, studio, type, type StemId, font } from '@/theme';
+import { Backdrop } from '@/components/Backdrop';
 import { CoverDisc } from '@/components/CoverDisc';
 import { coverUri } from '@/lib/files';
 import { tr } from '@/lib/i18n';
@@ -61,6 +62,7 @@ export default function Mixer() {
 
   return (
     <PullScreen pull={pull}>
+      <Backdrop uri={coverUri(track)} seed={track.id} />
       <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: spacing[4], paddingTop: topInset }}>
         {/* Pull down here (handle, title row) to close; the faders below never close the screen. */}
         <PullStrip pull={pull}>
@@ -72,7 +74,7 @@ export default function Mixer() {
         </PullStrip>
 
         <View style={[styles.panel, styles.transport]}>
-          <CoverDisc size={40} uri={coverUri(track)} seed={track.id} />
+          <CoverDisc size={40} uri={coverUri(track)} />
           <IconButton label={isPlaying ? tr('Пауза') : tr('Играть')} filled diameter={40} onPress={toggle}>
             {isPlaying ? (
               <Pause size={14} color={studio.onPrimary} fill={studio.onPrimary} />
@@ -224,7 +226,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[2],
     paddingHorizontal: spacing[2],
   },
-  panel: { backgroundColor: studio.panel, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline, borderRadius: 22 },
+  panel: { backgroundColor: studio.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: studio.glassEdge, borderRadius: 22 },
   transport: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   clock: { ...font.bold, fontSize: 24, fontVariant: ['tabular-nums'], color: studio.textPrimary },
   console: { flex: 1, marginTop: 12, marginBottom: 12, flexDirection: 'row', overflow: 'hidden', borderRadius: 22 },

@@ -13,6 +13,7 @@ import { Platform } from 'react-native';
 import type * as AudioApi from 'react-native-audio-api';
 
 import { logError } from './crashlog';
+import { FFT_LONG, FFT_SHORT } from './spectrum';
 import { bandKind, EQ_FREQS, EQ_Q, EQ_RANGE } from './eq';
 
 type Api = typeof AudioApi;
@@ -149,6 +150,8 @@ export class StemDeck<K extends string = string> {
   private clipMaster: Gain;
   /** Taps the output for the spectrum on the EQ screen (passes the sound through unchanged). */
   private analyser: Analyser;
+  /** The same with a long window, for the bass bars (lib/spectrum.ts). */
+  private analyserLong: Analyser;
   /** Gain that brings the loaded stems to about -14 LUFS (1 until they are measured). */
   private normGain = 1;
   private fx: DeckFx = NEUTRAL_FX;
@@ -242,12 +245,15 @@ export class StemDeck<K extends string = string> {
     this.loud.connect(this.limiter);
     this.limiter.connect(this.ceilingGain);
     this.analyser = c.createAnalyser();
-    this.analyser.fftSize = 2048;
-    this.analyser.smoothingTimeConstant = 0.78;
-    this.analyser.minDecibels = -90;
-    this.analyser.maxDecibels = -10;
+    this.analyser.fftSize = FFT_SHORT;
+    this.analyserLong = c.createAnalyser();
+    this.analyserLong.fftSize = FFT_LONG;
+    // No smoothing here: the bars have their own rise and fall on the UI thread, every frame.
+    this.analyser.smoothingTimeConstant = 0;
+    this.analyserLong.smoothingTimeConstant = 0;
     this.ceilingGain.connect(this.analyser);
-    this.analyser.connect(c.destination);
+    this.analyser.connect(this.analyserLong);
+    this.analyserLong.connect(c.destination);
     this.setFx(NEUTRAL_FX);
   }
 
@@ -593,14 +599,10 @@ export class StemDeck<K extends string = string> {
     this.geqTrim.gain.setTargetAtTime(10 ** (trim / 20), now, 0.03);
   }
 
-  /** Bins of the output spectrum, 0..255 each (analyser.frequencyBinCount of them). */
-  get spectrumBins() {
-    return this.analyser.frequencyBinCount;
-  }
-
-  /** The output spectrum into `out` (bytes, 0 = minDecibels, 255 = maxDecibels). */
-  readSpectrum(out: Uint8Array) {
-    this.analyser.getByteFrequencyData(out);
+  /** The output spectrum in dB per bin: the long window (bass) and the short one (the rest). */
+  readSpectrum(long: Float32Array, short: Float32Array) {
+    this.analyserLong.getFloatFrequencyData(long);
+    this.analyser.getFloatFrequencyData(short);
   }
 
   /** DJ: the deck's 3-band EQ in dB (a kill is about -50 dB). */
@@ -846,6 +848,7 @@ export class StemDeck<K extends string = string> {
       this.geqTrim,
       this.clipMaster,
       this.analyser,
+      this.analyserLong,
     ].forEach(cut);
   }
 }

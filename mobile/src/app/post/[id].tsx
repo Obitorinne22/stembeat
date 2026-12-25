@@ -4,14 +4,15 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Heart, ListPlus, MoreHorizontal, Pause, Play, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Backdrop } from '@/components/Backdrop';
 import { Glass } from '@/components/Glass';
 import { RepeatButton, ShuffleButton } from '@/components/PlayModeButtons';
 import { SwipeTrack } from '@/components/SwipeTrack';
-import { AuthorRow, Tag, toggleLike } from '@/components/Scene';
+import { ArtistName, AuthorRow, Tag, toggleLike } from '@/components/Scene';
 import { Grabber } from '@/components/Grabber';
-import { PullScreen, PullStrip, usePull } from '@/components/pull';
+import { PullScreen, PullScroll, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton } from '@/components/ui';
 import { takeBeat } from '@/lib/beats';
@@ -23,6 +24,7 @@ import { clock, deletePost, fetchCredit, fetchPost, type Credit, type Post } fro
 import { pauseScene, playPost, seekScene, skipScene, skipSceneBack, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, spacing, stem, studio, type } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
+import { postSeed } from '@/lib/artSeed';
 import { tr } from '@/lib/i18n';
 
 export default function PostScreen() {
@@ -126,7 +128,8 @@ export default function PostScreen() {
 
   return (
     <PullScreen pull={pull}>
-      <ScrollView contentContainerStyle={{ paddingTop: top + 64, paddingBottom: 48 }}>
+      <Backdrop uri={post.coverUrl} seed={postSeed(post.id)} />
+      <PullScroll contentContainerStyle={{ paddingTop: top + 64, paddingBottom: 48 }}>
         <SwipeTrack style={styles.art} onNext={skipScene} onPrev={skipSceneBack} disabled={!isCurrent}>
           {post.coverUrl ? (
             <>
@@ -140,7 +143,7 @@ export default function PostScreen() {
               <Image source={{ uri: post.coverUrl }} style={styles.cover} contentFit="cover" transition={200} />
             </>
           ) : (
-            <CoverDisc size={240} seed={post.id} />
+            <CoverDisc size={240} />
           )}
         </SwipeTrack>
 
@@ -152,6 +155,9 @@ export default function PostScreen() {
             {post.genre ? <Tag label={post.genre} /> : null}
           </View>
           <Text style={[type.title, { fontSize: 26, lineHeight: 30 }]}>{post.title}</Text>
+          <Text numberOfLines={1} style={[type.caption, { fontSize: 15 }]}>
+            <ArtistName username={post.author.username} />
+          </Text>
           <Text style={type.mono}>
             {[post.bpm ? `${post.bpm} BPM` : null, clock(post.duration)].filter(Boolean).join(' · ')}
           </Text>
@@ -308,7 +314,7 @@ export default function PostScreen() {
             })}
           </View>
         )}
-      </ScrollView>
+      </PullScroll>
 
       <PullStrip pull={pull} style={[styles.top, { top }]}>
         <View pointerEvents="box-none" style={styles.grab}>

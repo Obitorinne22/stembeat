@@ -75,7 +75,10 @@ async function render(pages, files) {
 }
 
 const args = process.argv.slice(2);
-if (args[0] === '--sheet') {
+const direct = import.meta.url.endsWith(process.argv[1]?.split('/').pop() ?? '-');
+if (!direct) {
+  // Imported for logoSvg (make-art.mjs): draw nothing.
+} else if (args[0] === '--sheet') {
   // Variants side by side at 1024 (scaled), 180 and 60 points: how they read as a home-screen icon.
   const tiles = Object.entries(VARIANTS).map(([key, v]) => {
     const big = draw(300, v);

@@ -1,5 +1,6 @@
 // Profile: photo, name, optional last name, @nickname and bio. It is the public page other people
 // will see when tracks are shared («Сцена», SoundCloud-like). Saved to Supabase `profiles`.
+import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { Camera, ChevronLeft } from 'lucide-react-native';
@@ -185,13 +186,16 @@ export default function ProfileScreen() {
 
           <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>
             {user?.email ? <Text style={type.mono}>{user.email}</Text> : null}
-            <PillButton label={tr('Проверка сервера и звука')} variant="outline" onPress={() => router.push('/diag')} />
             <PillButton label={tr('Выйти')} variant="outline" onPress={confirmSignOut} />
             {user && user.provider !== 'demo' ? (
               <Pressable accessibilityRole="button" onPress={confirmDelete} disabled={busy} style={{ padding: spacing[3] }}>
                 <Text style={[type.caption, { color: studio.red }]}>{tr('Удалить аккаунт')}</Text>
               </Pressable>
             ) : null}
+            {/* The service screen is for us, not for listeners (user, 2026-12-25): hold the version to open it. */}
+            <Pressable onLongPress={() => router.push('/diag')} delayLongPress={700} hitSlop={12} style={{ padding: spacing[2] }}>
+              <Text style={[type.caption, { fontSize: 12, color: studio.textMuted }]}>Hella Sound {Constants.expoConfig?.version ?? ''}</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

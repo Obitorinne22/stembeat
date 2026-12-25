@@ -16,13 +16,13 @@ import {
   X,
 } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AudioRoute, RoutePickerView, type AudioOutput } from '../../modules/audio-route';
 import { CoverDisc } from './CoverDisc';
 import { Grabber } from './Grabber';
-import { PullSheet } from './pull';
+import { PullScroll, PullSheet } from './pull';
 import { coverUri } from '@/lib/files';
 import { playTrack, setSleepTimer, upcoming, usePlayer } from '@/lib/player';
 import { usePlayMode } from '@/lib/playMode';
@@ -99,7 +99,7 @@ export function MoreSheet({
     if (then) setTimeout(then, 120);
   };
   return (
-    <PullSheet visible={visible} onClose={closed} glass strip={(close) => <Strip title={tr('Трек')} close={close} />}>
+    <PullSheet visible={visible} onClose={closed} strip={(close) => <Strip title={tr('Трек')} close={close} />}>
       {(close) => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
           <Row icon={<Share2 {...ICON} />} label={tr('Поделиться')} onPress={pick(close, onShare)} />
@@ -138,7 +138,7 @@ function TrackLine({ track, onPress, right }: { track: Track; onPress?: () => vo
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
     >
-      <CoverDisc size={44} uri={coverUri(track)} seed={track.id} style={{ borderRadius: 10 }} />
+      <CoverDisc size={44} uri={coverUri(track)} style={{ borderRadius: 10 }} />
       <Text numberOfLines={1} style={[styles.rowLabel, { flex: 1 }]}>
         {track.title}
       </Text>
@@ -174,14 +174,13 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
         setPicking(false);
         onClose();
       }}
-      glass
       style={{ height: Math.round(height * 0.6) }}
       strip={(close) => <Strip title={picking ? tr('Таймер сна') : tr('Очередь')} close={close} />}
     >
       {() => (
         <View style={{ flex: 1 }}>
           {picking ? (
-            <ScrollView contentContainerStyle={{ paddingBottom: spacing[3] }}>
+            <PullScroll contentContainerStyle={{ paddingBottom: spacing[3] }}>
               {SLEEP_MINUTES.map((m) => (
                 <Row
                   key={m}
@@ -213,9 +212,9 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
                   }}
                 />
               ) : null}
-            </ScrollView>
+            </PullScroll>
           ) : (
-            <ScrollView contentContainerStyle={{ paddingBottom: spacing[3] }}>
+            <PullScroll contentContainerStyle={{ paddingBottom: spacing[3] }}>
               {current ? (
                 <>
                   <Text style={styles.section}>{tr('Сейчас играет')}</Text>
@@ -261,7 +260,7 @@ export function QueueSheet({ visible, onClose }: { visible: boolean; onClose: ()
               ) : (
                 <Text style={styles.empty}>{tr('Это последний трек. Добавь ещё через «+» или включи повтор.')}</Text>
               )}
-            </ScrollView>
+            </PullScroll>
           )}
           {/* Перемешать and Таймер сна at the bottom, like Spotify's queue. Text-only pills (app-design-standard). */}
           <View style={[styles.footer, { paddingBottom: Math.max(bottom, spacing[3]) }]}>
@@ -329,7 +328,7 @@ export function DevicesSheet({ visible, onClose }: { visible: boolean; onClose: 
   const here = onPhone(out);
 
   return (
-    <PullSheet visible={visible} onClose={onClose} glass strip={(close) => <Strip title={tr('Устройства')} close={close} />}>
+    <PullSheet visible={visible} onClose={onClose} strip={(close) => <Strip title={tr('Устройства')} close={close} />}>
       {() => (
         <View style={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
           <Text style={styles.section}>{tr('Сейчас играет на')}</Text>

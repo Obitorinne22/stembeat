@@ -14,14 +14,13 @@ import { clock, setLiked, type Author, type Post } from '@/lib/scene';
 import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, stem, studio, type, font } from '@/theme';
 import { Glass, glass } from './Glass';
-import { Halftone, halftoneFor } from './Halftone';
+import { LogoCover } from './LogoCover';
 import { Mask } from './Mask';
 import { Avatar } from './ui';
 import { tr } from '@/lib/i18n';
 
 /**
- * A post's cover, or (without a picture) a xerox halftone with the mini mask, picked from the post's
- * id so each one keeps its own look (Hella Sound, 2026-11-26).
+ * A post's cover, or (without a picture) our logo on black.
  */
 export function PostCover({
   post,
@@ -35,25 +34,12 @@ export function PostCover({
   return post.coverUrl ? (
     <Image source={{ uri: post.coverUrl }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" transition={200} />
   ) : (
-    <XeroxCover seed={post.id ?? post.title ?? ''} size={size} radius={radius} />
+    <XeroxCover size={size} radius={radius} />
   );
 }
 
-export function XeroxCover({ seed, size, radius = 14 }: { seed: string; size: number; radius?: number }) {
-  // The paper mask needs an ink halftone behind it: on the light one it cannot be seen.
-  const picked = halftoneFor(seed);
-  const kind = picked === 'paper' ? 'ink' : picked;
-  return (
-    <Halftone
-      kind={kind}
-      width={size}
-      height={size}
-      scale={size < 80 ? 0.8 : 1}
-      style={{ borderRadius: Math.min(radius, size / 2), alignItems: 'center', justifyContent: 'center' }}
-    >
-      {size >= 40 ? <Mask width={size * 0.5} cable={false} grain={size >= 120} /> : null}
-    </Halftone>
-  );
+export function XeroxCover({ size, radius = 14 }: { size: number; radius?: number }) {
+  return <LogoCover size={size} radius={Math.min(radius, size / 2)} />;
 }
 
 export function Chips<T extends string>({
@@ -262,7 +248,7 @@ export function CollectionCard({ item, width }: { item: Collection; width: numbe
         {item.coverUrl ? (
           <Image source={{ uri: item.coverUrl }} style={{ width, height: width }} contentFit="cover" transition={200} />
         ) : (
-          <XeroxCover seed={item.id} size={width} radius={0} />
+          <XeroxCover size={width} radius={0} />
         )}
         <View style={styles.cKind}>
           <Text style={styles.tagText}>{item.kind === 'album' ? tr('Альбом') : tr('Плейлист')}</Text>
@@ -476,6 +462,24 @@ export function ArtistBubble({ author, size = 92 }: { author: Author; size?: num
  * A track of «Сцена» as a flat row: tap plays / pauses it, the arrow opens its page (beat, stems,
  * «Записать на этот бит»), holding it does the same.
  */
+/** A name inside a line of text that opens the artist's page (user, 2026-12-25: «проваливаться»). */
+export function ArtistName({ username }: { username: string }) {
+  return (
+    <Text
+      accessibilityRole="link"
+      accessibilityLabel={tr('Профиль {username}', { username })}
+      suppressHighlighting
+      onPress={(e) => {
+        e.stopPropagation?.();
+        router.push({ pathname: '/artist/[username]', params: { username } });
+      }}
+      style={{ color: studio.textPrimary }}
+    >
+      {username}
+    </Text>
+  );
+}
+
 export function PostRow({
   post,
   queue,
@@ -512,7 +516,7 @@ export function PostRow({
           {post.title}
         </Text>
         <Text numberOfLines={1} style={rs.rowSub}>
-          {post.author.username}
+          <ArtistName username={post.author.username} />
           {post.kind === 'set' ? tr(' · сет') : post.openStems ? tr(' · стемы') : ''}
         </Text>
       </Pressable>
@@ -546,7 +550,7 @@ const rs = StyleSheet.create({
   bubbleRing: { borderWidth: 1.5, borderColor: studio.outline, alignItems: 'center', justifyContent: 'center' },
   bubbleName: { ...font.semibold, fontSize: 14, color: studio.textPrimary, textAlign: 'center' },
   row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, borderRadius: 18 },
-  rowOn: { backgroundColor: studio.panelRaised },
+  rowOn: { backgroundColor: studio.glass },
   veil: {
     position: 'absolute',
     top: 0,

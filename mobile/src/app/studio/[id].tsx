@@ -13,12 +13,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Captions, ChevronRight, Headphones, Pause, Play, ScrollText, SkipBack, SlidersHorizontal, Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fader } from '@/components/Fader';
+import { Backdrop } from '@/components/Backdrop';
 import { Glass } from '@/components/Glass';
 import { Grabber } from '@/components/Grabber';
 import { LyricsStage } from '@/components/LyricsStage';
@@ -27,10 +28,10 @@ import { Toggle } from '@/components/Toggle';
 import { PanelRow, VoicePanel } from '@/components/VoicePanel';
 import { clockTenths, VoiceStage } from '@/components/VoiceStage';
 import { scheduleOnRN } from 'react-native-worklets';
-import { PullScreen, PullStrip, usePull } from '@/components/pull';
+import { PullScreen, PullScroll, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { IconButton, PillButton, SectionLabel } from '@/components/ui';
-import { exportUri, shareFile } from '@/lib/files';
+import { coverUri, exportUri, shareFile } from '@/lib/files';
 import {
   formatTime,
   livePosition,
@@ -462,6 +463,7 @@ export default function StudioScreen() {
 
   return (
     <PullScreen pull={pull}>
+    <Backdrop uri={coverUri(track)} seed={track.id} />
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
       {/* Grabber instead of a chevron: pull the header down (or tap the bar) to close. */}
       <PullStrip pull={pull} style={{ paddingTop: topInset }}>
@@ -487,7 +489,7 @@ export default function StudioScreen() {
       </View>
       </PullStrip>
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <PullScroll contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* The stage takes all free height, so the screen has no empty middle; with a take open it
             gets smaller and the take's settings follow. */}
         {showLyrics ? (
@@ -588,9 +590,9 @@ export default function StudioScreen() {
             {tr('Нажми на дубль, чтобы его настроить. Веди пальцем, чтобы передвинуть.')}
           </Text>
         ) : null}
-      </ScrollView>
+      </PullScroll>
 
-      {/* The same white panel as the dock on the home screen. */}
+      {/* The same glass as the tab bar and the mini-player. */}
       <DockPanel>
         <View style={[dockCard, styles.settings]}>
           <View style={styles.row}>
@@ -1020,8 +1022,10 @@ const styles = StyleSheet.create({
   warn: {
     padding: 12,
     gap: 8,
-    borderRadius: 16,
-    backgroundColor: studio.panelRaised,
+    borderRadius: 20,
+    backgroundColor: studio.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.glassEdge,
   },
   panel: { borderRadius: 20, padding: 14, gap: spacing[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40 },
@@ -1038,5 +1042,5 @@ const styles = StyleSheet.create({
   recStop: { width: 28, height: 28, borderRadius: 7, backgroundColor: REC },
   mix: { height: 48, paddingHorizontal: 20, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: dock.ink },
   mixOff: { backgroundColor: dock.highlight },
-  mixText: { ...font.semibold, fontSize: 15, color: dock.card },
+  mixText: { ...font.semibold, fontSize: 15, color: dock.onInk },
 });

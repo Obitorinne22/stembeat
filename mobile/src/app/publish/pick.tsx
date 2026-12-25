@@ -111,7 +111,7 @@ function Row({
         <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" />
       ) : (
         <View style={[styles.cover, styles.coverEmpty]}>
-          <CoverDisc size={48} seed={track.id} />
+          <CoverDisc size={48} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

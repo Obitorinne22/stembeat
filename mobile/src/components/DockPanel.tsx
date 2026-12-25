@@ -1,11 +1,12 @@
-// The white bottom panel, one shape for the whole app: edge to edge, the same rounded top corners as
-// the dock under the tabs, cards on it with the mini-player's corners (DOCK_CARD_RADIUS).
+// The bottom panel of a tool, one shape for the whole app: a floating plate of the same glass as the
+// tab bar and the mini-player (user, 2026-12-25; it was white before), cards on it with DOCK_CARD_RADIUS.
 import type { ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dock, font, spacing } from '@/theme';
+import { LiquidGlass } from './LiquidGlass';
 import { tr } from '@/lib/i18n';
 
 export const DOCK_RADIUS = 30;
@@ -13,22 +14,14 @@ export const DOCK_CARD_RADIUS = 22;
 
 export function DockPanel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { bottom } = useSafeAreaInsets();
-  return <View style={[dockPanel, { paddingBottom: Math.max(bottom, spacing[3]) }, style]}>{children}</View>;
+  return (
+    <LiquidGlass light radius={DOCK_RADIUS} style={[dockPanel, { marginBottom: Math.max(bottom - 10, spacing[2]) }, style]}>
+      {children}
+    </LiquidGlass>
+  );
 }
 
-export const dockPanel: ViewStyle = {
-  paddingTop: spacing[3],
-  paddingHorizontal: spacing[3],
-  gap: spacing[2],
-  backgroundColor: dock.background,
-  borderTopLeftRadius: DOCK_RADIUS,
-  borderTopRightRadius: DOCK_RADIUS,
-  shadowColor: dock.shadow,
-  shadowOpacity: 0.35,
-  shadowRadius: 24,
-  shadowOffset: { width: 0, height: -6 },
-  elevation: 16,
-};
+const dockPanel: ViewStyle = { marginHorizontal: spacing[2], paddingVertical: spacing[3], paddingHorizontal: spacing[3], gap: spacing[2] };
 
 export const dockCard: ViewStyle = {
   borderRadius: DOCK_CARD_RADIUS,
@@ -37,7 +30,7 @@ export const dockCard: ViewStyle = {
   borderColor: dock.hairline,
 };
 
-/** The bottom row of a tool on a white panel: round reset on the left, ink «Готово» over the rest. */
+/** The bottom row of a tool on the glass panel: round reset on the left, ink «Готово» over the rest. */
 export function DockActions({ onReset, onDone, resetLabel = tr('Сбросить'), doneLabel = tr('Готово'), icon }: {
   onReset?: () => void;
   onDone: () => void;
@@ -74,6 +67,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   round: { width: 50, height: 50, borderRadius: 25, backgroundColor: dock.highlight, alignItems: 'center', justifyContent: 'center' },
   done: { flex: 1, height: 50, borderRadius: 25, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },
-  doneText: { ...font.semibold, fontSize: 16, color: dock.card },
+  doneText: { ...font.semibold, fontSize: 16, color: dock.onInk },
   pressed: { opacity: 0.75 },
 });

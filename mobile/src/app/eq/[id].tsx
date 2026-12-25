@@ -12,14 +12,14 @@ import Animated, {
   useAnimatedProps,
   useAnimatedStyle,
   useDerivedValue,
+  useFrameCallback,
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
-import { Image } from 'expo-image';
-import { LinearGradient as ExpoGradient } from 'expo-linear-gradient';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { Backdrop } from '@/components/Backdrop';
 import { CoverDisc } from '@/components/CoverDisc';
 import { DockPanel } from '@/components/DockPanel';
 import { Grabber } from '@/components/Grabber';
@@ -40,7 +40,8 @@ import {
   type EqSettings,
 } from '@/lib/eq';
 import { coverUri } from '@/lib/files';
-import { liveEq, load, play, readSpectrum, toggle, usePlayer } from '@/lib/player';
+import { liveEq, load, outputLatency, play, readSpectrum, toggle, usePlayer } from '@/lib/player';
+import { BARS, meterFrame } from '@/lib/spectrum';
 import { toolsOf, useStore } from '@/lib/store';
 import { dock, font, GUTTER, spacing, studio } from '@/theme';
 import { tr } from '@/lib/i18n';
@@ -50,7 +51,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 /** Points on the drawn curve, log-spaced 20 Hz..20 kHz. */
 const POINTS = 96;
 /** Spectrum bars. */
-const BARS = 48;
+const SILENT: number[] = Array.from({ length: BARS }, () => 0);
 /** The graph shows ±SCALE dB, a little more than the ±12 a band can do, so the knobs never touch the edge. */
 const SCALE = EQ_RANGE + 3;
 const GRID_DB = [12, 6, 0, -6, -12];
@@ -69,8 +70,6 @@ export default function EqScreen() {
   const saved = eqOf(track ? toolsOf(track).eq : undefined);
   const [eq, setEq] = useState<EqSettings>(saved);
   const [active, setActive] = useState(-1);
-  // Which ends of the preset row have more chips hidden: only those ends fade.
-  const [chipEnds, setChipEnds] = useState({ left: false, right: true });
   // The screen keeps its own copy while open and writes the store on release / pick, so a drag
   // never re-renders the lists behind it.
   const eqRef = useRef(saved);
@@ -146,7 +145,7 @@ export default function EqScreen() {
 
   return (
     <PullScreen pull={pull}>
-      <Backdrop uri={coverUri(track)} />
+      <Backdrop uri={coverUri(track)} seed={track.id} />
 
       <PullStrip pull={pull} style={{ paddingTop: topInset }}>
         <Grabber label={tr('Закрыть эквалайзер')} onClose={pull.close} style={{ marginTop: spacing[1] }} />
@@ -158,7 +157,7 @@ export default function EqScreen() {
 
       <View style={styles.trackRow}>
         <View style={styles.trackPill}>
-          <CoverDisc uri={coverUri(track)} seed={track.id} size={30} />
+          <CoverDisc uri={coverUri(track)} size={30} />
           <Text numberOfLines={1} style={styles.trackTitle}>
             {track.title}
           </Text>
@@ -207,23 +206,16 @@ export default function EqScreen() {
 
       <View style={{ flex: 1 }} />
 
-      {/* White panel at the bottom, like the dock on the home screen. */}
+      {/* Glass panel at the bottom, like in every tool. */}
       <DockPanel style={styles.sheet}>
-        {/* The presets scroll inside the panel's margins and fade out at an end with more chips,
-            so they never run past the white panel's edge (user, 2026-12-25). */}
+        {/* The presets run to the panel's own edges, which are the screen's, and are simply cut there:
+            a fade left a milky smear on the black chip (user, 2026-12-25). */}
         <View style={styles.chipsClip}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chips}
             style={{ flexGrow: 0 }}
-            scrollEventThrottle={32}
-            onScroll={(e) => {
-              const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent;
-              const left = o.x > 2;
-              const right = o.x + l.width < c.width - 2;
-              if (left !== chipEnds.left || right !== chipEnds.right) setChipEnds({ left, right });
-            }}
           >
           {EQ_PRESETS.map((p) => {
             const sel = eq.preset === p.id;
@@ -236,29 +228,11 @@ export default function EqScreen() {
                 onPress={() => pick(p.id)}
                 style={[styles.chip, sel && styles.chipOn]}
               >
-                <Text style={[styles.chipText, sel && { color: dock.card }]}>{tr(p.label)}</Text>
+                <Text style={[styles.chipText, sel && { color: dock.onInk }]}>{tr(p.label)}</Text>
               </Pressable>
             );
           })}
           </ScrollView>
-          {chipEnds.left && (
-            <ExpoGradient
-              pointerEvents="none"
-              colors={[dock.background, 'rgba(246,245,242,0)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.chipsFade, { left: 0 }]}
-            />
-          )}
-          {chipEnds.right && (
-            <ExpoGradient
-              pointerEvents="none"
-              colors={['rgba(246,245,242,0)', dock.background]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.chipsFade, { right: 0 }]}
-            />
-          )}
         </View>
 
         <View style={styles.option}>
@@ -276,30 +250,11 @@ export default function EqScreen() {
             <RotateCcw size={20} color={dock.textPrimary} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Готово')} onPress={pull.close} style={styles.done}>
-            <Text style={[styles.softText, { color: dock.card }]}>{tr('Готово')}</Text>
+            <Text style={[styles.softText, { color: dock.onInk }]}>{tr('Готово')}</Text>
           </Pressable>
         </View>
       </DockPanel>
     </PullScreen>
-  );
-}
-
-/** The screen takes the cover's colour like the home screen: the cover blurred under a dark veil,
- * or plain graphite for a track without one. */
-function Backdrop({ uri }: { uri: string | null }) {
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {uri ? (
-        <Image source={{ uri }} blurRadius={60} contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: 0.75 }]} />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: studio.panelRaised }]} />
-      )}
-      <ExpoGradient
-        colors={['rgba(10,10,10,0.35)', 'rgba(10,10,10,0.6)', 'rgba(10,10,10,0.94)']}
-        locations={[0, 0.45, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-    </View>
   );
 }
 
@@ -322,42 +277,41 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
   const activeBand = useSharedValue(-1);
   const startGain = useSharedValue(0);
   const startY = useSharedValue(0);
-  const spectrum = useSharedValue<number[]>(Array.from({ length: BARS }, () => 0));
+  const target = useSharedValue<number[]>(SILENT);
+  const meter = useSharedValue({ level: SILENT, cap: SILENT, hang: SILENT, moving: false });
   const pulse = useBeatPulse(bpm, beatOffset, playing);
 
-  // Live spectrum: the engine's analyser read ~30×/s on the JS thread, drawn on the UI thread.
+  // Live spectrum: the engine's analysers are read ~40×/s on the JS thread; the bars move on the UI
+  // thread on every frame. Readings wait as long as the sound itself takes to reach the ear
+  // (Bluetooth headphones are the late ones), so the bars hit together with the beat.
   useEffect(() => {
     if (!native) return;
-    const binsPerBar: [number, number][] = [];
-    let timer: ReturnType<typeof setInterval> | null = null;
+    const waiting: { due: number; bars: number[] }[] = [];
     const tick = () => {
-      const data = readSpectrum();
-      if (!data) {
-        if (spectrum.value[0] !== 0 || spectrum.value[BARS >> 1] !== 0) spectrum.value = Array.from({ length: BARS }, () => 0);
+      const now = Date.now();
+      const bars = readSpectrum();
+      if (!bars) {
+        waiting.length = 0;
+        if (target.get().some((x) => x > 0)) target.set(SILENT);
         return;
       }
-      if (!binsPerBar.length) {
-        const hzPerBin = 24000 / data.length;
-        for (let b = 0; b < BARS; b++) {
-          const lo = Math.max(1, Math.floor((20 * 1000 ** (b / BARS)) / hzPerBin));
-          const hi = Math.max(lo + 1, Math.floor((20 * 1000 ** ((b + 1) / BARS)) / hzPerBin));
-          binsPerBar.push([lo, Math.min(hi, data.length)]);
-        }
-      }
-      const out: number[] = [];
-      for (let b = 0; b < BARS; b++) {
-        const [lo, hi] = binsPerBar[b];
-        let m = 0;
-        for (let i = lo; i < hi; i++) m = Math.max(m, data[i]);
-        out.push(m / 255);
-      }
-      spectrum.value = out;
+      waiting.push({ due: now + Math.min(400, Math.max(0, outputLatency() * 1000)), bars });
+      let show: number[] | null = null;
+      while (waiting.length && waiting[0].due <= now) show = waiting.shift()!.bars;
+      if (show) target.set(show);
     };
-    timer = setInterval(tick, 33);
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [native, spectrum]);
+    const timer = setInterval(tick, 25);
+    return () => clearInterval(timer);
+  }, [native, target]);
+
+  useFrameCallback((f) => {
+    const m = meter.value;
+    const level = m.level.slice();
+    const cap = m.cap.slice();
+    const hang = m.hang.slice();
+    const moving = meterFrame(target.value, level, cap, hang, Math.min(50, f.timeSincePreviousFrame ?? 16));
+    if (moving || m.moving) meter.value = { level, cap, hang, moving };
+  }, native);
 
   const yOf = (db: number) => {
     'worklet';
@@ -391,15 +345,29 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
     d: curve.value,
     strokeOpacity: (on.value ? 0.06 : 0.02) + (on.value ? 0.2 : 0) * pulse.value,
   }));
+  // Bars are thick round-ended strokes, one path for all of them; the caps are short strokes above.
+  const bw = W / BARS;
+  const thick = Math.max(2, bw - 2);
+  const barTop = (v: number) => {
+    'worklet';
+    return H - thick / 2 - v * (H - 18);
+  };
   const specProps = useAnimatedProps(() => {
-    const s = spectrum.value;
-    const bw = W / BARS;
+    const s = meter.value.level;
     let d = '';
     for (let b = 0; b < BARS; b++) {
-      const h = Math.max(0, s[b]) * (H - 18);
-      if (h < 1) continue;
-      const x = b * bw + 1;
-      d += `M${x.toFixed(1)} ${(H - h).toFixed(1)} h${(bw - 2).toFixed(1)} V${H} h${(-(bw - 2)).toFixed(1)} Z `;
+      if (s[b] < 0.01) continue;
+      d += `M${((b + 0.5) * bw).toFixed(1)} ${H} V${barTop(s[b]).toFixed(1)} `;
+    }
+    return { d: d || 'M0 0' };
+  });
+  const capProps = useAnimatedProps(() => {
+    const s = meter.value.cap;
+    let d = '';
+    for (let b = 0; b < BARS; b++) {
+      if (s[b] < 0.02) continue;
+      const y = barTop(s[b]) - thick / 2 - 3;
+      d += `M${((b + 0.5) * bw - thick / 2).toFixed(1)} ${y.toFixed(1)} h${thick.toFixed(1)} `;
     }
     return { d: d || 'M0 0' };
   });
@@ -478,9 +446,10 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
                 <Stop offset="0.5" stopColor={studio.textStrong} stopOpacity={0.02} />
                 <Stop offset="1" stopColor={studio.textStrong} stopOpacity={0.2} />
               </LinearGradient>
-              <LinearGradient id="eqSpec" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={studio.textPrimary} stopOpacity={0.14} />
-                <Stop offset="1" stopColor={studio.textPrimary} stopOpacity={0.02} />
+              <LinearGradient id="eqSpec" gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={0} y2={H}>
+                <Stop offset="0" stopColor={studio.textPrimary} stopOpacity={0.5} />
+                <Stop offset="0.5" stopColor={studio.textPrimary} stopOpacity={0.28} />
+                <Stop offset="1" stopColor={studio.textPrimary} stopOpacity={0.07} />
               </LinearGradient>
             </Defs>
             {bandX.map((x, i) => (
@@ -498,7 +467,8 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
                 strokeDasharray={db === 0 ? undefined : '2 5'}
               />
             ))}
-            <AnimatedPath animatedProps={specProps} fill="url(#eqSpec)" />
+            <AnimatedPath animatedProps={specProps} stroke="url(#eqSpec)" strokeWidth={thick} strokeLinecap="round" fill="none" />
+            <AnimatedPath animatedProps={capProps} stroke={studio.textStrong} strokeOpacity={0.5} strokeWidth={1.5} strokeLinecap="round" fill="none" />
             <AnimatedPath animatedProps={fillProps} fill="url(#eqFill)" />
             <AnimatedPath animatedProps={glowProps} stroke={studio.textStrong} strokeWidth={10} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             <AnimatedPath animatedProps={lineProps} stroke={studio.textStrong} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -614,10 +584,9 @@ const styles = StyleSheet.create({
   hzRow: { height: 16, marginTop: 8 },
   hz: { ...font.medium, position: 'absolute', width: 32, textAlign: 'center', fontSize: 11, color: studio.textSecondary },
   // DockPanel gives the shape (edge to edge, top corners 30, bottom inset); rows here keep the gutter.
-  sheet: { marginTop: spacing[4], paddingTop: spacing[4], paddingHorizontal: 0, gap: spacing[4] },
-  chipsClip: { marginHorizontal: GUTTER, overflow: 'hidden' },
-  chips: { gap: spacing[2], paddingHorizontal: 2 },
-  chipsFade: { position: 'absolute', top: 0, bottom: 0, width: 16 },
+  sheet: { marginTop: spacing[4], paddingVertical: spacing[4], paddingHorizontal: 0, gap: spacing[4] },
+  chipsClip: { overflow: 'hidden' },
+  chips: { gap: spacing[2], paddingHorizontal: spacing[4] },
   chip: {
     justifyContent: 'center',
     height: 38,
@@ -629,10 +598,10 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: dock.ink, borderColor: dock.ink },
   chipText: { ...font.semibold, fontSize: 15, color: dock.textPrimary },
-  option: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: GUTTER },
+  option: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[4] },
   optionTitle: { ...font.semibold, fontSize: 16, color: dock.textPrimary },
   optionSub: { ...font.regular, fontSize: 13, color: dock.textSecondary, marginTop: 1 },
-  bottom: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: GUTTER },
+  bottom: { flexDirection: 'row', gap: spacing[2], paddingHorizontal: spacing[4] },
   softText: { ...font.semibold, fontSize: 16, color: dock.textPrimary },
   resetBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: dock.highlight, alignItems: 'center', justifyContent: 'center' },
   done: { flex: 1, height: 50, borderRadius: 25, backgroundColor: dock.ink, alignItems: 'center', justifyContent: 'center' },

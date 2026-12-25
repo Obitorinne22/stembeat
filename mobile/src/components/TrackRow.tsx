@@ -122,7 +122,7 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
       style={({ pressed }) => [styles.row, current && styles.rowOn, { opacity: pressed ? 0.7 : 1 }]}
     >
       <View>
-        <CoverDisc size={54} uri={coverUri(track)} seed={track.id} style={styles.cover} />
+        <CoverDisc size={54} uri={coverUri(track)} style={styles.cover} />
         {playing ? (
           <View style={styles.veil}>
             <Pause size={20} color="#FFFFFF" fill="#FFFFFF" />
@@ -183,7 +183,8 @@ const styles = StyleSheet.create({
     // Opaque so the red button only shows where the row has slid away.
     backgroundColor: studio.backgroundBody,
   },
-  rowOn: { backgroundColor: studio.panelRaised },
+  // The same shade as glass over black, but opaque (see above).
+  rowOn: { backgroundColor: '#171716' },
   cover: { borderRadius: 12, borderWidth: 0 },
   veil: {
     position: 'absolute',

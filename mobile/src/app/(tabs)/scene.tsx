@@ -9,7 +9,7 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useW
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfileButton } from '@/components/AppHeader';
-import { Chips, EmptyState, PostCard, PostCover } from '@/components/Scene';
+import { ArtistName, Chips, EmptyState, PostCard, PostCover } from '@/components/Scene';
 import { BOTTOM_SPACE } from '@/components/TabBar';
 import { Avatar, Tape } from '@/components/ui';
 import { Wordmark } from '@/components/Wordmark';
@@ -243,7 +243,8 @@ function Shelf({ title, sub, posts }: { title: string; sub?: string; posts: Post
               {p.title}
             </Text>
             <Text numberOfLines={1} style={[type.caption, { fontSize: 12 }]}>
-              {[p.author.username, p.genre].filter(Boolean).join(' · ')}
+              <ArtistName username={p.author.username} />
+              {p.genre ? ` · ${p.genre}` : ''}
             </Text>
           </Pressable>
         ))}
@@ -349,13 +350,17 @@ const styles = StyleSheet.create({
     paddingRight: 10,
     borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: studio.panelRaised,
+    backgroundColor: studio.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.glassEdge,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: studio.textStrong },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   cover: {
     width: TILE,
     height: TILE,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
     borderRadius: 18,
     overflow: 'hidden',
     alignItems: 'center',
@@ -369,7 +374,9 @@ const styles = StyleSheet.create({
     gap: 14,
     padding: 14,
     borderRadius: 22,
-    backgroundColor: studio.panelRaised,
+    backgroundColor: studio.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.glassEdge,
   },
   publish: { marginTop: 0 },
   bannerIcon: {

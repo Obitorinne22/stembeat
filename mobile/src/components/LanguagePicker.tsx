@@ -3,11 +3,11 @@
 import { router } from 'expo-router';
 import { Check, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Grabber } from './Grabber';
-import { PullSheet } from './pull';
+import { PullScroll, PullSheet } from './pull';
 import { SectionLabel } from './ui';
 import { LANGUAGES, phoneLang, tr, useLang, type Lang } from '@/lib/i18n';
 import { font, GUTTER, spacing, studio, type } from '@/theme';
@@ -88,10 +88,10 @@ export function LanguagePicker({ style }: { style?: object }) {
         )}
       >
         {(close) => (
-          <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
+          <PullScroll style={{ maxHeight: height * 0.7 }} contentContainerStyle={{ paddingBottom: Math.max(bottom, spacing[4]) }}>
             {row(close, null, tr('Как на телефоне'), nameOf(phoneLang()))}
             {LANGUAGES.map((l) => row(close, l.id, l.name))}
-          </ScrollView>
+          </PullScroll>
         )}
       </PullSheet>
     </View>

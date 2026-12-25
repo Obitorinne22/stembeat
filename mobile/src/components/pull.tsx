@@ -7,7 +7,7 @@
 // Sheets over a screen: <PullSheet visible onClose>.
 import { BlurView } from 'expo-blur';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 import {
   BackHandler,
   KeyboardAvoidingView,
@@ -17,11 +17,12 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  type ScrollViewProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type GestureType } from 'react-native-gesture-handler';
-import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { studio } from '@/theme';
@@ -53,6 +54,11 @@ export function usePull(onClosed: () => void = goBack, ask?: () => void) {
   const y = useSharedValue(height);
   const from = useSharedValue(0);
   const gone = useSharedValue(false);
+  /** Which of the screen's gestures moves the panel now (0 = none), and how far its list is scrolled. */
+  const owner = useSharedValue(0);
+  const scrolled = useSharedValue(0);
+  const free = useSharedValue(true);
+  const count = useRef(0);
 
   const live = useRef({ onClosed, ask });
   useLayoutEffect(() => {
@@ -76,20 +82,32 @@ export function usePull(onClosed: () => void = goBack, ask?: () => void) {
     );
   }, [finish, gone, height, y]);
 
-  /** A fresh gesture for each strip: one gesture object cannot sit on two views. */
+  /**
+   * A fresh gesture for each strip: one gesture object cannot sit on two views. `body` is the one on
+   * the whole panel: it waits for a longer move, so every slider, knob and wave takes its own drag
+   * first, and it leaves the finger to a list that is not at its top.
+   */
   const makeGesture = useCallback(
-    (): GestureType =>
-      Gesture.Pan()
-        .activeOffsetY(6)
+    (body = false): GestureType => {
+      const me = ++count.current;
+      return Gesture.Pan()
+        .activeOffsetY(body ? 12 : 6)
         .failOffsetY(-10)
         .failOffsetX([-18, 18])
+        .onBegin(() => {
+          if (body) free.set(scrolled.get() <= 1);
+        })
         .onStart((e) => {
+          if (body && !free.get()) return;
+          owner.set(me);
           from.set(e.translationY - Math.max(0, y.get()));
         })
         .onUpdate((e) => {
-          if (!gone.get()) y.set(Math.max(0, e.translationY - from.get()));
+          if (owner.get() === me && !gone.get()) y.set(Math.max(0, e.translationY - from.get()));
         })
         .onFinalize((e, ok) => {
+          if (owner.get() !== me) return;
+          owner.set(0);
           if (gone.get()) return;
           const at = y.get();
           const out = ok && (e.velocityY > 700 || (at > 110 && e.velocityY > -200));
@@ -104,11 +122,51 @@ export function usePull(onClosed: () => void = goBack, ask?: () => void) {
           }
           if (at > 0) y.set(withSpring(0, SETTLE));
           if (out) scheduleOnRN(askNow);
-        }),
-    [asks, askNow, finish, from, gone, height, y],
+        });
+    },
+    [asks, askNow, finish, free, from, gone, height, owner, scrolled, y],
   );
 
-  return { y, height, close, makeGesture };
+  return { y, height, close, makeGesture, scrolled };
+}
+
+const PullContext = createContext<{ body: GestureType; pull: Pull } | null>(null);
+
+/**
+ * The panel's whole surface pulls down (user, 2026-12-25: «чтобы удобно одной рукой… большим пальцем
+ * смахнул вниз»), not only the strip on top.
+ */
+function PullBody({ pull, children }: { pull: Pull; children: ReactElement }) {
+  const { makeGesture } = pull;
+  const body = useMemo(() => makeGesture(true), [makeGesture]);
+  const value = useMemo(() => ({ body, pull }), [body, pull]);
+  return (
+    <PullContext value={value}>
+      <GestureDetector gesture={body}>{children}</GestureDetector>
+    </PullContext>
+  );
+}
+
+/** A vertical list inside a panel: at its top a pull down closes the panel, else it just scrolls. */
+export function PullScroll({ children, ...props }: Omit<ScrollViewProps, 'onScroll'>) {
+  const ctx = use(PullContext);
+  const scrolled = ctx?.pull.scrolled;
+  const body = ctx?.body;
+  const native = useMemo(() => {
+    const g = Gesture.Native();
+    return body ? g.simultaneousWithExternalGesture(body) : g;
+  }, [body]);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrolled?.set(e.contentOffset.y);
+  });
+  useEffect(() => () => scrolled?.set(0), [scrolled]);
+  return (
+    <GestureDetector gesture={native}>
+      <Animated.ScrollView {...props} onScroll={onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never">
+        {children}
+      </Animated.ScrollView>
+    </GestureDetector>
+  );
 }
 
 /** The part of a panel that can be pulled: the grabber strip, a title, a cover. Taps inside still work. */
@@ -130,8 +188,11 @@ export function PullScreen({
   children,
   style,
   top = 0,
+  body = true,
 }: {
   pull: Pull;
+  /** false: only the strip pulls (a screen that is one big text field). */
+  body?: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   /** Leave this much of the screen below visible above the panel; a tap there closes. */
@@ -150,13 +211,16 @@ export function PullScreen({
       return () => sub.remove();
     }, [close]),
   );
+  const panel = (
+    <Animated.View accessibilityViewIsModal style={[styles.screen, style, move]}>
+      {children}
+    </Animated.View>
+  );
   return (
     <View style={{ flex: 1 }}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dim]} />
       {top > 0 ? <Pressable accessibilityRole="button" accessibilityLabel={tr('Закрыть')} onPress={close} style={{ height: top }} /> : null}
-      <Animated.View accessibilityViewIsModal style={[styles.screen, style, move]}>
-        {children}
-      </Animated.View>
+      {body ? <PullBody pull={pull}>{panel}</PullBody> : panel}
     </View>
   );
 }
@@ -169,13 +233,10 @@ export function PullSheet({
   strip,
   children,
   style,
-  glass,
 }: {
   visible: boolean;
   onClose: () => void;
   ask?: () => void;
-  /** See-through frosted sheet over what is behind it (the player's queue and devices). */
-  glass?: boolean;
   /** The top of the sheet: grabber and title, what the finger pulls. */
   strip: (close: () => void) => ReactNode;
   children: (close: () => void) => ReactNode;
@@ -187,7 +248,7 @@ export function PullSheet({
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={() => (ask ?? backRef.current)()}>
       {/* A Modal is its own native window: gestures need their own root in it. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <SheetBody backRef={backRef} onClose={onClose} ask={ask} strip={strip} style={style} glass={glass}>
+        <SheetBody backRef={backRef} onClose={onClose} ask={ask} strip={strip} style={style}>
           {children}
         </SheetBody>
       </GestureHandlerRootView>
@@ -202,7 +263,6 @@ function SheetBody({
   strip,
   children,
   style,
-  glass,
 }: {
   backRef: RefObject<() => void>;
   onClose: () => void;
@@ -210,7 +270,6 @@ function SheetBody({
   strip: (close: () => void) => ReactNode;
   children: (close: () => void) => ReactNode;
   style?: StyleProp<ViewStyle>;
-  glass?: boolean;
 }) {
   const pull = usePull(onClose, ask);
   const { y, height, close } = pull;
@@ -221,13 +280,15 @@ function SheetBody({
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, height * 0.6], [1, 0], 'clamp') }));
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, glass && styles.dimLight, dim]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dimLight, dim]} />
       <Pressable accessibilityLabel={tr('Закрыть')} style={{ flex: 1 }} onPress={ask ?? close} />
-      <Animated.View accessibilityViewIsModal style={[styles.sheet, glass && styles.glass, style, move]}>
-        {glass ? <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} /> : null}
-        <PullStrip pull={pull}>{strip(close)}</PullStrip>
-        {children(close)}
-      </Animated.View>
+      <PullBody pull={pull}>
+        <Animated.View accessibilityViewIsModal style={[styles.sheet, style, move]}>
+          <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+          <PullStrip pull={pull}>{strip(close)}</PullStrip>
+          {children(close)}
+        </Animated.View>
+      </PullBody>
     </KeyboardAvoidingView>
   );
 }
@@ -236,7 +297,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
   dim: { backgroundColor: 'rgba(0,0,0,0.6)' },
   dimLight: { backgroundColor: 'rgba(0,0,0,0.25)' },
-  glass: { backgroundColor: 'rgba(17,17,17,0.62)', borderWidth: StyleSheet.hairlineWidth, borderColor: studio.hairline },
   screen: {
     flex: 1,
     overflow: 'hidden',
@@ -246,7 +306,10 @@ const styles = StyleSheet.create({
   },
   sheet: {
     overflow: 'hidden',
-    backgroundColor: studio.backgroundSheet,
+    // Frosted glass over what is behind, every sheet the same. Android blurs less, so it is darker there.
+    backgroundColor: Platform.OS === 'android' ? 'rgba(17,17,17,0.9)' : 'rgba(17,17,17,0.62)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: studio.outline,
     borderTopLeftRadius: DOCK_RADIUS,
     borderTopRightRadius: DOCK_RADIUS,
   },

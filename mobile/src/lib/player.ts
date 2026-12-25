@@ -20,6 +20,7 @@ import { sourceUri } from './files';
 import { initPractice, resetBeats, resetLoop, stopPractice, syncPractice } from './practice';
 import type { Mix } from './presets';
 import { effectiveMix, stripsOf, toolsOf, useStore, type Track } from './store';
+import { FFT_LONG, FFT_SHORT, spectrumBars } from './spectrum';
 import { eqOf, eqTrim, type EqSettings } from './eq';
 import { colorQuery, correctsPitch, playbackRate, type Tools } from './tools';
 import { tr } from '@/lib/i18n';
@@ -389,19 +390,18 @@ export function liveEq(trackId: string, eq: EqSettings, bypass = false): boolean
   return true;
 }
 
-/** The output spectrum (0..255 per bin) or null when there is no live engine or nothing loaded. */
-let specBuf: Uint8Array | null = null;
-export function readSpectrum(): Uint8Array | null {
-  if (!deck || !deck.loaded) return null;
-  const n = deck.spectrumBins;
-  if (!n) return null;
-  if (!specBuf || specBuf.length !== n) specBuf = new Uint8Array(n);
+const specLong = new Float32Array(FFT_LONG / 2);
+const specShort = new Float32Array(FFT_SHORT / 2);
+
+/** Heights of the live spectrum's bars, 0..1, or null when there is no live engine or nothing plays. */
+export function readSpectrum(): number[] | null {
+  if (!deck || !deck.loaded || !usePlayer.getState().playing) return null;
   try {
-    deck.readSpectrum(specBuf);
+    deck.readSpectrum(specLong, specShort);
   } catch {
     return null;
   }
-  return specBuf;
+  return spectrumBars(specLong, specShort, audioContext()?.sampleRate ?? 48000);
 }
 
 export type StemReport = { id: StemId; loaded: boolean; duration: number; volume: number; playing: boolean };
@@ -482,9 +482,15 @@ initPractice({
 
 export async function play() {
   claimAudio('studio');
+  // Only chosen so far (the home carousel, or the app was just opened): load it now.
+  if (!usePlayer.getState().trackId) {
+    const chosen = trackById(useStore.getState().nowPlayingId);
+    if (chosen?.status === 'done') load(chosen);
+  }
   await ensureMode();
   const s = usePlayer.getState();
   if (!s.trackId) return;
+  useStore.getState().markHeard(s.trackId);
   prepareDeck();
   const list = all();
   if (deck) {
@@ -594,6 +600,18 @@ export function closePlayer() {
   resetLoop();
   usePlayer.setState({ trackId: null, playing: false, position: 0, duration: 0, advancedTo: null, rendering: false, fxFailed: false, problem: null, loading: false, stemsPending: false });
   useStore.getState().setNowPlaying(null);
+}
+
+/**
+ * Put a track into the mini-player without sound (the home carousel stopped on it): what played
+ * before stops, and Play starts this one. It is loaded only then, so flipping through covers does
+ * not download and decode every track on the way.
+ */
+export function choose(track: Track) {
+  claimAudio('studio');
+  if (usePlayer.getState().trackId === track.id) return;
+  closePlayer();
+  useStore.getState().setNowPlaying(track.id);
 }
 
 export function toggle() {
