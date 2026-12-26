@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Graphs for splitting in the phone: made by scripts/make-local-models.py
+assets/models/

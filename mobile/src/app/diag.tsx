@@ -12,7 +12,8 @@ import { SectionLabel } from '@/components/ui';
 import { clearCrashLog, useCrashLog } from '@/lib/crashlog';
 import { apiUrl, canChooseServer, chooseServer, jobState, serverKind, serverProbe, type ServerKind } from '@/lib/api';
 import { playerReport, usePlayer } from '@/lib/player';
-import { effectiveMix, useStore } from '@/lib/store';
+import { canSplitLocally, measurePhone, type Accel, type LocalModel, type PhoneSpeed } from '@/lib/localSplit';
+import { effectiveMix, useStore, type Track } from '@/lib/store';
 import { lastRecording } from '@/lib/voiceRecorder';
 import { VoiceSession } from '../../modules/voice-session';
 import { GUTTER, spacing, stem, STEM_LABEL, studio, type, themed } from '@/theme';
@@ -120,7 +121,7 @@ export default function Diag() {
         <SectionLabel>{tr('Трек')}</SectionLabel>
         <Glass style={styles.card}>
           <Row k={tr('Название')} v={track?.title ?? tr('нет')} />
-          <Row k={tr('Режим')} v={!track ? '—' : track.demo ? tr('демо, без разделения') : tr('разделён на сервере')} bad={!!track?.demo} />
+          <Row k={tr('Режим')} v={!track ? '—' : track.demo ? tr('демо, без разделения') : track.localStems ? tr('разделён в телефоне') : tr('разделён на сервере')} bad={!!track?.demo} />
           <Row k={tr('Состояние')} v={track ? `${track.status}${track.error ? ` · ${track.error}` : ''}` : '—'} bad={track?.status === 'failed'} />
           <Row k={tr('Номер на сервере')} v={jobId ? jobId.slice(0, 12) : tr('нет')} />
           <Row
@@ -129,6 +130,9 @@ export default function Diag() {
             bad={job === 'gone' || job === 'offline'}
           />
         </Glass>
+
+        <SectionLabel>{tr('Разделение в телефоне')}</SectionLabel>
+        <PhoneSplit track={track ?? null} />
 
         <SectionLabel>{tr('Плеер')}</SectionLabel>
         <Glass style={styles.card}>
@@ -202,6 +206,54 @@ export default function Diag() {
         </Glass>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Trial (2026-12-26): can this build split in the phone, how fast is this phone, how long did it take. */
+function PhoneSplit({ track }: { track: Track | null }) {
+  const [busy, setBusy] = useState(false);
+  const [speeds, setSpeeds] = useState<(PhoneSpeed | { model: LocalModel; accel: Accel; error: string })[]>([]);
+  const can = canSplitLocally('scnet');
+  const label = (m: string, a: string) => `${m === 'scnet-large' ? tr('качество') : tr('быстро')}${a === 'npu' ? tr(' · ускоритель') : ''}`;
+  const measure = async () => {
+    setBusy(true);
+    setSpeeds([]);
+    const runs: [LocalModel, Accel][] = [['scnet', 'cpu'], ['scnet', 'npu'], ['scnet-large', 'cpu'], ['scnet-large', 'npu']];
+    for (const [m, a] of runs) {
+      if (!canSplitLocally(m)) continue;
+      try {
+        const r = await measurePhone(m, a);
+        setSpeeds((x) => [...x, r]);
+      } catch (e) {
+        setSpeeds((x) => [...x, { model: m, accel: a, error: String((e as Error)?.message ?? e).slice(0, 80) }]);
+      }
+    }
+    setBusy(false);
+  };
+  const done = track?.localStems;
+  return (
+    <Glass style={styles.card}>
+      <Row k={tr('В этой сборке')} v={can ? tr('есть') : tr('нет (Expo Go или сборка без разделителя)')} bad={!can} />
+      {done ? (
+        <Row
+          k={tr('Этот трек')}
+          v={tr('{0}: {1} с на трек {2} с', { 0: label(done.model, done.accel), 1: Math.round(done.seconds), 2: Math.round(track?.duration ?? 0) })}
+        />
+      ) : null}
+      {speeds.map((r) => (
+        <Row
+          key={`${r.model}-${r.accel}`}
+          k={label(r.model, r.accel)}
+          v={'error' in r ? r.error : tr('отрезок 11 с за {0} с · трек 3 мин ≈ {1} с', { 0: r.perSegment.toFixed(1), 1: Math.round(r.perTrack) })}
+          bad={'error' in r}
+        />
+      ))}
+      {can ? (
+        <Pressable accessibilityRole="button" disabled={busy} onPress={measure} hitSlop={8} style={{ alignSelf: 'flex-end', paddingTop: 6 }}>
+          <Text style={[type.caption, { fontSize: 12, textDecorationLine: 'underline' }]}>{busy ? tr('Меряю…') : tr('Проверить скорость')}</Text>
+        </Pressable>
+      ) : null}
+    </Glass>
   );
 }
 
