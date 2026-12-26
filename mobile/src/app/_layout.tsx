@@ -97,8 +97,9 @@ export default function RootLayout() {
   const signedIn = useAuth((s) => !!s.user);
   const hasProfile = useAuth((s) => !!s.profile);
   const showAuth = !signedIn;
-  const showOnboarding = signedIn && !hasProfile;
-  const inApp = signedIn && hasProfile;
+  const needsConsent = useAuth((s) => s.needsConsent);
+  const showOnboarding = signedIn && (!hasProfile || needsConsent);
+  const inApp = signedIn && !showOnboarding;
 
   const langReady = useLang((s) => s.ready);
   const lang = useLang((s) => s.lang);
@@ -165,7 +166,7 @@ export default function RootLayout() {
           <Stack.Protected guard={showAuth} redirectTo={showOnboarding ? '/onboarding' : '/'}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
-          {/* Signed in via Apple/Google but no name or nickname yet. */}
+          {/* Signed in, but no name and nickname yet, or the current documents are not accepted. */}
           <Stack.Protected guard={showOnboarding} redirectTo={inApp ? '/' : '/welcome'}>
             <Stack.Screen name="onboarding" />
           </Stack.Protected>

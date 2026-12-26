@@ -21,6 +21,7 @@ import { QUALITY_OPTIONS } from '@/lib/quality';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, studio, type, themed } from '@/theme';
 import { tr } from '@/lib/i18n';
+import { openLegal, type LegalPage } from '@/lib/legal';
 
 /** Picking a theme draws the profile again: it opens where it was, with what was typed. */
 let kept: { y: number; names: NameValues; bio: string; at: number } | null = null;
@@ -214,6 +215,8 @@ export default function ProfileScreen() {
 
           <LanguagePicker style={{ marginTop: spacing[8] }} />
 
+          <Documents />
+
           <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>
             {user?.email ? <Text style={type.mono}>{user.email}</Text> : null}
             <PillButton label={tr('Выйти')} variant="outline" onPress={confirmSignOut} />
@@ -230,6 +233,26 @@ export default function ProfileScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+const DOCUMENTS: { page: LegalPage; label: string }[] = [
+  { page: 'privacy', label: 'Политика конфиденциальности' },
+  { page: 'terms', label: 'Условия использования' },
+  { page: 'copyright', label: 'Правила контента' },
+  { page: 'delete-account', label: 'Как удалить аккаунт' },
+];
+
+function Documents() {
+  return (
+    <View style={{ marginTop: spacing[8] }}>
+      <SectionLabel>{tr('Документы')}</SectionLabel>
+      {DOCUMENTS.map((d) => (
+        <Pressable key={d.page} accessibilityRole="link" onPress={() => openLegal(d.page)} style={{ paddingVertical: spacing[3] }}>
+          <Text style={type.body}>{tr(d.label)}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 

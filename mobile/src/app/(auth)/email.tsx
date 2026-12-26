@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { allGiven, ConsentChecks, NO_CONSENTS } from '@/components/ConsentChecks';
 import { FitScroll } from '@/components/FitScroll';
 import { Field, FormError } from '@/components/Form';
 import { ProfileFields, type NameValues } from '@/components/ProfileFields';
@@ -19,6 +20,7 @@ export default function EmailAuth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [names, setNames] = useState<NameValues>({ firstName: '', lastName: '', username: '' });
+  const [consents, setConsents] = useState(NO_CONSENTS);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,13 +122,15 @@ export default function EmailAuth() {
             />
           )}
 
+          {signup && <ConsentChecks value={consents} onChange={setConsents} />}
+
           {/* Free space goes here, so the button and links sit at the bottom and nothing scrolls. */}
           <View style={{ flex: 1 }} />
           <FormError message={error} />
           <PillButton
             label={busy ? tr('Подожди…') : signup ? tr('Создать аккаунт') : tr('Войти')}
             onPress={submit}
-            disabled={busy}
+            disabled={busy || (signup && !allGiven(consents))}
             variant="solid"
             style={{ minHeight: 50 }}
           />
