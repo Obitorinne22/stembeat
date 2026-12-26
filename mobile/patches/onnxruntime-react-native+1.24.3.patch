@@ -75,3 +75,16 @@ index 41b4359..66d8380 100644
          include "**/*.h", "**/*.so"
        }
      }
+diff --git a/node_modules/onnxruntime-react-native/onnxruntime-react-native.podspec b/node_modules/onnxruntime-react-native/onnxruntime-react-native.podspec
+index 58bbbda..16ac303 100644
+--- a/node_modules/onnxruntime-react-native/onnxruntime-react-native.podspec
++++ b/node_modules/onnxruntime-react-native/onnxruntime-react-native.podspec
+@@ -23,7 +23,7 @@ Pod::Spec.new do |spec|
+   spec.source_files         = "ios/*.{h,mm}", "cpp/*.{h,cpp}"
+   spec.private_header_files = "ios/*.h", "cpp/*.h"
+ 
+-  spec.dependency "onnxruntime-c"
++  spec.dependency "onnxruntime-c", "1.24.3"
+ 
+   if respond_to?(:install_modules_dependencies, true)
+     install_modules_dependencies(spec)
