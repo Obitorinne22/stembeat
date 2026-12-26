@@ -37,7 +37,7 @@ The app is in **beta**. Features, limits and availability may change, and the se
 
 When you publish, you confirm that you have these rights. You are responsible for your content and for any claim that it infringes someone's rights.
 
-**Open stems.** If you mark a post as "open stems", you allow other {{app}} users to use its stems inside the app to record their own takes, covers and remixes and to publish them on the Scene with a credit to your post. You can turn this off for future uses at any time; works already published keep the permission.
+**Open stems.** If you mark a post as "open stems", you give other {{app}} users a non-exclusive, free licence to use its stems for their own takes, covers and remixes and to publish them on the Scene. The licence applies only inside the app, and the original author is always credited (the app adds the link). You can close access for new works at any time; works already published stay. If the original is removed after a rights holder's notice, works based on it are hidden too.
 
 ## 4. Rules of conduct
 
