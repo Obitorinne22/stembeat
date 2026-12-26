@@ -65,6 +65,12 @@ export type Track = {
   plain?: boolean;
   /** Why the last «Разделить на дорожки» did not work, shown softly in the player. */
   splitError?: string | null;
+  /**
+   * Split in the phone itself (trial, 2026-12-26), not on the server: the stems are WAV files in
+   * the app's documents (lib/localSplit). No jobId then, so server features (export, video, FX
+   * rendered on the server) do not reach these stems yet.
+   */
+  localStems?: { model: string; accel: string; seconds: number; step: number; at: number };
 };
 
 /** A track with stems on the server: the mixer, studio, DJ decks and publishing need one. */

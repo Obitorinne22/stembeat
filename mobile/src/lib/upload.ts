@@ -8,6 +8,7 @@ import { apiUrl, serverHint, serverKind, serverProbe, SIGN_IN_NEEDED, type Uploa
 import { hasServerSession, signOut } from './auth';
 import { keepCover, keepSource } from './files';
 import { splitPlain, startProcessing, titleFromFile } from './jobs';
+import { canSplitLocally, splitOnPhone, type LocalModel } from './localSplit';
 import { say } from './notice';
 import { logUpload, requirePro, uploadsLeft } from './pro';
 import type { PresetId } from './presets';
@@ -95,6 +96,16 @@ export async function pickAndImport(): Promise<string | undefined> {
  * Returns false when the user stopped at one of the checks.
  */
 export async function splitFromPlayer(track: Track): Promise<boolean> {
+  // A build that can split in the phone asks where first (trial, 2026-12-26): in the phone the file
+  // stays here; the server is said out loud, since the file then leaves the phone.
+  if (canSplitLocally('scnet')) {
+    const where = await askWhereToSplit();
+    if (!where) return false;
+    if (where !== 'server') {
+      startLocalSplit(track, where);
+      return true;
+    }
+  }
   if (uploadsLeft() <= 0 && !requirePro('limit')) return false;
   if (serverKind() === 'cloud' && !(await hasServerSession())) {
     askSignIn();
@@ -214,3 +225,47 @@ function askNoServer(reason: string): Promise<'retry' | 'cancel'> {
     );
   });
 }
+
+type Where = LocalModel | 'server';
+
+/** «Где разделить?»: in the phone (fast or best) or on the server, which takes the file. */
+function askWhereToSplit(): Promise<Where | null> {
+  const opts: { label: string; value: Where }[] = [
+    { label: tr('В телефоне · быстро'), value: 'scnet' },
+    ...(canSplitLocally('scnet-large') ? [{ label: tr('В телефоне · качество'), value: 'scnet-large' as const }] : []),
+    { label: tr('На сервере'), value: 'server' },
+  ];
+  const title = tr('Где разделить?');
+  const message = tr('В телефоне файл никуда не уходит. На сервере быстрее на слабом телефоне, но файл отправится туда');
+  return new Promise((resolve) => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title, message, options: [...opts.map((o) => o.label), tr('Отмена')], cancelButtonIndex: opts.length },
+        (i) => resolve(i < opts.length ? opts[i].value : null),
+      );
+      return;
+    }
+    Alert.alert(title, message, [
+      ...opts.map((o) => ({ text: o.label, onPress: () => resolve(o.value) })),
+      { text: tr('Отмена'), style: 'cancel' as const, onPress: () => resolve(null) },
+    ], { cancelable: true, onDismiss: () => resolve(null) });
+  });
+}
+
+/** Splits in the phone; the progress screen follows it, and the time it took is said at the end. */
+function startLocalSplit(track: Track, model: LocalModel) {
+  router.push({ pathname: '/processing/[id]', params: { id: track.id } });
+  void splitOnPhone(track.id, { model }).then((r) => {
+    if (!r) return;
+    Alert.alert(
+      tr('Разделено в телефоне'),
+      tr('За {0} (трек {1}). Файл никуда не отправлялся.', { 0: spoken(r.seconds), 1: spoken(r.duration) }),
+    );
+  });
+}
+
+const spoken = (sec: number) => {
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return m ? tr('{0} мин {1} с', { 0: m, 1: s }) : tr('{0} с', { 0: s });
+};

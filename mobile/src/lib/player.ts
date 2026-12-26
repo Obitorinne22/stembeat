@@ -10,6 +10,7 @@ import { create } from 'zustand';
 
 import { STEM_ORDER, type StemId } from '@/theme';
 import { authHeadersSync, jobState, stemUrl } from './api';
+import { localStemUri } from './localSplit/paths';
 import { anchorBeat } from './beat';
 import { audioContext, StemDeck, type Clip } from './engine';
 import { markAudio, onLowMemory } from './crashlog';
@@ -136,7 +137,7 @@ function release() {
 /** Load a track's stems (no-op if it is already loaded). */
 export function load(track: Track) {
   const s = usePlayer.getState();
-  const wantsStems = !track.demo && !track.plain && !!track.jobId && track.status === 'done';
+  const wantsStems = !track.demo && !track.plain && (!!track.jobId || !!track.localStems) && track.status === 'done';
   // Already loaded, unless it was loaded before its stems were ready, or after they failed.
   const ready = audioContext()
     ? !!deck && deckStems === (wantsStems && !s.problem)
@@ -154,9 +155,9 @@ export function load(track: Track) {
     markAudio(wantsStems ? tr('плеер: дорожки') : tr('плеер: оригинал'));
     if (wantsStems) {
       const urls: Record<string, string> = {};
-      STEM_ORDER.forEach((id) => (urls[id] = stemUrl(track.jobId!, id)));
+      STEM_ORDER.forEach((id) => (urls[id] = localStemUri(track, id) ?? stemUrl(track.jobId!, id)));
       startDeck(deck, urls, track, sourceUri(track), true);
-      void checkStems(track);
+      if (track.jobId) void checkStems(track);
     } else {
       const uri = sourceUri(track);
       if (uri) startDeck(deck, { [ORIGINAL]: uri }, track);
@@ -164,9 +165,12 @@ export function load(track: Track) {
   } else if (wantsStems) {
     loadedColor = colorQuery(toolsOf(track));
     STEM_ORDER.forEach((id) => {
-      players[id] = createAudioPlayer({ uri: stemUrl(track.jobId!, id, loadedColor), headers: authHeadersSync() }, { updateInterval: 250 });
+      const local = localStemUri(track, id);
+      players[id] = local
+        ? createAudioPlayer(local, { updateInterval: 250 })
+        : createAudioPlayer({ uri: stemUrl(track.jobId!, id, loadedColor), headers: authHeadersSync() }, { updateInterval: 250 });
     });
-    void checkStems(track);
+    if (track.jobId) void checkStems(track);
   } else {
     const uri = sourceUri(track);
     if (uri) original = createAudioPlayer(uri, { updateInterval: 250 });
@@ -411,7 +415,7 @@ export function playerReport(): { stems: StemReport[]; original: boolean; color:
   if (deck) {
     const d = deck;
     const mix = currentTrack() ? effectiveMix(currentTrack()!) : null;
-    const hasStems = !!currentTrack()?.jobId && !usePlayer.getState().problem;
+    const hasStems = (!!currentTrack()?.jobId || !!currentTrack()?.localStems) && !usePlayer.getState().problem;
     return {
       stems: hasStems
         ? STEM_ORDER.map((id) => ({ id, loaded: d.loaded, duration: d.duration, volume: mix?.[id] ?? 0, playing: d.isPlaying }))

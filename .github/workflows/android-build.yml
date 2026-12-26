@@ -41,6 +41,13 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Make the graphs for splitting in the phone
+        run: |
+          python3 -m pip install --quiet onnx==1.24.0 numpy
+          python3 scripts/make-local-models.py
       - name: Generate the native project
         run: npx expo prebuild --platform android --clean --no-install
       # RuStore rejects APKs signed with a debug certificate. When the repo has the secrets

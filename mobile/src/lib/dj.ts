@@ -17,6 +17,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { STEM_ORDER, type StemId } from '@/theme';
 import { apiFetch, authHeadersSync, jobState, stemUrl } from './api';
+import { localStemUri } from './localSplit/paths';
 import { audioContext, nativeAudio, StemDeck } from './engine';
 import { matchShift, parseKey, shiftKey, type Key } from './camelot';
 import { markAudio } from './crashlog';
@@ -349,13 +350,13 @@ export function loadTrack(id: DeckId, track: Track) {
   const was = deck(id);
   if (was.playing) pauseDeck(id);
   release(id);
-  const wantsStems = !track.demo && !track.plain && !!track.jobId && track.status === 'done';
+  const wantsStems = !track.demo && !track.plain && (!!track.jobId || !!track.localStems) && track.status === 'done';
   const c = audioContext();
   if (c) {
     // The track screen's player gives its memory to the decks.
     releaseForDj();
     const urls: Record<string, string> = {};
-    if (wantsStems) STEM_ORDER.forEach((s) => (urls[s] = stemUrl(track.jobId!, s)));
+    if (wantsStems) STEM_ORDER.forEach((s) => (urls[s] = localStemUri(track, s) ?? stemUrl(track.jobId!, s)));
     else {
       const uri = sourceUri(track);
       if (uri) urls[ORIGINAL] = uri;
@@ -363,7 +364,10 @@ export function loadTrack(id: DeckId, track: Track) {
     startNative(id, c, urls, track, wantsStems ? sourceUri(track) : null);
   } else if (wantsStems) {
     STEM_ORDER.forEach((s) => {
-      live[id].players[s] = createAudioPlayer({ uri: stemUrl(track.jobId!, s), headers: authHeadersSync() }, { updateInterval: 100 });
+      const local = localStemUri(track, s);
+      live[id].players[s] = local
+        ? createAudioPlayer(local, { updateInterval: 100 })
+        : createAudioPlayer({ uri: stemUrl(track.jobId!, s), headers: authHeadersSync() }, { updateInterval: 100 });
     });
   } else {
     const uri = sourceUri(track);
@@ -390,7 +394,7 @@ export function loadTrack(id: DeckId, track: Track) {
   live[id].brake = 1;
   applyRate(id);
   applyVolumes(id);
-  if (wantsStems) {
+  if (wantsStems && track.jobId) {
     void checkServer(id, track);
     void loadPeaks(id, track);
   }
