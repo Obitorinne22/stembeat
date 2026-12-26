@@ -116,7 +116,7 @@ Data travels over encrypted connections (HTTPS). Passwords are stored only as ha
 
 ## 9. Children
 
-{{app}} is not intended for children under 13 (or the higher minimum age in your country, for example 16 in some EU countries). We do not knowingly collect their data. If you believe a child has given us data, contact us and we will delete it.
+{{app}} is not intended for anyone under 16. Users confirm their age when they create an account, and we do not knowingly collect data of younger people. If we learn that an account belongs to someone under 16, or you believe a child has given us data, contact us and we will delete the account and its data.
 
 ## 10. Changes
 

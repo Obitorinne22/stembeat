@@ -12,7 +12,7 @@ These Terms are an agreement between you and **[OPERATOR NAME]**, [OPERATOR COUN
 
 ## 1. Who can use {{app}}
 
-You need an account to use {{app}}. You must be at least 13 years old, or the minimum age required in your country to use online services without parental consent. If you are under 18, your parent or guardian must agree to these Terms. You are responsible for keeping your password safe and for what happens under your account.
+You need an account to use {{app}}. You must be at least 16 years old. When you create an account you confirm that you are 16 or older. If you are under 18 and the law of your country requires it, your parent or guardian must agree to these Terms. If we learn that an account belongs to someone under 16, we will delete the account and its data. To the extent the law allows, we are not responsible for the consequences of a user stating a false age; this does not limit our duties under data protection law. You are responsible for keeping your password safe and for what happens under your account.
 
 ## 2. What {{app}} does
 
