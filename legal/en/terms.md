@@ -82,7 +82,7 @@ You agree to compensate us for claims by third parties caused by content you upl
 
 ## 11. Law and disputes
 
-These Terms are governed by the laws of **the Russian Federation**, without regard to its conflict-of-law rules. Disputes go to the competent court at the operator's location, unless the law gives you the right to choose another court. If you are a consumer, you keep the protection of the mandatory laws of the country where you live and may bring a claim there. Before going to court, please write to us so we can try to solve the problem.
+These Terms are governed by the laws of **the Socialist Republic of Vietnam**, without regard to its conflict-of-law rules. Disputes go to the competent court at the operator's location, unless the law gives you the right to choose another court. If you are a consumer, you keep the protection of the mandatory laws of the country where you live and may bring a claim there. Before going to court, please write to us so we can try to solve the problem.
 
 ## 12. Changes
 
