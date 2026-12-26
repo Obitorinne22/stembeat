@@ -65,6 +65,8 @@ jobs:
         run: npx expo prebuild --platform ios --clean --no-install
       # No Pods cache: a restored Pods/ skips react-native-audio-api's prepare_command, so its
       # opus/vorbis xcframeworks are not linked and the build fails with "symbol(s) not found".
+      - name: Fetch ONNX Runtime for iOS (official NuGet package)
+        run: bash scripts/ios-onnxruntime-pod.sh
       - name: Install pods
         working-directory: mobile/ios
         run: pod install
