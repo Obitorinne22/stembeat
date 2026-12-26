@@ -12,7 +12,7 @@ You sign in with your e-mail (a one-time code), Google or Apple. We use this onl
 - [Privacy Policy](en/privacy.html) · [Terms of Use](en/terms.html) · [Content and Copyright Rules](en/copyright.html) · [Delete your account](en/delete-account.html)
 - [Политика конфиденциальности](ru/privacy.html) · [Условия использования](ru/terms.html) · [Правила контента](ru/copyright.html) · [Согласие на обработку данных](ru/consent.html) · [Удаление аккаунта](ru/delete-account.html)
 
-Contact: [CONTACT EMAIL]
+Contact: ibessmertnyh070@gmail.com
 
 ---
 

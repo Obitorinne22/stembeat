@@ -8,7 +8,7 @@ alt: ../ru/terms.html
 
 **Effective date:** [EFFECTIVE DATE]
 
-These Terms are an agreement between you and **[OPERATOR NAME]**, [OPERATOR COUNTRY AND ADDRESS] ("we", "us"), the operator of the {{app}} app and its processing service ("{{app}}"). By creating an account or using the app you accept these Terms, our [Privacy Policy](privacy.html) and our [Content and Copyright Rules](copyright.html), which are part of these Terms. If you do not agree, do not use {{app}}.
+These Terms are an agreement between you and **Ilya Evgenyevich Bessmertnykh**, [CITY], Vietnam ("we", "us"), the operator of the {{app}} app and its processing service ("{{app}}"). By creating an account or using the app you accept these Terms, our [Privacy Policy](privacy.html) and our [Content and Copyright Rules](copyright.html), which are part of these Terms. If you do not agree, do not use {{app}}.
 
 ## 1. Who can use {{app}}
 
@@ -90,5 +90,5 @@ We may update these Terms. We will post the new version here and, for significan
 
 ## 13. Contact
 
-[OPERATOR NAME], [OPERATOR COUNTRY AND ADDRESS]
-E-mail: [CONTACT EMAIL]
+Ilya Evgenyevich Bessmertnykh, [CITY], Vietnam
+E-mail: ibessmertnyh070@gmail.com
