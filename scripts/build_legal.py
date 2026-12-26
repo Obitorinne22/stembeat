@@ -76,6 +76,8 @@ def main() -> int:
         depth = len(rel.parts) - 1
         up = "../" * depth
         nav = [f'<a href="{up}index.html">{html.escape(APP_NAME)}</a>']
+        if rel.name != "docs.html":
+            nav.append(f'<a href="{up}docs.html">{"Документы" if meta.get("lang") == "ru" else "Documents"}</a>')
         if meta.get("alt"):
             other = "English" if meta.get("lang") == "ru" else "Русский"
             nav.append(f'<a href="{html.escape(meta["alt"])}">{other}</a>')
@@ -85,6 +87,9 @@ def main() -> int:
         target.write_text(PAGE.format(lang=meta.get("lang", "en"), title=html.escape(" · ".join(dict.fromkeys([meta.get("title", APP_NAME), APP_NAME]))),
                                       nav=" ".join(nav), body=body), encoding="utf-8")
         print("built", target.relative_to(ROOT))
+    # The product site (another workflow step) owns /index.html and /site/.
+    # Until it is added (it overwrites this file), the documents list doubles as the homepage.
+    (OUT / "index.html").write_text((OUT / "docs.html").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT / ".nojekyll").write_text("")
     return 0
 
