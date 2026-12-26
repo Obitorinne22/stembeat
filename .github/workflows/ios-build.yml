@@ -15,9 +15,9 @@ on:
         options: [release, development]
         default: release
       runner:
-        description: macOS image (macos-15 when GitHub has no macos-26 Mac free)
+        description: macOS image (macos-15, or macos-15-intel, when GitHub has no arm64 Mac free)
         type: choice
-        options: [macos-26, macos-15]
+        options: [macos-26, macos-15, macos-15-intel]
         default: macos-26
   # release.yml calls this to attach the .ipa to a public GitHub Release.
   workflow_call:
