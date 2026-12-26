@@ -35,6 +35,12 @@ class Settings:
     mp3_bitrate: str = os.getenv("STEMBEAT_MP3_BITRATE", "320k")
     # Legacy HS256 projects only; projects with asymmetric signing keys are verified through JWKS.
     supabase_jwt_secret: str = os.getenv("SUPABASE_JWT_SECRET", "")
+    # «Сцена» check receipts (app/scene_check.py): the same value as the Vault secret
+    # «scene_check_key» in Supabase. Empty: receipts are unsigned and the database trusts only
+    # what hurts the uploader (a «review» verdict).
+    scene_check_key: str = os.getenv("SCENE_CHECK_KEY", "")
+    # Published files are capped at 50 MB by the «tracks» bucket.
+    max_scene_upload_bytes: int = 50 * 1024 * 1024
     # Transition for app builds that predate API tokens: requests WITHOUT a token are served as one
     # shared Free «legacy» user, limited per IP address. Turn off once every tester has a new build.
     legacy_clients: bool = os.getenv("STEMBEAT_LEGACY_CLIENTS") == "1"

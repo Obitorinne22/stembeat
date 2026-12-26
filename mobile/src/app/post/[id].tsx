@@ -21,6 +21,8 @@ import { DJ_ENABLED } from '@/lib/features';
 import { Waveform } from '@/components/Waveform';
 import { useAuth } from '@/lib/auth';
 import { clock, deletePost, fetchCredit, fetchPost, type Credit, type Post } from '@/lib/scene';
+import { fetchRights, HIDDEN_REASON, KIND_LABEL, setOpenStems, type PostRights } from '@/lib/rights';
+import { Toggle } from '@/components/Toggle';
 import { pauseScene, playPost, seekScene, skipScene, skipSceneBack, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, spacing, stem, studio, type, themed, shine } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
@@ -45,6 +47,8 @@ export function PostPanel({ id, up }: { id: string; up?: boolean }) {
   /** The open beat this song was recorded over (posts.based_on), shown as «Бит: …». */
   const [credit, setCredit] = useState<Credit | null>(null);
   const [taking, setTaking] = useState<'studio' | 'dj' | null>(null);
+  /** Rights label, hidden state, verification (lib/rights.ts); null before the migration. */
+  const [rights, setRights] = useState<PostRights | null>(null);
   const myId = useAuth((s) => s.user?.id);
   const isCurrent = useScenePlayer((s) => s.post?.id === id);
   const playing = useScenePlayer((s) => s.post?.id === id && s.playing);
@@ -76,6 +80,11 @@ export function PostPanel({ id, up }: { id: string; up?: boolean }) {
     fetchCredit(id)
       .then((c) => {
         if (live) setCredit(c);
+      })
+      .catch(() => {});
+    fetchRights(id)
+      .then((r) => {
+        if (live) setRights(r);
       })
       .catch(() => {});
     return () => {
@@ -245,6 +254,23 @@ export function PostPanel({ id, up }: { id: string; up?: boolean }) {
           </Pressable>
         ) : null}
 
+        {rights && rights.rightsKind === 'derived' && rights.original ? (
+          <Text numberOfLines={2} style={[type.caption, { fontSize: 13, paddingHorizontal: GUTTER, marginTop: spacing[3] }]}>
+            {tr('На основе:')} {rights.original}
+          </Text>
+        ) : null}
+
+        {rights && myId === post.author.id ? (
+          <RightsCard
+            postId={post.id}
+            rights={rights}
+            onOpen={(open) => {
+              setRights({ ...rights, openStems: open });
+              setPost({ ...post, openStems: open });
+            }}
+          />
+        ) : null}
+
         {post.openStems && post.kind === 'track' ? (
           <View style={styles.beat}>
             <Text style={[type.caption, { fontSize: 12 }]}>
@@ -349,6 +375,47 @@ export function PostPanel({ id, up }: { id: string; up?: boolean }) {
   );
 }
 
+/** What the author sees on their own post: why it is hidden, its rights label, verification, and the
+ *  switch that lets others record over it. */
+function RightsCard({ postId, rights, onOpen }: { postId: string; rights: PostRights; onOpen: (open: boolean) => void }) {
+  const canOpen = rights.rightsKind === 'own' || rights.rightsKind === 'licensed';
+  const toggle = (open: boolean) => {
+    onOpen(open);
+    setOpenStems(postId, open).catch((e) => {
+      onOpen(!open);
+      Alert.alert(tr('Не получилось'), (e as Error).message);
+    });
+  };
+  return (
+    <View style={styles.rightsCard}>
+      {rights.hidden && rights.hiddenReason ? (
+        <Text style={[type.caption, { color: studio.textPrimary }]}>{tr(HIDDEN_REASON[rights.hiddenReason])}</Text>
+      ) : null}
+      <Text style={[type.caption, { fontSize: 12 }]}>
+        {tr(KIND_LABEL[rights.rightsKind])}
+        {' · '}
+        {rights.verified
+          ? tr('права подтверждены')
+          : canOpen
+            ? tr('права не подтверждены, монетизации пока нет')
+            : tr('без монетизации')}
+      </Text>
+      {canOpen && !rights.verified ? (
+        <PillButton small label={tr('Подтвердить права')} variant="outline" onPress={() => router.push({ pathname: '/rights', params: { postId } })} />
+      ) : null}
+      {canOpen ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
+          <Text style={[type.caption, { flex: 1, color: studio.textPrimary }]}>{tr('Можно записывать на этот трек')}</Text>
+          <Toggle value={rights.openStems} onValueChange={toggle} accessibilityLabel={tr('Можно записывать на этот трек')} />
+        </View>
+      ) : null}
+      {rights.hidden ? (
+        <PillButton small label={tr('Нарушения и жалобы')} variant="outline" onPress={() => router.push('/standing')} />
+      ) : null}
+    </View>
+  );
+}
+
 const styles = themed(() => StyleSheet.create({
   center: {
     flex: 1,
@@ -383,6 +450,15 @@ const styles = themed(() => StyleSheet.create({
     borderRadius: 28,
     padding: 18,
     gap: 10,
+  },
+  rightsCard: {
+    gap: 8,
+    marginHorizontal: GUTTER,
+    marginTop: spacing[3],
+    padding: spacing[4],
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: studio.hairline,
   },
   beat: { marginHorizontal: GUTTER, marginTop: spacing[4], gap: 10 },
   transport: {

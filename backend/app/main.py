@@ -13,6 +13,7 @@ Endpoints
   POST   /jobs/{id}/video            multipart: options (JSON VideoRequest) + optional cover -> {"id", "status", ...}
   GET    /videos/{vid}               -> {"id", "status", "progress", "error"} (poll)
   GET    /videos/{vid}.mp4           -> the vertical video for TikTok / Reels
+  POST   /scene/check                multipart file + kind [+ based_on] -> fingerprint check, upload, signed receipt
   POST   /interest/pro               {"source"} «Хочу Pro» tapped (Pro is not on sale yet)
   GET    /interest/pro               staff only: how many people want Pro
   GET    /health
@@ -29,6 +30,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
@@ -37,7 +39,7 @@ from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import audio, clips, janitor, speech, video, vocal
+from . import audio, clips, janitor, scene_check, speech, video, vocal
 from .auth import LEGACY_USER_ID, Principal, ip_hash, principal_of, require_user
 from .guard import GuardMiddleware
 from .entitlements import is_pro_user, is_pro_user_sync, is_staff_user
@@ -235,6 +237,53 @@ async def _create_job(form, principal: Principal) -> JobInfo:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise HTTPException(503, "Очередь обработки заполнена. Попробуй позже.", headers={"Retry-After": "30"})
     return job.info()
+
+
+SCENE_EXT = {".mp3": "mp3", ".wav": "wav", ".m4a": "m4a", ".mp4": "m4a", ".aac": "aac"}
+
+
+@app.post("/scene/check")
+async def scene_check_upload(request: Request, user_id: str = Depends(require_user)) -> dict:
+    """Before a post goes on «Сцена»: fingerprint, compare with «Сцена», upload, sign a receipt
+    (app/scene_check.py). Needs a real account: the upload is made with the caller's token."""
+    principal = principal_of(request, user_id)
+    if principal.legacy or principal.anonymous or settings.auth_disabled:
+        raise HTTPException(401, "Войди в аккаунт, чтобы выкладывать на Сцену")
+    if not settings.supabase_url or not settings.supabase_anon_key:
+        raise HTTPException(503, "Сцена не настроена на сервере")
+    token = (request.headers.get("authorization") or "").partition(" ")[2]
+    form = await _form(request)
+    try:
+        file = _upload(form, "file")
+        if file is None:
+            raise HTTPException(422, "Нет файла")
+        kind = _text(form, "kind", "own")
+        if kind not in scene_check.KINDS:
+            raise HTTPException(422, "Неизвестная отметка о правах")
+        based_on = _text(form, "based_on", "") or None
+        ext = SCENE_EXT.get(Path(file.filename or "").suffix.lower())
+        if ext is None:
+            raise HTTPException(415, "Поддерживаются MP3, WAV, M4A и AAC")
+        data = bytearray()
+        while chunk := await file.read(1 << 20):
+            data.extend(chunk)
+            if len(data) > settings.max_scene_upload_bytes:
+                raise HTTPException(413, "Файл слишком большой (до 50 МБ)")
+    finally:
+        await form.close()
+    work = settings.data_dir / "scene" / uuid.uuid4().hex
+    work.mkdir(parents=True, exist_ok=True)
+    src = work / f"source.{ext}"
+    src.write_bytes(data)
+    try:
+        return await run_in_threadpool(
+            scene_check.check,
+            user_id=user_id, token=token, src=src, data=bytes(data), ext=ext, kind=kind, based_on=based_on,
+        )
+    except scene_check.CheckError as e:
+        raise HTTPException(e.status, e.detail) from e
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 @app.get("/jobs/{job_id}", response_model=JobInfo)

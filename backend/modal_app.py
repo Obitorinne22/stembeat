@@ -45,7 +45,8 @@ FFMPEG = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .apt_install("libsndfile1", "curl", "xz-utils")
+    # libchromaprint-tools: fpcalc, the audio fingerprint of the «Сцена» check (app/scene_check.py).
+    .apt_install("libsndfile1", "curl", "xz-utils", "libchromaprint-tools")
     # Debian's ffmpeg 5 lacks filters the effects use (afir irnorm), so a static current build.
     .run_commands(
         f"mkdir -p /opt/ffmpeg && curl -fsSL {FFMPEG} | tar -xJ -C /opt/ffmpeg --strip-components=1",
@@ -184,6 +185,8 @@ def listen(wav: bytes, language: str | None, hint: str = "") -> dict:
     env=API_ENV,
     # Required: SUPABASE_URL and SUPABASE_ANON_KEY from the same project used by the mobile app.
     # Optional: SUPABASE_JWT_SECRET (legacy HS256 projects) to verify tokens without asking Supabase.
+    # Optional: SCENE_CHECK_KEY, the same value as the Vault secret «scene_check_key» in Supabase:
+    # signs «Сцена» check receipts (docs/scene-protection.md).
     # Projects with asymmetric signing keys are verified through their public JWKS automatically.
     # The API never needs the service-role key.
     secrets=[modal.Secret.from_name("stembeat-supabase", required_keys=["SUPABASE_URL", "SUPABASE_ANON_KEY"])],

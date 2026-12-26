@@ -1,12 +1,13 @@
 // «Сцена»: published tracks and DJ sets in Supabase (tables posts, likes, follows; buckets tracks,
 // covers). Reading is open to everyone; publishing, likes and follows need sign-in.
-// Only the author's own music goes public (rights_confirmed), remixes of others' songs stay private.
+// Every post carries a rights label and goes through the check before publishing (lib/rights.ts).
 import { useAuth } from './auth';
 import { coverUri, exportUri, renderMix } from './files';
 import { localBytes } from './bytes';
 import { supabase } from './supabase';
 import type { Track, TrackExport } from './store';
 import { tr } from '@/lib/i18n';
+import { checkBeforePublish, RULES_VERSION, type RightsKind } from './rights';
 
 export type TracklistItem = { at: number; title: string; artist: string };
 
@@ -337,9 +338,14 @@ export type PublishInput = {
   tracklist: TracklistItem[];
   /** A file already saved in Медиатека → Готовые: it goes up as is, nothing is rendered again. */
   file?: TrackExport;
+  /** Rights label (lib/rights.ts), the original it is based on, the exact text of the ticked box. */
+  rightsKind: RightsKind;
+  original?: string;
+  statement: string;
 };
 
-export type Published = { postId: string; file: TrackExport; rendered: boolean };
+/** review: looks like another account's post on «Сцена», hidden until a person looks at it. */
+export type Published = { postId: string; file: TrackExport; rendered: boolean; review: boolean };
 
 /**
  * Render the current mix to MP3, upload it with the cover and create the post.
@@ -361,14 +367,23 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
   const ext = ['mp3', 'wav', 'm4a', 'aac', 'mp4'].includes(named) ? named : e.format === 'wav' ? 'wav' : 'mp3';
   const mime: Record<string, string> = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac' };
   const stamp = Date.now().toString(36);
-  const audioPath = `${uid}/${stamp}.${ext}`;
-
-  onStage?.(tr('Загружаю трек'));
-  const audio = await localBytes(local);
-  const up = await db()
-    .storage.from('tracks')
-    .upload(audioPath, audio, { contentType: mime[ext] });
-  if (up.error) throw new SceneError(up.error.message.includes('size') ? tr('Файл слишком большой (до 50 МБ)') : tr('Не удалось загрузить трек'));
+  // The server fingerprints the file, compares it with «Сцена», uploads it and signs a receipt
+  // the database checks (lib/rights.ts). An older server without the check: upload it here.
+  onStage?.(tr('Проверяю трек'));
+  const checked = await checkBeforePublish(
+    { uri: local, name: `mix.${ext}`, mimeType: mime[ext] },
+    input.rightsKind,
+    input.rightsKind === 'open_beat' ? track.basedOn?.postId : null,
+  );
+  const audioPath = checked?.audioPath ?? `${uid}/${stamp}.${ext}`;
+  if (!checked) {
+    onStage?.(tr('Загружаю трек'));
+    const audio = await localBytes(local);
+    const up = await db()
+      .storage.from('tracks')
+      .upload(audioPath, audio, { contentType: mime[ext] });
+    if (up.error) throw new SceneError(up.error.message.includes('size') ? tr('Файл слишком большой (до 50 МБ)') : tr('Не удалось загрузить трек'));
+  }
 
   let coverPath: string | null = null;
   const cover = (input.file ? coverUri({ cover: input.file.cover }) : null) ?? coverUri(track);
@@ -394,17 +409,30 @@ export async function publish(input: PublishInput, onStage?: (s: string) => void
     tracklist: input.kind === 'set' ? input.tracklist : [],
     rights_confirmed: true,
   };
+  const rights = {
+    rights_kind: input.rightsKind,
+    original: input.original?.trim() ? input.original.trim().slice(0, 200) : null,
+    rules_version: RULES_VERSION,
+    rights_statement: input.statement.slice(0, 400),
+    ...(checked ? { check_receipt: checked.receipt } : {}),
+  };
   const insert = (r: Record<string, unknown>) => db().from('posts').insert(r).select('id').single();
-  // A song over an open beat credits it. Before the open-beats migration the column is missing:
-  // then it goes up without the credit rather than not at all.
-  let { data, error } = await insert(track.basedOn ? { ...row, based_on: track.basedOn.postId } : row);
+  // A song over an open beat credits it. Before the open-beats or the rights migration the columns
+  // are missing: then it goes up without them rather than not at all.
+  const credit = track.basedOn ? { based_on: track.basedOn.postId } : {};
+  let { data, error } = await insert({ ...row, ...credit, ...rights });
+  if (error && /(column|Could not find).*'?(rights_kind|rules_version|rights_statement|check_receipt|original)/.test(error.message))
+    ({ data, error } = await insert({ ...row, ...credit }));
   if (error && track.basedOn && /based_on/.test(error.message)) ({ data, error } = await insert(row));
   if (error || !data) {
     await db().storage.from('tracks').remove([audioPath]);
     if (coverPath) await db().storage.from('covers').remove([coverPath]);
-    throw new SceneError(tr('Не удалось опубликовать, попробуй ещё раз'));
+    // The database's own reasons (paused account, check refused) are written for people.
+    const own = error?.message && /[А-Яа-яЁё]/.test(error.message) ? tr(error.message) : null;
+    if (error?.code === '42501') throw new SceneError(tr('Сейчас публиковать нельзя: открой «Нарушения и жалобы» в профиле.'));
+    throw new SceneError(own ?? tr('Не удалось опубликовать, попробуй ещё раз'));
   }
-  return { postId: data.id as string, file: e, rendered };
+  return { postId: data.id as string, file: e, rendered, review: checked?.verdict === 'review' };
 }
 
 export type Credit = { id: string; title: string; username: string };

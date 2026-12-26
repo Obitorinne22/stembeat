@@ -3,10 +3,14 @@
 // Rules (user, 2026-11-28): own music and DJ sets go public; a verse or cover over someone else's song
 // goes public with a copyright warning, but only with the user's own voice on it (a take in the Studio);
 // someone else's song as is stays in Медиатека. A song over an open beat from «Сцена» credits the beat.
+// Every post carries a rights label (2026-12-26, lib/rights.ts): own music (also when only inspired by
+// another track), a beat used under licence, «на основе чужого» (cover, remix, verse over another
+// artist's beat: names the original, never monetised), an open beat from «Сцена», a DJ set. The server
+// fingerprints the file before it goes up; a copy of another account's post waits for a person.
 // Fills the screen like a static page (user, 2026-11-25), and scrolls only when the keyboard is up.
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Keyboard,
@@ -26,11 +30,12 @@ import { Field } from '@/components/Form';
 import { Toggle } from '@/components/Toggle';
 import { glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
-import { IconButton, PillButton } from '@/components/ui';
+import { IconButton, PillButton, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { coverUri, exportUri } from '@/lib/files';
 import { DJ_ENABLED } from '@/lib/features';
 import { clock, parseTracklist, publish, sceneAvailable } from '@/lib/scene';
+import { myStanding, standingBlock, type RightsKind, type Standing } from '@/lib/rights';
 import { useStore } from '@/lib/store';
 import { GUTTER, spacing, stem, studio, type, font, themed, shine } from '@/theme';
 import { CoverDisc } from '@/components/CoverDisc';
@@ -45,7 +50,7 @@ const ALL_KINDS: { id: Kind; title: string; sub: string }[] = [
   {
     id: 'track',
     get title() { return tr('Мой трек'); },
-    get sub() { return tr('Бит или трек, который сделал ты. Увидят все.'); },
+    get sub() { return tr('Музыка, которую сделал ты. Трек, вдохновлённый чужим, тоже твой, если запись своя.'); },
   },
   {
     id: 'set',
@@ -54,8 +59,8 @@ const ALL_KINDS: { id: Kind; title: string; sub: string }[] = [
   },
   {
     id: 'remix',
-    get title() { return tr('Кавер'); },
-    get sub() { return tr('Твой голос поверх чужого трека. Выложить можно, но правообладатель может попросить убрать: лучше записывать на свои или открытые биты со Сцены.'); },
+    get title() { return tr('Кавер, ремикс'); },
+    get sub() { return tr('Кавер, ремикс или куплет на чужом бите. Укажи оригинал. Монетизации у таких треков нет, правообладатель может попросить убрать.'); },
   },
 ];
 
@@ -85,19 +90,43 @@ export default function Publish() {
   const [openStems, setOpenStems] = useState(false);
   const [tracklist, setTracklist] = useState(params.tracklist ?? '');
   const [rights, setRights] = useState(false);
+  const [beat, setBeat] = useState<'own' | 'licensed'>('own');
+  const [original, setOriginal] = useState('');
+  const [standing, setStanding] = useState<Standing | null>(null);
   const [stage, setStage] = useState<string | null>(null);
+
+  useEffect(() => {
+    void myStanding().then(setStanding).catch(() => {});
+  }, []);
 
   if (!track) return null;
   const ownVoice = (track.takes ?? []).some((k) => k.on);
   const cover = (saved ? coverUri({ cover: saved.cover }) : null) ?? coverUri(track);
   const fileMissing = !!saved && !exportUri(saved);
   const parsed = kind === 'set' ? parseTracklist(tracklist) : [];
+  const rightsKind: RightsKind =
+    kind === 'set' ? 'set' : kind === 'remix' ? 'derived' : track.basedOn ? 'open_beat' : beat;
+  const needsOriginal = rightsKind === 'derived' || rightsKind === 'licensed';
+  const canOpen = rightsKind === 'own' || rightsKind === 'licensed';
+  const paused = standing ? standingBlock(standing) : null;
+  const statement =
+    kind === 'set'
+      ? tr('Это мой сет: я свёл его сам, а не выкладываю чужой. ')
+      : kind === 'remix'
+        ? tr('Голос мой, оригинал указан. Я понимаю, что трек под ним чужой и его могут попросить убрать. ')
+        : track.basedOn
+          ? tr('Голос мой, бит открытый: {author}. ', { author: track.basedOn.author })
+          : beat === 'licensed'
+            ? tr('Бит взят по лицензии, которая разрешает публикацию. Голос и текст мои. ')
+            : tr('Это моя музыка или у меня есть право её публиковать. ');
   const source = saved
     ? `${saved.label} · ${saved.format.toUpperCase()}`
     : track.status === 'done'
       ? tr('Текущий микс, соберётся в MP3')
       : tr('Трек ещё разделяется');
-  const blocked = !sceneAvailable()
+  const blocked = paused
+    ? paused
+    : !sceneAvailable()
     ? tr('Публикация работает, когда приложение подключено к серверу.')
     : !signedIn
       ? tr('Войди в аккаунт: на Сцене трек подписывается твоим ником.')
@@ -106,10 +135,13 @@ export default function Publish() {
         : kind === 'remix' && !ownVoice
           ? tr('Чужой трек без твоего голоса выложить нельзя: он останется в Медиатеке. Запиши куплет в Студии.')
           : null;
-  const ready = !blocked && rights && !!title.trim() && (!!saved || track.status === 'done');
+  const ready =
+    !blocked && rights && !!title.trim() && (!needsOriginal || !!original.trim()) && (!!saved || track.status === 'done');
 
   const go = async () => {
     if (!title.trim()) return Alert.alert(tr('Название пустое'), tr('Придумай название треку.'));
+    if (needsOriginal && !original.trim())
+      return Alert.alert(tr('Укажи оригинал'), tr('Напиши, на чьём треке или бите он основан: исполнитель и название или ссылка.'));
     if (!rights)
       return Alert.alert(tr('Подтверди права'), tr('Отметь, что это твоя музыка или у тебя есть право её публиковать.'));
     Keyboard.dismiss();
@@ -120,9 +152,12 @@ export default function Publish() {
           title,
           kind: kind === 'remix' ? 'track' : kind,
           genre,
-          openStems: kind === 'track' && openStems,
+          openStems: kind === 'track' && canOpen && openStems,
           tracklist: parsed,
           file: saved,
+          rightsKind,
+          original: needsOriginal ? original : undefined,
+          statement,
         },
         setStage,
       );
@@ -135,6 +170,11 @@ export default function Publish() {
         });
       else updateExport(track.id, res.file.file, { postId: res.postId });
       setStage(null);
+      if (res.review)
+        Alert.alert(
+          tr('Отправили на проверку'),
+          tr('Трек похож на запись другого автора на Сцене. Это не нарушение: его посмотрит человек, обычно в течение 3 дней. Пока трек видишь только ты.'),
+        );
       router.replace({ pathname: '/post/[id]', params: { id: res.postId } });
     } catch (e) {
       setStage(null);
@@ -233,6 +273,28 @@ export default function Publish() {
             {current.sub}
           </Text>
 
+          {kind === 'track' && !track.basedOn ? (
+            <Segmented
+              accessibilityLabel={tr('Чей бит')}
+              options={[
+                { id: 'own', label: tr('Бит мой') },
+                { id: 'licensed', label: tr('Бит по лицензии') },
+              ]}
+              value={beat}
+              onChange={setBeat}
+            />
+          ) : null}
+
+          {needsOriginal ? (
+            <Field
+              label={rightsKind === 'licensed' ? tr('Чей бит и какая лицензия') : tr('Оригинал')}
+              value={original}
+              onChangeText={setOriginal}
+              maxLength={200}
+              placeholder={rightsKind === 'licensed' ? tr('Автор бита, лицензия или ссылка') : tr('Исполнитель — название или ссылка')}
+            />
+          ) : null}
+
           <Field
             label={tr('Жанр')}
             optional
@@ -242,13 +304,13 @@ export default function Publish() {
             placeholder="Trap, techno, lo-fi…"
           />
 
-          {kind === 'track' && (
+          {kind === 'track' && canOpen && (
             <View style={styles.toggle}>
               <View style={{ flex: 1 }}>
-                <Text style={[type.bodyStrong, { fontSize: 15 }]}>{tr('Открытые стемы')}</Text>
-                <Text style={[type.caption, { fontSize: 12 }]}>{tr('Другие смогут взять дорожки для своей версии')}</Text>
+                <Text style={[type.bodyStrong, { fontSize: 15 }]}>{tr('Можно записывать на этот трек')}</Text>
+                <Text style={[type.caption, { fontSize: 12 }]}>{tr('Другие артисты запишут свой голос на твой бит, ты будешь указан автором. Можно выключить потом.')}</Text>
               </View>
-              <Toggle value={openStems} onValueChange={setOpenStems} accessibilityLabel={tr('Открытые дорожки')} />
+              <Toggle value={openStems} onValueChange={setOpenStems} accessibilityLabel={tr('Можно записывать на этот трек')} />
             </View>
           )}
 
@@ -311,13 +373,7 @@ export default function Publish() {
               {rights ? <Check size={14} color={studio.onPrimary} strokeWidth={3} /> : null}
             </View>
             <Text style={[type.caption, { flex: 1, color: studio.textPrimary }]}>
-              {kind === 'set'
-                ? tr('Это мой сет: я свёл его сам, а не выкладываю чужой. ')
-                : kind === 'remix'
-                  ? tr('Голос мой. Я понимаю, что трек под ним чужой и его могут попросить убрать. ')
-                  : track.basedOn
-                    ? tr('Голос мой, бит открытый: {author}. ', { author: track.basedOn.author })
-                    : tr('Это моя музыка или у меня есть право её публиковать. ')}
+              {statement}
               <Text
                 accessibilityRole="link"
                 onPress={() => void Linking.openURL(RULES_URL)}

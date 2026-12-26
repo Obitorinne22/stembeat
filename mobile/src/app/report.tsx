@@ -53,6 +53,22 @@ export default function ReportScreen() {
           {tr('Что не так? Автор не узнает, кто пожаловался.')}
         </Text>
 
+        {postId ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.replace({ pathname: '/claim', params: { postId } })}
+            style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={type.bodyStrong}>{tr('Это мой трек или бит')}</Text>
+              <Text style={[type.caption, { fontSize: 12 }]}>
+                {tr('Заявка правообладателя: трек скроем сразу, решение примет модератор.')}
+              </Text>
+            </View>
+            <ChevronRight size={16} color={studio.textSecondary} />
+          </Pressable>
+        ) : null}
+
         {REASONS.map((r) => (
           <Pressable
             key={r.id}
