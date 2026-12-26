@@ -13,9 +13,9 @@ This Privacy Policy explains what personal data the {{app}} mobile app and its p
 
 ## 1. Who we are
 
-{{app}} is operated by **Ilya Evgenyevich Bessmertnykh**, [CITY], Vietnam ("we", "us"). We decide why and how your personal data is processed (we are its "controller" or "operator").
+{{app}} is operated by **[OPERATOR NAME]**, [OPERATOR COUNTRY AND ADDRESS] ("we", "us"). We decide why and how your personal data is processed (we are its "controller" or "operator").
 
-Privacy contact: **ibessmertnyh070@gmail.com**. We answer within 10 working days.
+Privacy contact: **[CONTACT EMAIL]**. We answer within 10 working days.
 
 ## 2. The short version
 
@@ -24,7 +24,7 @@ Privacy contact: **ibessmertnyh070@gmail.com**. We answer within 10 working days
 - We do **not** use your uploads, stems, recordings or lyrics to train AI models, and we do not send them to outside AI services.
 - Songs you add play from your phone. A file is sent to our server only when you ask for something that needs it, such as splitting a track.
 - Files on our processing server are deleted automatically: split tracks after 30 days, voice takes after 7 days, exports after 24 hours.
-- You can delete your account in the app at any time (Profile → Delete account), or ask us at ibessmertnyh070@gmail.com.
+- You can delete your account in the app at any time (Profile → Delete account), or ask us at [CONTACT EMAIL].
 
 ## 3. What we collect and why
 
@@ -88,7 +88,7 @@ Our providers process data in the EU and the United States, which may be outside
 | Reports and blocks you made | Until you delete your account |
 | Provider security logs | As set by the provider, typically up to 90 days |
 
-Deleting a track in the app removes it from your phone right away; its copy on the processing server is removed by the automatic 30-day cleanup. Deleting your account removes your account, profile, posts, likes, follows, playlists and stored files from Supabase immediately; files on the processing server are removed by the same automatic cleanup. If you want server copies removed sooner, write to ibessmertnyh070@gmail.com and we will do it within 10 working days.
+Deleting a track in the app removes it from your phone right away; its copy on the processing server is removed by the automatic 30-day cleanup. Deleting your account removes your account, profile, posts, likes, follows, playlists and stored files from Supabase immediately; files on the processing server are removed by the same automatic cleanup. If you want server copies removed sooner, write to [CONTACT EMAIL] and we will do it within 10 working days.
 
 ## 7. Your rights and choices
 
@@ -98,7 +98,7 @@ Wherever you live, you can:
 - **delete** a post, a track or your whole account in the app (Profile → Delete account), or on the [account deletion page](delete-account.html);
 - **get a copy** of your data;
 - **object** to or ask us to **restrict** processing;
-- **withdraw consent** at any time: permissions in your phone settings; consent to data processing by writing to ibessmertnyh070@gmail.com or by deleting your account.
+- **withdraw consent** at any time: permissions in your phone settings; consent to data processing by writing to [CONTACT EMAIL] or by deleting your account.
 
 **EEA, UK and Switzerland:** you also have the right to data portability and to complain to your local data protection authority.
 
@@ -124,7 +124,7 @@ We will post any change on this page and update the date at the top. If a change
 
 ## 11. Contact
 
-Ilya Evgenyevich Bessmertnykh, [CITY], Vietnam
-E-mail: ibessmertnyh070@gmail.com
+[OPERATOR NAME], [OPERATOR COUNTRY AND ADDRESS]
+E-mail: [CONTACT EMAIL]
 
 Related documents: [Terms of Use](terms.html) · [Content and Copyright Rules](copyright.html) · [Delete your account](delete-account.html)

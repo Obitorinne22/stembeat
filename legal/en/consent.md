@@ -8,7 +8,7 @@ alt: ../ru/consent.html
 
 **Version:** 2026-12-25
 
-By creating an account in {{app}} and ticking "I consent to the processing of my personal data", I freely and on my own behalf consent to **Ilya Evgenyevich Bessmertnykh**, [CITY], Vietnam (the "Operator"), processing my personal data on the following terms.
+By creating an account in {{app}} and ticking "I consent to the processing of my personal data", I freely and on my own behalf consent to **[OPERATOR NAME]**, [OPERATOR COUNTRY AND ADDRESS] (the "Operator"), processing my personal data on the following terms.
 
 **1. Purpose.** Signing up and signing in to {{app}}; providing its features (track splitting, audio processing, voice recording and lyrics recognition, publishing on the Scene, follows, reports and blocks); contacting me about my account; protecting the service from abuse.
 
@@ -22,6 +22,6 @@ By creating an account in {{app}} and ticking "I consent to the processing of my
 
 **6. Public profile.** My profile (name, username, bio, photos) and my posts are visible to other users of the app only if I fill in the profile and publish posts.
 
-**7. Term and withdrawal.** This consent lasts until I delete my account or withdraw it. I can withdraw it by writing to ibessmertnyh070@gmail.com or by deleting my account in the app (Profile → Delete account). After withdrawal the Operator stops processing and destroys the data within 30 days, unless the law allows it to be kept.
+**7. Term and withdrawal.** This consent lasts until I delete my account or withdraw it. I can withdraw it by writing to [CONTACT EMAIL] or by deleting my account in the app (Profile → Delete account). After withdrawal the Operator stops processing and destroys the data within 30 days, unless the law allows it to be kept.
 
 More in the [Privacy Policy](privacy.html).

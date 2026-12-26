@@ -40,7 +40,7 @@ Splitting a song in {{app}} is for your personal practice, study, karaoke or pre
 
 ## 4. Copyright notice (for rights holders)
 
-Send a notice to **ibessmertnyh070@gmail.com** with:
+Send a notice to **[COPYRIGHT EMAIL]** with:
 
 1. your name, postal address, phone and e-mail;
 2. the work you own (or represent), with a link or description;
@@ -53,7 +53,7 @@ We confirm receipt within 2 working days. If the notice is complete, we remove o
 
 ## 5. Counter-notice (for uploaders)
 
-If your post was removed by mistake or you have the rights, reply within **7 days** to the e-mail we sent you, or write to ibessmertnyh070@gmail.com with: your name, address and e-mail; the post that was removed; a statement, under penalty of perjury, that you believe in good faith it was removed by mistake or misidentification; consent to the jurisdiction of the courts named in the Terms of Use; your signature.
+If your post was removed by mistake or you have the rights, reply within **7 days** to the e-mail we sent you, or write to [COPYRIGHT EMAIL] with: your name, address and e-mail; the post that was removed; a statement, under penalty of perjury, that you believe in good faith it was removed by mistake or misidentification; consent to the jurisdiction of the courts named in the Terms of Use; your signature.
 
 We forward the counter-notice to the person who complained. If they do not tell us within 10 working days that they have started court proceedings, we may restore the post.
 
@@ -63,4 +63,4 @@ Each valid notice is a strike. After **three strikes within 12 months** the acco
 
 ## 7. Contact
 
-Copyright: ibessmertnyh070@gmail.com · Everything else: ibessmertnyh070@gmail.com
+Copyright: [COPYRIGHT EMAIL] · Everything else: [CONTACT EMAIL]
