@@ -106,7 +106,7 @@ Wherever you live, you can:
 
 **Russia:** you have the rights under Federal Law No. 152-FZ "On Personal Data". See the Russian version of this policy.
 
-**Vietnam:** you have the rights under the Personal Data Protection Law (Law No. 91/2025/QH15), including to withdraw consent; we confirm a withdrawal within 2 working days.
+**Vietnam:** you have the rights under the Personal Data Protection Law (Law No. 91/2025/QH15), including to withdraw consent; we confirm receipt of a request within 2 working days and carry it out within the time limits set by that law.
 
 We may need to verify your identity before acting on a request.
 
