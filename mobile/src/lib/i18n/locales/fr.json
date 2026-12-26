@@ -67,7 +67,7 @@
  "Черновики": "Brouillons",
  "Разделённые треки: миксы, которые ты настроил, но ещё не сохранил в файл.": "Morceaux séparés : des mix réglés mais pas encore enregistrés en fichier.",
  "Исходники": "Sources",
- "Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.": "Tous tes morceaux et vidéos. Touche pour écouter ; tu peux séparer les pistes dans le lecteur.",
+ "Нажми на трек, чтобы слушать. Потяни плеер внизу вверх: там эквалайзер и дорожки.": "Touche un morceau pour l'écouter. Tire le lecteur du bas vers le haut : égaliseur et pistes sont là.",
  "Плейлисты": "Playlists",
  "Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.": "Tes albums et playlists de morceaux de Scène. Ceux avec un cadenas ne sont visibles que par toi.",
  "Понравившиеся": "J'aime",
@@ -409,6 +409,7 @@
  "Очередь": "File d'attente",
  "Режимы, громкость дорожек, запись голоса и Сцена": "Modes, volume des pistes, enregistrement vocal et Scène",
  "Разделит трек на голос, ударные, бас и остальное": "Sépare le morceau en voix, batterie, basse et le reste",
+ "Добавлено в Медиатеку": "Ajouté à la bibliothèque",
  "Добавлено в очередь": "Ajouté à la file d'attente",
  "Трек удалён или недоступен.": "Le morceau a été supprimé ou n'est pas disponible.",
  "Удалить со Сцены?": "Supprimer de Scène ?",
@@ -1230,7 +1231,7 @@
  "@{0} уже занят": "@{0} est déjà pris",
  "Похожие свободные:": "Proches et disponibles :",
  "Уже открыл ссылку? Войти с паролем": "Lien déjà ouvert ? Se connecter avec le mot de passe",
- "Мне исполнилось 13 лет. Я принимаю [Условия использования] и [Политику конфиденциальности]": "J'ai 13 ans ou plus et j'accepte les [Conditions d'utilisation] et la [Politique de confidentialité]",
+ "Мне есть 16 лет. Я принимаю [Условия использования] и [Политику конфиденциальности]": "J'ai 16 ans ou plus et j'accepte les [Conditions d'utilisation] et la [Politique de confidentialité]",
  "Даю согласие на [обработку персональных данных]": "Je consens au [traitement de mes données personnelles]",
  "Показывать [мой профиль] другим пользователям": "Montrer mon profil aux autres utilisateurs",
  "Не удалось сохранить согласие. Проверь интернет и попробуй ещё раз": "Consentement non enregistré. Vérifie la connexion et réessaie",
@@ -1240,5 +1241,11 @@
  "Политика конфиденциальности": "Politique de confidentialité",
  "Условия использования": "Conditions d'utilisation",
  "Правила контента": "Règles de contenu",
- "Как удалить аккаунт": "Comment supprimer le compte"
+ "Как удалить аккаунт": "Comment supprimer le compte",
+ "зависание": "blocage",
+ "Экран не закрылся после смахивания": "L'écran ne s'est pas fermé après le balayage",
+ "Интерфейс снова отвечает, не отвечал {0} с": "L'interface répond de nouveau, bloquée pendant {0} s",
+ "Интерфейс не отвечает с {0}": "L'interface ne répond plus depuis {0}",
+ "Приложение не отвечало {0} с": "L'app n'a pas répondu pendant {0} s",
+ "последний отклик в {0}": "dernière réponse à {0}"
 }

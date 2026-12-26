@@ -16,7 +16,7 @@ export function ConsentChecks({ value, onChange }: { value: Consents; onChange: 
   return (
     <View style={{ gap: spacing[1] }}>
       <Row
-        text={tr('Мне исполнилось 13 лет. Я принимаю [Условия использования] и [Политику конфиденциальности]')}
+        text={tr('Мне есть 16 лет. Я принимаю [Условия использования] и [Политику конфиденциальности]')}
         links={['terms', 'privacy']}
         checked={value.terms}
         onChange={(terms) => onChange({ ...value, terms })}

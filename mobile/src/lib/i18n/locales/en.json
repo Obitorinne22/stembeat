@@ -67,7 +67,7 @@
  "Черновики": "Drafts",
  "Разделённые треки: миксы, которые ты настроил, но ещё не сохранил в файл.": "Split tracks: mixes you've set up but haven't saved to a file yet.",
  "Исходники": "Sources",
- "Все твои треки и видео. Нажми, чтобы слушать; разделить на дорожки можно в плеере.": "All your tracks and videos. Tap to listen; you can split into stems in the player.",
+ "Нажми на трек, чтобы слушать. Потяни плеер внизу вверх: там эквалайзер и дорожки.": "Tap a track to listen. Pull up the player below for the equalizer and stems.",
  "Плейлисты": "Playlists",
  "Твои альбомы и плейлисты из треков Сцены. С замком видишь только ты.": "Your albums and playlists of Scene tracks. Only you see the ones with a lock.",
  "Понравившиеся": "Liked",
@@ -409,6 +409,7 @@
  "Очередь": "Queue",
  "Режимы, громкость дорожек, запись голоса и Сцена": "Modes, stem volumes, voice recording and Scene",
  "Разделит трек на голос, ударные, бас и остальное": "Splits the track into vocals, drums, bass and the rest",
+ "Добавлено в Медиатеку": "Added to Library",
  "Добавлено в очередь": "Added to queue",
  "Трек удалён или недоступен.": "The track was deleted or is unavailable.",
  "Удалить со Сцены?": "Delete from Scene?",
@@ -1230,7 +1231,7 @@
  "@{0} уже занят": "@{0} is taken",
  "Похожие свободные:": "Similar and available:",
  "Уже открыл ссылку? Войти с паролем": "Already opened the link? Sign in with password",
- "Мне исполнилось 13 лет. Я принимаю [Условия использования] и [Политику конфиденциальности]": "I am 13 or older and accept the [Terms of Use] and [Privacy Policy]",
+ "Мне есть 16 лет. Я принимаю [Условия использования] и [Политику конфиденциальности]": "I am 16 or older and accept the [Terms of Use] and [Privacy Policy]",
  "Даю согласие на [обработку персональных данных]": "I consent to the [processing of my personal data]",
  "Показывать [мой профиль] другим пользователям": "Show my profile to other users",
  "Не удалось сохранить согласие. Проверь интернет и попробуй ещё раз": "Couldn't save your consent. Check your connection and try again",
@@ -1240,5 +1241,11 @@
  "Политика конфиденциальности": "Privacy Policy",
  "Условия использования": "Terms of Use",
  "Правила контента": "Content rules",
- "Как удалить аккаунт": "How to delete your account"
+ "Как удалить аккаунт": "How to delete your account",
+ "зависание": "freeze",
+ "Экран не закрылся после смахивания": "The screen did not close after the swipe",
+ "Интерфейс снова отвечает, не отвечал {0} с": "The interface responds again, it was stuck for {0} s",
+ "Интерфейс не отвечает с {0}": "The interface has not responded since {0}",
+ "Приложение не отвечало {0} с": "The app did not respond for {0} s",
+ "последний отклик в {0}": "last response at {0}"
 }

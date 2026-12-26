@@ -63,10 +63,9 @@ export function spectrumBars(long: Float32Array, short: Float32Array, sampleRate
 
 /**
  * One screen frame of movement, like a hardware meter: a bar jumps up with the sound and falls back
- * evenly; the cap over it hangs for a moment, then drops faster and faster. `dt` in ms, so it moves
- * the same at 60 and 120 Hz. Changes the arrays in place, returns whether anything still moves.
+ * evenly. `dt` in ms, so it moves the same at 60 and 120 Hz. Changes the array in place, returns whether anything still moves.
  */
-export function meterFrame(target: number[], level: number[], cap: number[], hang: number[], dt: number) {
+export function meterFrame(target: number[], level: number[], dt: number) {
   'worklet';
   const up = 1 - Math.exp(-dt / 14);
   const down = 1 - Math.exp(-dt / 110);
@@ -75,14 +74,7 @@ export function meterFrame(target: number[], level: number[], cap: number[], han
     const t = target[i] ?? 0;
     level[i] += (t - level[i]) * (t > level[i] ? up : down);
     if (level[i] < 0.002) level[i] = 0;
-    if (level[i] >= cap[i]) {
-      cap[i] = level[i];
-      hang[i] = 0;
-    } else {
-      hang[i] += dt;
-      if (hang[i] > 320) cap[i] = Math.max(level[i], cap[i] - ((hang[i] - 320) / 1000) * (dt / 1000) * 2.4);
-    }
-    if (cap[i] > 0) moving = true;
+    if (level[i] > 0) moving = true;
   }
   return moving;
 }

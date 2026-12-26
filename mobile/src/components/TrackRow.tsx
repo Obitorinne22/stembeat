@@ -8,7 +8,7 @@ import Animated, { FadeOutLeft, interpolate, LinearTransition, useAnimatedStyle,
 
 import { coverUri } from '@/lib/files';
 import { timeAgo } from '@/lib/format';
-import { formatTime, usePlayer } from '@/lib/player';
+import { formatTime, load, pause, play, usePlayer } from '@/lib/player';
 import { presetById } from '@/lib/presets';
 import { useStore, type Track } from '@/lib/store';
 import { font, spacing, studio, type, themed, isLight } from '@/theme';
@@ -43,14 +43,18 @@ function DeleteAction({ progress, onPress }: { progress: SharedValue<number>; on
 /**
  * A track row. With onDelete, swipe it left (or hold it) to reveal a red «Удалить» button, like in
  * iOS Mail (user asked, 2026-11-23). Swiping right is left to the screen (Медиатека pages).
+ * A tap only plays it (again: pauses): the big player opens from the mini-player (user, 2026-12-25:
+ * «не обязательно постоянно открывать этот плеер»). `opens`: where there is no mini-player.
  */
 export function TrackRow({
   track,
   right,
   onLongPress,
   onDelete,
+  opens,
 }: {
   track: Track;
+  opens?: boolean;
   right?: React.ReactNode;
   onLongPress?: () => void;
   onDelete?: () => void;
@@ -59,7 +63,7 @@ export function TrackRow({
   if (!onDelete)
     return (
       <View style={styles.bleed}>
-        <Row track={track} right={right} onLongPress={onLongPress} />
+        <Row track={track} opens={opens} right={right} onLongPress={onLongPress} />
       </View>
     );
   return (
@@ -83,6 +87,7 @@ export function TrackRow({
     >
       <Row
         track={track}
+        opens={opens}
         right={right}
         onLongPress={() => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -96,7 +101,7 @@ export function TrackRow({
 
 /** Row in the 2026-12-24 reference style: square cover, title, what it is, heart and length; the
  * track in the player sits on a raised plate with a pause glyph over its cover. */
-function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactNode; onLongPress?: () => void }) {
+function Row({ track, opens, right, onLongPress }: { track: Track; opens?: boolean; right?: React.ReactNode; onLongPress?: () => void }) {
   const busy = track.status === 'queued' || track.status === 'running';
   const failed = track.status === 'failed';
   const current = usePlayer((s) => s.trackId === track.id);
@@ -112,11 +117,14 @@ function Row({ track, right, onLongPress }: { track: Track; right?: React.ReactN
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() =>
-        busy || failed
-          ? router.push({ pathname: '/processing/[id]', params: { id: track.id } })
-          : router.push({ pathname: '/player/[id]', params: { id: track.id, autoplay: '1' } })
-      }
+      accessibilityState={{ selected: current }}
+      onPress={() => {
+        if (busy || failed) return router.push({ pathname: '/processing/[id]', params: { id: track.id } });
+        if (opens) return router.push({ pathname: '/player/[id]', params: { id: track.id, autoplay: '1' } });
+        if (playing) return pause();
+        load(track);
+        void play();
+      }}
       onLongPress={onLongPress}
       delayLongPress={400}
       style={({ pressed }) => [styles.row, current && styles.rowOn, { opacity: pressed ? 0.7 : 1 }]}

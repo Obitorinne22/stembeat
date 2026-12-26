@@ -6,7 +6,7 @@
 // Screens: routes with `pullScreen` options (app/_layout.tsx) + <PullScreen pull={usePull(...)}>.
 // Sheets over a screen: <PullSheet visible onClose>.
 import { BlurView } from 'expo-blur';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 import {
   BackHandler,
@@ -27,6 +27,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { studio, themed, isLight, scheme } from '@/theme';
 import { DOCK_RADIUS } from './DockPanel';
+import { logFreeze, note } from '@/lib/crashlog';
 import { tr } from '@/lib/i18n';
 
 /** Settles without a bounce: a panel that overshoots looks broken. */
@@ -43,15 +44,20 @@ const goBack = () => {
   else router.replace('/');
 };
 
+/** true: a panel drawn only to be seen on its way up (components/PullUp.tsx), not a screen of its own. */
+export const PullPreview = createContext(false);
+
 export type Pull = ReturnType<typeof usePull>;
 
 /**
  * `onClosed` runs once the panel has left the screen. With `ask` (a form with unsaved text) a pull
- * settles back and asks instead of closing.
+ * settles back and asks instead of closing. `up`: the panel is in its place from the start, the finger
+ * has already pulled it up from the mini-player.
  */
-export function usePull(onClosed: () => void = goBack, ask?: () => void) {
+export function usePull(onClosed: () => void = goBack, ask?: () => void, up = false) {
   const { height } = useWindowDimensions();
-  const y = useSharedValue(height);
+  const placed = use(PullPreview) || up;
+  const y = useSharedValue(placed ? 0 : height);
   const from = useSharedValue(0);
   const gone = useSharedValue(false);
   /** Which of the screen's gestures moves the panel now (0 = none), and how far its list is scrolled. */
@@ -64,12 +70,34 @@ export function usePull(onClosed: () => void = goBack, ask?: () => void) {
   useLayoutEffect(() => {
     live.current = { onClosed, ask };
   });
-  const finish = useCallback(() => live.current.onClosed(), []);
+  // A screen that has slid away but is still there lies invisibly over everything and eats every tap
+  // (a suspect for «приложение зависло, а музыка играет», 2026-12-25). Write it down and go back once
+  // more, so the app does not stay dead.
+  const navigation = useNavigation();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const finish = useCallback(() => {
+    const closer = live.current.onClosed;
+    closer();
+    if (closer !== goBack) return;
+    note('экран смахнут');
+    setTimeout(() => {
+      // Gone, or another screen is on top of it now: nothing lies over the app.
+      if (!mounted.current || !navigation.isFocused()) return;
+      logFreeze(tr('Экран не закрылся после смахивания'));
+      goBack();
+    }, 1500);
+  }, [navigation]);
   const askNow = useCallback(() => live.current.ask?.(), []);
   const asks = !!ask;
 
   useEffect(() => {
-    y.set(withTiming(0, { duration: 320, easing: Easing.out(Easing.cubic) }));
+    if (y.get() > 0) y.set(withTiming(0, { duration: 320, easing: Easing.out(Easing.cubic) }));
   }, [y]);
 
   const close = useCallback(() => {
@@ -127,7 +155,10 @@ export function usePull(onClosed: () => void = goBack, ask?: () => void) {
     [asks, askNow, finish, free, from, gone, height, owner, scrolled, y],
   );
 
-  return { y, height, close, makeGesture, scrolled };
+  /** The panel is already on its way out (a pull or close started it): do not navigate from it again. */
+  const leaving = useCallback(() => gone.get(), [gone]);
+
+  return { y, height, close, makeGesture, scrolled, leaving };
 }
 
 const PullContext = createContext<{ body: GestureType; pull: Pull } | null>(null);
@@ -205,23 +236,26 @@ export function PullScreen({
   top?: number;
 }) {
   const { y, height, close } = pull;
+  const preview = use(PullPreview);
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, height], [1, 0], 'clamp') }));
   // Only while this screen is on top: a sheet or page over it handles «Back» itself.
   useFocusEffect(
     useCallback(() => {
+      if (preview) return;
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         close();
         return true;
       });
       return () => sub.remove();
-    }, [close]),
+    }, [close, preview]),
   );
   const panel = (
     <Animated.View accessibilityViewIsModal style={[styles.screen, style, move]}>
       {children}
     </Animated.View>
   );
+  if (preview) return panel;
   return (
     <View style={{ flex: 1 }}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dim]} />

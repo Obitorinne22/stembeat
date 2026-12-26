@@ -258,6 +258,8 @@ export default function EqScreen() {
   );
 }
 
+type Finger = { id: number; band: number; gain: number; y: number };
+
 type GraphProps = {
   width: number;
   height: number;
@@ -275,11 +277,10 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
   const mid = H / 2;
   const half = H / 2 - 10;
   const bandX = useMemo(() => EQ_FREQS.map((f) => freqToX(f) * W), [W]);
-  const activeBand = useSharedValue(-1);
-  const startGain = useSharedValue(0);
-  const startY = useSharedValue(0);
+  /** Fingers on the graph: the band each one holds, its gain and the finger's height at the start. */
+  const fingers = useSharedValue<Finger[]>([]);
   const target = useSharedValue<number[]>(SILENT);
-  const meter = useSharedValue({ level: SILENT, cap: SILENT, hang: SILENT, moving: false });
+  const meter = useSharedValue({ level: SILENT, moving: false });
   const pulse = useBeatPulse(bpm, beatOffset, playing);
 
   // Live spectrum: the engine's analysers are read ~40×/s on the JS thread; the bars move on the UI
@@ -308,10 +309,8 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
   useFrameCallback((f) => {
     const m = meter.value;
     const level = m.level.slice();
-    const cap = m.cap.slice();
-    const hang = m.hang.slice();
-    const moving = meterFrame(target.value, level, cap, hang, Math.min(50, f.timeSincePreviousFrame ?? 16));
-    if (moving || m.moving) meter.value = { level, cap, hang, moving };
+    const moving = meterFrame(target.value, level, Math.min(50, f.timeSincePreviousFrame ?? 16));
+    if (moving || m.moving) meter.value = { level, moving };
   }, native);
 
   const yOf = (db: number) => {
@@ -346,7 +345,8 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
     d: curve.value,
     strokeOpacity: (on.value ? 0.06 : 0.02) + (on.value ? 0.2 : 0) * pulse.value,
   }));
-  // Bars are thick round-ended strokes, one path for all of them; the caps are short strokes above.
+  // Bars are thick round-ended strokes, one path for all of them. No peak marks over them: they read
+  // as stray dashes (user, 2026-12-25).
   const bw = W / BARS;
   const thick = Math.max(2, bw - 2);
   const barTop = (v: number) => {
@@ -362,17 +362,6 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
     }
     return { d: d || 'M0 0' };
   });
-  const capProps = useAnimatedProps(() => {
-    const s = meter.value.cap;
-    let d = '';
-    for (let b = 0; b < BARS; b++) {
-      if (s[b] < 0.02) continue;
-      const y = barTop(s[b]) - thick / 2 - 3;
-      d += `M${((b + 0.5) * bw - thick / 2).toFixed(1)} ${y.toFixed(1)} h${thick.toFixed(1)} `;
-    }
-    return { d: d || 'M0 0' };
-  });
-
   const report = (band: number, final: boolean) => {
     'worklet';
     scheduleOnRN(onLive, band, gains.value, final);
@@ -388,34 +377,48 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
   // The gesture callbacks are worklets that run on the UI thread when the finger moves, not during
   // render; the React Compiler lint cannot tell (same as components/useSlider.ts).
   /* eslint-disable react-hooks/immutability */
+  // A finger holds the band it touched until it lets go, however far it slides (user, 2026-12-25:
+  // «зафиксировал палец на одном кружочке, то ты только его регулируешь»). Every finger has its own
+  // band, so two hands can move two at once.
   const pan = Gesture.Pan()
     .minDistance(0)
-    .onBegin((e) => {
-      const b = nearest(e.x);
-      activeBand.value = b;
-      startGain.value = gains.value[b];
-      startY.value = e.y;
+    .onTouchesDown((e) => {
+      const held = fingers.value.slice();
+      for (const t of e.changedTouches) {
+        const b = nearest(t.x);
+        if (held.some((h) => h.id === t.id || h.band === b)) continue;
+        held.push({ id: t.id, band: b, gain: gains.value[b], y: t.y });
+      }
+      fingers.value = held;
     })
-    .onUpdate((e) => {
-      // Sliding sideways hands the finger to the next band, which then moves from where it is.
-      const b = nearest(e.x);
-      if (b !== activeBand.value) {
-        activeBand.value = b;
-        startGain.value = gains.value[b];
-        startY.value = e.y;
+    .onTouchesMove((e) => {
+      let next: number[] | null = null;
+      let moved = -1;
+      for (const t of e.changedTouches) {
+        const h = fingers.value.find((x) => x.id === t.id);
+        if (!h) continue;
+        const g = Math.round(Math.max(-EQ_RANGE, Math.min(EQ_RANGE, h.gain - ((t.y - h.y) / half) * SCALE)) * 2) / 2;
+        if (g === (next ?? gains.value)[h.band]) continue;
+        next = next ?? gains.value.slice();
+        next[h.band] = g;
+        moved = h.band;
       }
-      const g = Math.round(Math.max(-EQ_RANGE, Math.min(EQ_RANGE, startGain.value - ((e.y - startY.value) / half) * SCALE)) * 2) / 2;
-      if (g !== gains.value[b]) {
-        const next = gains.value.slice();
-        next[b] = g;
-        gains.value = next;
-        if (!on.value) on.value = 1;
-        report(b, false);
-      }
+      if (!next) return;
+      gains.value = next;
+      if (!on.value) on.value = 1;
+      report(moved, false);
+    })
+    .onTouchesUp((e) => {
+      const left = fingers.value.filter((h) => !e.changedTouches.some((t) => t.id === h.id));
+      const gone = fingers.value.find((h) => !left.includes(h));
+      fingers.value = left;
+      if (gone) report(gone.band, true);
     })
     .onFinalize(() => {
-      if (activeBand.value >= 0) report(activeBand.value, true);
-      activeBand.value = -1;
+      // Taken away by the system (a call, the edge of the screen): what is set stays set.
+      const h = fingers.value[0];
+      fingers.value = [];
+      if (h) report(h.band, true);
     });
 
   if (body) pan.blocksExternalGesture(body);
@@ -471,7 +474,6 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
               />
             ))}
             <AnimatedPath animatedProps={specProps} stroke="url(#eqSpec)" strokeWidth={thick} strokeLinecap="round" fill="none" />
-            <AnimatedPath animatedProps={capProps} stroke={studio.textStrong} strokeOpacity={0.5} strokeWidth={1.5} strokeLinecap="round" fill="none" />
             <AnimatedPath animatedProps={fillProps} fill="url(#eqFill)" />
             <AnimatedPath animatedProps={glowProps} stroke={studio.textStrong} strokeWidth={10} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             <AnimatedPath animatedProps={lineProps} stroke={studio.textStrong} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -487,7 +489,7 @@ function EqGraph({ width: W, height: H, gains, on, native, playing, bpm, beatOff
             </Text>
           ))}
           {EQ_FREQS.map((f, i) => (
-            <Knob key={f} i={i} x={bandX[i]} gains={gains} level={atBands} on={on} active={activeBand} yOf={yOf} />
+            <Knob key={f} i={i} x={bandX[i]} gains={gains} level={atBands} on={on} fingers={fingers} yOf={yOf} />
           ))}
         </View>
       </GestureDetector>
@@ -510,7 +512,7 @@ function Knob({
   gains,
   level,
   on,
-  active,
+  fingers,
   yOf,
 }: {
   i: number;
@@ -518,13 +520,13 @@ function Knob({
   gains: SharedValue<number[]>;
   level: SharedValue<number[]>;
   on: SharedValue<number>;
-  active: SharedValue<number>;
+  fingers: SharedValue<Finger[]>;
   yOf: (db: number) => number;
 }) {
   // Read here, not in the worklet: it would keep the colours of the first theme it saw.
   const { textStrong, backgroundBody, outline } = studio;
   const style = useAnimatedStyle(() => {
-    const sel = active.value === i;
+    const sel = fingers.value.some((h) => h.band === i);
     const g = on.value ? gains.value[i] : 0;
     const y = yOf(Math.max(-SCALE + 0.6, Math.min(SCALE - 0.6, level.value[i] ?? 0)));
     // Paper dots on the line; a flat band is a ring, the dragged one grows a soft halo.
