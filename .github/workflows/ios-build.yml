@@ -54,10 +54,19 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Make the graphs for splitting in the phone
+        run: |
+          python3 -m pip install --quiet onnx==1.24.0 numpy
+          python3 scripts/make-local-models.py
       - name: Generate the native project
         run: npx expo prebuild --platform ios --clean --no-install
       # No Pods cache: a restored Pods/ skips react-native-audio-api's prepare_command, so its
       # opus/vorbis xcframeworks are not linked and the build fails with "symbol(s) not found".
+      - name: Fetch ONNX Runtime for iOS (official NuGet package)
+        run: bash scripts/ios-onnxruntime-pod.sh
       - name: Install pods
         working-directory: mobile/ios
         run: pod install

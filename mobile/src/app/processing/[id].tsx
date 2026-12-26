@@ -10,6 +10,7 @@ import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { PillButton } from '@/components/ui';
 import { cancelJob } from '@/lib/api';
+import { cancelLocalSplit } from '@/lib/localSplit';
 import { deleteTrackFiles, sourceUri } from '@/lib/files';
 import { resplit, stopTracking } from '@/lib/jobs';
 import { useStore } from '@/lib/store';
@@ -89,6 +90,7 @@ export default function Processing() {
     collapse();
     stopTracking(track.id);
     if (track.jobId) void cancelJob(track.jobId).catch(() => {});
+    cancelLocalSplit(track.id);
     if (track.plain) {
       // Split from the player: stop the split only. The track stays in Медиатека and keeps playing
       // (before, «Отменить» deleted the song and its file while it played).
