@@ -36,7 +36,7 @@ const PULL = {
  * Screens with work that a redraw would lose (a take being recorded, a half-written text). The phone
  * may switch to its night theme by itself: they keep the old theme until they are closed.
  */
-const BUSY = /^\/(studio|publish|lyrics|report|collection\/(edit|add)|collect|dj|video|profile|email|code|onboarding)(\/|$)/;
+const BUSY = /^\/(studio|publish|lyrics|report|claim|rights|standing|collection\/(edit|add)|collect|dj|video|profile|email|code|onboarding)(\/|$)/;
 
 installCrashGuards();
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -178,6 +178,10 @@ export default function RootLayout() {
             <Stack.Screen name="pro" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="diag" options={{ presentation: 'modal' }} />
             <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="claim" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="rights" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="standing" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="moderation" options={{ presentation: 'modal' }} />
             <Stack.Screen name="artist/[username]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="post/[id]" options={PULL} />
             <Stack.Screen name="publish/[id]" options={{ presentation: 'modal' }} />

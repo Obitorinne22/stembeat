@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { Camera, ChevronLeft } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { Avatar, IconButton, PillButton, SectionLabel, Segmented } from '@/components/ui';
 import { saveProfile, signOut, uploadAvatar, useAuth, validateProfile } from '@/lib/auth';
 import { deleteAccount } from '@/lib/moderation';
+import { amIStaff } from '@/lib/rights';
 import { FREE_PER_DAY, uploadsLeft } from '@/lib/pro';
 import { QUALITY_OPTIONS } from '@/lib/quality';
 import { useStore } from '@/lib/store';
@@ -46,6 +47,10 @@ export default function ProfileScreen() {
   const returned = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [staff, setStaff] = useState(false);
+  useEffect(() => {
+    void amIStaff().then(setStaff).catch(() => {});
+  }, []);
 
   // Only for the moment between «Выйти» and the welcome screen.
   if (!profile) return null;
@@ -213,6 +218,14 @@ export default function ProfileScreen() {
           />
 
           <LanguagePicker style={{ marginTop: spacing[8] }} />
+
+          {user && user.provider !== 'demo' ? (
+            <View style={{ marginTop: spacing[8], gap: spacing[2] }}>
+              <SectionLabel>{tr('Сцена')}</SectionLabel>
+              <PillButton label={tr('Нарушения и жалобы')} variant="outline" onPress={() => router.push('/standing')} />
+              {staff ? <PillButton label={tr('Модерация')} variant="outline" onPress={() => router.push('/moderation')} /> : null}
+            </View>
+          ) : null}
 
           <View style={{ marginTop: spacing[8], alignItems: 'center', gap: spacing[2] }}>
             {user?.email ? <Text style={type.mono}>{user.email}</Text> : null}
