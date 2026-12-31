@@ -1236,5 +1236,17 @@
  "Интерфейс снова отвечает, не отвечал {0} с": "Die Oberfläche reagiert wieder, sie hing {0} s",
  "Интерфейс не отвечает с {0}": "Die Oberfläche reagiert seit {0} nicht",
  "Приложение не отвечало {0} с": "Die App hat {0} s nicht reagiert",
- "последний отклик в {0}": "letzte Reaktion um {0}"
+ "последний отклик в {0}": "letzte Reaktion um {0}",
+ "Делай биты без ограничений": "Beats ohne Grenzen",
+ "Безлимитные треки, чистый WAV и видео без надписи.": "Unbegrenzte Tracks, sauberes WAV und Videos ohne Wasserzeichen.",
+ "Сегодня": "Heute",
+ "Всё открыто сразу": "Alles sofort frei",
+ "День {DAY}": "Tag {DAY}",
+ "Напомним об оплате": "Wir erinnern dich",
+ "День {TRIAL_DAYS}": "Tag {TRIAL_DAYS}",
+ "Первое списание": "Erste Abbuchung",
+ "Условия": "Bedingungen",
+ "Конфиденциальность": "Datenschutz",
+ "Сообщить о запуске": "Zum Start benachrichtigen",
+ "Подписку ещё готовим. Нажми, и мы сообщим, как только её можно будет оформить.": "Das Abo ist noch nicht fertig. Tippe, und wir sagen Bescheid, sobald es verfügbar ist."
 }

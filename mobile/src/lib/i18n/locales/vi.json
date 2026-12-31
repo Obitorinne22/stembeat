@@ -1236,5 +1236,17 @@
  "Интерфейс снова отвечает, не отвечал {0} с": "Giao diện phản hồi lại, đã treo {0} giây",
  "Интерфейс не отвечает с {0}": "Giao diện không phản hồi từ {0}",
  "Приложение не отвечало {0} с": "Ứng dụng không phản hồi trong {0} giây",
- "последний отклик в {0}": "phản hồi cuối lúc {0}"
+ "последний отклик в {0}": "phản hồi cuối lúc {0}",
+ "Делай биты без ограничений": "Làm beat không giới hạn",
+ "Безлимитные треки, чистый WAV и видео без надписи.": "Không giới hạn bài, WAV sạch và video không có logo.",
+ "Сегодня": "Hôm nay",
+ "Всё открыто сразу": "Mở khóa mọi thứ ngay",
+ "День {DAY}": "Ngày {DAY}",
+ "Напомним об оплате": "Chúng tôi nhắc bạn",
+ "День {TRIAL_DAYS}": "Ngày {TRIAL_DAYS}",
+ "Первое списание": "Lần thu phí đầu",
+ "Условия": "Điều khoản",
+ "Конфиденциальность": "Quyền riêng tư",
+ "Сообщить о запуске": "Báo tôi khi ra mắt",
+ "Подписку ещё готовим. Нажми, и мы сообщим, как только её можно будет оформить.": "Gói đăng ký chưa sẵn sàng. Nhấn để chúng tôi báo ngay khi có thể đăng ký."
 }
