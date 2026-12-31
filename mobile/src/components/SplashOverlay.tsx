@@ -1,6 +1,6 @@
 // Launch animation of the bess music logo (user, 2026-12-31). It starts from exactly what the native
 // splash shows (the static «bm» on the theme's background, same size and place), so there is no flash,
-// then in about 1.3 s: a coral light runs along the b (stroke draw-on), the two coral arches of the m
+// then in about 1.3 s: a red light runs along the b (stroke draw-on), the two red arches of the m
 // pop with a spring, the mark rises and the «bess music» wordmark slides in under it; then it all fades
 // into the app. Reduce Motion: the static mark and wordmark, then a quick fade.
 import { useEffect, useState } from 'react';
@@ -20,7 +20,7 @@ import Animated, {
 import Svg, { G, Path } from 'react-native-svg';
 
 import { tr } from '@/lib/i18n';
-import { BM_B_BOWL, BM_B_STEM, BM_BOX, BM_CORAL, BM_LEN, BM_M_ARCH_1, BM_M_ARCH_2 } from '@/lib/bmLogo';
+import { BM_B_BOWL, BM_B_STEM, BM_BOX, BM_RED, BM_LEN, BM_M_ARCH_1, BM_M_ARCH_2 } from '@/lib/bmLogo';
 import { studio, themed } from '@/theme';
 import { BM_VIEWBOX, bmHeight, bmInk, strokeProps, wordHeight, BmWordmark as Wordmark } from './BmLogo';
 
@@ -54,7 +54,7 @@ function Arch({ d, cx, delay, run }: { d: string; cx: number; delay: number; run
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: origin(cx) }, style]}>
       <Svg width="100%" height="100%" viewBox={BM_VIEWBOX}>
-        <Path d={d} stroke={BM_CORAL} {...strokeProps} />
+        <Path d={d} stroke={BM_RED} {...strokeProps} />
       </Svg>
     </Animated.View>
   );
@@ -65,7 +65,7 @@ export function SplashOverlay() {
   const run = !reduce;
   const [show, setShow] = useState(!launched);
 
-  // Coral light along the b: 1 = not drawn, 0 = drawn; then it fades back to the b's own colour.
+  // Red light along the b: 1 = not drawn, 0 = drawn; then it fades back to the b's own colour.
   const stem = useSharedValue(1);
   const bowl = useSharedValue(1);
   const light = useSharedValue(1);
@@ -103,7 +103,7 @@ export function SplashOverlay() {
             <Path d={BM_B_BOWL} />
           </G>
           {run ? (
-            <G stroke={BM_CORAL} {...strokeProps}>
+            <G stroke={BM_RED} {...strokeProps}>
               <AnimatedPath d={BM_B_STEM} strokeDasharray={[BM_LEN.stem, BM_LEN.stem]} animatedProps={stemProps} />
               <AnimatedPath d={BM_B_BOWL} strokeDasharray={[BM_LEN.bowl, BM_LEN.bowl]} animatedProps={bowlProps} />
             </G>

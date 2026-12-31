@@ -1,5 +1,5 @@
 // The bess music «bm» monogram and «bess music» wordmark, drawn from lib/bmLogo.ts. The b and the word
-// follow the light or dark theme (ink / white); the m stays coral in both.
+// follow the light or dark theme (ink / white); the m stays red in both.
 import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
@@ -9,7 +9,7 @@ import {
   BM_B_BOWL,
   BM_B_STEM,
   BM_BOX,
-  BM_CORAL,
+  BM_RED,
   BM_INK,
   BM_M_ARCH_1,
   BM_M_ARCH_2,
@@ -54,7 +54,7 @@ export const BmMark = memo(function BmMark({ width, color, style }: MarkProps) {
   return (
     <View style={style} accessible accessibilityRole="image" accessibilityLabel={APP_NAME} pointerEvents="none">
       <Svg width={width} height={bmHeight(width)} viewBox={BM_VIEWBOX}>
-        <G stroke={BM_CORAL} {...strokeProps}>
+        <G stroke={BM_RED} {...strokeProps}>
           <Path d={BM_M_ARCH_1} />
           <Path d={BM_M_ARCH_2} />
         </G>

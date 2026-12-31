@@ -1,8 +1,9 @@
 // The bess music «bm» ligature (user's logo, 2026-12-31): a b whose bowl runs on into the two arches of
 // an m. Plain data, shared by the app (components/BmLogo.tsx) and the icon script (scripts/make-icons.mjs).
-// The b follows the theme (ink in light, white in dark); the m is always coral.
+// The b follows the theme (ink in light, white in dark); the m is always red.
 
-export const BM_CORAL = '#FF5C47';
+/** The m's red (user, 2026-12-31: «букву не оранжевой, а красной»); the same red as the app's logo red. */
+export const BM_RED = '#E3262B';
 export const BM_INK = '#121216';
 export const BM_WHITE = '#FFFFFF';
 export const BM_STROKE = 13;
@@ -46,6 +47,6 @@ const g = (stroke: string, paths: string[]) =>
     .join('')}</g>`;
 
 /** The monogram as SVG markup in its own box, for the icon script. */
-export function bmMarkup(b: string, m: string = BM_CORAL) {
+export function bmMarkup(b: string, m: string = BM_RED) {
   return g(m, [BM_M_ARCH_1, BM_M_ARCH_2]) + g(b, [BM_B_STEM, BM_B_BOWL]);
 }

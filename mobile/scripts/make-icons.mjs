@@ -1,13 +1,13 @@
 // Renders the bess music «bm» logo (src/lib/bmLogo.ts) to every app icon and splash image. Run from mobile/:
 //   NODE_PATH=$(npm root -g) node --experimental-strip-types scripts/make-icons.mjs
-// Needs Playwright's Chromium (preinstalled in the cloud sandbox). The old mask icons: make-mask-icons.mjs.
+// Needs Playwright's Chromium (preinstalled in the cloud sandbox).
 import { createRequire } from 'node:module';
-import { BM_BOX, BM_CORAL, BM_INK, BM_WHITE, bmMarkup } from '../src/lib/bmLogo.ts';
+import { BM_BOX, BM_RED, BM_INK, BM_WHITE, bmMarkup } from '../src/lib/bmLogo.ts';
 
 const require = createRequire(import.meta.url);
 
 /** A square tile of `size` px with the monogram `share` of its width wide, centred. */
-function tile(size, { bg = 'none', rx = 0, b = BM_WHITE, m = BM_CORAL, share = 0.6 } = {}) {
+function tile(size, { bg = 'none', rx = 0, b = BM_WHITE, m = BM_RED, share = 0.6 } = {}) {
   const w = size * share;
   const s = w / BM_BOX.w;
   const h = BM_BOX.h * s;
