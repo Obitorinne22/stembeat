@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "legal"
 OUT = ROOT / "_site"
 # The app name is filled in everywhere from here: change it in one place when the app is renamed.
-APP_NAME = os.environ.get("LEGAL_APP_NAME", "Hella Sound")
+APP_NAME = os.environ.get("LEGAL_APP_NAME", "Bess Music")
 PLACEHOLDER = re.compile(r"\[[A-ZА-ЯЁ][A-ZА-ЯЁ0-9 /,\-]{2,}\]")
 
 PAGE = """<!DOCTYPE html>
