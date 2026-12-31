@@ -1,8 +1,8 @@
-"""Vertical video for TikTok / Reels / Shorts: the Bess Music record spinning to the user's mix.
+"""Vertical video for TikTok / Reels / Shorts: the bess music record spinning to the user's mix.
 
 1080x1920, 30 fps, H.264 + AAC, up to 60 s. Same look as the app: near-black, the record with its
 4-quarter stem label (or the cover), stem-colored glow that pulses on the track's beat, the title in
-Oswald, a thin waveform and progress line, and the BESS MUSIC wordmark (red M).
+Oswald, a thin waveform and progress line, and the bess music wordmark.
 
 Pillow draws the still layers (and one beat of the glow pulse) once; ffmpeg spins the record,
 loops the pulse, draws the waveform and encodes.
@@ -201,15 +201,15 @@ def foreground(meta: VideoMeta) -> Image.Image:
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    # Wordmark: BESS MUSIC, top centre, the M of MUSIC in red (Free videos only).
+    # Wordmark: bess music in lowercase, top centre, paper like the app's wordmark (Free videos only).
     if meta.wordmark:
         mark = _font("Oswald_500Medium.ttf", 52)
-        text = "BESS MUSIC"
+        text = "bess music"
         sp = 4
         widths = [d.textlength(ch, font=mark) for ch in text]
         x = W / 2 - (sum(widths) + sp * (len(text) - 1)) / 2
         for i, (ch, w) in enumerate(zip(text, widths)):
-            d.text((x, 178), ch, font=mark, fill=(*(RED if i == 5 else PAPER), 255), anchor="ls")
+            d.text((x, 178), ch, font=mark, fill=(*PAPER, 255), anchor="ls")
             x += w + sp
 
     # Sheen: two soft diagonal light bands that stay still while the record turns under them.

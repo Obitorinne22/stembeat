@@ -1,4 +1,4 @@
-# Builds the Bess Music Android app (.apk) for testers, for free: no Google Play account needed.
+# Builds the bess music Android app (.apk) for testers, for free: no Google Play account needed.
 # The APK is signed with the project's fixed debug key, so a new build installs over the old one
 # and keeps the tracks. Share the file (Telegram, Google Drive…); on the phone allow «Install unknown
 # apps» for the app that opens it (docs/install-android.md).

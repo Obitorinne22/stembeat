@@ -1,9 +1,9 @@
-// The current mark of the app (Bess Music since 2026-12-29; the new logo is being drawn, callers use
-// components/Logo.tsx so it can be swapped there). The mask logo as a halftone of dots, the same drawing as the track art (user, 2026-11-28:
+// The old Hella Sound mark, now only the DJ console's dancing master mask (the app logo is the bess
+// music «bm» monogram, components/Logo.tsx). The mask as a halftone of dots, the same drawing as the track art (user, 2026-11-28:
 // the old raster-looking mask was rejected; of three dot variants they picked C, «полутон»). Dot size
 // follows the light on the plastic, holes and eyes are missing dots, a red sound wave on the forehead,
 // the mouth is the face's own small dots that fill red to the beat while music plays (paper when silent), and a dotted 3.5 mm jack on top.
-// The app icons come from the same geometry (scripts/make-icons.mjs, LOGO=C).
+// The app icons come from the same geometry (old icons: scripts/make-mask-icons.mjs).
 import { memo, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -60,7 +60,7 @@ export const Mask = memo(function Mask({ width, cable = true, live, bpm, levels,
       style={{ width, height: art.height, overflow: 'visible' }}
       pointerEvents="none"
       accessibilityRole="image"
-      accessibilityLabel={tr('Логотип Bess Music')}
+      accessibilityLabel={tr('Логотип bess music')}
     >
       <Svg width={width} height={art.height} style={{ position: 'absolute' }}>
         {art.jack.map((d, k) => (
@@ -167,7 +167,4 @@ export const MaskAvatar = memo(function MaskAvatar({ diameter, seed }: { diamete
   );
 });
 
-// ---------------------------------------------------------------------------
-// Wordmark: BESS MUSIC in Oswald Bold with the M in red.
-// ---------------------------------------------------------------------------
 export { Wordmark } from './Wordmark';

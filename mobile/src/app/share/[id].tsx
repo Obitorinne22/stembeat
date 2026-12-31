@@ -1,5 +1,5 @@
 // «Поделиться» from the player (user, 2026-12-25, like Spotify's share screen): a 9:16 picture made
-// for stories — the cover, the track's name, our small logo and «Bess Music» at the bottom — on a
+// for stories — the cover, the track's name, our small logo and «bess music» at the bottom — on a
 // background the user picks. The picture goes out through the phone's own share menu, which lists
 // Instagram (stories and feed), TikTok, WhatsApp, Telegram, Messages, «Сохранить изображение» and
 // the rest, whatever is installed. Direct buttons for single apps are not here on purpose: Instagram

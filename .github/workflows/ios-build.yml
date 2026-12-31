@@ -1,4 +1,4 @@
-# Builds the Bess Music iPhone app (.ipa) on a GitHub Mac, without a paid Apple account.
+# Builds the bess music iPhone app (.ipa) on a GitHub Mac, without a paid Apple account.
 # The .ipa is unsigned: install it from a Windows PC with Sideloadly and a free Apple ID
 # (docs/install-iphone.md). A free Apple ID signs the app for 7 days; then install it again.
 #
@@ -65,7 +65,7 @@ jobs:
         working-directory: mobile/ios
         run: |
           set -o pipefail
-          # The Xcode project is named after the app («Bess Music» -> BessMusic); find it instead of
+          # The Xcode project is named after the app («bess music» -> BessMusic); find it instead of
           # hardcoding, so a rename does not break the build.
           WS=$(ls -d *.xcworkspace | head -n 1)
           echo "Workspace: $WS"

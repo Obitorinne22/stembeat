@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Bess Music",
-    "description": "Bess Music: stems and beats. Split any track into vocals, drums, bass and the rest; make a beat, an instrumental or an a cappella.",
+    "name": "bess music",
+    "description": "bess music: stems and beats. Split any track into vocals, drums, bass and the rest; make a beat, an instrumental or an a cappella.",
     "slug": "stembeat",
     "version": "1.0.0",
     "orientation": "default",
@@ -18,7 +18,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0A0A0A",
+        "backgroundColor": "#121216",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

@@ -550,7 +550,7 @@ class VideoRequest(BaseModel):
     title: str = ""
     label: str | None = None
     author: str | None = None
-    wordmark: bool = True  # Pro: False, the video goes without the BESS MUSIC mark
+    wordmark: bool = True  # Pro: False, the video goes without the bess music mark
 
 
 MAX_COVER_BYTES = 8 * 1024 * 1024

@@ -224,7 +224,7 @@ export default function ProfileScreen() {
             ) : null}
             {/* The service screen is for us, not for listeners (user, 2026-12-25): hold the version to open it. */}
             <Pressable onLongPress={() => router.push('/diag')} delayLongPress={700} hitSlop={12} style={{ padding: spacing[2] }}>
-              <Text style={[type.caption, { fontSize: 12, color: studio.textMuted }]}>Bess Music {Constants.expoConfig?.version ?? ''}</Text>
+              <Text style={[type.caption, { fontSize: 12, color: studio.textMuted }]}>bess music {Constants.expoConfig?.version ?? ''}</Text>
             </Pressable>
           </View>
         </ScrollView>

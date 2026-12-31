@@ -23,7 +23,7 @@ import { locale, tr } from '@/lib/i18n';
 const PERKS = [
   { get title() { return tr('Без лимита треков'); }, get sub() { return tr('В Free {FREE_PER_DAY} новых трека в сутки', { FREE_PER_DAY }); } },
   ...(DJ_ENABLED ? [{ get title() { return tr('Сеты любой длины'); }, get sub() { return tr('В Free запись сета до 10 минут'); } }] : []),
-  { get title() { return tr('Видео без логотипа'); }, get sub() { return tr('Для TikTok и Reels, в Free с надписью BESS MUSIC'); } },
+  { get title() { return tr('Видео без логотипа'); }, get sub() { return tr('Для TikTok и Reels, в Free с надписью bess music'); } },
   { get title() { return tr('WAV без сжатия'); }, get sub() { return tr('В Free дорожки и миксы сохраняются в MP3'); } },
 ];
 

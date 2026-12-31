@@ -1,10 +1,30 @@
-// The one place that says what the app's logo is. Screens draw <Logo> and <LogoAvatar>, never the mark
-// itself, so the new Bess Music logo (being drawn) is swapped in here alone. Until then it is the dotted
-// mask, which follows the light or dark theme by itself.
-import { Mask, MaskAvatar, maskHeight } from './Mask';
+// The one place that says what the app's logo is. Screens draw <Logo>, <LogoAvatar> and <Wordmark>,
+// never the mark itself. Since 2026-12-31 it is the bess music «bm» monogram (components/BmLogo.tsx).
+import { memo } from 'react';
+import { View } from 'react-native';
+
+import { studio } from '@/theme';
+import { BmMark, bmHeight } from './BmLogo';
 
 export { Wordmark } from './Wordmark';
 
-export const Logo = Mask;
-export const LogoAvatar = MaskAvatar;
-export const logoHeight = maskHeight;
+export const Logo = BmMark;
+export const logoHeight = (width: number) => bmHeight(width);
+
+/** Default profile picture: the monogram on a disc of the theme's own panel colour. */
+export const LogoAvatar = memo(function LogoAvatar({ diameter }: { diameter: number; seed?: string }) {
+  return (
+    <View
+      style={{
+        width: diameter,
+        height: diameter,
+        borderRadius: diameter / 2,
+        backgroundColor: studio.panelRaised,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <BmMark width={diameter * 0.6} style={{ marginLeft: diameter * 0.02 }} />
+    </View>
+  );
+});

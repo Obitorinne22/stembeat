@@ -19,7 +19,7 @@ import Animated, {
 import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { beatAnchor } from '@/lib/beat';
-import { Mask, maskHeight } from './Mask';
+import { Logo, logoHeight } from './Logo';
 import { brandMotion, STEM_ORDER, type StemId, night as studio, nightStem as stem } from '@/theme';
 import type { Mix } from '@/lib/presets';
 import { tr } from '@/lib/i18n';
@@ -335,13 +335,13 @@ function Ripple({ size, phase }: { size: number; phase: SharedValue<number> }) {
   );
 }
 
-/** The logo mask centred on the label, turning with the record. */
+/** The logo centred on the label, turning with the record. */
 function LabelLogo({ size, labelR }: { size: number; labelR: number }) {
   const w = labelR * 1.22;
-  const h = maskHeight(w, false);
+  const h = logoHeight(w);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: size / 2 - w / 2, top: size / 2 - h / 2 }}>
-      <Mask width={w} cable={false} color={studio.textPrimary} />
+      <Logo width={w} color={studio.textPrimary} />
     </View>
   );
 }

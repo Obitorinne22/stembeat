@@ -1,4 +1,4 @@
-# Publishes a free public download of Bess Music: one GitHub Release page with
+# Publishes a free public download of bess music: one GitHub Release page with
 #   BessMusic.apk  (Android, install directly)
 #   BessMusic.ipa  (iPhone, install from a PC with Sideloadly and a free Apple ID)
 # Nobody needs a GitHub account to download from a Release (unlike Actions artifacts).
@@ -59,7 +59,7 @@ jobs:
           esac
           ls -lh dist
           {
-            echo "Бесплатная тестовая версия Bess Music."
+            echo "Бесплатная тестовая версия bess music."
             echo
             echo "## Android"
             echo "Скачай **BessMusic.apk** ниже, открой на телефоне и разреши установку из этого источника."
@@ -73,7 +73,7 @@ jobs:
           } > notes.md
           gh release create "v$VERSION" dist/BessMusic.apk dist/BessMusic.ipa \
             --target "$GITHUB_SHA" \
-            --title "Bess Music $VERSION" \
+            --title "bess music $VERSION" \
             --notes-file notes.md \
             --latest
           echo "### Released: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"

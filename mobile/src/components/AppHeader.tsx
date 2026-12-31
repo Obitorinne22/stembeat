@@ -1,4 +1,4 @@
-// Top row on tab screens: BESS MUSIC wordmark on the left, Pro pill and the profile avatar on the right (like Spotify).
+// Top row on tab screens: bess music wordmark on the left, Pro pill and the profile avatar on the right (like Spotify).
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -24,7 +24,7 @@ export function LogoPlaceholder({ size = 140, live = true }: { size?: number; ca
   );
 }
 
-/** Top-left of the tab screens: the BESS MUSIC wordmark. */
+/** Top-left of the tab screens: the bess music wordmark. */
 export function LogoSlot() {
   return <Wordmark size={22} />;
 }

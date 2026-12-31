@@ -1,6 +1,6 @@
 // Free vs Pro («Pro = без лимитов», user's pick 2026-11-28; Free limit per day since 2026-12-18).
 // Free: 3 new tracks a day (the server counts it too), MP3, DJ set
-// recordings up to 10 minutes, TikTok/Reels videos with the BESS MUSIC mark. Split quality is the same
+// recordings up to 10 minutes, TikTok/Reels videos with the bess music mark. Split quality is the same
 // for everyone (decided 2026-12-18: «Максимум» is the default, not a Pro perk).
 // Pro: no daily limit, WAV, sets of any length, videos without the mark.
 // The limits live here in one place so they are easy to change. Purchases go through
