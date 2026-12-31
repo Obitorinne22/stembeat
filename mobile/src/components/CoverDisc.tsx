@@ -26,7 +26,7 @@ export const CoverDisc = memo(function CoverDisc({
   if (uri) {
     return <Image source={{ uri }} style={[styles.base, ring, style as object]} contentFit="cover" transition={200} />;
   }
-  // Big empty covers are the logo made of dots, cut by the same rounded square, as in the player.
+  // Big empty covers are the «bm» on black (DotMask), cut by the same rounded square, as in the player.
   if (size >= 120) {
     return (
       <View style={[styles.base, ring, style]}>
