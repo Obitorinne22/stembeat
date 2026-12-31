@@ -69,7 +69,7 @@ export const DotMask = memo(function DotMask({
   const art = useMemo(() => build(width, height), [width, height]);
   const pulse = useBeatPulse(beatBpm, beatOffset, live);
   return (
-    <View style={{ width, height }} pointerEvents="none" accessibilityRole="image" accessibilityLabel={tr('Маска Hella Sound из точек')}>
+    <View style={{ width, height }} pointerEvents="none" accessibilityRole="image" accessibilityLabel={tr('Обложка из точек')}>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
           <Pattern id="dotmaskbg" width={art.p} height={art.p} patternUnits="userSpaceOnUse">

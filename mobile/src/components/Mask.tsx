@@ -1,4 +1,5 @@
-// The Hella Sound mask logo as a halftone of dots, the same drawing as the track art (user, 2026-11-28:
+// The current mark of the app (Bess Music since 2026-12-29; the new logo is being drawn, callers use
+// components/Logo.tsx so it can be swapped there). The mask logo as a halftone of dots, the same drawing as the track art (user, 2026-11-28:
 // the old raster-looking mask was rejected; of three dot variants they picked C, «полутон»). Dot size
 // follows the light on the plastic, holes and eyes are missing dots, a red sound wave on the forehead,
 // the mouth is the face's own small dots that fill red to the beat while music plays (paper when silent), and a dotted 3.5 mm jack on top.
@@ -6,10 +7,10 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 
-import { buildMaskDots, eqFill, eqJump, MASK_PLATE, maskPlate, type Dot } from '@/lib/maskDots';
-import { brandRed, isLight, night } from '@/theme';
+import { buildMaskDots, eqFill, eqJump, maskPlate, type Dot } from '@/lib/maskDots';
+import { brandRed, isLight, night, studio } from '@/theme';
 import { tr } from '@/lib/i18n';
 
 const RED = brandRed;
@@ -29,8 +30,9 @@ type Props = {
   levels?: number[];
   /** Kept for callers of the old drawing (no grain on the LED logo). */
   grain?: boolean;
-  /** Face color, for a background that is dark (or light) in both themes. Without it the mask is paper
-   * dots, and in the light theme they lie on a black face, so the logo looks the same in both. */
+  /** Face color, for a background that is dark (or light) in both themes. Without it the mask follows the
+   * theme (user, 2026-12-29): paper dots in the dark theme, ink dots straight on the paper in the light
+   * one, so the logo turns over with the phone's colours instead of staying a black blot. */
   color?: string;
   /** Color of the forehead wave and lit EQ dots. */
   accent?: string;
@@ -51,20 +53,18 @@ function layout(width: number, cable: boolean) {
 }
 
 export const Mask = memo(function Mask({ width, cable = true, live, bpm, levels, color: asked, accent = RED }: Props) {
-  const plate = !asked && isLight();
-  const color = asked ?? night.textPrimary;
+  const color = asked ?? studio.textPrimary;
   const art = useMemo(() => layout(width, cable), [width, cable]);
   return (
     <View
       style={{ width, height: art.height, overflow: 'visible' }}
       pointerEvents="none"
       accessibilityRole="image"
-      accessibilityLabel={tr('Маска Hella Sound')}
+      accessibilityLabel={tr('Логотип Bess Music')}
     >
       <Svg width={width} height={art.height} style={{ position: 'absolute' }}>
-        {plate ? <Path d={MASK_PLATE} transform={art.plate} fill={night.backgroundBody} /> : null}
         {art.jack.map((d, k) => (
-          <Circle key={`j${k}`} cx={d.x} cy={d.y} r={d.r} fill={plate ? night.backgroundBody : color} />
+          <Circle key={`j${k}`} cx={d.x} cy={d.y} r={d.r} fill={color} />
         ))}
         {art.tip.map((d, k) => (
           <Circle key={`t${k}`} cx={d.x} cy={d.y} r={d.r} fill={accent} />
@@ -126,14 +126,18 @@ function MaskEq({
 // wave, picked from the user's id or name so profiles don't all look the same.
 // ---------------------------------------------------------------------------
 
-// Ink shades only, in the light theme too, like empty covers: the paper mask disappears on light discs.
-const AVATARS: [string, number[]][] = [
-  [night.panel, [12, 26, 34, 18, 8]],
-  [night.panelRaised, [30, 12, 30, 12, 30]],
-  ['#2B2A28', [8, 18, 34, 18, 8]],
-  ['#363532', [20, 34, 10, 26, 16]],
-  ['#22211F', [34, 24, 14, 24, 34]],
+// Five close shades of the theme's own panel: dark discs with a paper mask in the dark theme, light
+// discs with an ink mask in the light one (user, 2026-12-29: the logo must turn over with the theme).
+const WAVES = [
+  [12, 26, 34, 18, 8],
+  [30, 12, 30, 12, 30],
+  [8, 18, 34, 18, 8],
+  [20, 34, 10, 26, 16],
+  [34, 24, 14, 24, 34],
 ];
+const DARK_DISCS = [night.panel, night.panelRaised, '#2B2A28', '#363532', '#22211F'];
+const LIGHT_DISCS = ['#E9E6DF', '#DFDCD4', '#E4E0D8', '#D8D4CB', '#EDEAE4'];
+const AVATARS = WAVES.map((_, i) => i);
 
 export function avatarIndex(seed: string) {
   let h = 0;
@@ -142,7 +146,9 @@ export function avatarIndex(seed: string) {
 }
 
 export const MaskAvatar = memo(function MaskAvatar({ diameter, seed }: { diameter: number; seed: string }) {
-  const [bg, wave] = AVATARS[avatarIndex(seed || 'hella')];
+  const i = avatarIndex(seed || 'hella');
+  const bg = (isLight() ? LIGHT_DISCS : DARK_DISCS)[i];
+  const wave = WAVES[i];
   const w = diameter * 0.72;
   return (
     <View
@@ -156,12 +162,12 @@ export const MaskAvatar = memo(function MaskAvatar({ diameter, seed }: { diamete
         overflow: 'hidden',
       }}
     >
-      <Mask width={w} cable={false} wave={wave} color={night.textPrimary} accent={bg === RED ? night.backgroundBody : RED} />
+      <Mask width={w} cable={false} wave={wave} color={studio.textPrimary} accent={RED} />
     </View>
   );
 });
 
 // ---------------------------------------------------------------------------
-// Wordmark: HELLA SOUND in Oswald Bold with the S in red (as in the concept's top bar).
+// Wordmark: BESS MUSIC in Oswald Bold with the M in red.
 // ---------------------------------------------------------------------------
 export { Wordmark } from './Wordmark';

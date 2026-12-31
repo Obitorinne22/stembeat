@@ -1,4 +1,4 @@
-// Pro: one still full screen (no scrolling): the Hella Sound mask, what you get, the plans
+// Pro: one still full screen (no scrolling): the app logo, what you get, the plans
 // (year first, with the trial), one big button. Opened from the «Pro»
 // pill, the profile, and when a Free limit is hit (the reason is said at the top).
 import { router, useLocalSearchParams } from 'expo-router';
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass, glass } from '@/components/Glass';
 import { useTopInset } from '@/components/useTopInset';
-import { Mask } from '@/components/Mask';
+import { Logo } from '@/components/Logo';
 import { IconButton, PillButton, Tape } from '@/components/ui';
 import { Wordmark } from '@/components/Wordmark';
 import { DJ_ENABLED } from '@/lib/features';
@@ -23,7 +23,7 @@ import { locale, tr } from '@/lib/i18n';
 const PERKS = [
   { get title() { return tr('Без лимита треков'); }, get sub() { return tr('В Free {FREE_PER_DAY} новых трека в сутки', { FREE_PER_DAY }); } },
   ...(DJ_ENABLED ? [{ get title() { return tr('Сеты любой длины'); }, get sub() { return tr('В Free запись сета до 10 минут'); } }] : []),
-  { get title() { return tr('Видео без логотипа'); }, get sub() { return tr('Для TikTok и Reels, в Free с надписью HELLA SOUND'); } },
+  { get title() { return tr('Видео без логотипа'); }, get sub() { return tr('Для TikTok и Reels, в Free с надписью BESS MUSIC'); } },
   { get title() { return tr('WAV без сжатия'); }, get sub() { return tr('В Free дорожки и миксы сохраняются в MP3'); } },
 ];
 
@@ -74,7 +74,7 @@ export default function ProScreen() {
       {/* Record with the logo slot on its label; takes the free height so the screen never scrolls. */}
       <View style={styles.hero}>
         <View style={{ height: disc, alignItems: 'center', justifyContent: 'center' }}>
-          <Mask width={disc * 0.62} live />
+          <Logo width={disc * 0.62} live />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Wordmark size={compact ? 34 : 40} />

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 
 import { size as touch, spacing, stem, studio, type, font, themed, tint } from '@/theme';
 import { glass } from './Glass';
-import { MaskAvatar } from './Mask';
+import { LogoAvatar } from './Logo';
 
 type PillProps = {
   label: string;
@@ -151,11 +151,11 @@ export function SectionLabel({ children, right }: { children: string; right?: Re
 }
 
 /**
- * Profile avatar: the photo in a thin paper ring, or by default a mini Hella Sound mask on a disc in a
+ * Profile avatar: the photo in a thin paper ring, or by default a mini app logo on a disc in a
  * stem color picked from the name (concept v3, 2026-11-26).
  */
 export function Avatar({ uri, name, diameter = 36 }: { uri: string | null; name: string; diameter?: number }) {
-  if (!uri) return <MaskAvatar diameter={diameter} seed={name} />;
+  if (!uri) return <LogoAvatar diameter={diameter} seed={name} />;
   const ring = Math.max(1.5, Math.round(diameter / 32));
   return (
     <View

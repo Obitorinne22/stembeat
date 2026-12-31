@@ -1,4 +1,4 @@
-// Launch screen from the concept: the mask with its jack, the HELLA SOUND wordmark and five red balls
+// Launch screen from the concept: the mask with its jack, the BESS MUSIC wordmark and five red balls
 // hopping out of step. It picks up where the native splash (same mask and wordmark) leaves off, stays
 // for a short moment while the app settles, then fades away. Reduce Motion: no hopping, quick fade.
 import { useEffect, useState } from 'react';
@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { brandRed, studio, themed } from '@/theme';
-import { Mask } from './Mask';
+import { Logo } from './Logo';
 import { Wordmark } from './Wordmark';
 import { tr } from '@/lib/i18n';
 
@@ -57,8 +57,8 @@ export function SplashOverlay() {
   }, [reduce]);
   if (!show) return null;
   return (
-    <Animated.View exiting={FadeOut.duration(300)} style={styles.root} accessibilityLabel={tr('Hella Sound загружается')}>
-      <Mask width={190} live={!reduce} />
+    <Animated.View exiting={FadeOut.duration(300)} style={styles.root} accessibilityLabel={tr('Bess Music загружается')}>
+      <Logo width={190} live={!reduce} />
       <Wordmark size={44} />
       <View style={styles.dots}>
         {[0, 1, 2, 3, 4].map((i) => (

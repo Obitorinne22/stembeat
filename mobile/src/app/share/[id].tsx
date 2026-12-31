@@ -1,5 +1,5 @@
 // «Поделиться» from the player (user, 2026-12-25, like Spotify's share screen): a 9:16 picture made
-// for stories — the cover, the track's name, our small logo and «Hella Sound» at the bottom — on a
+// for stories — the cover, the track's name, our small logo and «Bess Music» at the bottom — on a
 // background the user picks. The picture goes out through the phone's own share menu, which lists
 // Instagram (stories and feed), TikTok, WhatsApp, Telegram, Messages, «Сохранить изображение» and
 // the rest, whatever is installed. Direct buttons for single apps are not here on purpose: Instagram
@@ -19,7 +19,7 @@ import { DOCK_CARD_RADIUS } from '@/components/DockPanel';
 import { DotMask } from '@/components/DotMask';
 import { Grabber } from '@/components/Grabber';
 import { Halftone } from '@/components/Halftone';
-import { Mask, Wordmark } from '@/components/Mask';
+import { Logo, Wordmark } from '@/components/Logo';
 import { PullScreen, PullStrip, usePull } from '@/components/pull';
 import { useTopInset } from '@/components/useTopInset';
 import { artColor } from '@/lib/artColor';
@@ -116,7 +116,7 @@ export default function ShareScreen() {
             </View>
           </View>
           <View style={styles.brand}>
-            <Mask width={Math.round(cardW * 0.07)} cable={false} color={light ? night.onPrimary : night.textPrimary} />
+            <Logo width={Math.round(cardW * 0.07)} cable={false} color={light ? night.onPrimary : night.textPrimary} />
             <Wordmark size={Math.round(cardW * 0.05)} style={{ color: ink }} />
           </View>
         </View>

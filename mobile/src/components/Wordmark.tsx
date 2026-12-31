@@ -1,13 +1,15 @@
-// HELLA SOUND wordmark: Oswald Bold, uppercase, the S of SOUND in signal red.
+// BESS MUSIC wordmark: Oswald Bold, uppercase, the M of MUSIC in the logo red. Name in lib/brand.ts.
 import { Text, type StyleProp, type TextStyle } from 'react-native';
 
+import { APP_NAME, WORDMARK } from '@/lib/brand';
 import { brandRed, brandFont, studio } from '@/theme';
 
 export function Wordmark({ size = 22, style }: { size?: number; style?: StyleProp<TextStyle> }) {
+  const [first, second] = WORDMARK;
   return (
     <Text
       accessibilityRole="header"
-      accessibilityLabel="Hella Sound"
+      accessibilityLabel={APP_NAME}
       numberOfLines={1}
       style={[
         {
@@ -21,7 +23,8 @@ export function Wordmark({ size = 22, style }: { size?: number; style?: StylePro
         style,
       ]}
     >
-      HELLA <Text style={{ color: brandRed }}>S</Text>OUND
+      {first} <Text style={{ color: brandRed }}>{second[0]}</Text>
+      {second.slice(1)}
     </Text>
   );
 }

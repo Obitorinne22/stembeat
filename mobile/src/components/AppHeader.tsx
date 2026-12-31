@@ -1,4 +1,4 @@
-// Top row on tab screens: HELLA SOUND wordmark on the left, Pro pill and the profile avatar on the right (like Spotify).
+// Top row on tab screens: BESS MUSIC wordmark on the left, Pro pill and the profile avatar on the right (like Spotify).
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,24 +6,25 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { spacing, studio, type, themed } from '@/theme';
-import { Mask } from './Mask';
+import { Logo } from './Logo';
 import { Avatar } from './ui';
 import { Wordmark } from './Wordmark';
 import { tr } from '@/lib/i18n';
+import { APP_NAME } from '@/lib/brand';
 
 /**
- * The logo spot on welcome and Pro: the Hella Sound mask with its jack (it used to be an empty slot
+ * The logo spot on welcome and Pro: the app logo (components/Logo.tsx) (it used to be an empty slot
  * until the logo was drawn). `size` is the mask width; the EQ mouth jumps when `live`.
  */
 export function LogoPlaceholder({ size = 140, live = true }: { size?: number; caption?: boolean; live?: boolean }) {
   return (
-    <View accessibilityLabel="Hella Sound" style={{ alignItems: 'center' }}>
-      <Mask width={size} live={live} />
+    <View accessibilityLabel={APP_NAME} style={{ alignItems: 'center' }}>
+      <Logo width={size} live={live} />
     </View>
   );
 }
 
-/** Top-left of the tab screens: the HELLA SOUND wordmark. */
+/** Top-left of the tab screens: the BESS MUSIC wordmark. */
 export function LogoSlot() {
   return <Wordmark size={22} />;
 }
@@ -47,7 +48,7 @@ export function AppHeader({ title, actions }: { title?: string; actions?: ReactN
         {plan === 'free' && !title && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Hella Sound Pro"
+            accessibilityLabel={`${APP_NAME} Pro`}
             style={styles.pro}
             onPress={() => router.push({ pathname: '/pro', params: { reason: 'header' } })}
           >

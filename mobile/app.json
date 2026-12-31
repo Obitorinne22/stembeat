@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Hella Sound",
-    "description": "Hella Sound: stems and beats. Split any track into vocals, drums, bass and the rest; make a beat, an instrumental or an a cappella.",
+    "name": "Bess Music",
+    "description": "Bess Music: stems and beats. Split any track into vocals, drums, bass and the rest; make a beat, an instrumental or an a cappella.",
     "slug": "stembeat",
     "version": "1.0.0",
     "orientation": "default",

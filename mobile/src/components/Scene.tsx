@@ -15,7 +15,7 @@ import { patchScenePost, playPost, useScenePlayer } from '@/lib/scenePlayer';
 import { GUTTER, stem, studio, type, font, themed } from '@/theme';
 import { Glass, glass } from './Glass';
 import { LogoCover } from './LogoCover';
-import { Mask } from './Mask';
+import { Logo } from './Logo';
 import { Avatar } from './ui';
 import { tr } from '@/lib/i18n';
 
@@ -272,7 +272,7 @@ export function CollectionCard({ item, width }: { item: Collection; width: numbe
 export function EmptyState({ title, sub, action }: { title: string; sub: string; action?: React.ReactNode }) {
   return (
     <View style={{ alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 }}>
-      <Mask width={84} cable={false} />
+      <Logo width={84} cable={false} />
       <Text style={[type.title, { fontSize: 22, lineHeight: 26, textAlign: 'center', marginTop: 8 }]}>{title}</Text>
       <Text style={[type.caption, { textAlign: 'center' }]}>{sub}</Text>
       {action}

@@ -67,7 +67,7 @@ export async function startVideo(t: Track, opts: { start: number; length: VideoL
     title: t.title,
     label: t.preset ? presetById(t.preset).label : tr('Свой микс'),
     author: useAuth.getState().profile?.username ?? null,
-    // Free videos carry the HELLA SOUND mark; Pro ones go clean.
+    // Free videos carry the BESS MUSIC mark; Pro ones go clean.
     wordmark: !isPro(),
   };
   const fields = { options: JSON.stringify(options) };
@@ -106,7 +106,7 @@ export async function downloadVideo(id: string, t: Track): Promise<string> {
       // still open in the share sheet: deleted next time
     }
   });
-  const file = new File(folder, `${safeName(t.title)} Hella Sound ${Date.now().toString(36)}.mp4`);
+  const file = new File(folder, `${safeName(t.title)} Bess Music ${Date.now().toString(36)}.mp4`);
   await file.write(bytes);
   return file.uri;
 }
