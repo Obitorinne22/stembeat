@@ -267,7 +267,7 @@ export default function StudioScreen() {
   const startRecording = async () => {
     const perm = await requestRecordingPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(tr('Нет доступа к микрофону'), tr('Разреши микрофон для Hella Sound (или Expo Go) в Настройках телефона.'));
+      Alert.alert(tr('Нет доступа к микрофону'), tr('Разреши микрофон для bess music (или Expo Go) в Настройках телефона.'));
       return;
     }
     try {

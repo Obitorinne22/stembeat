@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BeatTicks, Crossfader, DeckWave, DjFader, fmtTime, Jog, Overview, useTrack } from '@/components/dj/parts';
 import { BpmPanel, Cover, KeyPanel, MixerPanel, MODES, ModesMenu, SettingsPanel, TrackPicker } from '@/components/dj/panels';
-import { Mask } from '@/components/Mask';
+import { Logo } from '@/components/Logo';
 import { Wordmark } from '@/components/Wordmark';
 import { camelotLabel, compatible } from '@/lib/camelot';
 import { DJ_ENABLED } from '@/lib/features';
@@ -182,16 +182,12 @@ function DjConsole() {
   );
 }
 
-const SILENT = [0, 0, 0, 0, 0];
-
-/** The mask between the jogs: its mouth is the master meter, jumping only while a deck plays. */
+/** The logo between the jogs, full strength while a deck plays. */
 function MasterMask({ width }: { width: number }) {
   const playing = useDj((s) => s.decks.A.playing || s.decks.B.playing);
-  const bpm = useDj((s) => (s.decks.A.playing ? s.decks.A : s.decks.B.playing ? s.decks.B : null));
-  const a = useTrack(bpm?.trackId ?? null);
   return (
     <View style={{ alignItems: 'center', gap: 2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Mask color={studio.textPrimary} width={width} cable={false} live={playing} bpm={bpm ? liveBpm(bpm, a) : null} levels={playing ? undefined : SILENT} />
+      <Logo width={width} style={{ opacity: playing ? 1 : 0.6 }} />
       <Text style={styles.masterLabel}>{tr('МАСТЕР')}</Text>
     </View>
   );

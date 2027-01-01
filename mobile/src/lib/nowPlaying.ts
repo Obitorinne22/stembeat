@@ -43,7 +43,7 @@ function current(): Info | null {
     return {
       title: p.title,
       artist: p.author.username,
-      album: 'Hella Sound',
+      album: 'bess music',
       artwork: p.coverUrl || logoArt,
       duration: sc.duration || p.duration || 0,
       elapsedTime: sc.position,
@@ -57,7 +57,7 @@ function current(): Info | null {
   return {
     title: t.title,
     artist: t.preset ? presetById(t.preset).label : tr('Свой микс'),
-    album: 'Hella Sound',
+    album: 'bess music',
     artwork: coverUri(t) ?? logoArt,
     duration: pl.duration || t.duration || 0,
     elapsedTime: pl.trackId ? livePosition() : 0,

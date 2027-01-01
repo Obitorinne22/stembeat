@@ -246,10 +246,11 @@ export default function CreateScreen() {
                 onPress={() =>
                   isSplit(current) ? router.push({ pathname: '/track/[id]', params: { id: current.id } }) : openTrack(current)
                 }
-                style={({ pressed }) => [styles.mix, pressed && styles.pressed]}
+                // Icon only (user, 2026-12-29: «слово микс убери, просто оставь эту картинку»): a paper
+                // circle the size of its neighbours; the screen reader still hears what it opens.
+                style={({ pressed }) => [styles.round, styles.mixRound, pressed && styles.pressed]}
               >
-                <Radio size={18} color={studio.onPrimary} strokeWidth={2.2} />
-                <Text style={styles.mixText}>{isSplit(current) ? tr('Микс') : current.status === 'done' ? tr('Плеер') : tr('Прогресс')}</Text>
+                <Radio size={21} color={studio.onPrimary} strokeWidth={2.2} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -454,6 +455,7 @@ const styles = themed(() => StyleSheet.create({
     gap: 8,
   },
   mixWide: { paddingHorizontal: 28 },
+  mixRound: { backgroundColor: studio.primary },
   mixText: { ...font.bold, fontSize: 16, color: studio.onPrimary },
   round: {
     width: 46,
