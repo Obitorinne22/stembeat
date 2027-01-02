@@ -14,6 +14,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { localBytes } from './bytes';
 import { logError } from './crashlog';
+import { DOCS_VERSION } from './legal';
 import { setPlan } from './pro';
 import { syncPurchases } from './purchases';
 import { supabase } from './supabase';
@@ -44,15 +45,17 @@ type AuthState = {
   profile: Profile | null;
   /** Name suggested by Apple/Google, used to prefill onboarding. */
   suggestedName: { first: string; last: string } | null;
+  /** The current version of the documents is not accepted yet: the onboarding screen asks. */
+  needsConsent: boolean;
 };
 
 export const useAuth = create<AuthState>()(
-  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null }) as AuthState, {
+  persist(() => ({ ready: false, user: null, profile: null, suggestedName: null, needsConsent: false }) as AuthState, {
     name: 'stembeat-auth-v1',
     storage: createJSONStorage(() => AsyncStorage),
     // Real sessions live in Supabase's own storage. Who is signed in is remembered here too: without
     // a network an expired token cannot be refreshed, and the app must still open with its tracks.
-    partialize: (s) => ({ user: s.user, profile: s.profile }),
+    partialize: (s) => ({ user: s.user, profile: s.profile, needsConsent: s.needsConsent }),
   }),
 );
 
@@ -144,7 +147,7 @@ async function applySession(session: SupabaseSession) {
   // A profile that could not be loaded (no network, the token refreshing on resume) is not «no
   // profile»: keep the one the phone has instead of sending the user back to onboarding / sign-in
   // (user report, 2026-11-28: «приходится перезаходить»).
-  const loaded = await fetchProfile(u.id);
+  const [loaded, agreed] = await Promise.all([fetchProfile(u.id), fetchConsent(u.id, meta)]);
   const prev = useAuth.getState();
   const profile = loaded === undefined ? (prev.user?.id === u.id || !prev.user ? prev.profile : null) : loaded;
   useAuth.setState({
@@ -152,9 +155,47 @@ async function applySession(session: SupabaseSession) {
     user: { id: u.id, email: u.email ?? null, provider },
     profile,
     suggestedName,
+    // Could not ask (no network): do not lock anyone with a profile out of the app over it.
+    needsConsent: agreed === undefined ? !profile || (prev.user?.id === u.id && prev.needsConsent) : !agreed,
   });
   // App Store subscription: tie it to the account and refresh Pro (no-op without RevenueCat's key).
   void syncPurchases(u.id);
+}
+
+/** Accepted the current documents? undefined when it could not be asked. */
+async function fetchConsent(id: string, meta: Record<string, string | undefined>): Promise<boolean | undefined> {
+  if (!supabase) return true;
+  try {
+    const { data, error } = await supabase
+      .from('consents')
+      .select('user_id')
+      .eq('user_id', id)
+      .eq('terms_version', DOCS_VERSION)
+      .eq('consent_version', DOCS_VERSION)
+      .maybeSingle();
+    if (error) return undefined;
+    if (data) return true;
+    // Ticked on the e-mail sign-up form, before there was a session to save it with.
+    if (meta.docs_version !== DOCS_VERSION) return false;
+    await saveConsent();
+    return true;
+  } catch (e) {
+    logError(e, 'consent check');
+    return undefined;
+  }
+}
+
+/** All three boxes are ticked (components/ConsentChecks): keep the version and the time in the database. */
+export async function saveConsent() {
+  if (supabase) {
+    const { error } = await supabase.rpc('accept_documents', {
+      terms_version: DOCS_VERSION,
+      consent_version: DOCS_VERSION,
+      public_profile: true,
+    });
+    if (error) throw new AuthError(tr('Не удалось сохранить согласие. Проверь интернет и попробуй ещё раз'));
+  }
+  useAuth.setState({ needsConsent: false });
 }
 
 /** The profile, null when the account has none yet, undefined when it could not be asked. */
@@ -219,7 +260,7 @@ export async function signUpWithEmail(
     email: email.trim(),
     password,
     options: {
-      data: { first_name: profile.firstName.trim(), last_name: profile.lastName.trim(), username: profile.username },
+      data: { first_name: profile.firstName.trim(), last_name: profile.lastName.trim(), username: profile.username, docs_version: DOCS_VERSION },
       emailRedirectTo: redirectUri(),
     },
   });
@@ -475,7 +516,21 @@ export async function saveProfile(p: Profile) {
 export async function signOut() {
   if (supabase) await supabase.auth.signOut();
   currentToken = null;
-  useAuth.setState({ user: null, profile: null, suggestedName: null });
+  useAuth.setState({ user: null, profile: null, suggestedName: null, needsConsent: false });
+}
+
+/**
+ * «Выйти» on the onboarding screen. Someone who did not agree leaves no empty account behind. The
+ * database is asked again first: an account that has a profile or a consent, or that could not be
+ * checked (no network), is only signed out, never deleted.
+ */
+export async function leaveOnboarding() {
+  const id = useAuth.getState().user?.id;
+  if (supabase && id && (await fetchProfile(id)) === null && (await fetchConsent(id, {})) === false) {
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) logError(error, 'delete empty account');
+  }
+  await signOut();
 }
 
 /** Is there a session the processing server accepts? Asked BEFORE the user picks a file. */

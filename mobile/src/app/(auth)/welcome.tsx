@@ -5,7 +5,6 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { Mail } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -19,13 +18,10 @@ import { PillButton } from '@/components/ui';
 import { AUTH_DEMO, appleSignInPossible, isAppleNativeAvailable, signInWithApple, signInWithGoogle } from '@/lib/auth';
 import { GUTTER, spacing, studio, type, themed, veil, shine, isLight } from '@/theme';
 import { tr } from '@/lib/i18n';
+import { openLegal } from '@/lib/legal';
 
 // Crowd under a club light, black and white. Unsplash License (free for commercial use, no credit needed):
 // https://unsplash.com/photos/thKdhsk9yjw by @cmrcn_. Graded to grayscale in the repo copy.
-// Published from docs/legal by GitHub Pages (Russian versions; English ones sit next to them under /en/).
-const TERMS_URL = 'https://obitorinne22.github.io/stembeat/ru/terms.html';
-const PRIVACY_URL = 'https://obitorinne22.github.io/stembeat/ru/privacy.html';
-const openDoc = (url: string) => () => void WebBrowser.openBrowserAsync(url);
 
 const BACKGROUND = require('../../../assets/auth/welcome-bg.jpg');
 
@@ -115,11 +111,11 @@ export default function Welcome() {
           />
           <Text style={styles.legal}>
             {tr('Продолжая, ты принимаешь')}{' '}
-            <Text accessibilityRole="link" onPress={openDoc(TERMS_URL)} style={styles.legalLink}>
+            <Text accessibilityRole="link" onPress={() => openLegal('terms')} style={styles.legalLink}>
               {tr('условия использования')}
             </Text>{' '}
             {tr('и')}{' '}
-            <Text accessibilityRole="link" onPress={openDoc(PRIVACY_URL)} style={styles.legalLink}>
+            <Text accessibilityRole="link" onPress={() => openLegal('privacy')} style={styles.legalLink}>
               {tr('политику конфиденциальности')}
             </Text>
             .
